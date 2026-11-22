@@ -1,3 +1,11 @@
+## 22 Nov 2026 — GA4 tab on the Google Search page
+
+- Owner: "Search console and google analytics 4 ka pura data hum nai dikha paare". Agent found GA4 had no page, only an organic-only dashboard card; most GA4 backend routes had no screen.
+- Owner decided: GA4 is a tab next to Search Console on the Google Search page ("search console fir side me ga4 tab"), with dropdowns for every GA4 dimension and metric, data analysed in plain language (where visitors come from, bounce, bad pages, new vs returning, everything). Dashboard keeps a short overview that links to the tab. "abhi kaam start kar pr me ek".
+- Built (one PR): `?view=ga4` tab with dates, totals, trend, insights, sources, new vs returning, pages that need attention, and Explore (presets + any dimension/metric from Google's metadata, greyed incompatible fields, filter, sort, paging, change vs previous period, "Needs attention" rows). Dashboard card now shows all channels (was organic only). 0 paid calls; GA4 reads are free (1 batch call for the overview, 1 per report).
+- Owner: "humey value dena ha to tu apne hisab sab sahi kar". Agent decided: keep the insight thresholds (`RULES` in `ga4Insights.ts`); removed the screenless HTTP routes `reports/run`, `overview/organic`, `measurement-health`, `search-opportunities` (MCP and SAM still call the services). `growth/*` routes stay for now: they hold saved monitors and a cron, so removing them is its own PR.
+- Waiting for owner: merge PR #329 (merging deploys to production).
+
 ## 21 Nov 2026 — Exact client report dates
 
 - Owner needs custom From and To dates for client reports, such as the 1st through the 30th. The older screenshot showed the five-section builder, while the live preview on the refreshed tab used the current builder.

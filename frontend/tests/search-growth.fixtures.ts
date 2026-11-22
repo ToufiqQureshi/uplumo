@@ -341,8 +341,6 @@ export async function installGrowthFixtures(page: Page) {
         limited: false,
         range,
       };
-    else if (path.endsWith("/ga4/measurement-health"))
-      body = { issues: [], keyEvents: [{ eventName: "generate_lead" }] };
     else if (path.endsWith("/ai-search/tracking"))
       body = {
         configuration: null,

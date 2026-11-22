@@ -9,10 +9,14 @@ import {
 import { StatTile } from "@/client/components/StatTile";
 import { Ga4ConnectCard } from "@/client/features/dashboard/Ga4ConnectCard";
 import {
-  formatCount,
-  formatCtr,
-} from "@/client/features/search-performance/SearchPerformanceColumns";
-import { getGa4DashboardReport } from "./ga4DashboardApi";
+  GA4_DISCONNECTED_CODES,
+  ga4OverviewQueryOptions,
+} from "@/client/features/ga4-analytics/ga4Api";
+import {
+  audienceSplit,
+  fillTrend,
+} from "@/client/features/ga4-analytics/ga4Insights";
+import { ApiError } from "@/client/lib/uplumoApi";
 import { Skeleton } from "@/client/components/ui/skeleton";
 import {
   ChartContainer,
@@ -21,27 +25,27 @@ import {
   type ChartConfig,
 } from "@/client/components/ui/chart";
 
-const sessionsChartConfig = {
-  sessions: { label: "Sessions", color: "var(--color-primary)" },
+const chartConfig = {
+  activeUsers: { label: "Visitors", color: "var(--color-primary)" },
 } satisfies ChartConfig;
 
-function formatTrendDay(date: string): string {
-  // Construct in local time: Date.parse("2026-08-01") is UTC midnight, which
-  // toLocaleDateString would render as the previous day west of Greenwich.
-  const [year, month, day] = date.split("-").map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString(undefined, {
+const countFormat = new Intl.NumberFormat(undefined, {
+  maximumFractionDigits: 0,
+});
+const count = (value: number | null | undefined) =>
+  value == null ? "—" : countFormat.format(value);
+
+function dayLabel(date: string): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
+    timeZone: "UTC",
   });
 }
 
-function statValue(
-  value: number | null,
-  format: (value: number) => string,
-): string {
-  return value === null ? "—" : format(value);
-}
-
+/** A glance at the whole site from Google Analytics for the last 28 days.
+ *  It shares its query with the Analytics tab, so opening the tab costs no
+ *  second read. */
 export function Ga4Card({
   projectId,
   connected,
@@ -49,84 +53,87 @@ export function Ga4Card({
   projectId: string;
   connected: boolean;
 }) {
-  const reportQuery = useQuery({
-    queryKey: ["dashboardGa4Report", projectId],
-    queryFn: () => getGa4DashboardReport(projectId),
+  const query = useQuery({
+    ...ga4OverviewQueryOptions(projectId, {}),
     enabled: connected,
   });
-  const report = reportQuery.data;
+  const overview = query.data;
+  const disconnected =
+    query.error instanceof ApiError &&
+    GA4_DISCONNECTED_CODES.includes(query.error.code);
 
-  // Not connected (or a dead grant discovered by the report call): the
-  // connection card sells and runs the whole flow itself.
-  if (!connected || (report && !report.connected)) {
+  if (!connected || disconnected) {
     return <Ga4ConnectCard projectId={projectId} connected={connected} />;
   }
 
-  // The empty state covers null sessions (no report row) and 0: a zero-session
-  // period would otherwise render an all-zero flatline chart in an empty box.
+  const t = overview?.totals;
+  const p = overview?.previousTotals;
+  const split = overview ? audienceSplit(overview) : null;
   return (
     <CardShell
-      title="Organic traffic"
+      title="Website visitors"
       stamp="Google Analytics · last 28 days"
       action={
         <Link
-          to="/p/$projectId/settings"
+          to="/p/$projectId/search-performance"
           params={{ projectId }}
-          hash="google-analytics"
+          search={{ view: "ga4" }}
           className={moreDetailsClass}
         >
-          Manage
+          Open Analytics
         </Link>
       }
     >
-      {reportQuery.isError ? (
+      {query.isError ? (
         <p className="text-sm text-muted-foreground">
           Couldn&rsquo;t load Google Analytics data. Try again shortly.
         </p>
-      ) : !report ? (
+      ) : !overview || !t || !p ? (
         <div className="space-y-3" aria-busy>
           <StatGridSkeleton tileClassName="h-16" />
           <Skeleton className="h-24" />
         </div>
-      ) : !report.totals.sessions ? (
+      ) : !t.totalUsers ? (
         <p className="text-sm text-muted-foreground">
-          No organic search traffic recorded in the last 28 days yet.
+          No visitors recorded in the last 28 days yet.
         </p>
       ) : (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <StatTile
-              label="Sessions"
-              value={statValue(report.totals.sessions, formatCount)}
-              delta={{
-                current: report.totals.sessions,
-                previous: report.prevTotals.sessions,
-              }}
+              label="Visitors"
+              value={count(t.totalUsers)}
+              delta={{ current: t.totalUsers, previous: p.totalUsers }}
+              hint={
+                split && split.total > 0
+                  ? `${count(split.newUsers)} new · ${count(split.returning)} returning`
+                  : undefined
+              }
             />
             <StatTile
-              label="Active users"
-              value={statValue(report.totals.activeUsers, formatCount)}
-              delta={{
-                current: report.totals.activeUsers,
-                previous: report.prevTotals.activeUsers,
-              }}
+              label="Visits"
+              value={count(t.sessions)}
+              delta={{ current: t.sessions, previous: p.sessions }}
             />
             <StatTile
-              label="Engagement rate"
-              value={statValue(report.totals.engagementRate, formatCtr)}
+              label="Bounce rate"
+              value={
+                t.bounceRate == null
+                  ? "—"
+                  : `${(t.bounceRate * 100).toFixed(1)}%`
+              }
+              delta={{ current: t.bounceRate, previous: p.bounceRate }}
+              lowerIsBetter
             />
             <StatTile
               label="Key events"
-              value={statValue(report.totals.keyEvents, formatCount)}
-              delta={{
-                current: report.totals.keyEvents,
-                previous: report.prevTotals.keyEvents,
-              }}
+              value={count(t.keyEvents)}
+              delta={{ current: t.keyEvents, previous: p.keyEvents }}
             />
           </div>
-          <ChartContainer config={sessionsChartConfig} className="h-24">
+          <ChartContainer config={chartConfig} className="h-24">
             <AreaChart
-              data={report.trend}
+              data={fillTrend(overview)}
               margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
             >
               <XAxis dataKey="date" hide />
@@ -135,18 +142,18 @@ export function Ga4Card({
                 content={
                   <ChartTooltipContent
                     labelFormatter={(label: unknown) =>
-                      typeof label === "string" ? formatTrendDay(label) : ""
+                      typeof label === "string" ? dayLabel(label) : ""
                     }
-                    valueFormatter={(value) => formatCount(Number(value))}
+                    valueFormatter={(value) => count(Number(value))}
                   />
                 }
               />
               <Area
                 type="monotone"
-                dataKey="sessions"
-                stroke="var(--color-sessions)"
+                dataKey="activeUsers"
+                stroke="var(--color-activeUsers)"
                 strokeWidth={2}
-                fill="var(--color-sessions)"
+                fill="var(--color-activeUsers)"
                 fillOpacity={0.08}
               />
             </AreaChart>

@@ -55,12 +55,14 @@ type APIRequest struct {
 	OrderBys            []OrderBy   `json:"orderBys"`
 	KeepEmptyRows       bool        `json:"keepEmptyRows"`
 	ReturnPropertyQuota bool        `json:"returnPropertyQuota"`
+	MetricAggregations  []string    `json:"metricAggregations,omitempty"`
 }
 
 // DateRange is an inclusive GA4 date range in YYYY-MM-DD form.
 type DateRange struct {
 	StartDate string `json:"startDate"`
 	EndDate   string `json:"endDate"`
+	Name      string `json:"name,omitempty"`
 }
 
 // Name names a GA4 dimension or metric.
@@ -91,6 +93,7 @@ type ProviderResponse struct {
 	MetricHeaders    []Name        `json:"metricHeaders"`
 	Rows             []ProviderRow `json:"rows"`
 	RowCount         int           `json:"rowCount"`
+	Totals           []ProviderRow `json:"totals"`
 	Metadata         *Metadata     `json:"metadata"`
 	PropertyQuota    *Quota        `json:"propertyQuota"`
 }
