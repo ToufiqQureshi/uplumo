@@ -358,51 +358,22 @@ func TestRunReportBuildsGA4RequestAndMapsProviderErrors(t *testing.T) {
 	}
 }
 
-func TestReportHandlerRejectsUnknownFields(t *testing.T) {
-	service := &Service{Connections: testConnections{}, Google: &testGoogle{}}
+// The old GA4 report routes had no screen; the Analytics tab uses
+// /ga4/explorer/*. MCP and SAM call the services directly.
+func TestRemovedReportRoutesAreGone(t *testing.T) {
 	withSession := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			next.ServeHTTP(w, r.WithContext(auth.WithUser(r.Context(), auth.User{ID: "user-1"})))
 		})
 	}
 	mux := http.NewServeMux()
-	Mount(mux, Deps{Logger: slog.Default(), Service: service, WithSession: withSession, WithProjectAccess: func(next http.Handler) http.Handler { return next }})
-	req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/api/v1/projects/project-1/ga4/reports/run", strings.NewReader(`{"kind":"landing_pages","unknown":true}`))
-	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, body=%s", rec.Code, rec.Body.String())
-	}
-}
-
-func TestNewHandlersRejectUnknownFields(t *testing.T) {
-	service := &Service{Connections: testConnections{}, Google: &testGoogle{}}
-	withSession := func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			next.ServeHTTP(w, r.WithContext(auth.WithUser(r.Context(), auth.User{ID: "user-1"})))
-		})
-	}
-	withProject := func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			next.ServeHTTP(w, r.WithContext(auth.WithProjectOrganization(r.Context(), "org-1")))
-		})
-	}
-	mux := http.NewServeMux()
-	Mount(mux, Deps{Logger: slog.Default(), Service: service, WithSession: withSession, WithProjectAccess: withProject})
-	for _, test := range []struct{ path, body string }{
-		{"/api/v1/projects/project-1/ga4/overview/organic", `{"trend":"monthly"}`},
-		{"/api/v1/projects/project-1/ga4/overview/organic", `{"startDate":null}`},
-		{"/api/v1/projects/project-1/ga4/measurement-health", `{"unexpected":true}`},
-		{"/api/v1/projects/project-1/ga4/search-opportunities", `{"unexpected":true}`},
-		{"/api/v1/projects/project-1/ga4/search-opportunities", `{"limit":null}`},
-	} {
-		t.Run(test.path, func(t *testing.T) {
-			req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, test.path, strings.NewReader(test.body))
-			recorder := httptest.NewRecorder()
-			mux.ServeHTTP(recorder, req)
-			if recorder.Code != http.StatusBadRequest {
-				t.Fatalf("status = %d, body=%s", recorder.Code, recorder.Body.String())
-			}
-		})
+	Mount(mux, Deps{Logger: slog.Default(), Service: &Service{Connections: testConnections{}, Google: &testGoogle{}}, WithSession: withSession, WithProjectAccess: func(next http.Handler) http.Handler { return next }})
+	for _, path := range []string{"reports/run", "overview/organic", "measurement-health", "search-opportunities"} {
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/api/v1/projects/project-1/ga4/"+path, strings.NewReader(`{}`))
+		recorder := httptest.NewRecorder()
+		mux.ServeHTTP(recorder, req)
+		if recorder.Code != http.StatusNotFound {
+			t.Fatalf("%s status = %d, want 404", path, recorder.Code)
+		}
 	}
 }
