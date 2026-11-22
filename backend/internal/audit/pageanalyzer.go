@@ -94,6 +94,7 @@ func AnalyzeHTML(document, pageURL string, statusCode int, responseTimeMs int64,
 	}
 	result := state.result(statusCode, responseTimeMs, redirectURL)
 	extra.finish(&result.AI, result.BodyText)
+	result.mainText = strings.TrimSpace(extra.mainText.String())
 	result.Technical = technical.signals
 	result.AI.HreflangTargets = technical.signals.Hreflangs
 	return result
@@ -118,6 +119,7 @@ type analyzerState struct {
 	metaDescriptionSet  bool
 	canonical           *string
 	robotsMeta          *string
+	googleDirectives    searchDirectives
 	ogTitle             *string
 	ogDescription       *string
 	ogImage             *string
@@ -137,6 +139,7 @@ type analyzerState struct {
 	schemaTypes        []string
 	businessProps      *businessProps
 	ldBlocks, ldBroken int
+	offers             []sampleOffer
 	openQuestion       []string
 	questionHeadings   int
 	phones             []string
@@ -152,9 +155,10 @@ type analyzerState struct {
 	tables      int
 	quotes      int
 
-	images        []ImageRef
-	linksByTarget map[string]PageLink
-	openAnchor    *openAnchor
+	imagesWithoutAlt int
+	images           []ImageRef
+	linksByTarget    map[string]PageLink
+	openAnchor       *openAnchor
 
 	bodyParts     []string
 	fallbackParts []string
@@ -162,6 +166,9 @@ type analyzerState struct {
 
 func (s *analyzerState) onMetaTag(attributes map[string]string) {
 	content := attributes["content"]
+	if name := strings.ToLower(strings.TrimSpace(attributes["name"])); name == "robots" || name == "googlebot" {
+		s.googleDirectives.add(content)
+	}
 	switch {
 	case attributes["name"] == "description":
 		if !s.metaDescriptionSet {
@@ -326,6 +333,9 @@ func (s *analyzerState) onOpenTag(name string, attributes map[string]string, alt
 		s.onLinkTag(attributes)
 	case "img":
 		if len(s.images) < maxExtractedImages {
+			if !altPresent {
+				s.imagesWithoutAlt++
+			}
 			alt := ""
 			if altPresent {
 				alt = attributes["alt"]
@@ -428,6 +438,8 @@ func (s *analyzerState) onCloseTag(name string) {
 	if name == "script" && s.inLDJSON {
 		facts := jsonLDFacts(strings.Join(s.ldJSONParts, ""))
 		s.ldBlocks++
+		room := min(16-len(s.offers), len(facts.offers))
+		s.offers = append(s.offers, facts.offers[:room]...)
 		if facts.invalid {
 			s.ldBroken++
 		}
@@ -516,6 +528,7 @@ func (s *analyzerState) result(statusCode int, responseTimeMs int64, redirectURL
 		MetaDescription:   s.metaDescription,
 		Canonical:         derefString(s.canonical),
 		RobotsMeta:        derefString(s.robotsMeta),
+		googleDirectives:  s.googleDirectives,
 		OgTitle:           derefString(s.ogTitle),
 		OgDescription:     derefString(s.ogDescription),
 		OgImage:           derefString(s.ogImage),
@@ -523,8 +536,10 @@ func (s *analyzerState) result(statusCode int, responseTimeMs int64, redirectURL
 		HeadingOrder:      s.headingOrder,
 		WordCount:         wordCount,
 		BodyText:          bodyText,
+		offers:            s.offers,
 		JavaScriptShell:   s.hasAppRoot && s.hasExecutableScript && wordCount < 20 && len(s.headingOrder) == 0 && len(s.linksByTarget) == 0 && len(s.images) == 0,
 		Images:            s.images,
+		imagesWithoutAlt:  s.imagesWithoutAlt,
 		Links:             links,
 		HasStructuredData: s.hasStructuredData,
 		HreflangTags:      s.hreflangTags,

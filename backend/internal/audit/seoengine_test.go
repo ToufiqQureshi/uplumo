@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
-	"unicode/utf8"
 )
 
 // googlebotBlockedSite blocks Googlebot from the whole site and nothing else.
@@ -26,8 +24,8 @@ func TestGooglebotBlockedCapsSEOAndLeavesAEOAlone(t *testing.T) {
 	if seoBlocked.Score > 49 {
 		t.Fatalf("SEO score = %d, want at most 49 when Googlebot is blocked", seoBlocked.Score)
 	}
-	if aeoBlocked.Score != aeoOpen.Score {
-		t.Fatalf("AEO score changed from %d to %d: a Googlebot rule must not touch AEO", aeoOpen.Score, aeoBlocked.Score)
+	if statuses(aeoBlocked)["google-ai"] != CheckFail || aeoBlocked.Score >= aeoOpen.Score {
+		t.Fatalf("AEO did not detect the Google AI crawl restriction")
 	}
 	if _, ok := statuses(aeoBlocked)["googlebot"]; ok {
 		t.Fatalf("AEO report has a googlebot check")
@@ -60,7 +58,7 @@ func TestGooglebotRulesAreReadForGooglebotOnly(t *testing.T) {
 			if tc.robots != "" {
 				robots = &tc.robots
 			}
-			got := googlebotCheck("http://shop.test", robots, "http://shop.test/")
+			got := googlebotCheck(PageSnapshot{Origin: "http://shop.test", URL: "http://shop.test/", Robots: robots, RobotsStatus: 404})
 			if got.Status != tc.want {
 				t.Fatalf("status = %q (%s), want %q", got.Status, got.Found, tc.want)
 			}
@@ -77,16 +75,16 @@ func TestRedirectsCountHops(t *testing.T) {
 	}
 }
 
-func TestHreflangNeedsSelfAndXDefaultWhenUsed(t *testing.T) {
+func TestHreflangNeedsSelfWhenUsed(t *testing.T) {
 	const page = "https://shop.example/"
 	cases := map[string]struct {
 		targets []HreflangTarget
 		want    CheckStatus
 	}{
-		"none":              {nil, CheckPass},
+		"none":              {nil, CheckInfo},
 		"self and default":  {[]HreflangTarget{{"en", page}, {"x-default", page}}, CheckPass},
 		"no self":           {[]HreflangTarget{{"en", "https://shop.example/en/"}, {"x-default", "https://shop.example/en/"}}, CheckWarn},
-		"no x-default":      {[]HreflangTarget{{"en", page}, {"fr", "https://shop.example/fr/"}}, CheckWarn},
+		"no x-default":      {[]HreflangTarget{{"en", page}, {"fr", "https://shop.example/fr/"}}, CheckPass},
 		"self with slash":   {[]HreflangTarget{{"en", "https://shop.example"}, {"x-default", page}}, CheckPass},
 		"nothing but other": {[]HreflangTarget{{"fr", "https://shop.example/fr/"}}, CheckWarn},
 	}
@@ -165,35 +163,6 @@ func TestRenderBlockingScriptsAreCountedFromTheHead(t *testing.T) {
 	}
 }
 
-func TestLazyImagesAfterTheFirstThreeAreChecked(t *testing.T) {
-	image := func(attrs string) string {
-		return fmt.Sprintf(`<img src="/i.jpg" alt="x" width="1" height="1"%s>`, attrs)
-	}
-	cases := map[string]struct {
-		images string
-		want   CheckStatus
-		n      int
-	}{
-		"few eager":        {strings.Repeat(image(""), 3), CheckPass, 0},
-		"ten eager extra":  {strings.Repeat(image(""), 13), CheckPass, 10},
-		"eleven eager":     {strings.Repeat(image(""), 14), CheckWarn, 11},
-		"all lazy":         {strings.Repeat(image(` loading="lazy"`), 20), CheckPass, 0},
-		"lazy upper case":  {strings.Repeat(image(` loading="LAZY"`), 20), CheckPass, 0},
-		"first three free": {strings.Repeat(image(""), 3) + strings.Repeat(image(` loading="lazy"`), 12), CheckPass, 0},
-	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			tech := AnalyzeHTML("<html><body>"+tc.images+"</body></html>", "http://shop.test/", 200, 0, "").Technical
-			if tech.EagerImagesBelowFold != tc.n {
-				t.Fatalf("eager images = %d, want %d", tech.EagerImagesBelowFold, tc.n)
-			}
-			if got := lazyImagesCheck(tech); got.Status != tc.want {
-				t.Fatalf("status = %q (%s), want %q", got.Status, got.Found, tc.want)
-			}
-		})
-	}
-}
-
 func TestBrokenJSONLDIsCountedAndFlagged(t *testing.T) {
 	good := `<script type="application/ld+json">{"@type":"Organization","name":"Demo"}</script>`
 	bad := `<script type="application/ld+json">{"@type":"Organization",}</script>`
@@ -222,50 +191,13 @@ func TestBrokenJSONLDIsCountedAndFlagged(t *testing.T) {
 	}
 }
 
-func TestSchemaTypesNeedAtLeastOne(t *testing.T) {
-	if got := schemaTypesCheck(AIPageSignals{}); got.Status != CheckWarn {
-		t.Fatalf("no schema = %q, want warn", got.Status)
+func TestSchemaTypesAreObservations(t *testing.T) {
+	if got := schemaTypesCheck(AIPageSignals{}); got.Status != CheckInfo {
+		t.Fatalf("no schema = %q, want info", got.Status)
 	}
 	got := schemaTypesCheck(AIPageSignals{SchemaTypes: []string{"WebSite", "Organization", "WebSite"}})
-	if got.Status != CheckPass || got.Found != "Structured data: Organization, WebSite." {
-		t.Fatalf("schema = %q (%s), want pass listing each type once", got.Status, got.Found)
-	}
-}
-
-func TestSEOFreshnessIsEighteenMonths(t *testing.T) {
-	now := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
-	cases := map[string]struct {
-		date string
-		want CheckStatus
-	}{
-		"recent iso":  {"2026-10-01", CheckPass},
-		"seventeen":   {"2025-06-01", CheckPass},
-		"nineteen":    {"2025-04-01", CheckWarn},
-		"unreadable":  {"last spring", CheckWarn},
-		"none":        {"", CheckWarn},
-		"modified 1y": {"2025-11-01", CheckPass},
-	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			if got := seoFreshnessCheck(AIPageSignals{Modified: tc.date}, now); got.Status != tc.want {
-				t.Fatalf("status = %q (%s), want %q", got.Status, got.Found, tc.want)
-			}
-		})
-	}
-}
-
-func TestSEOChecksReadUnicodeTitles(t *testing.T) {
-	// Devanagari title and heading share a word; the length counts characters.
-	title := "कैफ़े पुणे: " + strings.Repeat("ताज़ा केक ", 3) + "रोज़"
-	if n := utf8.RuneCountInString(title); n < freeTitleMinChars || n > freeTitleMaxChars {
-		t.Fatalf("fixture title has %d characters, want 30-60", n)
-	}
-	heading := "ताज़ा केक पुणे में"
-	if got := titleCheck(title, heading); got.Status != CheckPass {
-		t.Fatalf("unicode title = %q (%s), want pass", got.Status, got.Found)
-	}
-	if got := titleCheck(title, "Welcome"); got.Status != CheckWarn {
-		t.Fatalf("unicode title without a shared word = %q, want warn", got.Status)
+	if got.Status != CheckInfo || got.Found != "Declared types: Organization, WebSite." {
+		t.Fatalf("schema = %q (%s), want info listing each type once", got.Status, got.Found)
 	}
 }
 

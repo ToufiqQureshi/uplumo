@@ -17,6 +17,8 @@ type HreflangTarget struct {
 
 // TechnicalSignals are extracted from the response already fetched by the
 // audit. Header observations are kept separately because rendered HTML does
+const leadingImagesBeforeLazyCount = 3
+
 // not contain response headers.
 type TechnicalSignals struct {
 	Measured          bool
@@ -90,7 +92,7 @@ func (a *technicalAccumulator) open(name string, attrs map[string]string) {
 		a.images++
 		loading, hasLoading := attrs["loading"]
 		lazy := hasLoading && strings.EqualFold(strings.TrimSpace(loading), "lazy")
-		if a.images > freeLazyFreeImages && !lazy {
+		if a.images > leadingImagesBeforeLazyCount && !lazy {
 			a.signals.EagerImagesBelowFold++
 		}
 	}

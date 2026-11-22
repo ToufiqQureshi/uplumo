@@ -52,7 +52,7 @@ func TestCitationParagraphSignals(t *testing.T) {
 }
 
 func TestCitationSectionsAndSnippetShare(t *testing.T) {
-	html := `<html><body><nav><h2>Menu</h2>excluded words</nav><h1>Room guide</h1><p>` + strings.Repeat("one ", 99) + `</p><h2>Second</h2><p data-nosnippet>` + strings.Repeat("two ", 100) + `</p><h2>Third</h2><p>` + strings.Repeat("three ", 150) + `</p><h2>Fourth</h2><p>` + strings.Repeat("four ", 151) + `</p></body></html>`
+	html := `<html><body><nav><h2>Menu</h2>excluded words</nav><h1>Room guide</h1><p>` + strings.Repeat("one ", 99) + `</p><h2>Second</h2><div data-nosnippet>` + strings.Repeat("two ", 100) + `</div><h2>Third</h2><p>` + strings.Repeat("three ", 150) + `</p><h2>Fourth</h2><p>` + strings.Repeat("four ", 151) + `</p></body></html>`
 	signals := AnalyzeHTML(html, "https://shop.example/", 200, 0, "").AI
 	if signals.Sections != 4 || signals.ChunkReadySections != 2 {
 		t.Fatalf("sections = %d, ready = %d", signals.Sections, signals.ChunkReadySections)

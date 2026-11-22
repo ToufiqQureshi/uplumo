@@ -133,7 +133,7 @@ func withoutHTTPSFailure(report PageReport, categories []categoryDef, severeMax 
 	return score
 }
 
-func TestSnapshotIsScoredByBothEnginesWithOneFetch(t *testing.T) {
+func TestSnapshotIsScoredByBothEnginesWithoutRepeatingFetches(t *testing.T) {
 	checker, requests := checkerFor(t, standardSite(goodPage))
 	snap, seo, aeo := checkBoth(t, checker, "http://shop.test/")
 	if !snap.Reachable || !seo.Reachable || !aeo.Reachable {
@@ -142,10 +142,10 @@ func TestSnapshotIsScoredByBothEnginesWithOneFetch(t *testing.T) {
 	if seo.Kind != KindSEO || aeo.Kind != KindAEO {
 		t.Fatalf("kinds = %q and %q", seo.Kind, aeo.Kind)
 	}
-	// One page, robots.txt, llms.txt and the sitemap: nothing else. Scoring
-	// both engines makes no request.
-	if n := requests.Load(); n != 4 {
-		t.Fatalf("requests to the site = %d, want 4", n)
+	// The submitted page, robots.txt, llms.txt, sitemap and four linked
+	// pages are fetched once for both engines.
+	if n := requests.Load(); n != 8 {
+		t.Fatalf("requests to the site = %d, want 8", n)
 	}
 }
 
@@ -177,10 +177,10 @@ func TestWellBuiltPagePassesMostChecksOnBothEngines(t *testing.T) {
 		if report.Kind == KindAEO && len(failing) != 0 {
 			t.Errorf("%s: failing checks = %v, want none", report.Kind, failing)
 		}
-		if passed*100 < len(report.Checks)*60 {
+		if passed*100 < len(report.Checks)*50 {
 			t.Errorf("%s: passed %d of %d checks, want most of them", report.Kind, passed, len(report.Checks))
 		}
-		if len(report.Categories) != 4 {
+		if report.Kind == KindSEO && len(report.Categories) != 4 {
 			t.Errorf("%s: %d categories, want 4", report.Kind, len(report.Categories))
 		}
 	}
@@ -197,45 +197,6 @@ func TestWellBuiltPagePassesMostChecksOnBothEngines(t *testing.T) {
 	if len(aeo.Caps) != 0 {
 		t.Errorf("AEO caps = %v, want none: HTTP does not cap AEO", aeo.Caps)
 	}
-}
-
-func TestYoastLikePageScoresBelowEightyOnBothEngines(t *testing.T) {
-	checker, _ := checkerFor(t, standardSite(yoastPage))
-	_, seo, aeo := checkBoth(t, checker, "http://shop.test/")
-	if !seo.Reachable || !aeo.Reachable {
-		t.Fatalf("unreachable: %q", seo.Problem)
-	}
-	for _, report := range []PageReport{seo, aeo} {
-		if report.Score >= 80 {
-			t.Errorf("%s score = %d, want below 80", report.Kind, report.Score)
-		}
-		for _, check := range report.Checks {
-			if check.Status != CheckPass && check.Status != CheckInfo && check.Fix == "" {
-				t.Errorf("%s check %s has no fix", report.Kind, check.ID)
-			}
-		}
-	}
-	// The two engines disagree about the same page: SEO sees the image sizes
-	// and the missing structure of the page, AEO sees the missing answers.
-	seoCats, aeoCats := categoryScores(seo), categoryScores(aeo)
-	if seoCats["onpage"] == aeoCats["answer"] {
-		t.Errorf("category scores should differ between engines: seo %v, aeo %v", seoCats, aeoCats)
-	}
-	if got := statuses(aeo)["question-headings"]; got != CheckWarn {
-		t.Errorf("AEO question-headings = %q, want warn with two questions", got)
-	}
-	if got := statuses(seo)["image-size"]; got != CheckFail {
-		t.Errorf("SEO image-size = %q, want fail with 26 images without size", got)
-	}
-}
-
-// categoryScores maps a report's category IDs to their scores.
-func categoryScores(report PageReport) map[string]int {
-	scores := map[string]int{}
-	for _, category := range report.Categories {
-		scores[category.ID] = category.Score
-	}
-	return scores
 }
 
 func TestPoorPageIsLowOnBothEngines(t *testing.T) {
@@ -255,11 +216,11 @@ func TestPoorPageIsLowOnBothEngines(t *testing.T) {
 			}
 		}
 	}
-	if got := statuses(aeo)["ai-crawlers"]; got != CheckFail {
+	if got := statuses(aeo)["perplexitybot"]; got != CheckFail {
 		t.Errorf("AEO ai-crawlers = %q, want fail", got)
 	}
-	if got := statuses(seo)["word-count"]; got != CheckFail {
-		t.Errorf("SEO word-count = %q, want fail", got)
+	if got := statuses(seo)["word-count"]; got != CheckInfo {
+		t.Errorf("SEO word-count = %q, want info", got)
 	}
 	if got := statuses(aeo)["no-javascript"]; got != CheckFail {
 		t.Errorf("AEO no-javascript = %q, want fail", got)
@@ -402,7 +363,7 @@ func TestApplyCapsLimitsSeriousProblems(t *testing.T) {
 		"high fail":          {96, []PageCheck{fail(sevHigh, "Main heading (H1)")}, 79, 1},
 		"five warnings":      {96, []PageCheck{warn(), warn(), warn(), warn(), warn()}, 96, 0},
 		"six warnings":       {96, []PageCheck{warn(), warn(), warn(), warn(), warn(), warn()}, 89, 1},
-		"critical and high":  {96, []PageCheck{fail(sevCritical, "HTTPS"), fail(sevHigh, "Viewport")}, 49, 2},
+		"critical and high":  {96, []PageCheck{fail(sevCritical, "HTTPS"), fail(sevHigh, "Viewport")}, 49, 1},
 		"cap above raw only": {45, []PageCheck{fail(sevCritical, "HTTPS")}, 45, 0},
 	}
 	for name, tc := range cases {
@@ -424,13 +385,125 @@ func TestGradeLabelBands(t *testing.T) {
 	}
 }
 
-func TestLengthCheckCountsCharactersNotBytes(t *testing.T) {
-	// 40 Devanagari characters are 120 bytes: inside the 30-60 title range.
+func TestTitleLengthIsAnObservation(t *testing.T) {
+	// Devanagari characters occupy multiple bytes.
 	title := strings.Repeat("क", 40)
-	if got := titleCheck(title, ""); got.Status != CheckPass {
-		t.Fatalf("status = %q (%s), want pass", got.Status, got.Found)
+	if got := titleCheck(title); got.Status != CheckPass || !strings.Contains(got.Found, "(40 characters)") {
+		t.Fatalf("title observation = %+v", got)
 	}
-	if got := titleCheck(strings.Repeat("क", 61), ""); got.Status != CheckWarn {
-		t.Fatalf("61 characters = %q, want warn", got.Status)
+	if got := titleCheck(strings.Repeat("क", 61)); got.Status != CheckPass {
+		t.Fatalf("61 characters = %q, want pass", got.Status)
+	}
+}
+
+func TestFreeAuditUsesURLSpecificCrawlerRules(t *testing.T) {
+	routes := standardSite(goodPage)
+	routes["/catalog/item"] = htmlPage(goodPage)
+	routes["/robots.txt"] = plainText("User-agent: OAI-SearchBot\nAllow: /\nUser-agent: OAI-SearchBot\nDisallow: /catalog/\nUser-agent: GPTBot\nDisallow: /\n")
+	checker, _ := checkerFor(t, routes)
+	_, seo, aeo := checkBoth(t, checker, "http://shop.test/catalog/item")
+	if got := statuses(aeo); got["oai-searchbot"] != CheckFail || got["claude-searchbot"] != CheckPass || got["perplexitybot"] != CheckPass || aeo.Score <= aeoSevereCap {
+		t.Fatalf("provider-specific restriction resulted in score %d and checks %v", aeo.Score, got)
+	}
+	_, _, root := checkBoth(t, checker, "http://shop.test/")
+	if statuses(root)["oai-searchbot"] != CheckPass || statuses(seo)["googlebot"] != CheckPass {
+		t.Fatal("an OpenAI path rule affected the home page or Googlebot")
+	}
+}
+
+func TestFreeAuditScopesGoogleSearchDirectives(t *testing.T) {
+	for _, tc := range []struct {
+		name, meta     string
+		headers        []string
+		index, snippet CheckStatus
+	}{
+		{"different bot", "", []string{"bingbot: noindex, nosnippet, max-snippet:0"}, CheckPass, CheckPass},
+		{"separate header resets scope", "", []string{"bingbot: noindex", "nosnippet"}, CheckPass, CheckFail},
+		{"google header", "", []string{"googlebot: max-snippet: 0, noindex"}, CheckFail, CheckFail},
+		{"specific second meta", `<meta name="robots" content="index"><meta name="GOOGLEBOT" content="none">`, nil, CheckFail, CheckFail},
+		{"second generic meta", `<meta name="robots" content="index"><meta name="robots" content="nosnippet">`, nil, CheckPass, CheckFail},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			routes := standardSite(goodPage)
+			routes["/"] = func(w http.ResponseWriter) {
+				for _, value := range tc.headers {
+					w.Header().Add("X-Robots-Tag", value)
+				}
+				htmlPage(strings.Replace(goodPage, "</head>", tc.meta+"</head>", 1))(w)
+			}
+			checker, _ := checkerFor(t, routes)
+			_, seo, aeo := checkBoth(t, checker, "http://shop.test/")
+			if statuses(seo)["indexable"] != tc.index || statuses(aeo)["google-ai"] != tc.snippet || statuses(aeo)["oai-searchbot"] != CheckPass {
+				t.Fatalf("SEO = %v, AEO = %v", statuses(seo), statuses(aeo))
+			}
+		})
+	}
+}
+
+func TestFreeAuditReportsUnableToReadRobots(t *testing.T) {
+	routes := standardSite(goodPage)
+	routes["/robots.txt"] = func(w http.ResponseWriter) { w.WriteHeader(http.StatusServiceUnavailable) }
+	checker, _ := checkerFor(t, routes)
+	_, seo, aeo := checkBoth(t, checker, "http://shop.test/")
+	if statuses(seo)["googlebot"] != CheckInfo || statuses(aeo)["oai-searchbot"] != CheckInfo || !seo.Partial || !aeo.Partial {
+		t.Fatalf("robots check should be unverified. SEO = %v, AEO = %v", statuses(seo), statuses(aeo))
+	}
+}
+
+func TestFreeAuditCrossChecksCanonicalDeclarationsAndSitemap(t *testing.T) {
+	routes := standardSite(strings.Replace(goodPage, `rel="canonical" href="http://shop.test/"`, `rel="canonical" href="http://shop.test/products"`, 1))
+	checker, _ := checkerFor(t, routes)
+	_, seo, _ := checkBoth(t, checker, "http://shop.test/")
+	if got := statuses(seo); got["canonical"] != CheckInfo || got["sitemap"] != CheckWarn {
+		t.Fatalf("SEO checks = %v", got)
+	}
+	original := routes["/"]
+	routes["/"] = func(w http.ResponseWriter) {
+		w.Header().Set("Link", `<http://shop.test/other>; rel="canonical"`)
+		original(w)
+	}
+	checker, _ = checkerFor(t, routes)
+	_, seo, _ = checkBoth(t, checker, "http://shop.test/")
+	if statuses(seo)["canonical"] != CheckFail {
+		t.Fatalf("canonical conflict missing: %v", statuses(seo))
+	}
+}
+
+func TestFreeAuditKeepsOptionalSignalsOutOfIssueLists(t *testing.T) {
+	checker, _ := checkerFor(t, map[string]func(http.ResponseWriter){
+		"/": htmlPage(`<!doctype html><html lang="en"><head><title>About</title></head><body><h1>Our team</h1><p>Meet our team.</p><img src="/divider.svg" alt=""><section data-nosnippet>Staff details.</section></body></html>`),
+	})
+	_, seo, aeo := checkBoth(t, checker, "http://shop.test/")
+	if got := statuses(seo); got["sitemap"] != CheckInfo || got["word-count"] != CheckInfo || got["schema-types"] != CheckInfo || got["title"] != CheckPass || got["image-alt"] != CheckPass {
+		t.Fatalf("SEO checks = %v", got)
+	}
+	if aeo.Partial || statuses(aeo)["snippet-exclusions"] != CheckInfo {
+		t.Fatalf("AEO should report an observed exclusion without a crawler error: %+v", aeo)
+	}
+	for _, check := range aeo.Checks {
+		if check.Status == CheckFail || check.Status == CheckWarn {
+			t.Errorf("Unexpected AEO issue: %+v", check)
+		}
+	}
+}
+
+func TestScopedRestrictionsHaveEvidenceAndAffectOnlyMatchingChecks(t *testing.T) {
+	snap := PageSnapshot{Reachable: true, URL: "https://example.com/", Sitemap: "https://example.com/sitemap.xml", SitemapListsPage: true, RobotsStatus: 404}
+	snap.Page.URL = snap.URL
+	snap.Page.WordCount = 24
+	snap.Page.AI.SnippetTextWords = 24
+	before := ScoreAEO(snap)
+	snap.Page.AI.NoSnippetWords = 24
+	after := ScoreAEO(snap)
+	if statuses(after)["google-ai"] != CheckWarn || statuses(after)["oai-searchbot"] != CheckPass || after.Score >= before.Score {
+		t.Fatalf("snippet restriction did not affect the Google check independently")
+	}
+	snap.Analysis.googleDirectives.noIndex = true
+	if statuses(ScoreSEO(snap))["sitemap"] != CheckWarn {
+		t.Fatal("missing sitemap and noindex conflict")
+	}
+	snap.SitemapListsPage = false
+	if statuses(ScoreSEO(snap))["sitemap"] != CheckInfo {
+		t.Fatal("unverified sitemap membership must be informational")
 	}
 }

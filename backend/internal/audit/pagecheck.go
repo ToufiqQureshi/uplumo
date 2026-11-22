@@ -2,9 +2,11 @@ package audit
 
 import (
 	"context"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -16,9 +18,8 @@ import (
 // provider: no DataForSEO, no PageSpeed, no AI model. The only outside data
 // is Chrome's field data from the free CrUX API, when a key is configured.
 //
-// One fetch feeds two independent engines: ScoreSEO (seoengine.go, how well
-// Google can crawl, index and rank the page) and ScoreAEO (aeoengine.go, how
-// ready the page is for AI assistants to read, trust and quote). Each has its
+// One fetch feeds two independent engines: ScoreSEO (technical Google Search and
+// on-page checks) and ScoreAEO (provider-specific crawler rules and initial HTML). Each has its
 // own checks, categories, weights and caps. Neither measures rankings, links
 // or AI mentions, and the report says so.
 
@@ -43,8 +44,6 @@ const (
 const (
 	CategoryOnPage  = seoOnPage
 	CategoryContent = seoContent
-	CategoryAnswers = aeoAnswer
-	CategoryTrust   = aeoTrust
 )
 
 // KindName is the short name of a report kind: "SEO" or "AEO".
@@ -59,9 +58,9 @@ func KindName(kind string) string {
 // it does not measure.
 func KindHonest(kind string) string {
 	if kind == KindAEO {
-		return "Checks how ready this page is to be read, trusted and quoted by AI assistants. It does not measure whether ChatGPT or other assistants mention you today."
+		return "The score covers measurable access and HTML checks. Live citations and answer visibility require separate testing."
 	}
-	return "Checks how well this page is built for Google. It does not measure rankings or backlinks."
+	return "The score covers checks on the fetched page. Google indexing status, rankings and backlinks require separate data."
 }
 
 // GradeLabel names a page score in words. Only 90 and above is "Excellent",
@@ -121,6 +120,11 @@ type PageCheck struct {
 	Weight int `json:"weight"`
 }
 
+// Scored reports whether the category contains any scored checks.
+func (category CategoryScore) Scored() bool {
+	return category.Passed+category.Issues > 0
+}
+
 // CategoryScore is one category's 0-100 score and its check counts.
 type CategoryScore struct {
 	ID     string `json:"id"`
@@ -145,11 +149,13 @@ type PageReport struct {
 	Title      string          `json:"title"`
 	WordCount  int             `json:"wordCount"`
 	Score      int             `json:"score"`
+	Partial    bool            `json:"partial,omitempty"`
 	Categories []CategoryScore `json:"categories"`
 	// Caps lists why the score is lower than the checks alone would give, one
 	// sentence each ("Score capped at 49 because ...").
-	Caps   []string    `json:"caps,omitempty"`
-	Checks []PageCheck `json:"checks"`
+	Caps         []string     `json:"caps,omitempty"`
+	Checks       []PageCheck  `json:"checks"`
+	SampledPages []PageReport `json:"sampledPages,omitempty"`
 }
 
 // PageSnapshot is one fetch of a page and its site's files. Both engines
@@ -172,16 +178,21 @@ type PageSnapshot struct {
 	HTMLBytes int
 	Origin    string
 	// Robots is the robots.txt text; nil when there is none.
-	Robots *string
+	Robots       *string
+	RobotsStatus int
 	// LLMs is true when /llms.txt exists.
 	LLMs bool
 	// Sitemap is the XML sitemap's URL; "" when none was found.
-	Sitemap string
+	Sitemap          string
+	SitemapListsPage bool
 	// Field is Chrome's field data for the page; nil when no source is set.
-	Field *StoredFieldData
+	Field       *StoredFieldData
+	related     []PageCheck
+	sampled     []PageSnapshot
+	sampledPage bool
 }
 
-// PageChecker runs the free one-page audit.
+// PageChecker audits one public URL and a bounded related-page sample.
 type PageChecker struct {
 	guard     *Guard
 	crawler   *Crawler
@@ -245,8 +256,8 @@ func (c *PageChecker) NormalizeURL(ctx context.Context, input string) (string, e
 }
 
 // Check reads pageURL (from NormalizeURL) and its site's robots.txt,
-// llms.txt and sitemap. It makes at most maxPageCheckRedirects+4 requests to
-// the visitor's site, and at most one field data lookup. It scores nothing:
+// llms.txt and one sitemap candidate from the final origin. The fetchers
+// bound their redirect chains. It makes at most one field data lookup. It scores nothing:
 // ScoreSEO and ScoreAEO score the snapshot.
 func (c *PageChecker) Check(ctx context.Context, pageURL string) PageSnapshot {
 	snap := PageSnapshot{URL: pageURL, CheckedAt: c.now().UTC()}
@@ -257,19 +268,7 @@ func (c *PageChecker) Check(ctx context.Context, pageURL string) PageSnapshot {
 	}
 	snap.Origin = origin
 
-	var (
-		wg        sync.WaitGroup
-		page      CrawlResult
-		analysis  *PageAnalysis
-		redirects int
-		robots    *string
-		llms      bool
-	)
-	wg.Go(func() { page, analysis, redirects = c.fetchPage(ctx, pageURL) })
-	wg.Go(func() { robots = c.finder.fetchRobotsTxtText(ctx, origin) })
-	wg.Go(func() { llms = c.finder.hasLLMsTxt(ctx, origin) })
-	wg.Wait()
-
+	page, analysis, redirects := c.fetchPage(ctx, pageURL)
 	snap.URL = page.URL
 	snap.StatusCode = page.StatusCode
 	snap.ResponseMs = page.ResponseTimeMs
@@ -285,10 +284,25 @@ func (c *PageChecker) Check(ctx context.Context, pageURL string) PageSnapshot {
 	snap.Page = page.CrawledPageResult
 	snap.Analysis = *analysis
 	snap.HTMLBytes = page.HTMLBytesRead
-	snap.Robots = robots
-	snap.LLMs = llms
-	snap.Sitemap = c.findSitemap(ctx, origin, robots)
-	snap.Field = c.fieldDataFor(ctx, page.URL)
+	// The final URL can have a different host or scheme after a redirect.
+	// Site files must come from that final origin.
+	snap.Origin, _ = originOf(page.URL)
+	sampleSnapshot := snap
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		snap.Robots, snap.RobotsStatus = c.finder.fetchRobotsTxt(ctx, snap.Origin)
+		if snap.Robots != nil && looksLikeHTML(*snap.Robots) {
+			snap.Robots = nil
+		}
+		sampleSnapshot.Robots, sampleSnapshot.RobotsStatus = snap.Robots, snap.RobotsStatus
+		var crawling sync.WaitGroup
+		crawling.Go(func() { snap.related, snap.sampled = c.relatedChecks(ctx, sampleSnapshot) })
+		crawling.Go(func() { snap.Sitemap, snap.SitemapListsPage = c.findSitemap(ctx, snap.Origin, snap.Robots, snap.URL) })
+		crawling.Wait()
+	})
+	wg.Go(func() { snap.LLMs = c.finder.hasLLMsTxt(ctx, snap.Origin) })
+	wg.Go(func() { snap.Field = c.fieldDataFor(ctx, page.URL) })
+	wg.Wait()
 	return snap
 }
 
@@ -325,32 +339,64 @@ func (c *PageChecker) fetchPage(ctx context.Context, pageURL string) (CrawlResul
 	return page, analysis, hops
 }
 
-// findSitemap returns the first sitemap robots.txt names, or /sitemap.xml,
-// when it is a real XML sitemap; "" when there is none.
-func (c *PageChecker) findSitemap(ctx context.Context, origin string, robots *string) string {
+// findSitemap recognizes the root of one candidate and looks for positive
+// URL evidence in the bounded prefix. It cannot establish absence from a sitemap.
+func (c *PageChecker) findSitemap(ctx context.Context, origin string, robots *string, pageURL string) (string, bool) {
 	candidate := origin + "/sitemap.xml"
 	if declared := parseRobotsTxt(origin, robots).SitemapURLs; len(declared) > 0 {
 		candidate = declared[0]
 	}
 	if !isCrawlableURL(candidate) {
-		return ""
+		return "", false
 	}
 	fetched, err := c.finder.fetchFollowingRedirects(ctx, candidate, pageCheckTimeout)
 	if err != nil || fetched == nil {
-		return ""
+		return "", false
 	}
 	defer func() { _ = fetched.resp.Body.Close() }()
 	if fetched.resp.StatusCode < 200 || fetched.resp.StatusCode >= 300 {
-		return ""
+		return "", false
 	}
 	body, err := ReadTextUpTo(fetched.resp, 16*1024)
-	if err != nil && body == "" {
-		return ""
+	if err != nil {
+		return "", false
 	}
-	if !strings.Contains(body, "<urlset") && !strings.Contains(body, "<sitemapindex") {
-		return ""
+	decoder := xml.NewDecoder(strings.NewReader(strings.TrimPrefix(body, "\uFEFF")))
+	for {
+		token, err := decoder.Token()
+		if err != nil {
+			return "", false
+		}
+		if root, ok := token.(xml.StartElement); ok {
+			switch root.Name.Local {
+			case "sitemapindex":
+				return fetched.finalURL, false
+			case "urlset":
+				for _, listed := range parseSitemapXML(body).URLs {
+					if listed == pageURL {
+						return fetched.finalURL, true
+					}
+				}
+				return fetched.finalURL, false
+			default:
+				return "", false
+			}
+		}
 	}
-	return fetched.finalURL
+}
+
+func (snap PageSnapshot) robotsKnown() bool {
+	return snap.Robots != nil || snap.RobotsStatus == 404 || snap.RobotsStatus == 410
+}
+
+func (snap PageSnapshot) robotsUnavailable() string {
+	if snap.RobotsStatus >= 200 && snap.RobotsStatus < 300 {
+		return "The robots.txt endpoint responded, but the checker could not verify its rules."
+	}
+	if snap.RobotsStatus != 0 {
+		return fmt.Sprintf("Could not verify robots.txt (HTTP %d).", snap.RobotsStatus)
+	}
+	return "Could not verify robots.txt from our checker."
 }
 
 func originOf(rawURL string) (string, error) {
@@ -365,7 +411,7 @@ func originOf(rawURL string) (string, error) {
 func unreachable(page CrawlResult) string {
 	switch {
 	case page.FetchClass == FetchBlocked:
-		return "Your website's firewall or bot protection blocked our checker. Search engines and AI assistants may be blocked too. " +
+		return "The response to our audit checker indicated a block or challenge. " +
 			"If you use Cloudflare or a similar service, allow the \"" + UserAgent + "\" user agent and run the check again."
 	case page.FetchClass == FetchRateLimited:
 		return "Your website asked us to slow down (HTTP 429). Wait a minute and run the check again."
@@ -374,7 +420,7 @@ func unreachable(page CrawlResult) string {
 	case page.StatusCode >= 300 && page.StatusCode < 400:
 		return "This address keeps redirecting. Enter the final address of the page you want checked."
 	case page.StatusCode >= 500:
-		return fmt.Sprintf("The website answered with a server error (HTTP %d). Visitors and search engines see this error too.", page.StatusCode)
+		return fmt.Sprintf("The website answered with a server error (HTTP %d).", page.StatusCode)
 	case page.StatusCode >= 400:
 		return fmt.Sprintf("The page answered with HTTP %d, so there is nothing to check. Enter a page that loads in a browser.", page.StatusCode)
 	case !page.IsHTML:
@@ -404,6 +450,13 @@ func scoreEngine(snap PageSnapshot, kind string, categories []categoryDef, sever
 	report.WordCount = snap.Page.WordCount
 	report.Checks = checks(snap)
 	report.Categories, report.Score, report.Caps = scoreChecks(report.Checks, categories, severeMax)
+	for _, sampled := range snap.sampled {
+		report.SampledPages = append(report.SampledPages, scoreEngine(sampled, kind, categories, severeMax, checks))
+	}
+	if !snap.robotsKnown() {
+		report.Partial = true
+		report.Score, report.Caps = 0, nil
+	}
 	return report
 }
 
@@ -439,7 +492,9 @@ func scoreChecks(checks []PageCheck, categories []categoryDef, severeMax int) ([
 			weighted += float64(category.Score * def.Weight)
 			weightSum += def.Weight
 		}
-		scored = append(scored, category)
+		if possible > 0 || slices.ContainsFunc(checks, func(check PageCheck) bool { return check.Category == def.ID }) {
+			scored = append(scored, category)
+		}
 	}
 	raw := 0
 	if weightSum > 0 {
@@ -455,6 +510,9 @@ func scoreChecks(checks []PageCheck, categories []categoryDef, severeMax int) ([
 func applyCaps(raw int, checks []PageCheck, severeMax int) (int, []string) {
 	var critical, high, warns []string
 	for _, check := range checks {
+		if check.Weight == 0 {
+			continue
+		}
 		switch {
 		case check.Status == CheckFail && check.Severity == sevCritical:
 			critical = append(critical, check.Title)
@@ -481,7 +539,7 @@ func applyCaps(raw int, checks []PageCheck, severeMax int) (int, []string) {
 	score := raw
 	var caps []string
 	for _, rule := range rules {
-		if rule.max < raw {
+		if rule.max < score {
 			caps = append(caps, fmt.Sprintf("Score capped at %d because %s.", rule.max, rule.reason))
 		}
 		score = min(score, rule.max)

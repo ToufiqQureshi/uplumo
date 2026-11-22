@@ -47,19 +47,25 @@ type discoveredSitemap struct {
 // unreachable). Kept separate from parsing so a workflow can checkpoint the text
 // and re-derive the parsed result deterministically on replay.
 func (d discoverer) fetchRobotsTxtText(ctx context.Context, origin string) *string {
+	body, _ := d.fetchRobotsTxt(ctx, origin)
+	return body
+}
+
+func (d discoverer) fetchRobotsTxt(ctx context.Context, origin string) (*string, int) {
 	fetched, err := d.fetchFollowingRedirects(ctx, origin+"/robots.txt", 10*time.Second)
-	if err != nil || fetched == nil || fetched.resp.StatusCode < 200 || fetched.resp.StatusCode >= 300 {
-		if fetched != nil {
-			_ = fetched.resp.Body.Close()
-		}
-		return nil
+	if err != nil || fetched == nil {
+		return nil, 0
+	}
+	defer func() { _ = fetched.resp.Body.Close() }()
+	status := fetched.resp.StatusCode
+	if status < 200 || status >= 300 {
+		return nil, status
 	}
 	body, err := ReadTextUpTo(fetched.resp, maxRobotsTxtBytes)
-	_ = fetched.resp.Body.Close()
 	if err != nil {
-		return nil
+		return nil, status
 	}
-	return &body
+	return &body, status
 }
 
 // fetchedResponse is a response whose body is still open for the caller.

@@ -14,12 +14,12 @@ read from the cache.
 1. Handler checks the input length (2048 bytes max) and `type` (`seo` default, `aeo`; anything else is a 400).
 2. `Service.Run(kind)`:
    - lookup limit per IP (30/hour, cached requests too),
-   - `PageChecker.NormalizeURL`: SSRF validation, redirect probe (plain HTTP, no provider),
-   - cache read (`free-audit:v3:<hash>`); a hit returns the report of `kind`,
+   - `PageChecker.ValidateURL`: validate and normalize the address,
+   - cache read (`free-audit:v7:<hash>`); a hit returns the report of `kind`,
    - singleflight on the URL; re-read cache; fresh-check limits (10/day per IP, 600/hour global),
-   - `check`: one slot of 4, 30 s timeout. One `PageChecker.Check` returns a `PageSnapshot`; `ScoreSEO` and `ScoreAEO` score it; both reports are cached 24 h (10 min if unreachable).
-3. `PageChecker.Check`, in parallel: fetch the page (`fetchAnalyzed`, up to 3 redirects, each SSRF-checked, the hop count is kept), robots.txt, llms.txt.
-4. After the page is reachable: sitemap (1 request), then one CrUX lookup (phone) if a source is configured, 8 s timeout.
+   - `check`: one slot of 4, 30 s timeout. The redirect probe runs inside this slot and deadline. One `PageChecker.Check` returns a `PageSnapshot`; `ScoreSEO` and `ScoreAEO` score it; both reports are cached 24 h (10 min if unreachable or partial).
+3. `PageChecker.Check` fetches the page, following up to three validated redirects.
+4. After a reachable page response, the checker reads robots.txt, one sitemap candidate and llms.txt from the final origin. The sitemap lookup follows robots.txt discovery. The llms.txt and optional CrUX lookups run in parallel.
 5. `ScoreSEO` / `ScoreAEO` build their checks from the same snapshot, score them (`scoreChecks`, caps in `applyCaps`).
 6. `Pages.ServeAuditReport` renders the fragment (`audit-report` template) for the report's kind.
 
@@ -42,7 +42,7 @@ Client only: `Download PDF` calls `window.print()`. The `beforeprint` listener o
 
 ## Paid calls per click
 
-- Run audit (either engine, fresh): 0 paid calls. A fresh check makes at most 3 redirects + page + robots + llms + sitemap = 7 requests to the checked site, and at most 1 CrUX request (free Google API, only if `CRUX_API_KEY` is set).
+- Run audit (either engine, fresh): 0 paid calls. A fresh check reads the submitted page, up to six same-origin URLs, robots.txt, llms.txt and one sitemap candidate, with bounded redirects, and makes at most one CrUX request (free Google API, only if `CRUX_API_KEY` is set).
 - Switch SEO / AEO after a report: 0 checks, 0 provider calls, 0 requests to the checked site (one cached request to us, or none when the report is already on the page).
 - Download Word: 0 checks, 0 provider calls.
 - Download PDF: 0 requests.

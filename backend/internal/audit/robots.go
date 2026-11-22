@@ -2,6 +2,7 @@ package audit
 
 import (
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -49,7 +50,7 @@ func parseRobotsGroups(text string, origin string) ([]robotsGroup, []string) {
 	sitemaps := []string{}
 	var current *robotsGroup
 	lastKey := ""
-	for rawLine := range strings.Lines(text) {
+	for rawLine := range strings.Lines(strings.TrimPrefix(text, "\uFEFF")) {
 		line := rawLine
 		if idx := strings.IndexByte(line, '#'); idx >= 0 {
 			line = line[:idx]
@@ -70,7 +71,7 @@ func parseRobotsGroups(text string, origin string) ([]robotsGroup, []string) {
 				groups = append(groups, robotsGroup{})
 				current = &groups[len(groups)-1]
 			}
-			current.agents = append(current.agents, strings.ToLower(value))
+			current.agents = append(current.agents, robotsAgent(value))
 		case "allow", "disallow":
 			if current == nil {
 				continue
@@ -81,11 +82,16 @@ func parseRobotsGroups(text string, origin string) ([]robotsGroup, []string) {
 				lastKey = key
 				continue
 			}
-			current.rules = append(current.rules, robotsRule{pattern: value, allow: key == "allow"})
+			if value != "" {
+				current.rules = append(current.rules, robotsRule{pattern: robotsOctets(value), allow: key == "allow"})
+			}
 		case "sitemap":
 			if absolute, ok := robotsAbsolute(value, origin); ok {
 				sitemaps = append(sitemaps, absolute)
 			}
+			continue
+		default:
+			continue
 		}
 		lastKey = key
 	}
@@ -95,31 +101,40 @@ func parseRobotsGroups(text string, origin string) ([]robotsGroup, []string) {
 // selectRobotsRules picks the rules that apply to userAgent: the most specific
 // matching group wins, falling back to the "*" group.
 func selectRobotsRules(groups []robotsGroup, userAgent string) []robotsRule {
-	agent := strings.ToLower(userAgent)
-	best := -1
+	agent := robotsAgent(userAgent)
+	var rules []robotsRule
 	bestSpecificity := -1
-	for i, group := range groups {
+	for _, group := range groups {
+		specificity := -1
 		for _, token := range group.agents {
-			if token == "" {
-				continue
-			}
-			if token == "*" {
-				if bestSpecificity < 0 {
-					best = i
-					bestSpecificity = 0
-				}
-				continue
-			}
-			if strings.Contains(agent, token) && len(token) > bestSpecificity {
-				best = i
-				bestSpecificity = len(token)
+			switch {
+			case token == "*":
+				specificity = max(specificity, 0)
+			case token != "" && (agent == token || strings.HasPrefix(agent, token+"-")):
+				specificity = max(specificity, len(token))
 			}
 		}
+		if specificity < 0 || specificity < bestSpecificity {
+			continue
+		}
+		if specificity > bestSpecificity {
+			rules = nil
+			bestSpecificity = specificity
+		}
+		rules = append(rules, group.rules...)
 	}
-	if best < 0 {
-		return nil
+	return rules
+}
+
+func robotsAgent(value string) string {
+	value = strings.ToLower(value)
+	if value == "*" {
+		return value
 	}
-	return groups[best].rules
+	if index := strings.IndexAny(value, "/* \t"); index >= 0 {
+		return value[:index]
+	}
+	return value
 }
 
 // robotsAllowed reports whether rules allow fetching rawURL.
@@ -139,6 +154,7 @@ func robotsAllowed(rawURL string, rules []robotsRule) bool {
 		path += "?" + parsed.RawQuery
 	}
 
+	path = robotsOctets(path)
 	bestMatch := -1
 	bestAllow := true
 	for _, rule := range rules {
@@ -161,36 +177,69 @@ func robotsAllowed(rawURL string, rules []robotsRule) bool {
 	return bestAllow
 }
 
-// robotsMatch reports how many characters of path a robots pattern matches,
-// honoring '*' wildcards and a trailing '$'. ok=false means no match.
+// robotsMatch returns the pattern length when the path matches. Rule
+// precedence depends on the pattern, even when a wildcard consumes a long gap.
 func robotsMatch(pattern, path string) (int, bool) {
-	endAnchored := strings.HasSuffix(pattern, "$")
-	if endAnchored {
+	specificity := len(pattern)
+	anchored := strings.HasSuffix(pattern, "$")
+	if anchored {
 		pattern = strings.TrimSuffix(pattern, "$")
 	}
-	segments := strings.Split(pattern, "*")
-	position := 0
-	for i, segment := range segments {
-		if segment == "" {
-			continue
+	prefix, tail, wildcard := strings.Cut(pattern, "*")
+	if !strings.HasPrefix(path, prefix) {
+		return 0, false
+	}
+	path = path[len(prefix):]
+	if !wildcard {
+		return specificity, !anchored || path == ""
+	}
+	for {
+		fragment, rest, more := strings.Cut(tail, "*")
+		if !more && anchored {
+			return specificity, strings.HasSuffix(path, fragment)
 		}
-		if i == 0 {
-			if !strings.HasPrefix(path[position:], segment) {
-				return 0, false
-			}
-			position += len(segment)
-			continue
-		}
-		index := strings.Index(path[position:], segment)
+		index := strings.Index(path, fragment)
 		if index < 0 {
 			return 0, false
 		}
-		position += index + len(segment)
+		path = path[index+len(fragment):]
+		if !more {
+			return specificity, true
+		}
+		tail = rest
 	}
-	if endAnchored && position != len(path) {
-		return 0, false
+}
+
+// robotsOctets normalizes UTF-8 and percent-encoded unreserved octets without
+// turning an escaped reserved character into a path separator or wildcard.
+func robotsOctets(value string) string {
+	const hex = "0123456789ABCDEF"
+	var result strings.Builder
+	for i := 0; i < len(value); i++ {
+		ch := value[i]
+		if ch == '%' && i+2 < len(value) {
+			if octet, err := strconv.ParseUint(value[i+1:i+3], 16, 8); err == nil {
+				ch = byte(octet)
+				if ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z' || ch >= '0' && ch <= '9' || strings.ContainsRune("-._~", rune(ch)) {
+					result.WriteByte(ch)
+				} else {
+					result.WriteByte('%')
+					result.WriteByte(hex[ch>>4])
+					result.WriteByte(hex[ch&15])
+				}
+				i += 2
+				continue
+			}
+		}
+		if ch >= 128 {
+			result.WriteByte('%')
+			result.WriteByte(hex[ch>>4])
+			result.WriteByte(hex[ch&15])
+		} else {
+			result.WriteByte(ch)
+		}
 	}
-	return position, true
+	return result.String()
 }
 
 // robotsAbsolute resolves a Sitemap directive value, tolerating relative values.

@@ -124,6 +124,9 @@ func (c *Crawler) fetchAnalyzed(ctx context.Context, rawURL string) (CrawlResult
 
 	analysis := AnalyzeHTML(body, rawURL, response.StatusCode, result.ResponseTimeMs, result.RedirectURL)
 	applyAnalysis(&result.CrawledPageResult, analysis, response.Header)
+	for _, value := range response.Header.Values("X-Robots-Tag") {
+		analysis.googleDirectives.addHeader(value)
+	}
 	return result, &analysis
 }
 

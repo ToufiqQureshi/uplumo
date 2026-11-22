@@ -139,8 +139,12 @@ type PageAnalysis struct {
 	HreflangTags      []string `json:"hreflangTags"`
 
 	// AI holds the AI readiness and citation signals (aireadiness.go).
-	AI        AIPageSignals    `json:"-"`
-	Technical TechnicalSignals `json:"-"`
+	AI               AIPageSignals    `json:"-"`
+	Technical        TechnicalSignals `json:"-"`
+	googleDirectives searchDirectives
+	mainText         string
+	offers           []sampleOffer
+	imagesWithoutAlt int
 }
 
 // LighthouseResult is a Lighthouse check for a single URL and strategy.

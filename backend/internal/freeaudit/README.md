@@ -1,24 +1,21 @@
 # Free SEO and AEO audit
 
-A public, sign-up-free readiness check of one page, in two engines: the **SEO
-audit** (how well Google can crawl, index, read and rank the page) and the
-**AEO audit** (how ready the page is for AI assistants to read, trust and
-quote). One fresh check fetches the site once and scores it with both. It calls
-no paid provider. Neither engine measures rankings, backlinks or AI mentions,
-and each report says so.
+A public audit of the submitted page with a bounded sample of related URLs. SEO covers technical and on-page evidence. AEO
+covers provider-specific crawler rules and initial HTML. Both use the same fetched
+page and make zero paid provider calls.
 
 ## Code map
 
 | File | What it does |
 | --- | --- |
-| `service.go` | `Service.Run(kind)` (fresh or cached report), `Service.Cached(kind)` (cache only, never a check), `ParseKind`. 24 h cache of both reports under `free-audit:v3:`, limits, check slots, singleflight |
+| `service.go` | `Service.Run(kind)` (fresh or cached report), `Service.Cached(kind)` (cache only, never a check), `ParseKind`. 24 h cache of both reports under `free-audit:v7:`, limits, check slots, singleflight |
 | `handler.go` | `GET /free-seo-audit/report?url=&type=seo\|aeo[&cached=1]` (HTML fragment), `GET /free-seo-audit/report.docx?url=&type=` (cached report as Word) |
 | `docx.go` | Builds the .docx by hand (zip + WordprocessingML); every page string is XML-escaped; the title says SEO or AEO audit report |
-| `../audit/pagecheck.go` | `PageChecker.Check` (one fetch, returns a `PageSnapshot`), shared types, `scoreEngine`, `scoreChecks`, `applyCaps` |
+| `../audit/pagecheck.go` | `PageChecker.Check` (shared fetches, returns a `PageSnapshot`), shared types, `scoreEngine`, `scoreChecks`, `applyCaps` |
 | `../audit/seoengine.go` | `ScoreSEO`: the SEO categories, checks, thresholds and the critical cap (49) |
-| `../audit/aeoengine.go` | `ScoreAEO`: the AEO categories, checks, thresholds and the critical cap (39) |
-| `../audit/pagecheck_shared.go` | Helpers both engines use (check builder, length, title words, dates, generic link text) |
-| `../audit/aireadiness.go`, `citationextras.go`, `pageanalyzer.go`, `technicalsignals.go` | The HTML signals both engines read (JSON-LD, answer capsules, quotes, render-blocking scripts, lazy images, `og:site_name`) |
+| `../audit/aeoengine.go` | `ScoreAEO`: provider-specific crawler rules, Google snippet directives and initial HTML |
+| `../audit/pagecheck_shared.go` | Helpers both engines use (check builder, dates and generic link text) |
+| `../audit/aireadiness.go`, `citationextras.go`, `pageanalyzer.go`, `technicalsignals.go` | Shared HTML extraction for both engines and the full crawl |
 | `../site/freeaudit.go` | View model for the report fragment, per-engine upgrade offers, FAQs |
 | `../site/templates/free-audit.html` | The two audit pages (`/free-seo-audit`, `/free-aeo-audit`) |
 | `../site/templates/audit-report.html` | Tabs, form, landing start buttons, report fragment |
@@ -45,4 +42,4 @@ the site owner.
 ## Data
 
 Nothing is stored. Reports live only in Redis for 24 hours (10 minutes when
-the page was unreachable). Field data is cached by the CrUX provider.
+the page was unreachable or the report was partial). Field data is cached by the CrUX provider.

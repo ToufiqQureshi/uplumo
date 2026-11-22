@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/audit"
 	"github.com/toufiqqureshi/uplumo/backend/internal/site"
@@ -170,5 +172,30 @@ func TestDocxRouteNamesTheReportKind(t *testing.T) {
 	}
 	if checker.checks.Load() != 1 {
 		t.Fatalf("checks = %d, want 1", checker.checks.Load())
+	}
+}
+
+type unavailableQuota struct{ err error }
+
+func (l unavailableQuota) Allow(context.Context, string, int, time.Duration) (bool, time.Duration, error) {
+	return false, 9*time.Second + time.Millisecond, l.err
+}
+func TestPublicRoutesRequireQuotaBeforeChecking(t *testing.T) {
+	for _, tc := range []struct {
+		err    error
+		status int
+		retry  string
+	}{
+		{nil, 429, "10"}, {errors.New("unavailable"), 503, "60"},
+	} {
+		checker := &fakeChecker{}
+		mux := docxRouteMux(t, New(checker, nil, unavailableQuota{tc.err}, slog.Default()))
+		for _, path := range []string{ReportPath + "?url=example.com", ReportPath + "?url=example.com&cached=1", DocxPath + "?url=example.com"} {
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+			if rec.Code != tc.status || rec.Header().Get("Retry-After") != tc.retry || checker.probes.Load() != 0 || checker.checks.Load() != 0 {
+				t.Fatalf("%s: status %d, retry %q", path, rec.Code, rec.Header().Get("Retry-After"))
+			}
+		}
 	}
 }

@@ -121,6 +121,7 @@ var questionWords = []string{
 
 // ldFacts are what one JSON-LD block says about the page.
 type ldFacts struct {
+	offers    []sampleOffer
 	types     []string
 	author    bool
 	published string
@@ -211,6 +212,9 @@ func jsonLDFacts(block string) ldFacts {
 			}
 			if author, ok := v["author"]; ok && author != nil && author != "" {
 				facts.author = true
+			}
+			if offer, ok := readSampleOffer(v); ok && len(facts.offers) < 16 {
+				facts.offers = append(facts.offers, offer)
 			}
 			if isBusinessNode(v["@type"]) {
 				props := businessNodeProps(v)

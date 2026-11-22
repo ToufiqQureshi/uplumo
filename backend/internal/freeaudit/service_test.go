@@ -63,7 +63,7 @@ func (f *fakeChecker) normalize(input string) (string, error) {
 func (f *fakeChecker) Check(_ context.Context, pageURL string) audit.PageSnapshot {
 	f.checks.Add(1)
 	time.Sleep(f.delay)
-	snap := audit.PageSnapshot{URL: pageURL, CheckedAt: time.Now().UTC(), StatusCode: 200, Reachable: f.reachable,
+	snap := audit.PageSnapshot{URL: pageURL, CheckedAt: time.Now().UTC(), StatusCode: 200, Reachable: f.reachable, RobotsStatus: http.StatusNotFound,
 		Origin: "https://shop.example"}
 	if f.finalURL != "" {
 		snap.URL = f.finalURL
@@ -221,7 +221,7 @@ func TestReportRouteRendersEscapedHTML(t *testing.T) {
 		want   []string
 	}{
 		{"?url=shop.example", http.StatusOK, []string{"SEO score", "shop.example", "&lt;script&gt;", "Track where you rank on Google"}},
-		{"?url=shop.example&type=aeo", http.StatusOK, []string{"AEO score", "shop.example", "Checks how ready this page is to be read"}},
+		{"?url=shop.example&type=aeo", http.StatusOK, []string{"AEO score", "shop.example", "The score covers measurable access and HTML checks"}},
 		{"?url=shop.example&type=bogus", http.StatusBadRequest, []string{"Choose the SEO audit or the AEO audit"}},
 		{"", http.StatusBadRequest, []string{"Enter a website address"}},
 		{"?url=" + strings.Repeat("a", maxInputBytes+1), http.StatusBadRequest, []string{"Enter a website address"}},

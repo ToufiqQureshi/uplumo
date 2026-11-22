@@ -2,10 +2,8 @@ package audit
 
 import (
 	"fmt"
-	"net/url"
 	"slices"
 	"strings"
-	"time"
 	"unicode/utf8"
 )
 
@@ -38,43 +36,12 @@ var seoCategories = []categoryDef{
 // cannot be indexed, Googlebot is blocked, or it is not served over HTTPS.
 const seoSevereCap = 49
 
-// Thresholds of the SEO checks.
 const (
-	freeTitleMinChars       = 30
-	freeTitleMaxChars       = 60
-	freeDescriptionMinChars = 70
-	freeDescriptionMaxChars = 160
-	// freeThinWords is below which a page is "thin": the word-count check
-	// fails and sections are not expected.
-	freeThinWords = 300
-	// freeFullWords is where the word-count check passes.
-	freeFullWords       = 600
-	freeMinInternalLink = 3
-	freeGoodInternal    = 10
-	// freeGenericAnchorShare is the share of internal links with generic text
-	// ("click here") above which the check warns.
 	freeGenericAnchorShare = 0.3
-	freeMaxURLChars        = 100
-	freeStaleMonths        = 18
 	freeHTMLWarnBytes      = 500 * 1024
-	// freeImageAltFailRatio is the share of images without alt text that fails.
-	freeImageAltFailRatio = 0.2
-	freeImageSizeFewMax   = 10
-	// freeRenderBlockWarn and freeRenderBlockFail count head scripts that block
-	// rendering (no async or defer).
-	freeRenderBlockWarn = 3
-	freeRenderBlockFail = 8
-	// freeLazyFreeImages is how many leading images may load eagerly; the
-	// rest should be lazy-loaded.
-	freeLazyFreeImages  = 3
-	freeLazyWarn        = 10
-	freeReadabilityOK   = 20
-	freeReadabilityWarn = 25
-	freeReadabilityMin  = 100
-	freeResponseOKms    = 400
-	freeResponseSlowMs  = 1000
-	// freeJSONLDFail is how many unparsable JSON-LD blocks fail the check.
-	freeJSONLDFail = 3
+	freeRenderBlockWarn    = 3
+	freeRenderBlockFail    = 8
+	freeJSONLDFail         = 3
 )
 
 // seoChecks builds the SEO engine's checks in the order the report shows them.
@@ -82,56 +49,47 @@ func seoChecks(snap PageSnapshot) []PageCheck {
 	page := snap.Page
 	ai := page.AI
 	tech := page.Technical
-	h1 := ""
-	if len(snap.Analysis.H1s) > 0 {
-		h1 = snap.Analysis.H1s[0]
-	}
 	var checks []PageCheck
 	add := func(check PageCheck) { checks = append(checks, check) }
 
 	// Crawl and index.
 	add(httpsCheck(page.URL))
-	add(indexableCheck(page))
-	add(googlebotCheck(snap.Origin, snap.Robots, page.URL))
+	add(indexableCheck(snap.Analysis.googleDirectives))
+	add(googlebotCheck(snap))
 	add(statusCheck(snap.StatusCode))
-	add(redirectsCheck(snap.Redirects))
+	if !snap.sampledPage {
+		add(redirectsCheck(snap.Redirects))
+	}
 	add(canonicalCheck(page))
 	add(duplicateTagsCheck(tech))
 	add(hreflangCheck(tech.Hreflangs, page.URL))
-	add(sitemapCheck(snap.Sitemap))
-	add(robotsCheck(snap.Origin, snap.Robots))
-	add(hstsCheck(ai))
+	if !snap.sampledPage {
+		add(sitemapCheck(snap))
+	}
+	add(robotsCheck(snap))
 	add(insecureLinksCheck(page, tech))
 
 	// On-page SEO.
-	add(titleCheck(page.Title, h1))
+	add(titleCheck(page.Title))
 	add(descriptionCheck(page.MetaDescription))
-	add(h1Check(page.H1Count, snap.Analysis.H1s, pageHost(page.URL)))
+	add(h1Check(snap.Analysis.H1s))
 	add(headingOrderCheck(page))
-	add(h2Check(page.H2Count, page.WordCount))
-	add(urlHygieneCheck(page.URL))
-	add(imageAltCheck(page))
-	add(internalLinksCheck(page.Links))
+	add(imageAltCheck(page.ImagesTotal, snap.Analysis.imagesWithoutAlt))
 	add(genericAnchorsCheck(page.Links))
-	add(openGraphCheck(page))
 	add(languageCheck(tech))
 
 	// Performance and mobile.
 	add(webVitalsCheck(snap.Field))
-	add(responseTimeCheck(page.ResponseTimeMs))
 	add(viewportCheck(tech))
 	add(imageSizeCheck(tech))
 	add(htmlSizeCheck(snap.HTMLBytes))
 	add(renderBlockingCheck(tech))
-	add(lazyImagesCheck(tech))
 
 	// Content and structured data.
 	add(wordCountCheck(page.WordCount))
-	add(readabilityCheck(snap.Analysis.BodyText))
 	add(structuredDataValidCheck(ai))
 	add(schemaTypesCheck(ai))
-	add(seoFreshnessCheck(ai, snap.CheckedAt))
-	return checks
+	return append(checks, snap.related...)
 }
 
 // ScoreSEO scores the snapshot with the SEO engine.
@@ -139,51 +97,38 @@ func ScoreSEO(snap PageSnapshot) PageReport {
 	return scoreEngine(snap, KindSEO, seoCategories, seoSevereCap, seoChecks)
 }
 
-func titleCheck(title, h1 string) PageCheck {
+func titleCheck(title string) PageCheck {
 	c := newCheck("title", seoOnPage, sevHigh, "Page title",
-		"The title is the blue link people click in Google and the name AI assistants give your page.")
-	const fix = "Write one title of 30-60 characters: what the page offers, then your brand. Use a main word from your main heading."
-	length := utf8.RuneCountInString(title)
-	switch {
-	case title == "":
-		c.set(CheckFail, "Missing.", fix)
-	case length < freeTitleMinChars || length > freeTitleMaxChars:
-		c.set(CheckWarn, fmt.Sprintf("%q (%d characters; aim for %d-%d).", title, length, freeTitleMinChars, freeTitleMaxChars), fix)
-	case h1 != "" && !sharesWord(title, h1):
-		c.set(CheckWarn, fmt.Sprintf("%q shares no word with the main heading %q.", title, h1), fix)
-	default:
-		c.set(CheckPass, fmt.Sprintf("%q (%d characters).", title, length), "")
+		"Google can use the document title as a source for the title link in search results.")
+	if strings.TrimSpace(title) == "" {
+		c.set(CheckFail, "No title text in the HTML.", "Write a unique title that describes this page.")
+		return c
 	}
+	c.set(CheckPass, fmt.Sprintf("%q (%d characters).", title, utf8.RuneCountInString(title)), "")
 	return c
 }
 
 func descriptionCheck(description string) PageCheck {
-	return lengthCheck("description", seoOnPage, sevMedium, "Meta description", description,
-		freeDescriptionMinChars, freeDescriptionMaxChars,
-		"Google often shows it under your title. A clear one gets more clicks.",
-		"Write 70-160 characters that say what the visitor gets and why to choose you.")
+	c := newCheck("description", seoOnPage, sevLow, "Meta description",
+		"Google may use the meta description when it describes the page better than its own excerpt.")
+	if strings.TrimSpace(description) == "" {
+		c.set(CheckInfo, "No meta description in the HTML.", "")
+		return c
+	}
+	c.set(CheckPass, fmt.Sprintf("Meta description present (%d characters).", utf8.RuneCountInString(description)), "")
+	return c
 }
 
-func h1Check(count int, headings []string, host string) PageCheck {
-	c := newCheck("h1", seoOnPage, sevHigh, "Main heading (H1)",
-		"One H1 tells readers and search engines what the page is about.")
-	text := ""
-	if len(headings) > 0 {
-		text = strings.TrimSpace(headings[0])
+func h1Check(headings []string) PageCheck {
+	c := newCheck("h1", seoOnPage, sevLow, "Main heading text",
+		"A distinctive main heading helps visitors identify this page's purpose.")
+	for _, heading := range headings {
+		if text := strings.TrimSpace(heading); text != "" {
+			c.set(CheckPass, fmt.Sprintf("Detected H1 text %q.", text), "")
+			return c
+		}
 	}
-	switch {
-	case count == 0:
-		c.set(CheckFail, "No H1 heading on the page.", "Add one H1 that states the page's main topic, in line with the title.")
-	case count > 1:
-		c.set(CheckWarn, fmt.Sprintf("%d H1 headings.", count), "Keep one H1 and turn the others into H2 or H3.")
-	case text == "":
-		c.set(CheckFail, "The H1 heading is empty.", "Put the page's main topic in the H1.")
-	case sameName(text, host):
-		c.set(CheckWarn, fmt.Sprintf("The H1 is only the site name (%q).", text),
-			"Name the topic in the H1, for example what the page sells or answers, and keep the brand for the title.")
-	default:
-		c.set(CheckPass, fmt.Sprintf("One H1: %q.", text), "")
-	}
+	c.set(CheckInfo, "No H1 with text was detected in the initial HTML.", "")
 	return c
 }
 
@@ -197,111 +142,17 @@ func headingOrderCheck(page CrawledPageResult) PageCheck {
 	return c
 }
 
-func h2Check(h2s, words int) PageCheck {
-	c := newCheck("h2-sections", seoOnPage, sevMedium, "Sections on longer pages",
-		"Longer pages need H2 sections, so each topic can be found and quoted on its own.")
-	const fix = "Split the text into at least two H2 sections, each with a heading that names its topic."
+func imageAltCheck(images, missing int) PageCheck {
+	c := newCheck("image-alt", seoOnPage, sevMedium, "Image alt attributes",
+		"Informative images need meaningful alternative text. Decorative images can use an empty alt attribute.")
 	switch {
-	case words < freeThinWords:
-		c.set(CheckInfo, "Short page: fewer than 300 words, so sections are optional.", "")
-	case h2s < 2:
-		c.set(CheckWarn, fmt.Sprintf("%d H2 heading(s) in %d words.", h2s, words), fix)
+	case images == 0:
+		c.set(CheckInfo, "No image elements were sampled.", "")
+	case missing > 0:
+		c.set(CheckWarn, fmt.Sprintf("%d of %d sampled image elements lack an alt attribute.", missing, images),
+			"Add descriptive alt text to informative images and use alt=\"\" for decorative images.")
 	default:
-		c.set(CheckPass, fmt.Sprintf("%d H2 headings in %d words.", h2s, words), "")
-	}
-	return c
-}
-
-func openGraphCheck(page CrawledPageResult) PageCheck {
-	c := newCheck("open-graph", seoOnPage, sevLow, "Social sharing preview",
-		"Open Graph tags decide the title, text and image shown when your link is shared on WhatsApp, LinkedIn or X.")
-	var missing []string
-	if page.OgTitle == "" {
-		missing = append(missing, "og:title")
-	}
-	if page.OgDescription == "" {
-		missing = append(missing, "og:description")
-	}
-	if page.OgImage == "" {
-		missing = append(missing, "og:image")
-	}
-	const fix = "Add og:title, og:description and og:image meta tags."
-	switch len(missing) {
-	case 0:
-		c.set(CheckPass, "og:title, og:description and og:image are set.", "")
-	case 3:
-		c.set(CheckFail, "No Open Graph tags.", fix)
-	default:
-		c.set(CheckWarn, "Missing: "+strings.Join(missing, ", ")+".", fix)
-	}
-	return c
-}
-
-func imageAltCheck(page CrawledPageResult) PageCheck {
-	c := newCheck("image-alt", seoOnPage, sevMedium, "Image alt text",
-		"Alt text lets search engines, AI and screen readers understand your images.")
-	const fix = "Describe each meaningful image in a few words; use alt=\"\" only for decoration."
-	switch {
-	case page.ImagesTotal == 0:
-		c.set(CheckInfo, "No images on the page.", "")
-	case page.ImagesMissingAlt == 0:
-		c.set(CheckPass, fmt.Sprintf("All %d images have alt text.", page.ImagesTotal), "")
-	case float64(page.ImagesMissingAlt)/float64(page.ImagesTotal) > freeImageAltFailRatio:
-		c.set(CheckFail, fmt.Sprintf("%d of %d images have no alt text.", page.ImagesMissingAlt, page.ImagesTotal), fix)
-	default:
-		c.set(CheckWarn, fmt.Sprintf("%d of %d images have no alt text.", page.ImagesMissingAlt, page.ImagesTotal), fix)
-	}
-	return c
-}
-
-func urlHygieneCheck(pageURL string) PageCheck {
-	c := newCheck("url-hygiene", seoOnPage, sevLow, "Clean web address",
-		"Short, lowercase addresses without query strings are easier to share, remember and index.")
-	parsed, err := url.Parse(pageURL)
-	if err != nil {
-		c.set(CheckInfo, "The address could not be read.", "")
-		return c
-	}
-	var problems []string
-	if parsed.Path != strings.ToLower(parsed.Path) {
-		problems = append(problems, "uppercase letters")
-	}
-	if strings.Contains(parsed.Path, "_") {
-		problems = append(problems, "underscores (use hyphens)")
-	}
-	if utf8.RuneCountInString(pageURL) > freeMaxURLChars {
-		problems = append(problems, fmt.Sprintf("more than %d characters", freeMaxURLChars))
-	}
-	if parsed.RawQuery != "" {
-		problems = append(problems, "query parameters")
-	}
-	if len(problems) > 0 {
-		c.set(CheckWarn, "Address has "+strings.Join(problems, ", ")+".",
-			"Use short lowercase paths with hyphens, and avoid query parameters on pages you want found.")
-		return c
-	}
-	c.set(CheckPass, "Short, lowercase address without query parameters.", "")
-	return c
-}
-
-// internalLinksCheck counts links to the site's own pages.
-func internalLinksCheck(links []PageLink) PageCheck {
-	internal := 0
-	for _, link := range links {
-		if link.IsInternal {
-			internal++
-		}
-	}
-	c := newCheck("internal-links", seoOnPage, sevMedium, "Links to your other pages",
-		"Internal links help visitors and crawlers reach your important pages.")
-	found := fmt.Sprintf("%d links to your own pages.", internal)
-	switch {
-	case internal < freeMinInternalLink:
-		c.set(CheckFail, found, fmt.Sprintf("Link to your main services, products, about and contact pages (at least %d).", freeMinInternalLink))
-	case internal < freeGoodInternal:
-		c.set(CheckWarn, found, "Link to more of your key pages from this one.")
-	default:
-		c.set(CheckPass, found, "")
+		c.set(CheckPass, fmt.Sprintf("All %d sampled image elements have an alt attribute.", images), "")
 	}
 	return c
 }
@@ -335,8 +186,12 @@ func genericAnchorsCheck(links []PageLink) PageCheck {
 
 func languageCheck(tech TechnicalSignals) PageCheck {
 	c := newCheck("language", seoOnPage, sevLow, "Page language",
-		"The lang attribute tells search engines and AI which language the page is in.")
-	if tech.Measured && !validHTMLLanguage(tech.HTMLLanguage) {
+		"The lang attribute helps browsers and assistive technology use the correct language.")
+	if !tech.Measured {
+		c.set(CheckInfo, "The HTML language was not measured.", "")
+		return c
+	}
+	if !validHTMLLanguage(tech.HTMLLanguage) {
 		c.set(CheckWarn, "No valid lang attribute on <html>.", "Add a language such as lang=\"en\" to the <html> tag.")
 		return c
 	}
@@ -347,7 +202,7 @@ func languageCheck(tech TechnicalSignals) PageCheck {
 // httpsCheck is critical: a page served over plain HTTP is not trusted.
 func httpsCheck(pageURL string) PageCheck {
 	c := newCheck("https", seoCrawl, sevCritical, "HTTPS",
-		"Browsers warn visitors on sites without HTTPS, and Google prefers secure pages.")
+		"HTTPS protects the connection between visitors and the page.")
 	if strings.HasPrefix(pageURL, "https://") {
 		c.set(CheckPass, "The page loads over HTTPS.", "")
 		return c
@@ -357,32 +212,37 @@ func httpsCheck(pageURL string) PageCheck {
 }
 
 // indexableCheck is critical: noindex removes the page from search.
-func indexableCheck(page CrawledPageResult) PageCheck {
-	c := newCheck("indexable", seoCrawl, sevCritical, "Allowed in Google",
-		"A noindex rule removes the page from Google and AI search results.")
-	if !page.IsIndexable {
-		c.set(CheckFail, "The page says noindex: "+strings.TrimSpace(page.RobotsMeta+" "+page.XRobotsTag),
-			"Remove noindex from the robots meta tag or X-Robots-Tag header if this page should be found.")
+func indexableCheck(directives searchDirectives) PageCheck {
+	c := newCheck("indexable", seoCrawl, sevCritical, "Google noindex directive",
+		"Google can exclude a page from Search after crawling and reading a noindex directive.")
+	if directives.noIndex {
+		c.set(CheckFail, "The response contains noindex or none applicable to Googlebot.",
+			"Review HTML robots tags and X-Robots-Tag headers if Google should index this page.")
 		return c
 	}
-	c.set(CheckPass, "No noindex rule.", "")
+	c.set(CheckPass, "No noindex directive applicable to Googlebot was detected.", "")
 	return c
 }
 
 // googlebotCheck is critical: a page robots.txt blocks for Googlebot cannot
 // be crawled or ranked. It reads the rules that apply to Googlebot.
-func googlebotCheck(origin string, robots *string, pageURL string) PageCheck {
-	c := newCheck("googlebot", seoCrawl, sevCritical, "Googlebot may read the page",
-		"robots.txt decides whether Google can crawl this page. A page it blocks cannot rank.")
-	if robots != nil {
-		groups, _ := parseRobotsGroups(*robots, origin)
-		if !robotsAllowed(pageURL, selectRobotsRules(groups, "Googlebot")) {
-			c.set(CheckFail, "robots.txt blocks Googlebot from this page.",
-				"Remove the Disallow rule that matches this page for Googlebot or for *, then test the file in Search Console.")
-			return c
+func googlebotCheck(snap PageSnapshot) PageCheck {
+	c := newCheck("googlebot", seoCrawl, sevCritical, "Googlebot crawl rules",
+		"A Disallow rule can prevent Google from crawling the page content.")
+	switch {
+	case !snap.robotsKnown():
+		c.set(CheckInfo, snap.robotsUnavailable(), "")
+	case snap.Robots == nil:
+		c.set(CheckPass, fmt.Sprintf("robots.txt returned HTTP %d, with no rules to apply.", snap.RobotsStatus), "")
+	default:
+		groups, _ := parseRobotsGroups(*snap.Robots, snap.Origin)
+		if !robotsAllowed(snap.URL, selectRobotsRules(groups, "googlebot")) {
+			c.set(CheckFail, "robots.txt disallows Googlebot for "+snap.URL+".",
+				"Review the matching Disallow rule if Google should crawl this URL.")
+		} else {
+			c.set(CheckPass, "No robots.txt rule disallows Googlebot for this URL.", "")
 		}
 	}
-	c.set(CheckPass, "robots.txt lets Googlebot read this page.", "")
 	return c
 }
 
@@ -400,11 +260,11 @@ func statusCheck(status int) PageCheck {
 
 // redirectsCheck counts the redirects the page fetch followed.
 func redirectsCheck(hops int) PageCheck {
-	c := newCheck("redirects", seoCrawl, sevMedium, "Redirects before the page",
-		"Each redirect is one more request for search engines and slows the visitor down.")
+	c := newCheck("redirects", seoCrawl, sevMedium, "Redirects during the page fetch",
+		"These hops were observed after the initial URL probe.")
 	switch hops {
 	case 0:
-		c.set(CheckPass, "No redirects.", "")
+		c.set(CheckPass, "No additional redirects during the page fetch.", "")
 	case 1:
 		c.set(CheckPass, "One redirect.", "")
 	default:
@@ -415,19 +275,23 @@ func redirectsCheck(hops int) PageCheck {
 }
 
 func canonicalCheck(page CrawledPageResult) PageCheck {
-	c := newCheck("canonical", seoCrawl, sevMedium, "Canonical URL",
-		"The canonical tag tells Google which address is the main one, so duplicates do not compete.")
-	canonical := firstNonEmpty(page.CanonicalURL, page.HeaderCanonicalURL)
+	c := newCheck("canonical", seoCrawl, sevMedium, "Declared canonical URL",
+		"The canonical is a hint about which URL Google should prefer when pages are equivalent.")
+	htmlTarget := normalizedCanonical(page.CanonicalURL, page.URL)
+	headerTarget := normalizedCanonical(page.HeaderCanonicalURL, page.URL)
+	target := firstNonEmpty(htmlTarget, headerTarget)
 	switch {
-	case canonical == "":
-		c.set(CheckWarn, "No canonical tag.", "Add <link rel=\"canonical\" href=\""+page.URL+"\"> to the page head.")
-	case canonicalIsRelative(page.CanonicalURL):
-		c.set(CheckWarn, "Relative canonical: "+canonical, "Use the full address, starting with https://.")
-	case normalizedCanonical(canonical, page.URL) != normalizedCanonical(page.URL, page.URL):
-		c.set(CheckWarn, "Points to another address: "+canonical,
-			"If this page should rank itself, set its canonical to its own address.")
+	case page.CanonicalURL != "" && htmlTarget == "" || page.HeaderCanonicalURL != "" && headerTarget == "":
+		c.set(CheckWarn, "A canonical declaration has an invalid HTTP(S) target.", "Use a valid HTTP(S) URL for the preferred page.")
+	case htmlTarget != "" && headerTarget != "" && htmlTarget != headerTarget:
+		c.set(CheckFail, fmt.Sprintf("HTML canonical points to %s. HTTP Link header points to %s.", htmlTarget, headerTarget),
+			"Set the HTML tag and HTTP Link header to the same preferred URL.")
+	case target == "":
+		c.set(CheckInfo, "No HTML or HTTP canonical was found.", "")
+	case target != normalizedCanonical(page.URL, page.URL):
+		c.set(CheckInfo, "Declares another URL as preferred: "+target, "")
 	default:
-		c.set(CheckPass, "Points to itself.", "")
+		c.set(CheckPass, "Declares the audited URL as preferred.", "")
 	}
 	return c
 }
@@ -451,79 +315,66 @@ func duplicateTagsCheck(tech TechnicalSignals) PageCheck {
 			"Keep one of each tag. Remove the extra ones from your theme or SEO plugin.")
 		return c
 	}
-	c.set(CheckPass, "One title, one meta description and one canonical.", "")
+	c.set(CheckPass, "No duplicate title, meta description or canonical tags detected.", "")
 	return c
 }
 
-// hreflangCheck checks language versions: when hreflang is used, the page
-// must name itself and an x-default.
+// hreflangCheck checks self-reference in the HTML alternate set.
 func hreflangCheck(targets []HreflangTarget, pageURL string) PageCheck {
-	c := newCheck("hreflang", seoCrawl, sevMedium, "Language versions (hreflang)",
-		"hreflang tags tell Google which language version to show each visitor. Each version must link back to the others.")
+	c := newCheck("hreflang", seoCrawl, sevMedium, "HTML language alternates",
+		"Google uses hreflang to select language or region variants. This check reads the audited page's HTML.")
 	if len(targets) == 0 {
-		c.set(CheckPass, "No hreflang tags, so none are needed.", "")
+		c.set(CheckInfo, "No hreflang declarations found in the HTML.", "")
 		return c
 	}
-	self, xDefault := false, false
+	self := normalizedCanonical(pageURL, pageURL)
 	for _, target := range targets {
-		if normalizedCanonical(target.URL, pageURL) == normalizedCanonical(pageURL, pageURL) {
-			self = true
-		}
-		if target.Language == "x-default" {
-			xDefault = true
+		if !strings.EqualFold(target.Language, "x-default") && normalizedCanonical(target.URL, pageURL) == self {
+			c.set(CheckPass, fmt.Sprintf("%d HTML hreflang declarations, including a language entry for this URL.", len(targets)), "")
+			return c
 		}
 	}
-	var missing []string
-	if !self {
-		missing = append(missing, "a link to this page")
-	}
-	if !xDefault {
-		missing = append(missing, "an x-default version")
-	}
-	if len(missing) > 0 {
-		c.set(CheckWarn, fmt.Sprintf("%d language versions; missing %s.", len(targets), strings.Join(missing, " and ")),
-			"Add a hreflang link to this page itself and one with hreflang=\"x-default\" in the head.")
-		return c
-	}
-	c.set(CheckPass, fmt.Sprintf("%d language versions, including this page and x-default.", len(targets)), "")
+	c.set(CheckWarn, "HTML hreflang declarations omit a language entry for the audited URL.",
+		"Include this page's URL with its own language or locale code in the alternate set.")
 	return c
 }
 
-func sitemapCheck(sitemap string) PageCheck {
-	c := newCheck("sitemap", seoCrawl, sevMedium, "XML sitemap",
-		"A sitemap helps Google and Bing find every page you want indexed.")
-	if sitemap == "" {
-		c.set(CheckWarn, "No XML sitemap at /sitemap.xml or in robots.txt.",
-			"Create an XML sitemap (most CMSs and SEO plugins make one), link it in robots.txt and submit it in Search Console.")
+func sitemapCheck(snap PageSnapshot) PageCheck {
+	c := newCheck("sitemap", seoCrawl, sevLow, "XML sitemap discovery",
+		"A sitemap can help Google discover URLs, especially on large or new sites.")
+	if snap.Sitemap == "" {
+		c.set(CheckInfo, "No XML sitemap verified at the location checked.", "")
 		return c
 	}
-	c.set(CheckPass, "Sitemap found: "+sitemap, "")
+	if snap.SitemapListsPage {
+		if snap.Analysis.googleDirectives.noIndex {
+			c.set(CheckWarn, "The checked sitemap lists this URL, but the response sends noindex to Googlebot.",
+				"If this URL should appear in Search, review noindex. If exclusion is intentional, remove it from the sitemap.")
+			return c
+		}
+		canonical := normalizedCanonical(firstNonEmpty(snap.Page.CanonicalURL, snap.Page.HeaderCanonicalURL), snap.URL)
+		if canonical != "" && canonical != normalizedCanonical(snap.URL, snap.URL) {
+			c.set(CheckWarn, "Sitemap "+snap.Sitemap+" lists this URL, while the page declares "+canonical+" as preferred.",
+				"List the preferred URL in the sitemap and align the canonical declaration.")
+			return c
+		}
+		c.set(CheckInfo, "The checked sitemap lists this URL: "+snap.Sitemap+".", "")
+		return c
+	}
+	c.set(CheckInfo, "Recognized an XML sitemap at "+snap.Sitemap+". URL membership was not established.", "")
 	return c
 }
 
-func robotsCheck(origin string, robots *string) PageCheck {
-	c := newCheck("robots-txt", seoCrawl, sevLow, "robots.txt",
-		"robots.txt tells crawlers what they may read and where your sitemap is.")
-	if robots == nil {
-		c.set(CheckWarn, "No robots.txt found.", "Add a robots.txt that allows crawling and links your sitemap.")
-		return c
-	}
-	c.set(CheckPass, origin+"/robots.txt exists.", "")
-	return c
-}
-
-// hstsCheck reads the Strict-Transport-Security header of the page response.
-func hstsCheck(ai AIPageSignals) PageCheck {
-	c := newCheck("hsts", seoCrawl, sevLow, "HSTS header",
-		"HSTS tells browsers to use HTTPS only, so visitors cannot be sent to a plain-HTTP copy of the site.")
+func robotsCheck(snap PageSnapshot) PageCheck {
+	c := newCheck("robots-txt", seoCrawl, sevLow, "robots.txt response",
+		"The response supplies the rules used by the crawler checks.")
 	switch {
-	case ai.HSTS == nil:
-		c.set(CheckInfo, "Not measured.", "")
-	case *ai.HSTS:
-		c.set(CheckPass, "Strict-Transport-Security is set.", "")
+	case snap.Robots != nil:
+		c.set(CheckInfo, "Read "+snap.Origin+"/robots.txt.", "")
+	case snap.robotsKnown():
+		c.set(CheckInfo, fmt.Sprintf("robots.txt returned HTTP %d.", snap.RobotsStatus), "")
 	default:
-		c.set(CheckWarn, "No Strict-Transport-Security header.",
-			"Send Strict-Transport-Security: max-age=31536000 once HTTPS works on every page.")
+		c.set(CheckInfo, snap.robotsUnavailable(), "")
 	}
 	return c
 }
@@ -550,25 +401,14 @@ func insecureLinksCheck(page CrawledPageResult, tech TechnicalSignals) PageCheck
 	return c
 }
 
-func responseTimeCheck(ms int64) PageCheck {
-	c := newCheck("response-time", seoPerformance, sevMedium, "Server response time",
-		"A slow server delays everything else and can limit how much crawlers fetch.")
-	found := fmt.Sprintf("The HTML arrived in %d ms (from our server).", ms)
-	switch {
-	case ms <= freeResponseOKms:
-		c.set(CheckPass, found, "")
-	case ms <= freeResponseSlowMs:
-		c.set(CheckWarn, found, "Cache the page HTML or use a CDN so it is served faster.")
-	default:
-		c.set(CheckFail, found, "Cache the page HTML or use a CDN; check slow database queries and plugins.")
-	}
-	return c
-}
-
 func viewportCheck(tech TechnicalSignals) PageCheck {
 	c := newCheck("viewport", seoPerformance, sevHigh, "Mobile friendly viewport",
 		"Without a viewport tag, phones show the desktop layout zoomed out.")
-	if tech.Measured && !tech.Viewport {
+	if !tech.Measured {
+		c.set(CheckInfo, "Viewport metadata was not measured.", "")
+		return c
+	}
+	if !tech.Viewport {
 		c.set(CheckFail, "No viewport meta tag.", "Add <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">.")
 		return c
 	}
@@ -578,16 +418,8 @@ func viewportCheck(tech TechnicalSignals) PageCheck {
 
 func imageSizeCheck(tech TechnicalSignals) PageCheck {
 	c := newCheck("image-size", seoPerformance, sevMedium, "Image dimensions",
-		"Images without width and height make the layout jump while the page loads.")
-	const fix = "Set width and height on each <img>."
-	switch n := tech.ImagesWithoutSize; {
-	case n == 0:
-		c.set(CheckPass, "Images declare their size.", "")
-	case n > freeImageSizeFewMax:
-		c.set(CheckFail, fmt.Sprintf("%d images have no width or height.", n), fix)
-	default:
-		c.set(CheckWarn, fmt.Sprintf("%d images have no width or height.", n), fix)
-	}
+		"Width and height attributes can reserve space before an image loads. CSS can also reserve that space.")
+	c.set(CheckInfo, fmt.Sprintf("%d images lack width or height attributes. Layout shifts require browser or field data.", tech.ImagesWithoutSize), "")
 	return c
 }
 
@@ -606,31 +438,17 @@ func htmlSizeCheck(bytes int) PageCheck {
 // showing until they load (no async or defer).
 func renderBlockingCheck(tech TechnicalSignals) PageCheck {
 	c := newCheck("render-blocking", seoPerformance, sevMedium, "Scripts that block the page",
-		"A script in the head without async or defer makes the browser wait for it before showing anything.")
+		"Classic external scripts without async or defer can block HTML parsing. The timing impact requires a browser measurement.")
 	const fix = "Add defer to scripts that do not need to run before the page shows, or move them to the end of the body."
 	n := tech.RenderBlockingScripts
 	switch {
 	case n > freeRenderBlockFail:
-		c.set(CheckFail, fmt.Sprintf("%d scripts in the head block rendering.", n), fix)
+		c.set(CheckFail, fmt.Sprintf("%d classic external scripts in the head can block HTML parsing.", n), fix)
 	case n > freeRenderBlockWarn:
-		c.set(CheckWarn, fmt.Sprintf("%d scripts in the head block rendering.", n), fix)
+		c.set(CheckWarn, fmt.Sprintf("%d classic external scripts in the head can block HTML parsing.", n), fix)
 	default:
-		c.set(CheckPass, fmt.Sprintf("%d blocking scripts in the head.", n), "")
+		c.set(CheckPass, fmt.Sprintf("%d potential parser-blocking scripts in the head.", n), "")
 	}
-	return c
-}
-
-// lazyImagesCheck warns when many images after the first few load eagerly.
-func lazyImagesCheck(tech TechnicalSignals) PageCheck {
-	c := newCheck("lazy-images", seoPerformance, sevLow, "Lazy-loaded images",
-		"Images below the first screen can wait until a visitor scrolls near them, which saves data and time.")
-	n := tech.EagerImagesBelowFold
-	if n > freeLazyWarn {
-		c.set(CheckWarn, fmt.Sprintf("%d images below the first %d load straight away.", n, freeLazyFreeImages),
-			`Add loading="lazy" to images that are not in the first screen.`)
-		return c
-	}
-	c.set(CheckPass, fmt.Sprintf("%d images below the first %d load straight away.", n, freeLazyFreeImages), "")
 	return c
 }
 
@@ -647,21 +465,16 @@ func webVitalsCheck(field *StoredFieldData) PageCheck {
 		c.set(CheckInfo, "Not enough real Chrome visitors to measure this page.", "")
 	case field.Status != FieldAvailable:
 		c.set(CheckInfo, "Real-visitor data could not be read right now.", "")
+	case field.Scope == "origin":
+		c.set(CheckInfo, "Only site-wide Chrome data was available. Page-level Core Web Vitals could not be assessed.", "")
 	case field.CoreWebVitals == CoreWebVitalsPassed:
-		c.set(CheckPass, "Passed for real Chrome visitors at the 75th percentile"+scopeNote(field)+".", "")
+		c.set(CheckPass, "Passed for real Chrome visitors at the 75th percentile"+".", "")
 	case field.CoreWebVitals == CoreWebVitalsFailed:
-		c.set(CheckFail, "Failed for real Chrome visitors"+scopeNote(field)+": "+slowMetrics(field.Metrics)+".", fix)
+		c.set(CheckFail, "Failed for real Chrome visitors"+": "+slowMetrics(field.Metrics)+".", fix)
 	default:
 		c.set(CheckInfo, "Not enough metrics to assess Core Web Vitals.", "")
 	}
 	return c
-}
-
-func scopeNote(field *StoredFieldData) string {
-	if field.Scope == "origin" {
-		return " (site-wide data)"
-	}
-	return ""
 }
 
 // slowMetrics names the Core Web Vitals metrics that are not "good".
@@ -680,49 +493,9 @@ func slowMetrics(metrics []StoredFieldMetric) string {
 }
 
 func wordCountCheck(words int) PageCheck {
-	c := newCheck("word-count", seoContent, sevHigh, "Amount of content",
-		"Pages with very little text rarely rank or get quoted; there is not enough to understand.")
-	found := fmt.Sprintf("%d words of text.", words)
-	switch {
-	case words < freeThinWords:
-		c.set(CheckFail, found, "Explain what you offer, who it is for, prices, process and common questions in at least 300 words.")
-	case words < freeFullWords:
-		c.set(CheckWarn, found, "Add more useful detail: services, prices, process, proof and FAQs.")
-	default:
-		c.set(CheckPass, found, "")
-	}
-	return c
-}
-
-// readabilityCheck measures the average sentence length of the body text.
-func readabilityCheck(body string) PageCheck {
-	c := newCheck("readability", seoContent, sevMedium, "Sentence length",
-		"Long sentences are hard to read on a phone and hard for search and AI to lift as one clear answer.")
-	const fix = "Split long sentences. Aim for about 20 words or fewer per sentence."
-	words := len(strings.Fields(body))
-	if words < freeReadabilityMin {
-		c.set(CheckInfo, "Too little text to measure sentence length.", "")
-		return c
-	}
-	sentences := 0
-	for part := range strings.FieldsFuncSeq(body, func(r rune) bool { return r == '.' || r == '!' || r == '?' || r == '।' }) {
-		if strings.TrimSpace(part) != "" {
-			sentences++
-		}
-	}
-	average := float64(words)
-	if sentences > 0 {
-		average = float64(words) / float64(sentences)
-	}
-	found := fmt.Sprintf("About %.0f words per sentence.", average)
-	switch {
-	case average <= freeReadabilityOK:
-		c.set(CheckPass, found, "")
-	case average <= freeReadabilityWarn:
-		c.set(CheckWarn, found, fix)
-	default:
-		c.set(CheckFail, found, fix)
-	}
+	c := newCheck("word-count", seoContent, sevLow, "Initial HTML word count",
+		"Word count describes the HTML received by the checker.")
+	c.set(CheckInfo, fmt.Sprintf("%d words detected in the initial HTML.", words), "")
 	return c
 }
 
@@ -730,7 +503,7 @@ func readabilityCheck(body string) PageCheck {
 // error means search engines read no structured data from that block.
 func structuredDataValidCheck(ai AIPageSignals) PageCheck {
 	c := newCheck("structured-data-valid", seoContent, sevMedium, "Structured data parses",
-		"Google reads JSON-LD only when the block is valid JSON. A broken block is ignored silently.")
+		"JSON-LD must parse as JSON. This checks syntax without assessing eligibility for Google rich results.")
 	const fix = "Validate each <script type=\"application/ld+json\"> block (a JSON validator or Google's Rich Results Test) and fix the commas, quotes and brackets."
 	switch n := ai.LDJSONBroken; {
 	case ai.LDJSONBlocks == 0:
@@ -750,35 +523,10 @@ func schemaTypesCheck(ai AIPageSignals) PageCheck {
 	c := newCheck("schema-types", seoContent, sevMedium, "Structured data types",
 		"Schema.org types tell Google what the page is: an organization, a product, an article or a FAQ.")
 	if len(ai.SchemaTypes) == 0 {
-		c.set(CheckWarn, "No schema.org structured data on the page.",
-			"Add JSON-LD that matches the page, for example Organization on the home page and Article or Product elsewhere.")
+		c.set(CheckInfo, "No schema.org types detected in JSON-LD.", "")
 		return c
 	}
 	types := slices.Compact(slices.Sorted(slices.Values(ai.SchemaTypes)))
-	c.set(CheckPass, "Structured data: "+strings.Join(types, ", ")+".", "")
-	return c
-}
-
-// seoFreshnessCheck warns when the page's stated date is more than
-// freeStaleMonths old, or when no date is stated.
-func seoFreshnessCheck(ai AIPageSignals, now time.Time) PageCheck {
-	c := newCheck("freshness", seoContent, sevMedium, "Content is up to date",
-		"A visible, recent date tells search engines and readers the page is maintained. Old dates suggest it may be out of date.")
-	const fix = "Show the last updated date on the page and update it when the facts change."
-	date := pageDate(ai)
-	if date == "" {
-		c.set(CheckWarn, "No date found on the page.", fix)
-		return c
-	}
-	parsed, ok := parseLooseDate(date)
-	if !ok {
-		c.set(CheckWarn, fmt.Sprintf("The date %q could not be read.", date), "Write the date as YYYY-MM-DD.")
-		return c
-	}
-	if parsed.Before(now.AddDate(0, -freeStaleMonths, 0)) {
-		c.set(CheckWarn, fmt.Sprintf("Last dated %s, more than %d months ago.", date, freeStaleMonths), fix)
-		return c
-	}
-	c.set(CheckPass, "Last dated "+date+".", "")
+	c.set(CheckInfo, "Declared types: "+strings.Join(types, ", ")+".", "")
 	return c
 }

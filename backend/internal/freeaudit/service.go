@@ -32,7 +32,7 @@ const (
 	// so a fixed site can be checked again soon.
 	failedCacheTTL = 10 * time.Minute
 	// lookupsPerHour bounds every request of one visitor, cached ones too;
-	// each starts with a DNS lookup and a redirect probe.
+	// checked before URL validation or any redirect probe.
 	lookupsPerHour = 30
 	// freshPerDay bounds the fresh checks of one visitor.
 	freshPerDay = 10
@@ -50,7 +50,7 @@ const (
 var (
 	ErrInvalidURL = errors.New("free audit: not a website address")
 	ErrBlocked    = errors.New("free audit: private or blocked address")
-	// ErrTooMany carries no retry time; the message names the window.
+	// ErrTooMany identifies exhausted request quotas.
 	ErrTooMany = errors.New("free audit: too many checks")
 	ErrBusy    = errors.New("free audit: all check slots busy")
 )
@@ -138,11 +138,7 @@ func (s *Service) Run(ctx context.Context, input, ip, kind string) (audit.PageRe
 		if err := s.allow(ctx, "fresh-all", freshPerHourGlobal, time.Hour); err != nil {
 			return nil, err
 		}
-		pageURL, err := s.checker.NormalizeURL(ctx, input)
-		if err != nil {
-			return nil, normalizeError(err)
-		}
-		return s.check(ctx, start, pageURL)
+		return s.check(ctx, start)
 	})
 	if err != nil {
 		return audit.PageReport{}, err
@@ -172,7 +168,7 @@ func normalizeError(err error) error {
 // check runs one fresh check of pageURL (the page after the site's redirects)
 // in a free slot, scores it with both engines and caches both reports under
 // the start address the visitor typed and under the page's addresses.
-func (s *Service) check(ctx context.Context, start, pageURL string) (audits, error) {
+func (s *Service) check(ctx context.Context, start string) (audits, error) {
 	wait, cancelWait := context.WithTimeout(ctx, slotWait)
 	defer cancelWait()
 	select {
@@ -186,10 +182,14 @@ func (s *Service) check(ctx context.Context, start, pageURL string) (audits, err
 	// cached for the next one; it is still bounded by checkTimeout.
 	checkCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), checkTimeout)
 	defer cancel()
+	pageURL, err := s.checker.NormalizeURL(checkCtx, start)
+	if err != nil {
+		return audits{}, normalizeError(err)
+	}
 	snap := s.checker.Check(checkCtx, pageURL)
 	both := audits{SEO: audit.ScoreSEO(snap), AEO: audit.ScoreAEO(snap)}
 	ttl := cacheTTL
-	if !snap.Reachable {
+	if !snap.Reachable || both.SEO.Partial || both.AEO.Partial {
 		ttl = failedCacheTTL
 	}
 	body, err := json.Marshal(both)
@@ -245,21 +245,25 @@ func (s *Service) cached(ctx context.Context, pageURL string) (audits, bool) {
 	return both, true
 }
 
-// allow applies one limit. When Redis is down the check goes ahead: the slot
-// cap still bounds the load, and a free check costs no money.
+type rateLimitError struct{ retryAfter time.Duration }
+
+func (e *rateLimitError) Error() string { return ErrTooMany.Error() }
+func (e *rateLimitError) Unwrap() error { return ErrTooMany }
+
+// allow requires a successful quota check before processing a public request.
 func (s *Service) allow(ctx context.Context, key string, limit int, window time.Duration) error {
-	ok, _, err := s.limiter.Allow(ctx, "free-audit:"+key, limit, window)
+	ok, retryAfter, err := s.limiter.Allow(ctx, "free-audit:"+key, limit, window)
 	if err != nil {
 		s.logger.WarnContext(ctx, "free audit rate limit unavailable", "err", err)
-		return nil
+		return ErrBusy
 	}
 	if !ok {
-		return ErrTooMany
+		return &rateLimitError{retryAfter: retryAfter}
 	}
 	return nil
 }
 
 func cacheKey(pageURL string) string {
 	sum := sha256.Sum256([]byte(pageURL))
-	return "free-audit:v3:" + hex.EncodeToString(sum[:16])
+	return "free-audit:v7:" + hex.EncodeToString(sum[:16])
 }

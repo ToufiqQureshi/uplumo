@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/audit"
 )
@@ -120,9 +122,15 @@ func (d Deps) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, ErrBlocked):
 		d.Pages.ServeAuditError(w, http.StatusBadRequest, "That address is private or not allowed. Enter a public website.")
 	case errors.Is(err, ErrTooMany):
-		d.Pages.ServeAuditError(w, http.StatusTooManyRequests, "You have run many fresh checks today. Pages checked in the last 24 hours still open, or create a free account to audit your whole site.")
+		var limited *rateLimitError
+		if errors.As(err, &limited) {
+			seconds := max(1, int((limited.retryAfter+time.Second-1)/time.Second))
+			w.Header().Set("Retry-After", strconv.Itoa(seconds))
+		}
+		d.Pages.ServeAuditError(w, http.StatusTooManyRequests, "Audit request limit reached. Try again after the current limit resets.")
 	case errors.Is(err, ErrBusy):
-		d.Pages.ServeAuditError(w, http.StatusServiceUnavailable, "Many audits are running right now. Please try again in a minute.")
+		w.Header().Set("Retry-After", "60")
+		d.Pages.ServeAuditError(w, http.StatusServiceUnavailable, "The audit service is temporarily busy. Please try again in a minute.")
 	default:
 		d.Logger.ErrorContext(r.Context(), "free audit failed", "err", err)
 		d.Pages.ServeAuditError(w, http.StatusInternalServerError, "Something went wrong. Please try again.")

@@ -50,13 +50,18 @@ func BuildDocx(report audit.PageReport, logo []byte) ([]byte, error) {
 		document.paragraph(run{text: report.Problem})
 		return writeDocx(document, logo)
 	}
-	document.heading2(fmt.Sprintf("%s score: %d/100 (%s)", audit.KindName(report.Kind), report.Score, audit.GradeLabel(report.Score)))
+	if report.Partial {
+		document.heading2("Partial " + audit.KindName(report.Kind) + " audit")
+		document.paragraph(run{text: "Score unavailable because crawler access rules could not be verified."})
+	} else {
+		document.heading2(fmt.Sprintf("%s score: %d/100 (%s)", audit.KindName(report.Kind), report.Score, audit.GradeLabel(report.Score)))
+	}
 	document.paragraph(run{text: audit.KindHonest(report.Kind)})
 	for _, cap := range report.Caps {
 		document.bullet(cap)
 	}
 	document.heading2("Category scores")
-	document.categoryTable(report.Categories)
+	document.categoryTable(report.Categories, report.Partial)
 	document.heading2("Fix these first")
 	priorities := docxPriorities(report.Checks)
 	if len(priorities) == 0 {
@@ -66,8 +71,32 @@ func BuildDocx(report audit.PageReport, logo []byte) ([]byte, error) {
 		document.bullet(check.Title + ": " + check.Found + " " + check.Fix)
 	}
 	for _, category := range report.Categories {
-		document.heading2(fmt.Sprintf("%s (%d/100)", category.Name, category.Score))
+		label := category.Name
+		if category.Scored() && !report.Partial {
+			label = fmt.Sprintf("%s (%d/100)", category.Name, category.Score)
+		}
+		document.heading2(label)
 		document.checkTable(report.Checks, category.ID)
+	}
+	if len(report.SampledPages) > 0 {
+		document.heading2("Scores for sampled URLs")
+		for _, sampled := range report.SampledPages {
+			document.paragraph(run{text: sampled.URL, mono: true, bold: true})
+			if !sampled.Reachable {
+				document.paragraph(run{text: sampled.Problem})
+				continue
+			}
+			if !sampled.Partial {
+				document.paragraph(run{text: fmt.Sprintf("Score %d/100", sampled.Score)})
+			}
+			document.categoryTable(sampled.Categories, sampled.Partial)
+			for _, cap := range sampled.Caps {
+				document.bullet(cap)
+			}
+			for _, check := range docxPriorities(sampled.Checks) {
+				document.bullet(check.Title + ". " + check.Found + " " + check.Fix)
+			}
+		}
 	}
 	page := "/free-seo-audit"
 	if report.Kind == audit.KindAEO {
@@ -142,10 +171,14 @@ func (b *docxBody) bullet(text string) {
 	b.paragraph(run{text: "•  " + text})
 }
 
-func (b *docxBody) categoryTable(categories []audit.CategoryScore) {
+func (b *docxBody) categoryTable(categories []audit.CategoryScore, partial bool) {
 	rows := [][]string{{"Category", "Score", "Passed", "To fix or improve"}}
 	for _, category := range categories {
-		rows = append(rows, []string{category.Name, fmt.Sprintf("%d/100", category.Score),
+		score := "—"
+		if category.Scored() && !partial {
+			score = fmt.Sprintf("%d/100", category.Score)
+		}
+		rows = append(rows, []string{category.Name, score,
 			fmt.Sprint(category.Passed), fmt.Sprint(category.Issues)})
 	}
 	b.table([]int{3600, 1800, 1800, 2400}, rows)

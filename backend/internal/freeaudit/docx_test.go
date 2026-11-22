@@ -150,3 +150,18 @@ func keys(parts map[string][]byte) []string {
 	}
 	return names
 }
+
+func TestBuildDocxDoesNotGradePartialReports(t *testing.T) {
+	report := reportWithUntrustedText()
+	report.Kind = audit.KindAEO
+	report.Partial = true
+	report.Caps = nil
+	data, err := BuildDocx(report, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	document := string(unzipDocx(t, data)["word/document.xml"])
+	if !strings.Contains(document, "Partial AEO audit") || !strings.Contains(document, "Page title") || strings.Contains(document, "/100") {
+		t.Fatalf("partial report should show findings without grades")
+	}
+}

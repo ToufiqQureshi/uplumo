@@ -135,7 +135,9 @@ func auditViewOf(report audit.PageReport, currency string) auditView {
 	}
 	scores := map[string]int{}
 	for _, category := range report.Categories {
-		scores[category.ID] = category.Score
+		if category.Scored() {
+			scores[category.ID] = category.Score
+		}
 		group := auditGroup{CategoryScore: category}
 		_, group.Tone = grade(category.Score)
 		for _, check := range report.Checks {
@@ -202,22 +204,16 @@ func auditOffers(kind string, scores map[string]int, currency string) []auditOff
 	}
 	var offers []auditOffer
 	if kind == audit.KindAEO {
-		if score := scores[audit.CategoryAnswers]; score < passingScore || scores[audit.CategoryTrust] < passingScore {
-			offers = append(offers, auditOffer{
-				Eyebrow: fmt.Sprintf("Answers AI can quote: %d/100", scores[audit.CategoryAnswers]),
-				Title:   "See if ChatGPT recommends you or your competitor",
-				Body:    "Track the questions your buyers ask in ChatGPT, Gemini, Perplexity, Claude and Google AI Overviews. See who gets mentioned and which pages get cited.",
-				Price:   from(planCatalog.AIVisibility), Learn: "/ai-visibility-tracker", Event: "free_audit_offer_ai_visibility",
-			})
-		}
-		if scores[audit.CategoryAnswers] < passingScore || scores[audit.CategoryTrust] < passingScore {
-			offers = append(offers, editor)
-		}
-		return offers
+		return []auditOffer{{
+			Eyebrow: "Live answers",
+			Title:   "See which pages AI assistants cite",
+			Body:    "Sample real answers in ChatGPT, Gemini, Perplexity, Claude and Google AI Overviews.",
+			Price:   from(planCatalog.AIVisibility), Learn: "/ai-visibility-tracker", Event: "free_audit_offer_ai_visibility",
+		}}
 	}
 	offers = append(offers,
 		auditOffer{
-			Eyebrow: "We checked 1 page",
+			Eyebrow: "Limited page sample",
 			Title:   "Audit every page of your site",
 			Body:    "Broken links, duplicate titles, redirect chains, orphan pages and AI-readiness across the whole site, with the affected URLs for each issue.",
 			Price:   "Full site audit: " + from(planCatalog.FullAudit), Learn: "/seo-audit-tool", Event: "free_audit_offer_site_audit",
@@ -229,7 +225,8 @@ func auditOffers(kind string, scores map[string]int, currency string) []auditOff
 			Price:   from(planCatalog.RankTracking), Learn: "/keyword-rank-tracker", Event: "free_audit_offer_rank_tracking",
 		},
 	)
-	if scores[audit.CategoryOnPage] < passingScore || scores[audit.CategoryContent] < passingScore {
+	onPage, measured := scores[audit.CategoryOnPage]
+	if measured && onPage < passingScore {
 		offers = append(offers, editor)
 	}
 	return offers
@@ -238,11 +235,11 @@ func auditOffers(kind string, scores map[string]int, currency string) []auditOff
 // freeSEOAuditFAQ answers the questions people ask about the SEO audit page.
 func freeSEOAuditFAQ() []QA {
 	return []QA{
-		{"Is the audit really free?", "Yes. No sign-up and no card. It checks one page at a time and calls no paid data provider."},
-		{"What does the SEO audit check?", "How well Google can crawl, index, read and rank the page: HTTPS, noindex, Googlebot access in robots.txt, redirects, canonical and hreflang tags, the sitemap, titles, headings, links, speed for real visitors, structured data and content length."},
+		{"Is the audit really free?", "Yes. No sign-up and no card. It checks the submitted page and samples related URLs with no paid data provider."},
+		{"What does the SEO audit check?", "How well Google can crawl, index, read and rank the page: HTTPS, noindex, Googlebot access in robots.txt, redirects, canonical and hreflang tags, the sitemap, titles, headings, links, page-level speed for real visitors when available, and JSON-LD syntax."},
 		{"Which page is checked?", "The address you enter, after following its redirects. Enter your home page or any important page; each page gets its own report."},
 		{"Does a good score mean I will rank?", "No. The audit checks what you control on the page. Rankings also depend on competition, links and the search the visitor makes."},
-		{"How often can I run it?", "A page's report is kept for 24 hours, so running it again shows the same result. Switching between SEO and AEO uses the same check, so it does not fetch the page again while the report is kept (24 hours)."},
+		{"How often can I run it?", "A complete report is kept for 24 hours and a partial result for 10 minutes. Switching between SEO and AEO uses the saved check while it is available."},
 		{"Why did the check fail?", "Usually the site's firewall or bot protection blocked our checker (user agent \"" + audit.UserAgent + "\"), the site was down, or the address is not a web page."},
 	}
 }
@@ -251,11 +248,11 @@ func freeSEOAuditFAQ() []QA {
 func freeAEOAuditFAQ() []QA {
 	return []QA{
 		{"What is an AEO audit?", "AEO (answer engine optimisation) is making your pages easy for ChatGPT, Perplexity, Claude and Google AI Overviews to read, trust and quote. " +
-			"The audit checks whether AI crawlers may read your site, whether your text is in the HTML without JavaScript, whether the page answers questions directly, and whether it shows evidence and who stands behind it."},
-		{"Is the audit really free?", "Yes. No sign-up and no card. It checks one page at a time and calls no paid data provider or AI model."},
+			"This audit checks crawler rules for the submitted URL, Google snippet controls and text available in the initial HTML."},
+		{"Is the audit really free?", "Yes. No sign-up and no card. It checks the submitted page and samples related URLs with no paid data provider or AI model."},
 		{"Does the audit tell me whether ChatGPT mentions my business?", "No. It checks how ready the page is to be read, trusted and quoted. Whether assistants mention you today needs the AI visibility tracker, which samples real answers."},
 		{"Which page is checked?", "The address you enter, after following its redirects. Each page gets its own report."},
-		{"Why does the AEO score go down for JavaScript-only sites?", "Most AI crawlers read only the HTML the server sends. A page that is empty until JavaScript runs gives them nothing to quote, so the score is capped."},
+		{"Why does the AEO score go down for JavaScript-only sites?", "Clients that read the response without running scripts need the important text in the initial HTML. The score is capped when no body text is detected."},
 		{"Why did the check fail?", "Usually the site's firewall or bot protection blocked our checker (user agent \"" + audit.UserAgent + "\"), the site was down, or the address is not a web page."},
 	}
 }

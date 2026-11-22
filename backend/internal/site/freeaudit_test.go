@@ -33,10 +33,10 @@ func TestAuditOffersFollowTheReportAndTheCatalog(t *testing.T) {
 			[]string{"free_audit_offer_site_audit", "free_audit_offer_rank_tracking", "free_audit_offer_content_editor"}},
 		{"seo strong page", audit.KindSEO, map[string]int{audit.CategoryOnPage: 95, audit.CategoryContent: 80}, planCatalog.USD,
 			[]string{"free_audit_offer_site_audit", "free_audit_offer_rank_tracking"}},
-		{"aeo weak page", audit.KindAEO, map[string]int{audit.CategoryAnswers: 40, audit.CategoryTrust: 90}, planCatalog.INR,
-			[]string{"free_audit_offer_ai_visibility", "free_audit_offer_content_editor"}},
-		{"aeo strong page", audit.KindAEO, map[string]int{audit.CategoryAnswers: 85, audit.CategoryTrust: 80}, planCatalog.USD,
-			nil},
+		{"aeo weak page", audit.KindAEO, nil, planCatalog.INR,
+			[]string{"free_audit_offer_ai_visibility"}},
+		{"aeo strong page", audit.KindAEO, nil, planCatalog.USD,
+			[]string{"free_audit_offer_ai_visibility"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -116,13 +116,19 @@ func TestAuditReportFragmentSaysWhatTheScoreIs(t *testing.T) {
 		Caps:       []string{"Score capped at 59 because a critical check failed (HTTPS)."},
 		Categories: []audit.CategoryScore{{ID: audit.CategoryOnPage, Name: "On-page SEO", Score: 40}},
 		Checks: []audit.PageCheck{{ID: "https", Category: audit.CategoryOnPage, Status: audit.CheckFail, Title: "HTTPS",
-			Found: "The page loads over plain HTTP.", Fix: "Install a TLS certificate."}}}
+			Found: "The page loads over plain HTTP.", Fix: "Install a TLS certificate."}},
+		SampledPages: []audit.PageReport{
+			{URL: "https://shop.example/sale", Reachable: true, Score: 35,
+				Categories: []audit.CategoryScore{{ID: "crawl", Name: "Crawl evidence", Score: 35, Issues: 1}},
+				Checks:     []audit.PageCheck{{Status: audit.CheckFail, Title: "Robots directive", Found: "Sampled URL sends noindex."}}},
+			{URL: "https://shop.example/gone", StatusCode: 404, Problem: "Sampled URL returned HTTP 404."},
+		}}
 	rec := httptest.NewRecorder()
 	pages.ServeAuditReport(rec, httptest.NewRequestWithContext(context.Background(), "GET", "/free-seo-audit/report", nil), report)
 	body := rec.Body.String()
 	for _, want := range []string{
-		"SEO score: Needs work", "Checks how well this page is built for Google. It does not measure rankings or backlinks.",
-		"Why the score is limited", "Score capped at 59 because a critical check failed (HTTPS).", "data-print-report", "Download PDF",
+		"SEO score: Needs work", "The score covers checks on the fetched page. Google indexing status, rankings and backlinks require separate data.",
+		"Scores for sampled URLs", "35/100", "Sampled URL sends noindex.", "HTTP 404", "Why the score is limited", "Score capped at 59 because a critical check failed (HTTPS).", "data-print-report", "Download PDF",
 		"/free-seo-audit/report.docx?url=https%3A%2F%2Fshop.example%2F%3Fa%3D1&amp;type=seo", "Download Word (.docx)",
 		"/site/logo.svg?v=", "Prepared by Uplumo · uplumo.com",
 	} {
@@ -144,15 +150,15 @@ func TestAEOReportFragmentSaysItsOwnThing(t *testing.T) {
 		t.Fatal(err)
 	}
 	report := audit.PageReport{Kind: audit.KindAEO, URL: "https://shop.example/", Reachable: true, Score: 55,
-		Categories: []audit.CategoryScore{{ID: audit.CategoryAnswers, Name: "Answers AI can quote", Score: 31}},
-		Checks: []audit.PageCheck{{ID: "question-headings", Category: audit.CategoryAnswers, Status: audit.CheckFail, Title: "Questions as headings",
+		Categories: []audit.CategoryScore{{ID: "access", Name: "Answers AI can quote", Score: 31}},
+		Checks: []audit.PageCheck{{ID: "question-headings", Category: "access", Status: audit.CheckFail, Title: "Questions as headings",
 			Found: "No headings phrased as a question.", Fix: "Add questions as headings."}}}
 	rec := httptest.NewRecorder()
 	pages.ServeAuditReport(rec, httptest.NewRequestWithContext(context.Background(), "GET", "/free-aeo-audit/report", nil), report)
 	body := rec.Body.String()
 	for _, want := range []string{
-		"AEO score: Needs work", "Checks how ready this page is to be read, trusted and quoted by AI assistants",
-		"does not measure whether ChatGPT or other assistants mention you today", "See if ChatGPT recommends you",
+		"AEO score: Needs work", "The score covers measurable access and HTML checks",
+		"Live citations and answer visibility require separate testing", "See which pages AI assistants cite",
 		"&amp;type=aeo", "AEO audit report",
 	} {
 		if !strings.Contains(body, want) && !strings.Contains(body, strings.ReplaceAll(want, "&amp;", "&")) {
@@ -161,5 +167,22 @@ func TestAEOReportFragmentSaysItsOwnThing(t *testing.T) {
 	}
 	if strings.Contains(body, "SEO score") {
 		t.Errorf("AEO fragment says SEO score")
+	}
+}
+
+func TestPartialReportShowsFindingsWithoutAScore(t *testing.T) {
+	pages, err := New(&url.URL{Scheme: "https", Host: "uplumo.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := audit.PageReport{Kind: audit.KindAEO, URL: "https://shop.example/", Reachable: true, Partial: true,
+		Categories: []audit.CategoryScore{{ID: "access", Name: "Crawler access and HTML", Passed: 1, Score: 100}},
+		Checks: []audit.PageCheck{{ID: "crawler", Category: "access", Status: audit.CheckInfo, Title: "Claude search",
+			Found: "Could not verify robots.txt (HTTP 503)."}}}
+	rec := httptest.NewRecorder()
+	pages.ServeAuditReport(rec, httptest.NewRequestWithContext(context.Background(), "GET", "/free-seo-audit/report", nil), report)
+	body := rec.Body.String()
+	if !strings.Contains(body, "Partial AEO audit") || !strings.Contains(body, "HTTP 503") || strings.Contains(body, "/100") {
+		t.Fatalf("partial report should show findings without grades")
 	}
 }

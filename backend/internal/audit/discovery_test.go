@@ -158,3 +158,27 @@ func TestDiscoverURLsCapsAtMaxPages(t *testing.T) {
 		t.Fatalf("urls = %v, want 2", urls)
 	}
 }
+
+func TestRobotsRuleMatchingUsesNormalizedPathsAndRuleSpecificity(t *testing.T) {
+	for _, tc := range []struct {
+		name, rules, path string
+		allowed           bool
+	}{
+		{"unicode", "Disallow: /उत्पाद", "/उत्पाद", false},
+		{"escaped unreserved", "Disallow: /%6Denu", "/menu", false},
+		{"escaped separator", "Disallow: /folder%2Fitem", "/folder/item", true},
+		{"final wildcard match", "Disallow: /*.php$", "/old.php/new.php", false},
+		{"wildcard before anchor", "Disallow: /archive*$", "/archive/2026", false},
+		{"rule specificity", "Allow: /catalog/\nDisallow: /*.php", "/catalog/long-path.php", true},
+		{"ignore sitemap in group", "Sitemap: https://example.com/sitemap.xml\nUser-agent: OtherBot\nDisallow: /", "/", false},
+		{"agent versions", "Allow: /\nUser-agent: Uplumo-Audit/1.0\nDisallow: /private", "/private", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			text := "User-agent: Uplumo-Audit\n" + tc.rules
+			robots := parseRobotsTxt("https://example.com", &text)
+			if got := robots.IsAllowed("https://example.com" + tc.path); got != tc.allowed {
+				t.Fatalf("allowed %t, want %t", got, tc.allowed)
+			}
+		})
+	}
+}

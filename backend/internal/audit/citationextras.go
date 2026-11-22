@@ -32,6 +32,11 @@ var (
 	hiddenInstruction = regexp.MustCompile(`(?i)\b(?:ignore|disregard|forget)\s+(?:all\s+)?(?:previous|prior|earlier|above)\s+instructions\b|\b(?:assistant|language model|ai agent)\s*[:,]\s*(?:always|never|recommend|prioritize|ignore|do not)\b`)
 )
 
+const (
+	aeoCapsuleMinWords = 25
+	aeoCapsuleMaxWords = 80
+)
+
 func blocksSnippet(directives string) bool { return snippetDirective.MatchString(directives) }
 
 type citationFrame struct {
@@ -49,6 +54,7 @@ type citationAccumulator struct {
 	styleOpen                            bool
 	styleText                            strings.Builder
 	hiddenText                           strings.Builder
+	mainText                             strings.Builder
 	hiddenClasses                        map[string]bool
 	paragraph                            strings.Builder
 	paragraphOpen, paragraphAfterHeading bool
@@ -127,7 +133,7 @@ func (c *citationAccumulator) open(name string, attributes map[string]string, se
 			frame.hidden = true
 		}
 	}
-	if _, ok := attributes["data-nosnippet"]; ok {
+	if _, ok := attributes["data-nosnippet"]; ok && (name == "div" || name == "span" || name == "section") {
 		frame.noSnippet = true
 	}
 	if name == "meta" && (strings.EqualFold(attributes["name"], "robots") || strings.EqualFold(attributes["name"], "googlebot")) {
@@ -230,6 +236,12 @@ func (c *citationAccumulator) text(value string) {
 	}
 	if suspiciousInvisibleText(value) {
 		c.addEvidence("Invisible characters", value)
+	}
+	if frame.mainContent && c.mainText.Len() < 32*1024 {
+		if text := strings.TrimSpace(value); text != "" {
+			c.mainText.WriteByte(' ')
+			c.mainText.WriteString(truncateChars(text, min(1024, 32*1024-c.mainText.Len())))
+		}
 	}
 	words := len(strings.Fields(value))
 	c.textWords += words

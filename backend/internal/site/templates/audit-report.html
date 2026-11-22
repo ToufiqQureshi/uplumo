@@ -15,7 +15,7 @@
 <input id="audit-url" name="url" type="text" inputmode="url" autocomplete="url" spellcheck="false" maxlength="2048" required placeholder="yourwebsite.com">
 <button class="btn" type="submit" data-uplumo-event="free_audit_run">Run {{if eq $kind "aeo"}}AEO{{else}}SEO{{end}} audit →</button>
 </form>
-<p class="note">One page · about 10 seconds · no sign-up, no card</p>
+<p class="note">Submitted page and related URLs · no sign-up, no card</p>
 </div>
 {{end}}
 
@@ -28,7 +28,7 @@
 <button class="btn btn-ghost" type="submit" formaction="/free-aeo-audit" data-uplumo-event="free_audit_run_aeo">AEO audit →</button>
 </div>
 </form>
-<p class="note">SEO: how Google reads the page. AEO: how ChatGPT and AI Overviews read and quote it. One page · no sign-up</p>
+<p class="note">SEO: how Google reads the page. AEO: how ChatGPT and AI Overviews read and quote it. Limited site sample · no sign-up</p>
 {{end}}
 
 {{define "audit-status"}}<span class="fa-pill {{.}}">{{if eq . "fail"}}Fix{{else if eq . "warn"}}Improve{{else if eq . "pass"}}Good{{else}}Note{{end}}</span>{{end}}
@@ -56,13 +56,15 @@
 <p>Checked {{.Report.CheckedAt.Format "2 Jan 2006, 15:04 UTC"}}</p>
 </div>
 </div>
-<article class="fa-card fa-summary" aria-labelledby="fa-title">
+<article class="fa-card fa-summary{{if .Report.Partial}} fa-partial{{end}}" aria-labelledby="fa-title">
+{{if not .Report.Partial}}
 <div class="fa-score {{.Tone}}">
 <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="track"/><circle cx="60" cy="60" r="52" class="value" stroke-dasharray="{{.Dash}} {{.Gap}}" transform="rotate(-90 60 60)"/></svg>
 <p><strong>{{.Report.Score}}</strong><span>/100</span></p>
 </div>
+{{end}}
 <div class="fa-head">
-<p class="eyebrow">{{.KindName}} score: {{.Grade}}</p>
+{{if .Report.Partial}}<p class="eyebrow">Partial {{.KindName}} audit</p><p class="note">Score unavailable because crawler access rules could not be verified.</p>{{else}}<p class="eyebrow">{{.KindName}} score: {{.Grade}}</p>{{end}}
 <h2 id="fa-title">{{.Host}}</h2>
 <p class="fa-url mono">{{.Report.URL}}</p>
 <p class="fa-counts"><span class="fail">{{.Fails}} to fix</span><span class="warn">{{.Warns}} to improve</span><span class="pass">{{.Passes}} passed</span></p>
@@ -70,7 +72,7 @@
 <p class="note">Checked {{.Report.CheckedAt.Format "2 Jan 2006, 15:04 UTC"}} · HTTP {{.Report.StatusCode}} · {{.Report.WordCount}} words · {{.Report.ResponseMs}} ms</p>
 </div>
 <ul class="fa-bars">
-{{range .Groups}}<li><a href="#fa-{{.ID}}"><span>{{.Name}}</span><span class="mono">{{.Score}}</span></a><i><b class="{{.Tone}}" style="width:{{.Score}}%"></b></i></li>{{end}}
+{{range .Groups}}<li><a href="#fa-{{.ID}}"><span>{{.Name}}</span>{{if and .Scored (not $.Report.Partial)}}<span class="mono">{{.Score}}</span>{{end}}</a>{{if and .Scored (not $.Report.Partial)}}<i><b class="{{.Tone}}" style="width:{{.Score}}%"></b></i>{{end}}</li>{{end}}
 </ul>
 </article>
 
@@ -97,6 +99,27 @@
 </section>
 {{end}}
 
+{{if .Report.SampledPages}}
+<section class="fa-card" aria-labelledby="fa-sampled">
+<h3 id="fa-sampled">Scores for sampled URLs</h3>
+<p class="note">Open a URL to see its category scores and findings. The score above covers the submitted URL.</p>
+{{range .Report.SampledPages}}
+<details class="fa-check">
+<summary><span class="fa-check-title">{{.URL}}</span><span class="fa-found">{{if .Reachable}}{{if .Partial}}Partial audit{{else}}{{.Score}}/100{{end}}{{else}}{{if .StatusCode}}HTTP {{.StatusCode}}{{else}}Fetch unavailable{{end}}{{end}}</span></summary>
+<div class="fa-check-body">
+{{if .Reachable}}
+<ul>{{range .Categories}}{{if and .Scored (not $.Report.Partial)}}<li>{{.Name}} · {{.Score}}/100</li>{{end}}{{end}}</ul>
+{{if .Caps}}<ul>{{range .Caps}}<li>{{.}}</li>{{end}}</ul>{{end}}
+{{range .Checks}}
+<p>{{template "audit-status" .Status}} <strong>{{.Title}}</strong> · {{.Found}}{{if .Fix}} <b>Fix</b> {{.Fix}}{{end}}</p>
+{{end}}
+{{else}}<p>{{.Problem}}</p>{{end}}
+</div>
+</details>
+{{end}}
+</section>
+{{end}}
+
 <section class="fa-offers no-print" aria-labelledby="fa-more">
 <div class="section-head"><p class="eyebrow">Go further</p><h3 id="fa-more">Tools that fix and track what this audit found</h3></div>
 <div class="fa-offer-grid">
@@ -114,8 +137,8 @@
 
 {{range .Groups}}
 <section class="fa-card fa-group" id="fa-{{.ID}}" aria-labelledby="fa-h-{{.ID}}">
-<div class="fa-group-head"><h3 id="fa-h-{{.ID}}">{{.Name}}</h3><span class="fa-group-score {{.Tone}} mono">{{.Score}}/100</span></div>
-<p class="note">{{.Passed}} passed · {{.Issues}} to fix or improve</p>
+<div class="fa-group-head"><h3 id="fa-h-{{.ID}}">{{.Name}}</h3>{{if and .Scored (not $.Report.Partial)}}<span class="fa-group-score {{.Tone}} mono">{{.Score}}/100</span>{{end}}</div>
+{{if and .Scored (not $.Report.Partial)}}<p class="note">{{.Passed}} passed · {{.Issues}} to fix or improve</p>{{end}}
 <div class="fa-checks">
 {{range .Checks}}
 <details class="fa-check"{{if eq .Status "fail"}} open{{end}}>
@@ -131,8 +154,8 @@
 {{end}}
 
 <div class="fa-card fa-end no-print">
-<h3>Fixed something? Check again tomorrow, or audit another page.</h3>
-<p>Results are kept for 24 hours. Create a free account to audit your site, track AI answers and rankings in one place.</p>
+<h3>{{if .Report.Partial}}Try this page again in 10 minutes.{{else}}Fixed something? Check again tomorrow, or audit another page.{{end}}</h3>
+<p>{{if .Report.Partial}}Partial results are kept for 10 minutes.{{else}}Results are kept for 24 hours.{{end}} Create a free account to audit your site, track AI answers and rankings in one place.</p>
 <div class="cta-row"><a class="btn" href="{{.SignUp}}" data-uplumo-event="free_audit_signup">Create free account →</a><a class="btn btn-ghost" href="#audit-form">Audit another page</a></div>
 </div>
 <p class="print-only fa-print-foot">Prepared by Uplumo · uplumo.com</p>

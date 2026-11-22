@@ -6,7 +6,7 @@
 <span class="sticker">Free · no sign-up</span>
 {{if eq .Path "/free-aeo-audit"}}
 <h1>Free <em>AEO audit</em></h1>
-<p class="lead">Check how ready any page is for AI search: ChatGPT, Perplexity, Claude and Google AI Overviews. See your AEO score, what is wrong, why it matters and exactly how to fix it.</p>
+<p class="lead">Check crawler rules for ChatGPT, Perplexity, Claude and Google AI Overviews. See which rules affect your URL and what text is available in the initial HTML.</p>
 {{else}}
 <h1>Free <em>SEO audit</em></h1>
 <p class="lead">Check how well any page is built for Google in about 10 seconds. See your SEO score, what is wrong, why it matters and exactly how to fix it.</p>
@@ -34,12 +34,12 @@
 <div class="wrap narrow stack">
 <div class="section-head">
 <p class="eyebrow">What the audits check</p>
-<h2 id="checks">Two engines, one page check.</h2>
-<p>The SEO and AEO audits read the same page once and score it separately. Every check shows what we found, why it matters and the fix. Nothing is guessed: if we cannot read something, we say so.</p>
+<h2 id="checks">Two audits from the same page sample.</h2>
+<p>The SEO and AEO audits read the same page once and score it separately. See what the checker observed and how to review any issue it found.</p>
 </div>
 <div class="row">
-<article class="card"><p class="eyebrow">SEO audit</p><h3>Can Google crawl, index and rank it?</h3><p>HTTPS, noindex, Googlebot access, redirects, canonical and hreflang tags, the XML sitemap, titles, headings, links, speed for real visitors, structured data and content length.</p></article>
-<article class="card lime"><p class="eyebrow ink">AEO audit</p><h3>Can ChatGPT read, trust and quote it?</h3><p>AI crawler access, text without JavaScript, questions as headings, direct answers, lists and tables, figures, sources, quotes, author and date, about and contact pages, and business schema.</p></article>
+<article class="card"><p class="eyebrow">SEO audit</p><h3>What can Google crawl and index?</h3><p>Googlebot rules, indexing directives, canonical and sitemap consistency, page metadata, JSON-LD syntax and page-level Core Web Vitals when available.</p></article>
+<article class="card lime"><p class="eyebrow ink">AEO audit</p><h3>What can AI search crawlers access?</h3><p>URL-specific crawler rules, Google indexing and snippet directives, and text in the initial HTML.</p></article>
 </div>
 </div>
 </section>
@@ -48,7 +48,7 @@
 <div class="wrap narrow stack">
 <div class="section-head"><p class="eyebrow">Questions</p><h2 id="faq">About the free audits.</h2></div>
 {{template "faq" .}}
-<p>Want the whole site, not one page? <a href="/seo-audit-tool">See the full website SEO audit</a> or <a href="/ai-visibility-tracker">track your brand in AI answers</a>.</p>
+<p>Want to check more URLs? <a href="/seo-audit-tool">See the full website SEO audit</a> or <a href="/ai-visibility-tracker">track your brand in AI answers</a>.</p>
 </div>
 </section>
 <script defer src="{{asset "free-audit.js"}}"></script>
