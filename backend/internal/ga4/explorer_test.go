@@ -1,0 +1,329 @@
+package ga4
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/toufiqqureshi/uplumo/backend/internal/auth"
+	"github.com/toufiqqureshi/uplumo/backend/internal/google"
+)
+
+// explorerGoogle answers Data API calls by URL suffix and records each one.
+type explorerGoogle struct {
+	mu       sync.Mutex
+	requests []google.APIRequest
+	answer   func(google.APIRequest) (any, error)
+}
+
+func (g *explorerGoogle) DoJSON(_ context.Context, r google.APIRequest) error {
+	g.mu.Lock()
+	g.requests = append(g.requests, r)
+	g.mu.Unlock()
+	body, err := g.answer(r)
+	if err != nil {
+		return err
+	}
+	encoded, err := json.Marshal(body)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(encoded, r.Response)
+}
+
+func explorerService(g *explorerGoogle) *Service {
+	return &Service{Connections: testConnections{}, Google: g, Now: func() time.Time { return time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC) }}
+}
+
+func headers(values ...string) []Name { return fieldNames(values) }
+
+func vals(values ...string) []Value { return valuesOf(values) }
+
+func TestExplorerOverviewReadsEverythingInOneBatchCall(t *testing.T) {
+	g := &explorerGoogle{answer: func(r google.APIRequest) (any, error) {
+		if !strings.HasSuffix(r.URL, "properties/123:batchRunReports") || r.Method != http.MethodPost {
+			return nil, errors.New("unexpected call " + r.URL)
+		}
+		totals := ProviderResponse{DimensionHeaders: headers("dateRange"), MetricHeaders: headers(overviewTotalsMetrics()...), Rows: []ProviderRow{
+			{DimensionValues: vals("current"), MetricValues: vals("1000", "700", "950", "1400", "800", "0.43", "95.5", "3000", "40", "0")},
+			{DimensionValues: vals("previous"), MetricValues: vals("800", "600", "760", "1100", "600", "0.45", "90", "2500", "50", "0")},
+		}}
+		trend := ProviderResponse{DimensionHeaders: headers("date"), MetricHeaders: headers("activeUsers", "newUsers", "sessions"), Rows: []ProviderRow{{DimensionValues: vals("20261121"), MetricValues: vals("40", "30", "55")}}}
+		audience := ProviderResponse{DimensionHeaders: headers("newVsReturning"), MetricHeaders: headers("activeUsers", "sessions", "engagementRate", "keyEvents"), Rows: []ProviderRow{
+			{DimensionValues: vals("new"), MetricValues: vals("700", "800", "0.5", "10")}, {DimensionValues: vals("returning"), MetricValues: vals("250", "600", "0.7", "30")}}}
+		channels := ProviderResponse{DimensionHeaders: headers("sessionDefaultChannelGroup"), MetricHeaders: headers("sessions", "activeUsers", "bounceRate", "keyEvents"), Rows: []ProviderRow{{DimensionValues: vals("Organic Search"), MetricValues: vals("900", "600", "0.4", "30")}}}
+		landing := ProviderResponse{DimensionHeaders: headers("landingPage"), MetricHeaders: headers("sessions", "bounceRate", "averageSessionDuration", "keyEvents"), Rows: []ProviderRow{{DimensionValues: vals("/pricing"), MetricValues: vals("300", "0.8", "20", "0")}}}
+		return batchRunResponse{Reports: []ProviderResponse{totals, trend, audience, channels, landing}}, nil
+	}}
+	got, err := explorerService(g).GetExplorerOverview(context.Background(), "project-1", ExplorerDates{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.requests) != 1 {
+		t.Fatalf("Google calls = %d, want 1", len(g.requests))
+	}
+	batch := g.requests[0].Body.(batchRunRequest)
+	if len(batch.Requests) != 5 || len(batch.Requests[0].DateRanges) != 2 || batch.Requests[0].DateRanges[1].Name != "previous" {
+		t.Fatalf("batch = %#v", batch)
+	}
+	// Last 28 complete days in the property's zone (Los Angeles, 22 Nov noon UTC).
+	if got.Range.Current != (DateRange{StartDate: "2026-10-25", EndDate: "2026-11-21"}) || got.Range.Previous != (DateRange{StartDate: "2026-09-27", EndDate: "2026-10-24"}) {
+		t.Fatalf("range = %#v", got.Range)
+	}
+	if *got.Totals["totalUsers"] != 1000 || *got.PrevTotals["keyEvents"] != 50 || *got.Totals["bounceRate"] != 0.43 {
+		t.Fatalf("totals = %#v / %#v", got.Totals, got.PrevTotals)
+	}
+	if len(got.Trend) != 1 || len(got.Audience) != 2 || got.Channels[0]["sessionDefaultChannelGroup"] != "Organic Search" || got.LandingPages[0]["bounceRate"] != 0.8 {
+		t.Fatalf("overview = %#v", got)
+	}
+	for _, r := range batch.Requests {
+		if r.DimensionFilter != nil {
+			t.Fatalf("overview must cover every channel, got filter %#v", r.DimensionFilter)
+		}
+	}
+}
+
+func TestExplorerOverviewEmptyPropertyHasNilTotals(t *testing.T) {
+	g := &explorerGoogle{answer: func(google.APIRequest) (any, error) {
+		return batchRunResponse{Reports: make([]ProviderResponse, 5)}, nil
+	}}
+	got, err := explorerService(g).GetExplorerOverview(context.Background(), "project-1", ExplorerDates{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Totals["sessions"] != nil || got.PrevTotals["sessions"] != nil || got.Trend == nil {
+		t.Fatalf("empty overview = %#v", got)
+	}
+}
+
+func TestExplorerOverviewErrors(t *testing.T) {
+	cases := []struct {
+		name   string
+		answer func(google.APIRequest) (any, error)
+		want   string
+	}{
+		{"short batch", func(google.APIRequest) (any, error) {
+			return batchRunResponse{Reports: make([]ProviderResponse, 2)}, nil
+		}, "ga4_malformed_response"},
+		{"unknown range", func(google.APIRequest) (any, error) {
+			reports := make([]ProviderResponse, 5)
+			reports[0] = ProviderResponse{DimensionHeaders: headers("dateRange"), MetricHeaders: headers(overviewTotalsMetrics()...), Rows: []ProviderRow{{DimensionValues: vals("date_range_7"), MetricValues: vals("1", "1", "1", "1", "1", "1", "1", "1", "1", "1")}}}
+			return batchRunResponse{Reports: reports}, nil
+		}, "ga4_malformed_response"},
+		{"not a number", func(google.APIRequest) (any, error) {
+			reports := make([]ProviderResponse, 5)
+			reports[0] = ProviderResponse{DimensionHeaders: headers("dateRange"), MetricHeaders: headers(overviewTotalsMetrics()...), Rows: []ProviderRow{{DimensionValues: vals("current"), MetricValues: vals("NaN", "1", "1", "1", "1", "1", "1", "1", "1", "1")}}}
+			return batchRunResponse{Reports: reports}, nil
+		}, "ga4_malformed_response"},
+		{"quota", func(google.APIRequest) (any, error) { return nil, google.APIError{Status: 429} }, "ga4_quota_exhausted"},
+		{"revoked", func(google.APIRequest) (any, error) { return nil, google.ErrGrantUnavailable }, "ga4_reconnect_required"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := explorerService(&explorerGoogle{answer: tc.answer}).GetExplorerOverview(context.Background(), "project-1", ExplorerDates{})
+			if got := reportCode(t, err); got != tc.want {
+				t.Fatalf("code = %s, want %s", got, tc.want)
+			}
+		})
+	}
+	_, err := (&Service{Connections: testConnections{err: ErrConnectionNotFound}}).GetExplorerOverview(context.Background(), "p", ExplorerDates{})
+	if reportCode(t, err) != "ga4_not_connected" {
+		t.Fatalf("not connected err = %v", err)
+	}
+}
+
+func reportAnswer(current, previous ProviderResponse) func(google.APIRequest) (any, error) {
+	return func(google.APIRequest) (any, error) {
+		return batchRunResponse{Reports: []ProviderResponse{current, previous}}, nil
+	}
+}
+
+func TestRunExplorerReportJoinsPeriodsAndTotals(t *testing.T) {
+	dims, mets := headers("country", "deviceCategory"), headers("sessions", "bounceRate")
+	current := ProviderResponse{DimensionHeaders: dims, MetricHeaders: mets, RowCount: 3, Rows: []ProviderRow{
+		{DimensionValues: vals("India", "mobile"), MetricValues: vals("500", "0.4")},
+		{DimensionValues: vals("Brazil", "desktop"), MetricValues: vals("20", "0.9")},
+	}, Totals: []ProviderRow{{DimensionValues: vals("RESERVED_TOTAL", "RESERVED_TOTAL"), MetricValues: vals("600", "0.45")}}}
+	previous := ProviderResponse{DimensionHeaders: dims, MetricHeaders: mets, Rows: []ProviderRow{
+		{DimensionValues: vals("India", "mobile"), MetricValues: vals("400", "0.5")},
+	}, Totals: []ProviderRow{{MetricValues: vals("450", "0.5")}}}
+	g := &explorerGoogle{answer: reportAnswer(current, previous)}
+	input := ExplorerReportInput{ExplorerDates: ExplorerDates{StartDate: "2026-11-01", EndDate: "2026-11-30"}, Dimensions: []string{"country", "deviceCategory"}, Metrics: []string{"sessions", "bounceRate"},
+		OrderBy: "bounceRate", Filter: &ExplorerFilter{Dimension: "country", Match: "contains", Value: "ä"}, Limit: 2}
+	got, err := explorerService(g).RunExplorerReport(context.Background(), "project-1", input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.requests) != 1 {
+		t.Fatalf("Google calls = %d, want 1", len(g.requests))
+	}
+	batch := g.requests[0].Body.(batchRunRequest)
+	first, second := batch.Requests[0], batch.Requests[1]
+	if first.Limit != "2" || second.Limit != "1000" || first.OrderBys[0].Metric.MetricName != "bounceRate" || !first.OrderBys[0].Desc || first.DimensionFilter == nil || first.MetricAggregations[0] != "TOTAL" {
+		t.Fatalf("requests = %#v", batch.Requests)
+	}
+	// Future end dates are clamped to the last complete day; previous period is the same length.
+	if got.Range.Current.EndDate != "2026-11-21" || got.Range.Previous != (DateRange{StartDate: "2026-10-11", EndDate: "2026-10-31"}) {
+		t.Fatalf("range = %#v", got.Range)
+	}
+	if got.TotalRowCount != 3 || *got.Totals["sessions"] != 600 || *got.PrevTotals["sessions"] != 450 {
+		t.Fatalf("totals = %#v", got)
+	}
+	if *got.Rows[0].Previous["sessions"] != 400 || got.Rows[1].Previous != nil || got.Rows[1].Dimensions["country"] != "Brazil" {
+		t.Fatalf("rows = %#v", got.Rows)
+	}
+}
+
+func TestRunExplorerReportKeepsRestrictedMetricsEmpty(t *testing.T) {
+	meta := &Metadata{SchemaRestrictionResponse: &RestrictionResponse{ActiveMetricRestrictions: []MetricRestriction{{MetricName: "totalRevenue"}}}}
+	current := ProviderResponse{DimensionHeaders: headers("date"), MetricHeaders: headers("totalRevenue"), Rows: []ProviderRow{{DimensionValues: vals("20261101"), MetricValues: vals("0")}},
+		Totals: []ProviderRow{{MetricValues: vals("0")}}, Metadata: meta}
+	got, err := explorerService(&explorerGoogle{answer: reportAnswer(current, ProviderResponse{})}).RunExplorerReport(context.Background(), "project-1",
+		ExplorerReportInput{Dimensions: []string{"date"}, Metrics: []string{"totalRevenue"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Rows[0].Current["totalRevenue"] != nil || got.Totals["totalRevenue"] != nil || !got.LimitedData {
+		t.Fatalf("restricted = %#v", got)
+	}
+}
+
+func TestRunExplorerReportRejectsBadInputBeforeCallingGoogle(t *testing.T) {
+	base := func(edit func(*ExplorerReportInput)) ExplorerReportInput {
+		in := ExplorerReportInput{Dimensions: []string{"country"}, Metrics: []string{"sessions"}}
+		edit(&in)
+		return in
+	}
+	cases := map[string]ExplorerReportInput{
+		"no dimensions":       base(func(in *ExplorerReportInput) { in.Dimensions = nil }),
+		"too many dimensions": base(func(in *ExplorerReportInput) { in.Dimensions = []string{"a", "b", "c", "d", "e"} }),
+		"too many metrics": base(func(in *ExplorerReportInput) {
+			in.Metrics = []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k"}
+		}),
+		"duplicate":       base(func(in *ExplorerReportInput) { in.Metrics = []string{"sessions", "sessions"} }),
+		"bad name":        base(func(in *ExplorerReportInput) { in.Metrics = []string{"sessions; drop"} }),
+		"unicode name":    base(func(in *ExplorerReportInput) { in.Dimensions = []string{"país"} }),
+		"both kinds":      base(func(in *ExplorerReportInput) { in.Metrics = []string{"country"} }),
+		"sort unknown":    base(func(in *ExplorerReportInput) { in.OrderBy = "pagePath" }),
+		"limit high":      base(func(in *ExplorerReportInput) { in.Limit = 251 }),
+		"offset negative": base(func(in *ExplorerReportInput) { in.Offset = -1 }),
+		"filter other dim": base(func(in *ExplorerReportInput) {
+			in.Filter = &ExplorerFilter{Dimension: "city", Match: "contains", Value: "x"}
+		}),
+		"filter match": base(func(in *ExplorerReportInput) {
+			in.Filter = &ExplorerFilter{Dimension: "country", Match: "regex", Value: "x"}
+		}),
+		"filter too long": base(func(in *ExplorerReportInput) {
+			in.Filter = &ExplorerFilter{Dimension: "country", Match: "contains", Value: strings.Repeat("x", 501)}
+		}),
+		"bad dates": base(func(in *ExplorerReportInput) { in.StartDate, in.EndDate = "2026-11-10", "2026-11-01" }),
+	}
+	for name, input := range cases {
+		t.Run(name, func(t *testing.T) {
+			g := &explorerGoogle{answer: reportAnswer(ProviderResponse{}, ProviderResponse{})}
+			_, err := explorerService(g).RunExplorerReport(context.Background(), "project-1", input)
+			if reportCode(t, err) != "validation_error" || len(g.requests) != 0 {
+				t.Fatalf("err = %v, calls = %d", err, len(g.requests))
+			}
+		})
+	}
+}
+
+func TestRunExplorerReportAcceptsCustomDefinitionsAndMaxSize(t *testing.T) {
+	g := &explorerGoogle{answer: reportAnswer(ProviderResponse{}, ProviderResponse{})}
+	in := ExplorerReportInput{Dimensions: []string{"customEvent:author", "country", "city", "date"}, Metrics: []string{"sessions", "activeUsers", "newUsers", "bounceRate", "keyEvents", "eventCount", "screenPageViews", "engagementRate", "totalRevenue", "customEvent:score"}, Limit: 250}
+	if _, err := explorerService(g).RunExplorerReport(context.Background(), "project-1", in); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRunExplorerReportRejectsMismatchedHeaders(t *testing.T) {
+	current := ProviderResponse{DimensionHeaders: headers("city"), MetricHeaders: headers("sessions"), Rows: []ProviderRow{{DimensionValues: vals("x"), MetricValues: vals("1")}}}
+	_, err := explorerService(&explorerGoogle{answer: reportAnswer(current, ProviderResponse{})}).RunExplorerReport(context.Background(), "project-1", ExplorerReportInput{Dimensions: []string{"country"}, Metrics: []string{"sessions"}})
+	if reportCode(t, err) != "ga4_malformed_response" {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestExplorerMetadataListsPropertyFields(t *testing.T) {
+	g := &explorerGoogle{answer: func(r google.APIRequest) (any, error) {
+		if r.Method != http.MethodGet || !strings.HasSuffix(r.URL, "properties/123/metadata") {
+			return nil, errors.New("unexpected call")
+		}
+		return map[string]any{
+			"dimensions": []any{map[string]any{"apiName": "country", "uiName": "Country", "category": "Geography"}, map[string]any{"apiName": "customEvent:author", "uiName": "Author", "customDefinition": true}, map[string]any{"apiName": "bad name"}},
+			"metrics":    []any{map[string]any{"apiName": "bounceRate", "uiName": "Bounce rate", "type": "TYPE_FLOAT"}},
+		}, nil
+	}}
+	got, err := explorerService(g).GetExplorerMetadata(context.Background(), "project-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Dimensions) != 2 || !got.Dimensions[1].Custom || got.Metrics[0].Type != "TYPE_FLOAT" {
+		t.Fatalf("metadata = %#v", got)
+	}
+	empty := &explorerGoogle{answer: func(google.APIRequest) (any, error) { return map[string]any{}, nil }}
+	if _, err := explorerService(empty).GetExplorerMetadata(context.Background(), "project-1"); reportCode(t, err) != "ga4_malformed_response" {
+		t.Fatalf("empty metadata err = %v", err)
+	}
+}
+
+func TestExplorerCompatibilityNamesIncompatibleFields(t *testing.T) {
+	g := &explorerGoogle{answer: func(r google.APIRequest) (any, error) {
+		body := r.Body.(map[string]any)
+		if !strings.HasSuffix(r.URL, ":checkCompatibility") || body["compatibilityFilter"] != "INCOMPATIBLE" {
+			return nil, errors.New("unexpected call")
+		}
+		return map[string]any{"dimensionCompatibilities": []any{map[string]any{"dimensionMetadata": map[string]any{"apiName": "itemName"}}},
+			"metricCompatibilities": []any{map[string]any{"metricMetadata": map[string]any{"apiName": "itemRevenue"}}}}, nil
+	}}
+	got, err := explorerService(g).CheckExplorerCompatibility(context.Background(), "project-1", ExplorerCompatibilityInput{Dimensions: []string{"landingPage"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.IncompatibleDimensions[0] != "itemName" || got.IncompatibleMetrics[0] != "itemRevenue" {
+		t.Fatalf("compatibility = %#v", got)
+	}
+	none := &explorerGoogle{answer: func(google.APIRequest) (any, error) { return nil, errors.New("must not call") }}
+	if got, err := explorerService(none).CheckExplorerCompatibility(context.Background(), "project-1", ExplorerCompatibilityInput{}); err != nil || len(got.IncompatibleMetrics) != 0 || len(none.requests) != 0 {
+		t.Fatalf("empty selection = %#v %v", got, err)
+	}
+}
+
+func TestExplorerRoutes(t *testing.T) {
+	g := &explorerGoogle{answer: reportAnswer(ProviderResponse{}, ProviderResponse{})}
+	mux := http.NewServeMux()
+	withUser := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r.WithContext(auth.WithUser(r.Context(), auth.User{ID: "owner-1"})))
+		})
+	}
+	pass := func(next http.Handler) http.Handler { return next }
+	Mount(mux, Deps{Logger: slog.New(slog.DiscardHandler), Service: explorerService(g), WithSession: withUser, WithProjectAccess: pass})
+	cases := []struct {
+		path, body string
+		status     int
+	}{
+		{"report", `{"dimensions":["country"],"metrics":["sessions"]}`, http.StatusOK},
+		{"report", `{"dimensions":["country"],"metrics":["sessions"],"extra":1}`, http.StatusBadRequest},
+		{"report", `{"dimensions":[],"metrics":["sessions"]}`, http.StatusBadRequest},
+		{"compatibility", `{"dimensions":[],"metrics":[]}`, http.StatusOK},
+		{"metadata", `{"x":1}`, http.StatusBadRequest},
+	}
+	for _, tc := range cases {
+		recorder := httptest.NewRecorder()
+		mux.ServeHTTP(recorder, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/projects/project-1/ga4/explorer/"+tc.path, strings.NewReader(tc.body)))
+		if recorder.Code != tc.status {
+			body, _ := io.ReadAll(recorder.Body)
+			t.Fatalf("%s %s = %d %s", tc.path, tc.body, recorder.Code, body)
+		}
+	}
+}

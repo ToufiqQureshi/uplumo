@@ -4,6 +4,8 @@ One screen of the customer's own Google Search Console data: totals and
 their change, a daily trend, a short "What changed" list, and Keywords,
 Pages, Countries and Devices tables, plus an IndexNow tab
 (`features/indexnow/IndexNowCard.tsx`, shown even without Search Console). Route: `/p/$projectId/search-performance`.
+A second view, **Analytics (GA4)** (`?view=ga4`), shows Google Analytics; see
+`features/ga4-analytics/README.md`.
 
 ## Code map
 

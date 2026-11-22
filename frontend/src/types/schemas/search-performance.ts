@@ -112,8 +112,22 @@ export const SEARCH_PERFORMANCE_TABS = [
 
 const textMatchParam = z.enum(TEXT_MATCH_OPERATORS).optional().catch(undefined);
 
+/** Which source the Google Search page shows. */
+const SEARCH_PAGE_VIEWS = ["gsc", "ga4"] as const;
+
+const isoDateParam = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .optional()
+  .catch(undefined);
+
 /** /p/$projectId/search-performance query params. */
 export const searchPerformanceSearchSchema = z.object({
+  view: z.enum(SEARCH_PAGE_VIEWS).optional().catch(undefined),
+  // The Analytics view keeps its own dates: GA4 has yesterday's data,
+  // Search Console lags about three days.
+  gaStart: isoDateParam,
+  gaEnd: isoDateParam,
   tab: z.enum(SEARCH_PERFORMANCE_TABS).optional().catch(undefined),
   range: z.enum(SEARCH_PERFORMANCE_RANGES).optional().catch(undefined),
   searchType: z.enum(GSC_SEARCH_TYPES).optional().catch(undefined),

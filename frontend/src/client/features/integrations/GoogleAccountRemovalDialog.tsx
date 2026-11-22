@@ -53,7 +53,10 @@ export function GoogleAccountRemovalDialog({
           : [
               "ga4Connection",
               "ga4Properties",
-              "dashboardGa4Report",
+              "ga4Overview",
+              "ga4Report",
+              "ga4Metadata",
+              "ga4Compatibility",
               "dashboardActivation",
             ];
       await Promise.all(

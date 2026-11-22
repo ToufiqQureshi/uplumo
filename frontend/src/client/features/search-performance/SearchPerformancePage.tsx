@@ -14,6 +14,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/client/components/ui/tabs";
+import { Ga4View } from "@/client/features/ga4-analytics/Ga4View";
 import { IndexNowCard } from "@/client/features/indexnow/IndexNowCard";
 import { GoogleConnectionCard } from "@/client/features/integrations/GoogleConnectionCard";
 import { SearchBreakdownTable } from "@/client/features/search-performance/SearchBreakdownTable";
@@ -104,6 +105,7 @@ export function SearchPerformancePage({
   const [isExporting, setIsExporting] = useState(false);
   const filterCount = activeFilterCount(search, textFilters);
   const tab = search.tab ?? "queries";
+  const view = search.view ?? "gsc";
   const page = search.page ?? 1;
   const pageSize = search.size ?? SEARCH_PERFORMANCE_DEFAULT_PAGE_SIZE;
   const filterInput = { ...buildFilterInput(search), ...textFilters };
@@ -113,6 +115,7 @@ export function SearchPerformancePage({
     queryFn: () =>
       getSearchPerformanceReport({ data: { projectId, ...filterInput } }),
     placeholderData: keepPreviousData,
+    enabled: view === "gsc",
   });
   const report = reportQuery.data;
 
@@ -120,7 +123,9 @@ export function SearchPerformancePage({
   const tableQuery = useQuery({
     ...tableQueryOptions(projectId, dimension, page, pageSize, filterInput),
     enabled:
-      report?.connected === true && (tab === "queries" || tab === "pages"),
+      view === "gsc" &&
+      report?.connected === true &&
+      (tab === "queries" || tab === "pages"),
     // Hold rows while paging or filtering, never across Keywords/Pages.
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[1] === projectId &&
@@ -206,11 +211,12 @@ export function SearchPerformancePage({
           <div>
             <h1 className="text-2xl font-semibold">Google Search</h1>
             <p className="text-sm text-muted-foreground">
-              Clicks, keywords, pages and countries from your Google Search
-              Console.
+              {view === "ga4"
+                ? "Visitors, sources, pages and behaviour from your Google Analytics."
+                : "Clicks, keywords, pages and countries from your Google Search Console."}
             </p>
           </div>
-          {report?.connected ? (
+          {view === "ga4" || report?.connected ? (
             <Link
               to="/p/$projectId/settings/integrations"
               params={{ projectId }}
@@ -221,7 +227,31 @@ export function SearchPerformancePage({
           ) : null}
         </div>
 
-        {reportQuery.isPending ? (
+        <Tabs
+          value={view}
+          onValueChange={(value) =>
+            onSearchChange({ view: value === "ga4" ? "ga4" : undefined })
+          }
+        >
+          <TabsList>
+            <TabsTrigger value="gsc">Search Console</TabsTrigger>
+            <TabsTrigger value="ga4">Analytics (GA4)</TabsTrigger>
+          </TabsList>
+        </Tabs>
+
+        {view === "ga4" ? (
+          <Ga4View
+            projectId={projectId}
+            dates={
+              search.gaStart && search.gaEnd
+                ? { startDate: search.gaStart, endDate: search.gaEnd }
+                : {}
+            }
+            onDatesChange={(dates) =>
+              onSearchChange({ gaStart: dates.startDate, gaEnd: dates.endDate })
+            }
+          />
+        ) : reportQuery.isPending ? (
           <SearchPerformanceLoadingState />
         ) : !report ? (
           reportError

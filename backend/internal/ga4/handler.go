@@ -36,6 +36,7 @@ func Mount(mux *http.ServeMux, d Deps) {
 	mux.Handle(base+"properties/list", protect(http.HandlerFunc(d.listProperties)))
 	mux.Handle(base+"connection/set", protect(http.HandlerFunc(d.setProperty)))
 	mux.Handle(base+"connection/disconnect", protect(http.HandlerFunc(d.disconnect)))
+	mountExplorer(mux, d, protect)
 	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if d.Service == nil {
 			httpx.WriteError(w, http.StatusServiceUnavailable, "ga4_unavailable", "Google Analytics reporting is not set up on this server.")

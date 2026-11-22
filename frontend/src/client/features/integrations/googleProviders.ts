@@ -168,7 +168,10 @@ export const googleProviders: Record<GoogleProvider, ProviderConfig> = {
     disconnect: (projectId) => disconnectGa4(projectId),
     dependentKeys: (projectId) => [
       ["dashboardActivation", projectId],
-      ["dashboardGa4Report", projectId],
+      ["ga4Overview", projectId],
+      ["ga4Report", projectId],
+      ["ga4Metadata", projectId],
+      ["ga4Compatibility", projectId],
     ],
   },
 };

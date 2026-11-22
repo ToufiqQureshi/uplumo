@@ -5,13 +5,14 @@ import { cn } from "cn";
  *
  * `delta` compares the value with the previous period and shows the percent
  * change. It shows nothing when either side is missing or the previous value
- * is zero.
+ * is zero. `lowerIsBetter` colors a fall green, for numbers like bounce rate.
  */
 export function StatTile({
   label,
   value,
   tone,
   delta,
+  lowerIsBetter = false,
   hint,
 }: {
   label: string;
@@ -19,9 +20,12 @@ export function StatTile({
   /** Colors the value, for counts that are good or bad news on their own. */
   tone?: "success" | "destructive";
   delta?: { current: number | null; previous: number | null };
+  lowerIsBetter?: boolean;
   hint?: string;
 }) {
   const percent = delta ? percentChange(delta.current, delta.previous) : null;
+  const good = percent !== null && (lowerIsBetter ? percent < 0 : percent > 0);
+  const bad = percent !== null && (lowerIsBetter ? percent > 0 : percent < 0);
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <p className="label-mono text-muted-foreground">{label}</p>
@@ -38,8 +42,8 @@ export function StatTile({
         <p
           className={cn(
             "font-mono text-xs tabular-nums",
-            percent > 0 && "text-success",
-            percent < 0 && "text-destructive",
+            good && "text-success",
+            bad && "text-destructive",
           )}
         >
           {percent > 0 ? "▲ " : percent < 0 ? "▼ " : ""}
