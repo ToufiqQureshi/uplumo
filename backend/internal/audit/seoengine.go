@@ -42,6 +42,25 @@ const (
 	freeRenderBlockWarn    = 3
 	freeRenderBlockFail    = 8
 	freeJSONLDFail         = 3
+	// Title and description lengths in characters. Google cuts titles at
+	// about 600 pixels (roughly 60 characters) and descriptions at about 160.
+	freeTitleMin       = 30
+	freeTitleMax       = 65
+	freeDescriptionMin = 70
+	freeDescriptionMax = 160
+	// freeThinWords is the word count under which a page rarely has enough
+	// text to answer a search on its own; under freeBareWords it has almost
+	// nothing for Google to rank.
+	freeThinWords = 300
+	freeBareWords = 100
+	// freeFewInternalLinks is the internal link count under which a page
+	// leaves visitors and crawlers with nowhere to go.
+	freeFewInternalLinks = 3
+	// freeUnsizedImages is how many images without width and height a page
+	// can have before layout shifts become likely.
+	freeUnsizedImages = 3
+	// freeBrokenLinksFail is how many broken internal links fail the check.
+	freeBrokenLinksFail = 3
 )
 
 // seoChecks builds the SEO engine's checks in the order the report shows them.
@@ -70,12 +89,17 @@ func seoChecks(snap PageSnapshot) []PageCheck {
 	add(insecureLinksCheck(page, tech))
 
 	// On-page SEO.
-	add(titleCheck(page.Title))
+	add(titleCheck(page.Title, tech.SiteName))
 	add(descriptionCheck(page.MetaDescription))
 	add(h1Check(snap.Analysis.H1s))
 	add(headingOrderCheck(page))
 	add(imageAltCheck(page.ImagesTotal, snap.Analysis.imagesWithoutAlt))
 	add(genericAnchorsCheck(page.Links))
+	add(internalLinksCheck(page.Links))
+	if !snap.sampledPage {
+		add(brokenLinksCheck(snap.related))
+	}
+	add(socialPreviewCheck(page))
 	add(languageCheck(tech))
 
 	// Performance and mobile.
@@ -97,38 +121,68 @@ func ScoreSEO(snap PageSnapshot) PageReport {
 	return scoreEngine(snap, KindSEO, seoCategories, seoSevereCap, seoChecks)
 }
 
-func titleCheck(title string) PageCheck {
+func titleCheck(title, siteName string) PageCheck {
 	c := newCheck("title", seoOnPage, sevHigh, "Page title",
-		"Google can use the document title as a source for the title link in search results.")
-	if strings.TrimSpace(title) == "" {
+		"Google uses the title as the blue link in search results. It is the first thing a searcher reads.")
+	title = strings.TrimSpace(title)
+	n := utf8.RuneCountInString(title)
+	switch {
+	case title == "":
 		c.set(CheckFail, "No title text in the HTML.", "Write a unique title that describes this page.")
-		return c
+	case siteName != "" && strings.EqualFold(title, strings.TrimSpace(siteName)):
+		c.set(CheckWarn, fmt.Sprintf("The title is only the site name %q.", title),
+			"Start the title with what this page offers, then add the brand, for example \"Topic of the page | Brand\".")
+	case n < freeTitleMin:
+		c.set(CheckWarn, fmt.Sprintf("%q is %d characters, under %d.", title, n, freeTitleMin),
+			"Use the room Google gives you: name the page's topic and who it is for in about 50 to 60 characters.")
+	case n > freeTitleMax:
+		c.set(CheckWarn, fmt.Sprintf("%q is %d characters. Google usually cuts titles after about %d.", title, n, freeTitleMax-5),
+			"Put the most important words first and keep the title under 60 characters.")
+	default:
+		c.set(CheckPass, fmt.Sprintf("%q (%d characters).", title, n), "")
 	}
-	c.set(CheckPass, fmt.Sprintf("%q (%d characters).", title, utf8.RuneCountInString(title)), "")
 	return c
 }
 
 func descriptionCheck(description string) PageCheck {
-	c := newCheck("description", seoOnPage, sevLow, "Meta description",
-		"Google may use the meta description when it describes the page better than its own excerpt.")
-	if strings.TrimSpace(description) == "" {
-		c.set(CheckInfo, "No meta description in the HTML.", "")
-		return c
+	c := newCheck("description", seoOnPage, sevMedium, "Meta description",
+		"Google often shows the meta description under the title. A clear one gets more clicks for the same ranking.")
+	description = strings.TrimSpace(description)
+	n := utf8.RuneCountInString(description)
+	switch {
+	case description == "":
+		c.set(CheckWarn, "No meta description in the HTML, so Google picks text from the page.",
+			"Write a description of the page in 120 to 160 characters that says what the visitor gets.")
+	case n < freeDescriptionMin:
+		c.set(CheckWarn, fmt.Sprintf("The meta description is %d characters, under %d.", n, freeDescriptionMin),
+			"Expand it to 120 to 160 characters: what the page offers and why to click.")
+	case n > freeDescriptionMax:
+		c.set(CheckWarn, fmt.Sprintf("The meta description is %d characters. Google usually cuts it after about %d.", n, freeDescriptionMax),
+			"Put the key message in the first 150 characters.")
+	default:
+		c.set(CheckPass, fmt.Sprintf("Meta description present (%d characters).", n), "")
 	}
-	c.set(CheckPass, fmt.Sprintf("Meta description present (%d characters).", utf8.RuneCountInString(description)), "")
 	return c
 }
 
 func h1Check(headings []string) PageCheck {
-	c := newCheck("h1", seoOnPage, sevLow, "Main heading text",
-		"A distinctive main heading helps visitors identify this page's purpose.")
+	c := newCheck("h1", seoOnPage, sevMedium, "Main heading (H1)",
+		"One clear H1 tells visitors and search engines what the page is about.")
+	var texts []string
 	for _, heading := range headings {
 		if text := strings.TrimSpace(heading); text != "" {
-			c.set(CheckPass, fmt.Sprintf("Detected H1 text %q.", text), "")
-			return c
+			texts = append(texts, text)
 		}
 	}
-	c.set(CheckInfo, "No H1 with text was detected in the initial HTML.", "")
+	switch len(texts) {
+	case 0:
+		c.set(CheckWarn, "No H1 with text in the initial HTML.", "Add one H1 that names the page's main topic.")
+	case 1:
+		c.set(CheckPass, fmt.Sprintf("One H1: %q.", texts[0]), "")
+	default:
+		c.set(CheckWarn, fmt.Sprintf("%d H1 headings: %q.", len(texts), strings.Join(texts, "\", \"")),
+			"Keep one H1 for the main topic and turn the others into H2 headings.")
+	}
 	return c
 }
 
@@ -287,7 +341,8 @@ func canonicalCheck(page CrawledPageResult) PageCheck {
 		c.set(CheckFail, fmt.Sprintf("HTML canonical points to %s. HTTP Link header points to %s.", htmlTarget, headerTarget),
 			"Set the HTML tag and HTTP Link header to the same preferred URL.")
 	case target == "":
-		c.set(CheckInfo, "No HTML or HTTP canonical was found.", "")
+		c.set(CheckWarn, "No canonical URL is declared.",
+			"Add <link rel=\"canonical\"> with this page's preferred address so copies with tracking parameters count as one page.")
 	case target != normalizedCanonical(page.URL, page.URL):
 		c.set(CheckInfo, "Declares another URL as preferred: "+target, "")
 	default:
@@ -418,8 +473,17 @@ func viewportCheck(tech TechnicalSignals) PageCheck {
 
 func imageSizeCheck(tech TechnicalSignals) PageCheck {
 	c := newCheck("image-size", seoPerformance, sevMedium, "Image dimensions",
-		"Width and height attributes can reserve space before an image loads. CSS can also reserve that space.")
-	c.set(CheckInfo, fmt.Sprintf("%d images lack width or height attributes. Layout shifts require browser or field data.", tech.ImagesWithoutSize), "")
+		"Images without width and height make the page jump while it loads, which hurts the layout shift score (CLS).")
+	n := tech.ImagesWithoutSize
+	switch {
+	case !tech.Measured:
+		c.set(CheckInfo, "Image dimensions were not measured.", "")
+	case n > freeUnsizedImages:
+		c.set(CheckWarn, fmt.Sprintf("%d images have no width or height attributes.", n),
+			"Add width and height to each image (or reserve the space in CSS) so the page does not jump.")
+	default:
+		c.set(CheckPass, fmt.Sprintf("%d images without width or height attributes.", n), "")
+	}
 	return c
 }
 
@@ -493,9 +557,19 @@ func slowMetrics(metrics []StoredFieldMetric) string {
 }
 
 func wordCountCheck(words int) PageCheck {
-	c := newCheck("word-count", seoContent, sevLow, "Initial HTML word count",
-		"Word count describes the HTML received by the checker.")
-	c.set(CheckInfo, fmt.Sprintf("%d words detected in the initial HTML.", words), "")
+	c := newCheck("word-count", seoContent, sevHigh, "Amount of text",
+		"Pages with little text rarely answer a search fully, so Google prefers a fuller page from a competitor.")
+	if words < freeBareWords {
+		c.set(CheckFail, fmt.Sprintf("%d words in the initial HTML, under %d.", words, freeBareWords),
+			"Write the page out: what you offer, prices or specifications, common questions and why to choose you. Aim for at least 300 words.")
+		return c
+	}
+	if words < freeThinWords {
+		c.set(CheckWarn, fmt.Sprintf("%d words in the initial HTML, under %d.", words, freeThinWords),
+			"Add useful text: what you offer, prices or specifications, common questions and why to choose you.")
+		return c
+	}
+	c.set(CheckPass, fmt.Sprintf("%d words in the initial HTML.", words), "")
 	return c
 }
 
@@ -521,12 +595,79 @@ func structuredDataValidCheck(ai AIPageSignals) PageCheck {
 // schemaTypesCheck passes when the page declares any structured data type.
 func schemaTypesCheck(ai AIPageSignals) PageCheck {
 	c := newCheck("schema-types", seoContent, sevMedium, "Structured data types",
-		"Schema.org types tell Google what the page is: an organization, a product, an article or a FAQ.")
+		"Schema.org types tell Google what the page is: an organization, a product, an article or a FAQ. They can earn rich results.")
 	if len(ai.SchemaTypes) == 0 {
-		c.set(CheckInfo, "No schema.org types detected in JSON-LD.", "")
+		c.set(CheckWarn, "No schema.org types in JSON-LD.",
+			"Add JSON-LD for what the page is (Organization or LocalBusiness on the home page, Product, Article or FAQPage elsewhere).")
 		return c
 	}
 	types := slices.Compact(slices.Sorted(slices.Values(ai.SchemaTypes)))
-	c.set(CheckInfo, "Declared types: "+strings.Join(types, ", ")+".", "")
+	c.set(CheckPass, "Declared types: "+strings.Join(types, ", ")+".", "")
+	return c
+}
+
+// internalLinksCheck warns when the page links to fewer than
+// freeFewInternalLinks pages of its own site.
+func internalLinksCheck(links []PageLink) PageCheck {
+	c := newCheck("internal-links", seoOnPage, sevMedium, "Internal links",
+		"Links to your other pages help Google find them and pass ranking strength between them.")
+	internal := 0
+	for _, link := range links {
+		if link.IsInternal && !link.IsNofollow {
+			internal++
+		}
+	}
+	if internal < freeFewInternalLinks {
+		c.set(CheckWarn, fmt.Sprintf("%d followed links to other pages of this site.", internal),
+			"Link to your most important related pages from this page with descriptive text.")
+		return c
+	}
+	c.set(CheckPass, fmt.Sprintf("%d followed links to other pages of this site.", internal), "")
+	return c
+}
+
+// brokenLinksCheck scores the broken internal links the related-page sample
+// found. Each one is also listed as its own finding.
+func brokenLinksCheck(related []PageCheck) PageCheck {
+	c := newCheck("broken-links", seoOnPage, sevMedium, "Broken internal links",
+		"Links that end on an error page waste visitors and crawlers on a dead end.")
+	broken := 0
+	for _, check := range related {
+		if check.ID == "broken-link" {
+			broken++
+		}
+	}
+	const fix = "Update each broken link to the right page or remove it. The findings below list them."
+	switch {
+	case broken >= freeBrokenLinksFail:
+		c.set(CheckFail, fmt.Sprintf("%d sampled internal links return 404 or 410.", broken), fix)
+	case broken == 1:
+		c.set(CheckWarn, "1 sampled internal link returns 404 or 410.", fix)
+	case broken > 1:
+		c.set(CheckWarn, fmt.Sprintf("%d sampled internal links return 404 or 410.", broken), fix)
+	default:
+		c.set(CheckPass, "No sampled internal link returned 404 or 410.", "")
+	}
+	return c
+}
+
+// socialPreviewCheck reads the Open Graph tags a shared link shows.
+func socialPreviewCheck(page CrawledPageResult) PageCheck {
+	c := newCheck("social-preview", seoOnPage, sevLow, "Social share preview",
+		"Open Graph tags set the title, text and image people see when the page is shared in chats and social apps.")
+	var missing []string
+	for _, tag := range []struct{ name, value string }{
+		{"og:title", page.OgTitle}, {"og:description", page.OgDescription}, {"og:image", page.OgImage},
+	} {
+		if strings.TrimSpace(tag.value) == "" {
+			missing = append(missing, tag.name)
+		}
+	}
+	if len(missing) > 0 {
+		c.set(CheckWarn, "Missing "+strings.Join(missing, ", ")+".",
+			"Add og:title, og:description and og:image (at least 1200 by 630 pixels) so shares look clickable.")
+		return c
+	}
+	c.set(CheckPass, "og:title, og:description and og:image are set.", "")
 	return c
 }

@@ -22,16 +22,23 @@
 - Crawl rules apply to the submitted URL after redirects. The page's robots meta tags and individual HTTP headers are read for Googlebot directives.
 - The canonical check compares the HTML declaration with the HTTP Link header. When the checked sitemap lists the exact audited URL, the report can identify a mismatch with the declared canonical. The sitemap lookup inspects a bounded prefix of one candidate, so it cannot establish that a URL is missing.
 - The crawl, on-page, performance and content categories use weights of 30, 30, 20 and 20. The critical cap is 49.
-- Title length, word count, sitemap discovery and optional schema are observations. JSON-LD syntax can be checked when blocks are present. Empty image alt attributes can be valid for decorative images.
+- Page quality is scored, not only setup (owner, 22 Nov 2026: "scoring engine strong karna ha ... unhe insight mile"). Warnings: title under 30 or over 65 characters or only the brand name; meta description missing, under 70 or over 160 characters; no H1 or more than one; no canonical; fewer than 3 followed internal links; missing og:title, og:description or og:image; no schema.org type; more than 3 images without width and height; 1-2 broken internal links in the sample; 100-299 words. Failures: under 100 words (high, caps at 79) and 3 or more broken internal links.
+- Sitemap discovery stays an observation: the lookup reads one bounded candidate, so a missing sitemap is not proof. JSON-LD syntax is checked when blocks are present. Empty image alt attributes can be valid for decorative images.
 - Page-level mobile Core Web Vitals can affect the page score. Origin-level data and unavailable field measurements stay informational.
 
 ## AEO evidence
 
-- AEO grades verified crawler access at 45%, text in initial HTML at 35% and Google snippet eligibility at 20%. These are audit weights. Each successfully fetched sampled URL gets its own score.
+- AEO weights: answer-ready content 40, crawler access 20, text in initial HTML 15, author and identity 15, Google snippet eligibility 10. Open robots.txt rules are the default on most sites, so access alone must not make a page look ready; a blocked search crawler or Google restriction is a high-severity failure (caps at 79) and a page with no text still caps at 39. Each successfully fetched sampled URL gets its own score.
+- Answer-ready content: at least 2 question headings, a 25-80 word answer under a question heading, a first paragraph of 20-90 words, a list or table, and figures (prices, percentages, counts). Author and identity: a declared author and date; Organization or business JSON-LD with a name and sameAs links.
 - The report reads crawler rules for OAI-SearchBot, Claude-SearchBot and PerplexityBot on the audited URL. A restriction affects the named provider's check. Training crawler settings carry no penalty.
 - Google AI Overviews and AI Mode are checked for Googlebot crawl rules and page-wide index or snippet restrictions. Actual indexing requires Search Console.
 - The initial HTML check reports detected text. When no body text is detected, the AEO critical cap is 39. Unavailable robots.txt rules produce partial reports without a grade.
-- Section-level snippet controls, declared dates and an observed llms.txt file are informational. The audit does not grade a page's trustworthiness or estimate its citation probability.
+- Section-level snippet controls and an observed llms.txt file are informational. The audit scores observable signals on the page; it does not estimate citation probability or measure live AI answers.
+
+## Fix plan
+
+- "Fix these first" is a step-by-step plan, up to 5 steps. Each step picks the issue whose fix raises the score most given the steps before it, and shows that step's rise ("+12 points"). Stacking matters: under a cap a single fix often moves nothing, so ranking fixes one by one would show "+0" for real gains.
+- The gains come from re-scoring the same checks, never from a guess. A partial report has no score, so its steps show no points. Ties go to failures, then heavier checks.
 
 ## Sources
 

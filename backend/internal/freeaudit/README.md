@@ -13,7 +13,7 @@ page and make zero paid provider calls.
 | `docx.go` | Builds the .docx by hand (zip + WordprocessingML); every page string is XML-escaped; the title says SEO or AEO audit report |
 | `../audit/pagecheck.go` | `PageChecker.Check` (shared fetches, returns a `PageSnapshot`), shared types, `scoreEngine`, `scoreChecks`, `applyCaps` |
 | `../audit/seoengine.go` | `ScoreSEO`: the SEO categories, checks, thresholds and the critical cap (49) |
-| `../audit/aeoengine.go` | `ScoreAEO`: provider-specific crawler rules, Google snippet directives and initial HTML |
+| `../audit/aeoengine.go` | `ScoreAEO`: provider-specific crawler rules, Google snippet directives, initial HTML, answer-ready content, author and identity |
 | `../audit/pagecheck_shared.go` | Helpers both engines use (check builder, dates and generic link text) |
 | `../audit/aireadiness.go`, `citationextras.go`, `pageanalyzer.go`, `technicalsignals.go` | Shared HTML extraction for both engines and the full crawl |
 | `../site/freeaudit.go` | View model for the report fragment, per-engine upgrade offers, FAQs |
@@ -38,6 +38,10 @@ checks are listed in `business-logic.md` and `how-it-works.md`.
 Per check: a severity (critical 8, high 5, medium 3, low 1 weight) and a status
 (pass, warn, fail, info). Info is not scored. Found, Why and Fix are written for
 the site owner.
+
+`PageReport.Priorities` (`priorities` in `../audit/pagecheck.go`) is the fix
+plan: up to 5 issues, each with the points it adds after the steps before it.
+The web report and the Word export both show it as "Fix these first".
 
 ## Data
 

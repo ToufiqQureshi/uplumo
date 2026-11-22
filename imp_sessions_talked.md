@@ -1,3 +1,12 @@
+## 22 Nov 2026: free audit scoring engine made strong (PR #328)
+
+- Owner closed #302 and #307 (stale). #307 had the audit-retry fix; check whether `main` still retries paid audit calls.
+- Owner: "scoring engine strong karna ha ... jisse log pasand karey unhe insight mile". Sitemap work dropped; only scoring + insight. Told to push into #328 itself.
+- Built on `free-audit-evidence-scoring`: SEO now scores title/description length, H1, canonical, internal and broken links, OG tags, schema, unsized images and word count (under 100 words fails and caps at 79). AEO gained "Answer-ready content" (40) and "Author and identity" (15); crawler blocks are high severity.
+- "Fix these first" is now a stacked fix plan with "+X points" per step, in the web report and Word export. 0 paid calls, 0 extra fetches. Cache key `free-audit:v8:`.
+- Result on test pages: Yoast-style page 100/100 -> SEO 79, AEO 70; well-built page stays 100.
+- Waiting for owner: review #328 and merge (merge deploys). Optional next: show the content editor offer on weak AEO answer scores (today it only follows the SEO on-page score).
+
 ## 21 Nov 2026 — Exact client report dates
 
 - Owner needs custom From and To dates for client reports, such as the 1st through the 30th. The older screenshot showed the five-section builder, while the live preview on the refreshed tab used the current builder.

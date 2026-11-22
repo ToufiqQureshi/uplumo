@@ -74,7 +74,8 @@ func TestAuditViewOrdersWorstFirst(t *testing.T) {
 			{ID: "b", Category: audit.CategoryOnPage, Status: audit.CheckWarn, Weight: 3},
 			{ID: "c", Category: audit.CategoryOnPage, Status: audit.CheckFail, Weight: 1},
 			{ID: "d", Category: audit.CategoryOnPage, Status: audit.CheckFail, Weight: 2},
-		}}
+		},
+		Priorities: []audit.Priority{{PageCheck: audit.PageCheck{ID: "d", Status: audit.CheckFail}, Gain: 7}}}
 	view := auditViewOf(report, planCatalog.INR)
 	var order []string
 	for _, check := range view.Groups[0].Checks {
@@ -83,7 +84,8 @@ func TestAuditViewOrdersWorstFirst(t *testing.T) {
 	if strings.Join(order, "") != "dcba" {
 		t.Fatalf("order = %v, want fails (heaviest first), then warnings, then passes", order)
 	}
-	if len(view.Priorities) != 3 || view.Fails != 2 || view.Warns != 1 || view.Passes != 1 || view.Host != "shop.example" {
+	// The engine ranks the priorities by score gain; the view shows them as is.
+	if len(view.Priorities) != 1 || view.Priorities[0].Gain != 7 || view.Fails != 2 || view.Warns != 1 || view.Passes != 1 || view.Host != "shop.example" {
 		t.Fatalf("view = %+v", view)
 	}
 }
@@ -117,6 +119,10 @@ func TestAuditReportFragmentSaysWhatTheScoreIs(t *testing.T) {
 		Categories: []audit.CategoryScore{{ID: audit.CategoryOnPage, Name: "On-page SEO", Score: 40}},
 		Checks: []audit.PageCheck{{ID: "https", Category: audit.CategoryOnPage, Status: audit.CheckFail, Title: "HTTPS",
 			Found: "The page loads over plain HTTP.", Fix: "Install a TLS certificate."}},
+		Priorities: []audit.Priority{
+			{PageCheck: audit.PageCheck{ID: "https", Status: audit.CheckFail, Title: "HTTPS", Fix: "Install a TLS certificate."}, Gain: 30},
+			{PageCheck: audit.PageCheck{ID: "title", Status: audit.CheckWarn, Title: "Page title"}},
+		},
 		SampledPages: []audit.PageReport{
 			{URL: "https://shop.example/sale", Reachable: true, Score: 35,
 				Categories: []audit.CategoryScore{{ID: "crawl", Name: "Crawl evidence", Score: 35, Issues: 1}},
@@ -130,11 +136,15 @@ func TestAuditReportFragmentSaysWhatTheScoreIs(t *testing.T) {
 		"SEO score: Needs work", "The score covers checks on the fetched page. Google indexing status, rankings and backlinks require separate data.",
 		"Scores for sampled URLs", "35/100", "Sampled URL sends noindex.", "HTTP 404", "Why the score is limited", "Score capped at 59 because a critical check failed (HTTPS).", "data-print-report", "Download PDF",
 		"/free-seo-audit/report.docx?url=https%3A%2F%2Fshop.example%2F%3Fa%3D1&amp;type=seo", "Download Word (.docx)",
-		"/site/logo.svg?v=", "Prepared by Uplumo · uplumo.com",
+		"/site/logo.svg?v=", "Prepared by Uplumo · uplumo.com", "Fix these first", "+30 points",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("fragment does not contain %q", want)
 		}
+	}
+	// A step that adds nothing shows no points badge.
+	if strings.Count(body, " points</span>") != 1 {
+		t.Errorf("fragment has %d points badges, want 1", strings.Count(body, " points</span>"))
 	}
 	// Scripts from the page are not allowed by the CSP; the fragment has no inline JavaScript.
 	for _, banned := range []string{"<script", " onclick=", "javascript:"} {

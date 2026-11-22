@@ -153,10 +153,22 @@ type PageReport struct {
 	Categories []CategoryScore `json:"categories"`
 	// Caps lists why the score is lower than the checks alone would give, one
 	// sentence each ("Score capped at 49 because ...").
-	Caps         []string     `json:"caps,omitempty"`
-	Checks       []PageCheck  `json:"checks"`
+	Caps   []string    `json:"caps,omitempty"`
+	Checks []PageCheck `json:"checks"`
+	// Priorities are the issues to fix first, as a step-by-step plan.
+	Priorities   []Priority   `json:"priorities,omitempty"`
 	SampledPages []PageReport `json:"sampledPages,omitempty"`
 }
+
+// Priority is one step of the fix plan: a failed or warned check and how many
+// points the score gains when it is fixed after the steps before it.
+type Priority struct {
+	PageCheck
+	Gain int `json:"gain"`
+}
+
+// maxPriorities is how many issues a report puts under "Fix these first".
+const maxPriorities = 5
 
 // PageSnapshot is one fetch of a page and its site's files. Both engines
 // score the same snapshot, so one visitor check costs one fetch.
@@ -450,14 +462,60 @@ func scoreEngine(snap PageSnapshot, kind string, categories []categoryDef, sever
 	report.WordCount = snap.Page.WordCount
 	report.Checks = checks(snap)
 	report.Categories, report.Score, report.Caps = scoreChecks(report.Checks, categories, severeMax)
+	report.Priorities = priorities(report.Checks, report.Score, categories, severeMax)
 	for _, sampled := range snap.sampled {
 		report.SampledPages = append(report.SampledPages, scoreEngine(sampled, kind, categories, severeMax, checks))
 	}
 	if !snap.robotsKnown() {
 		report.Partial = true
 		report.Score, report.Caps = 0, nil
+		for i := range report.Priorities {
+			report.Priorities[i].Gain = 0
+		}
 	}
 	return report
+}
+
+// priorities orders the failed and warned checks as a fix plan: each step
+// picks the issue whose fix raises the score most, given the fixes before it,
+// and Gain is that step's rise, caps included. Under a cap a single fix often
+// moves nothing, so stacking the steps shows what each fix is worth once the
+// ones before it are done. Ties go to failures, then to heavier checks.
+func priorities(checks []PageCheck, score int, categories []categoryDef, severeMax int) []Priority {
+	fixed := slices.Clone(checks)
+	var open []int
+	for i, check := range checks {
+		if check.Status == CheckFail || check.Status == CheckWarn {
+			open = append(open, i)
+		}
+	}
+	var plan []Priority
+	for len(open) > 0 && len(plan) < maxPriorities {
+		best, bestScore := -1, 0
+		for n, i := range open {
+			fixed[i].Status = CheckPass
+			_, after, _ := scoreChecks(fixed, categories, severeMax)
+			fixed[i].Status = checks[i].Status
+			if best < 0 || after > bestScore || after == bestScore && morePressing(checks[i], checks[open[best]]) {
+				best, bestScore = n, after
+			}
+		}
+		i := open[best]
+		fixed[i].Status = CheckPass
+		plan = append(plan, Priority{PageCheck: checks[i], Gain: max(bestScore-score, 0)})
+		score = max(score, bestScore)
+		open = slices.Delete(open, best, best+1)
+	}
+	return plan
+}
+
+// morePressing reports whether a should be fixed before b when both raise the
+// score equally: failures first, then heavier checks.
+func morePressing(a, b PageCheck) bool {
+	if a.Status != b.Status {
+		return a.Status == CheckFail
+	}
+	return a.Weight > b.Weight
 }
 
 // scoreChecks scores each category from its checks (a pass earns the full

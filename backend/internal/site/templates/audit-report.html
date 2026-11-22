@@ -94,7 +94,7 @@
 <p class="eyebrow">Start here</p>
 <h3 id="fa-first">Fix these first</h3>
 <ol class="fa-first">
-{{range .Priorities}}<li>{{template "audit-status" .Status}}<div><strong>{{.Title}}</strong><p>{{.Found}}</p>{{if .Fix}}<p class="fa-fix"><b>Fix:</b> {{.Fix}}</p>{{end}}</div></li>{{end}}
+{{range .Priorities}}<li>{{template "audit-status" .Status}}<div><strong>{{.Title}}</strong>{{if .Gain}} <span class="fa-gain mono">+{{.Gain}} points</span>{{end}}<p>{{.Found}}</p>{{if .Fix}}<p class="fa-fix"><b>Fix:</b> {{.Fix}}</p>{{end}}</div></li>{{end}}
 </ol>
 </section>
 {{end}}

@@ -149,8 +149,17 @@ func TestSnapshotIsScoredByBothEnginesWithoutRepeatingFetches(t *testing.T) {
 	}
 }
 
+// withLinkedPages serves a short distinct page at each path goodPage links
+// to, so the related-page sample finds no broken links.
+func withLinkedPages(routes map[string]func(http.ResponseWriter)) map[string]func(http.ResponseWriter) {
+	for _, path := range []string{"/menu", "/about", "/contact", "/blog", "/faq", "/services", "/prices", "/delivery", "/reviews", "/custom", "/gallery"} {
+		routes[path] = htmlPage(`<!doctype html><html lang="en"><head><title>` + path + `</title></head><body><p>` + path + `</p></body></html>`)
+	}
+	return routes
+}
+
 func TestWellBuiltPagePassesMostChecksOnBothEngines(t *testing.T) {
-	checker, _ := checkerFor(t, standardSite(goodPage))
+	checker, _ := checkerFor(t, withLinkedPages(standardSite(goodPage)))
 	_, seo, aeo := checkBoth(t, checker, "http://shop.test/")
 	// Plain HTTP is the only failure on this test page, and it is critical.
 	if got := statuses(seo)["https"]; got != CheckFail {
@@ -219,8 +228,8 @@ func TestPoorPageIsLowOnBothEngines(t *testing.T) {
 	if got := statuses(aeo)["perplexitybot"]; got != CheckFail {
 		t.Errorf("AEO ai-crawlers = %q, want fail", got)
 	}
-	if got := statuses(seo)["word-count"]; got != CheckInfo {
-		t.Errorf("SEO word-count = %q, want info", got)
+	if got := statuses(seo)["word-count"]; got != CheckFail {
+		t.Errorf("SEO word-count = %q, want fail for an empty app shell", got)
 	}
 	if got := statuses(aeo)["no-javascript"]; got != CheckFail {
 		t.Errorf("AEO no-javascript = %q, want fail", got)
@@ -385,14 +394,33 @@ func TestGradeLabelBands(t *testing.T) {
 	}
 }
 
-func TestTitleLengthIsAnObservation(t *testing.T) {
-	// Devanagari characters occupy multiple bytes.
-	title := strings.Repeat("क", 40)
-	if got := titleCheck(title); got.Status != CheckPass || !strings.Contains(got.Found, "(40 characters)") {
-		t.Fatalf("title observation = %+v", got)
+func TestTitleIsScoredOnLengthAndBrandOnly(t *testing.T) {
+	cases := map[string]struct {
+		title, siteName string
+		want            CheckStatus
+		found           string
+	}{
+		"empty":                {"", "", CheckFail, "No title"},
+		"whitespace":           {"   ", "", CheckFail, "No title"},
+		"short":                {"Demo Bakery Pune Cakes", "", CheckWarn, "22 characters, under 30"},
+		"brand only":           {"Demo Bakery", "Demo Bakery", CheckWarn, "only the site name"},
+		"brand only case":      {"demo bakery ", "Demo Bakery", CheckWarn, "only the site name"},
+		"good":                 {"Fresh eggless cakes delivered in Pune", "Demo Bakery", CheckPass, "(37 characters)"},
+		"at the maximum":       {strings.Repeat("a", 65), "", CheckPass, "(65 characters)"},
+		"too long":             {strings.Repeat("a", 66), "", CheckWarn, "66 characters"},
+		"unicode counts runes": {strings.Repeat("क", 40), "", CheckPass, "(40 characters)"},
+		"unicode too long":     {strings.Repeat("क", 66), "", CheckWarn, "66 characters"},
 	}
-	if got := titleCheck(strings.Repeat("क", 61)); got.Status != CheckPass {
-		t.Fatalf("61 characters = %q, want pass", got.Status)
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			got := titleCheck(tc.title, tc.siteName)
+			if got.Status != tc.want || !strings.Contains(got.Found, tc.found) {
+				t.Fatalf("titleCheck(%q) = %q %q, want %q containing %q", tc.title, got.Status, got.Found, tc.want, tc.found)
+			}
+			if got.Status != CheckPass && got.Fix == "" {
+				t.Fatalf("issue without a fix: %+v", got)
+			}
+		})
 	}
 }
 
@@ -469,20 +497,33 @@ func TestFreeAuditCrossChecksCanonicalDeclarationsAndSitemap(t *testing.T) {
 	}
 }
 
-func TestFreeAuditKeepsOptionalSignalsOutOfIssueLists(t *testing.T) {
+func TestFreeAuditScoresAThinPageWithoutInventingCrawlerIssues(t *testing.T) {
 	checker, _ := checkerFor(t, map[string]func(http.ResponseWriter){
 		"/": htmlPage(`<!doctype html><html lang="en"><head><title>About</title></head><body><h1>Our team</h1><p>Meet our team.</p><img src="/divider.svg" alt=""><section data-nosnippet>Staff details.</section></body></html>`),
 	})
 	_, seo, aeo := checkBoth(t, checker, "http://shop.test/")
-	if got := statuses(seo); got["sitemap"] != CheckInfo || got["word-count"] != CheckInfo || got["schema-types"] != CheckInfo || got["title"] != CheckPass || got["image-alt"] != CheckPass {
+	got := statuses(seo)
+	// A missing sitemap is not proof of a problem, and alt="" is right for a
+	// decorative image.
+	if got["sitemap"] != CheckInfo || got["image-alt"] != CheckPass {
 		t.Fatalf("SEO checks = %v", got)
+	}
+	// A three-word page with a five-character title and no description or
+	// schema has real gaps, and each one is scored.
+	for _, id := range []string{"schema-types", "title", "description", "internal-links"} {
+		if got[id] != CheckWarn {
+			t.Errorf("SEO %s = %q, want warn", id, got[id])
+		}
+	}
+	if got["word-count"] != CheckFail || seo.Score > capHigh {
+		t.Errorf("SEO word-count = %q, score = %d, want a fail that caps the score at %d", got["word-count"], seo.Score, capHigh)
 	}
 	if aeo.Partial || statuses(aeo)["snippet-exclusions"] != CheckInfo {
 		t.Fatalf("AEO should report an observed exclusion without a crawler error: %+v", aeo)
 	}
 	for _, check := range aeo.Checks {
-		if check.Status == CheckFail || check.Status == CheckWarn {
-			t.Errorf("Unexpected AEO issue: %+v", check)
+		if check.Status == CheckFail || check.Category == aeoAccess && check.Status != CheckPass {
+			t.Errorf("Unexpected AEO access issue or failure: %+v", check)
 		}
 	}
 }

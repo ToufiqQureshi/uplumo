@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"encoding/xml"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/audit"
@@ -17,12 +16,11 @@ import (
 
 // Page size and margins in twentieths of a point (A4, 2 cm margins).
 const (
-	docxPageWidth   = 11906
-	docxPageHeight  = 16838
-	docxMargin      = 1134
-	docxTextWidth   = docxPageWidth - 2*docxMargin
-	docxLogoEMU     = 548640 // 0.6 inch square
-	docxMaxPriority = 10
+	docxPageWidth  = 11906
+	docxPageHeight = 16838
+	docxMargin     = 1134
+	docxTextWidth  = docxPageWidth - 2*docxMargin
+	docxLogoEMU    = 548640 // 0.6 inch square
 )
 
 // docxColumns are the widths of the check table, in twips; they sum to the
@@ -63,12 +61,12 @@ func BuildDocx(report audit.PageReport, logo []byte) ([]byte, error) {
 	document.heading2("Category scores")
 	document.categoryTable(report.Categories, report.Partial)
 	document.heading2("Fix these first")
-	priorities := docxPriorities(report.Checks)
+	priorities := report.Priorities
 	if len(priorities) == 0 {
 		document.paragraph(run{text: "Nothing to fix: every check passed or is only a note."})
 	}
-	for _, check := range priorities {
-		document.bullet(check.Title + ": " + check.Found + " " + check.Fix)
+	for _, priority := range priorities {
+		document.bullet(priorityLine(priority))
 	}
 	for _, category := range report.Categories {
 		label := category.Name
@@ -93,8 +91,8 @@ func BuildDocx(report audit.PageReport, logo []byte) ([]byte, error) {
 			for _, cap := range sampled.Caps {
 				document.bullet(cap)
 			}
-			for _, check := range docxPriorities(sampled.Checks) {
-				document.bullet(check.Title + ". " + check.Found + " " + check.Fix)
+			for _, priority := range sampled.Priorities {
+				document.bullet(priorityLine(priority))
 			}
 		}
 	}
@@ -106,25 +104,17 @@ func BuildDocx(report audit.PageReport, logo []byte) ([]byte, error) {
 	return writeDocx(document, logo)
 }
 
-// docxPriorities returns the failed and warned checks, worst first, up to
-// docxMaxPriority.
-func docxPriorities(checks []audit.PageCheck) []audit.PageCheck {
-	var issues []audit.PageCheck
-	for _, check := range checks {
-		if check.Status == audit.CheckFail || check.Status == audit.CheckWarn {
-			issues = append(issues, check)
-		}
+// priorityLine is one "Fix these first" bullet: the check, what was found,
+// the fix and, when fixing it raises the score, by how many points.
+func priorityLine(priority audit.Priority) string {
+	line := priority.Title + ": " + priority.Found
+	if priority.Fix != "" {
+		line += " " + priority.Fix
 	}
-	slices.SortStableFunc(issues, func(a, b audit.PageCheck) int {
-		if a.Status != b.Status {
-			if a.Status == audit.CheckFail {
-				return -1
-			}
-			return 1
-		}
-		return b.Weight - a.Weight
-	})
-	return issues[:min(len(issues), docxMaxPriority)]
+	if priority.Gain > 0 {
+		line += fmt.Sprintf(" (+%d points)", priority.Gain)
+	}
+	return line
 }
 
 // run is one piece of text with its formatting.

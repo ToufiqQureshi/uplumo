@@ -265,5 +265,5 @@ func (s *Service) allow(ctx context.Context, key string, limit int, window time.
 
 func cacheKey(pageURL string) string {
 	sum := sha256.Sum256([]byte(pageURL))
-	return "free-audit:v7:" + hex.EncodeToString(sum[:16])
+	return "free-audit:v8:" + hex.EncodeToString(sum[:16])
 }

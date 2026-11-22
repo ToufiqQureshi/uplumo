@@ -191,13 +191,13 @@ func TestBrokenJSONLDIsCountedAndFlagged(t *testing.T) {
 	}
 }
 
-func TestSchemaTypesAreObservations(t *testing.T) {
-	if got := schemaTypesCheck(AIPageSignals{}); got.Status != CheckInfo {
-		t.Fatalf("no schema = %q, want info", got.Status)
+func TestSchemaTypesAreScored(t *testing.T) {
+	if got := schemaTypesCheck(AIPageSignals{}); got.Status != CheckWarn || got.Fix == "" {
+		t.Fatalf("no schema = %q, want warn with a fix", got.Status)
 	}
 	got := schemaTypesCheck(AIPageSignals{SchemaTypes: []string{"WebSite", "Organization", "WebSite"}})
-	if got.Status != CheckInfo || got.Found != "Declared types: Organization, WebSite." {
-		t.Fatalf("schema = %q (%s), want info listing each type once", got.Status, got.Found)
+	if got.Status != CheckPass || got.Found != "Declared types: Organization, WebSite." {
+		t.Fatalf("schema = %q (%s), want pass listing each type once", got.Status, got.Found)
 	}
 }
 

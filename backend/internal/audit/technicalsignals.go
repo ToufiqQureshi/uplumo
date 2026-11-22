@@ -15,10 +15,10 @@ type HreflangTarget struct {
 	URL      string `json:"url"`
 }
 
-// TechnicalSignals are extracted from the response already fetched by the
-// audit. Header observations are kept separately because rendered HTML does
 const leadingImagesBeforeLazyCount = 3
 
+// TechnicalSignals are extracted from the response already fetched by the
+// audit. Header observations are kept separately because rendered HTML does
 // not contain response headers.
 type TechnicalSignals struct {
 	Measured          bool

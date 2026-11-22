@@ -192,7 +192,7 @@ func TestPublicRoutesRequireQuotaBeforeChecking(t *testing.T) {
 		mux := docxRouteMux(t, New(checker, nil, unavailableQuota{tc.err}, slog.Default()))
 		for _, path := range []string{ReportPath + "?url=example.com", ReportPath + "?url=example.com&cached=1", DocxPath + "?url=example.com"} {
 			rec := httptest.NewRecorder()
-			mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+			mux.ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodGet, path, nil))
 			if rec.Code != tc.status || rec.Header().Get("Retry-After") != tc.retry || checker.probes.Load() != 0 || checker.checks.Load() != 0 {
 				t.Fatalf("%s: status %d, retry %q", path, rec.Code, rec.Header().Get("Retry-After"))
 			}

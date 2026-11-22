@@ -68,7 +68,7 @@ type auditView struct {
 	Fails      int
 	Warns      int
 	Passes     int
-	Priorities []audit.PageCheck
+	Priorities []audit.Priority
 	Groups     []auditGroup
 	Offers     []auditOffer
 	SignUp     string
@@ -158,12 +158,8 @@ func auditViewOf(report audit.PageReport, currency string) auditView {
 			view.Passes++
 		case audit.CheckInfo:
 		}
-		if check.Status == audit.CheckFail || check.Status == audit.CheckWarn {
-			view.Priorities = append(view.Priorities, check)
-		}
 	}
-	slices.SortStableFunc(view.Priorities, byPriority)
-	view.Priorities = view.Priorities[:min(len(view.Priorities), 5)]
+	view.Priorities = report.Priorities
 	view.Offers = auditOffers(report.Kind, scores, currency)
 	return view
 }
@@ -236,7 +232,7 @@ func auditOffers(kind string, scores map[string]int, currency string) []auditOff
 func freeSEOAuditFAQ() []QA {
 	return []QA{
 		{"Is the audit really free?", "Yes. No sign-up and no card. It checks the submitted page and samples related URLs with no paid data provider."},
-		{"What does the SEO audit check?", "How well Google can crawl, index, read and rank the page: HTTPS, noindex, Googlebot access in robots.txt, redirects, canonical and hreflang tags, the sitemap, titles, headings, links, page-level speed for real visitors when available, and JSON-LD syntax."},
+		{"What does the SEO audit check?", "How well Google can crawl, index, read and rank the page: HTTPS, noindex, Googlebot access in robots.txt, redirects, canonical and hreflang tags, the sitemap, title and description length, headings, internal and broken links, amount of text, social share tags, page-level speed for real visitors when available, and structured data. The report lists the fixes that raise your score most, with the points each one adds."},
 		{"Which page is checked?", "The address you enter, after following its redirects. Enter your home page or any important page; each page gets its own report."},
 		{"Does a good score mean I will rank?", "No. The audit checks what you control on the page. Rankings also depend on competition, links and the search the visitor makes."},
 		{"How often can I run it?", "A complete report is kept for 24 hours and a partial result for 10 minutes. Switching between SEO and AEO uses the saved check while it is available."},
@@ -248,7 +244,7 @@ func freeSEOAuditFAQ() []QA {
 func freeAEOAuditFAQ() []QA {
 	return []QA{
 		{"What is an AEO audit?", "AEO (answer engine optimisation) is making your pages easy for ChatGPT, Perplexity, Claude and Google AI Overviews to read, trust and quote. " +
-			"This audit checks crawler rules for the submitted URL, Google snippet controls and text available in the initial HTML."},
+			"This audit checks crawler rules for the submitted URL, Google snippet controls, text available in the initial HTML, answer-ready content (question headings, short direct answers, lists and figures) and who stands behind the page (author, date and business identity)."},
 		{"Is the audit really free?", "Yes. No sign-up and no card. It checks the submitted page and samples related URLs with no paid data provider or AI model."},
 		{"Does the audit tell me whether ChatGPT mentions my business?", "No. It checks how ready the page is to be read, trusted and quoted. Whether assistants mention you today needs the AI visibility tracker, which samples real answers."},
 		{"Which page is checked?", "The address you enter, after following its redirects. Each page gets its own report."},
