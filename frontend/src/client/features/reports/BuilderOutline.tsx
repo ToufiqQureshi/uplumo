@@ -28,6 +28,7 @@ import {
   type LayoutPage,
   type Widget,
 } from "./reportLayout";
+import { thumbnailRows } from "./pageThumbnail";
 import { catalogEntry } from "./widgetCatalog";
 
 function SortableRow({
@@ -180,6 +181,30 @@ export function BuilderOutline({
                             }}
                             className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-1 text-left text-sm hover:bg-muted"
                           >
+                            <div
+                              className="w-9 shrink-0 rounded bg-muted p-0.5 aria-hidden:true"
+                              style={{ width: "36px", height: "28px" }}
+                              aria-hidden="true"
+                            >
+                              <div className="flex h-full flex-col gap-0.5">
+                                {thumbnailRows(page.widgets).map((row, i) => (
+                                  <div key={i} className="flex gap-0.5">
+                                    {row === "full" && (
+                                      <div className="h-0.5 w-full rounded-sm bg-foreground/25" />
+                                    )}
+                                    {row === "half-pair" && (
+                                      <>
+                                        <div className="h-0.5 w-1/2 rounded-sm bg-foreground/25" />
+                                        <div className="h-0.5 w-1/2 rounded-sm bg-foreground/25" />
+                                      </>
+                                    )}
+                                    {row === "half" && (
+                                      <div className="h-0.5 w-1/2 rounded-sm bg-foreground/25" />
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
                             <span className="grid size-5 shrink-0 place-items-center rounded bg-muted text-[11px] font-semibold text-muted-foreground">
                               {index + 1}
                             </span>

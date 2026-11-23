@@ -39,8 +39,8 @@ func shareRing(n, total int) template.HTML {
 	const r = 34.0
 	circ := 2 * math.Pi * r
 	// #nosec G203 -- built from integers only.
-	return template.HTML(fmt.Sprintf(`<svg class="share" viewBox="0 0 80 80" role="img" aria-label="%d of %d"><circle class="track" cx="40" cy="40" r="%.0f"/><circle class="value" cx="40" cy="40" r="%.0f" stroke-dasharray="%.2f %.2f" transform="rotate(-90 40 40)"/><text x="40" y="46" text-anchor="middle">%s</text></svg>`,
-		n, total, r, r, circ*share, circ, Percent(share*100)))
+	return template.HTML(fmt.Sprintf(`<svg class="share" viewBox="0 0 80 80" role="img" aria-label="%d of %d"><circle class="track" cx="40" cy="40" r="%.0f"/><circle class="value" cx="40" cy="40" r="%.0f" stroke-dasharray="%.2f %.2f" transform="rotate(-90 40 40)"/></svg>`,
+		n, total, r, r, circ*share, circ))
 }
 
 // positionTone colours a Google position: page one, close to it, or

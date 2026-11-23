@@ -229,6 +229,13 @@ func TestVisualsSkipNothingToDraw(t *testing.T) {
 	if got := shareRing(1, 0); got != "" {
 		t.Errorf("no answers is not 0%%: %s", got)
 	}
+	ring := string(shareRing(1, 6))
+	if !strings.Contains(ring, `aria-label="1 of 6"`) {
+		t.Errorf("shareRing(1, 6) must contain aria-label=\"1 of 6\": %s", ring)
+	}
+	if strings.Contains(ring, "<text") {
+		t.Errorf("shareRing(1, 6) must not contain <text: %s", ring)
+	}
 	for position, want := range map[float64]string{0: "", 3: "top", 10: "top", 10.4: "near", 20: "near", 41: "far"} {
 		if got := positionTone(position); got != want {
 			t.Errorf("positionTone(%v) = %q, want %q", position, got, want)
