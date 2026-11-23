@@ -8,9 +8,9 @@ import (
 
 // Building a report re-renders on every edit. The data behind it changes at
 // most daily, so each source is read once per project and period and reused
-// for a few minutes: editing a layout costs no extra Google reads.
+// for 30 minutes: editing a layout costs no extra Google reads.
 const (
-	dataCacheTTL     = 5 * time.Minute
+	dataCacheTTL     = 30 * time.Minute
 	dataCacheMaxKeys = 500
 )
 

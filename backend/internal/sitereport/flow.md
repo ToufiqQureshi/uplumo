@@ -10,7 +10,7 @@ Reports page -> "Create client report" -> /p/{projectId}/reports/new (builder)
   -> sitereport.Service.Preview
        Store.Project                     (Postgres, scoped to the org)
        in parallel, only the sources the layout's widgets read, each cached
-       for 5 minutes per workspace + project + period:
+       for 30 minutes per workspace + project + period:
          search    -> gsc.Service.GetPerformance + GetPageRows + GetQueryRows
          search pages (chosen-page widgets) -> gsc GetPageRows for both periods
          traffic   -> ga4.Service.GetExplorerOverview (one batch read)
