@@ -1,3 +1,11 @@
+## 23 Nov 2026 — Client report builder: redesign and QA
+
+- Owner approved the report redesign mock (https://claude.ai/artifact/2JfuWiirovifJ29hsJTiCZ) and asked to build and ship it; shipped in PRs #330, #333, #334, polish in #335.
+- Live QA fixed: Templates menu crash, words breaking letter by letter in half-width tables, duplicate page rows/suggestions, bot spikes shown as a warning not a drop, clear title-clash message, stale save error.
+- Open decisions waiting on the owner: (1) raise the report preview's GA4 cache from 5 to 30–60 minutes because the GA4 hourly reporting quota ran out during QA; (2) dashboard: GA4 as the single Visitors number and the Uplumo card showing only AI traffic and leads; (3) make the Google API circuit breaker in `backend/internal/google/api.go` per customer instead of global.
+- Owner to do: run one rank check so the Rankings widgets fill; delete the "QA builder test report" in the Default project if not needed.
+- Not built yet from the mock: floating toolbar on widgets (the preview iframe is sandboxed), new saved-report page header (that page is shared by all report types).
+
 ## 23 Nov 2026 — Payment receipt redesign
 
 - Owner: the receipt "ek dum basic and fake site ka lagta ha". No business address: he runs it alone, so the seller block stays Uplumo, uplumo.com and the support email. "Hum gst nai bharte to sahi se likhna hoga dekh web se".
