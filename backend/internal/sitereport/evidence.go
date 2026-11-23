@@ -58,10 +58,18 @@ func (a UplumoAnalytics) Read(ctx context.Context, projectID string, p Period) (
 
 // AIVisibility is one saved dashboard run, with answer-level source evidence.
 type AIVisibility struct {
-	CheckedAt       time.Time
-	Brand           string
-	Answered, Cited int
-	Evidence        []AIAnswer
+	CheckedAt                  time.Time
+	Brand, Domain              string
+	Answered, Mentioned, Cited int
+	Evidence                   []AIAnswer
+	// Previous is the check before this one, for "change since last check".
+	Previous *AIRun
+}
+
+// AIRun is one saved AI visibility check's totals.
+type AIRun struct {
+	CheckedAt                  time.Time
+	Answered, Mentioned, Cited int
 }
 
 // AIAnswer shows a saved response excerpt and its cited pages.
@@ -70,6 +78,8 @@ type AIAnswer struct {
 	CheckedAt               *time.Time
 	Sources                 []AISource
 	SourceCount             int
+	// Mentioned: the answer names the brand. Cited: it links the brand's site.
+	Mentioned, Cited bool
 }
 
 // AISource identifies a cited page at its position in the saved source list.
@@ -87,29 +97,45 @@ func (a AITracking) Read(ctx context.Context, org, projectID string) (*AIVisibil
 	if err != nil {
 		return nil, err
 	}
+	var latest *AIVisibility
 	for _, run := range state.Runs {
 		if (run.Status != "completed" && run.Status != "partial") || run.Answered == 0 {
 			continue
+		}
+		if latest != nil {
+			latest.Previous = &AIRun{CheckedAt: runTime(run), Answered: run.Answered, Mentioned: run.Mentioned, Cited: run.Cited}
+			break
 		}
 		answers, err := a.Service.Answers(ctx, org, projectID, run.ID)
 		if err != nil {
 			return nil, err
 		}
-		return citationEvidence(run, answers), nil
+		latest = citationEvidence(run, answers)
 	}
-	return nil, nil
+	return latest, nil
+}
+
+func runTime(run aisearch.TrackingRun) time.Time {
+	if run.FinishedAt != nil {
+		return *run.FinishedAt
+	}
+	return run.CreatedAt
 }
 
 func citationEvidence(run aisearch.TrackingRun, answers []aisearch.TrackingAnswer) *AIVisibility {
-	out := &AIVisibility{CheckedAt: run.CreatedAt, Brand: run.Configuration.Brand, Answered: run.Answered, Cited: run.Cited}
-	if run.FinishedAt != nil {
-		out.CheckedAt = *run.FinishedAt
-	}
+	out := &AIVisibility{CheckedAt: runTime(run), Brand: run.Configuration.Brand, Domain: run.Configuration.Domain,
+		Answered: run.Answered, Mentioned: run.Mentioned, Cited: run.Cited}
 	for _, answer := range answers {
 		if answer.Status != "completed" || strings.TrimSpace(answer.Answer) == "" {
 			continue
 		}
 		row := AIAnswer{Prompt: answer.Prompt, Engine: engineName(answer.Engine), Excerpt: excerpt(answer.Answer, 600), CheckedAt: answer.CollectedAt}
+		for _, brand := range answer.Brands {
+			if strings.EqualFold(brand.Name, run.Configuration.Brand) {
+				row.Mentioned = row.Mentioned || brand.Mentioned
+				row.Cited = row.Cited || brand.Cited
+			}
+		}
 		for i, citation := range answer.Citations {
 			if safeHref(citation.URL) == "" {
 				continue
@@ -128,6 +154,7 @@ func citationEvidence(run aisearch.TrackingRun, answers []aisearch.TrackingAnswe
 				}
 			}
 			row.Sources = append(row.Sources, source)
+			row.Cited = row.Cited || owned
 		}
 		row.SourceCount = len(row.Sources)
 		out.Evidence = append(out.Evidence, row)
@@ -136,17 +163,6 @@ func citationEvidence(run aisearch.TrackingRun, answers []aisearch.TrackingAnswe
 		return answerPriority(a) - answerPriority(b)
 	})
 	return out
-}
-
-func sourcePriority(source AISource) int {
-	switch {
-	case source.Owned:
-		return 0
-	case source.Brand != "":
-		return 1
-	default:
-		return 2
-	}
 }
 
 func answerPriority(answer AIAnswer) int {

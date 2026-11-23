@@ -1,25 +1,34 @@
 # Site report
 
-One click turns a project's connected data into an interactive, client-ready
-report. The report is saved as a normal project report, so it gets the
-existing viewer, PDF export, white-label brand bar and public share link.
+The client report builder. The user lays out pages of widgets (Search
+Console, Google Analytics, AI visibility, rankings vs competitors, Uplumo
+Analytics, local, audit, backlinks, notes) and a theme; the server fills them
+with the project's own data and renders one self-contained HTML document. The
+saved report is a normal project report, so it gets the existing viewer, PDF
+export, white-label brand bar and public share link.
 
 ## Code map
 
-| File                | What it does                                                                 |
-| ------------------- | ---------------------------------------------------------------------------- |
-| `handler.go`        | `POST /api/v1/projects/{projectId}/reports/generate` (session + project access) |
-| `service.go`        | Validates the click, collects sections in parallel, renders, saves, shares    |
-| `sources.go`        | Adapters: Search Console (`gsc`), Google Analytics (`ga4`), rank tracking     |
-| `evidence.go`       | Read-only adapters for Uplumo Analytics, AI Visibility and Local Visibility |
-| `repository.go`     | Reads `projects`, `go_audits`, `go_audit_issues`, `go_audit_lighthouse_results`, `backlink_snapshots` |
-| `insights.go`       | Data-backed highlights and number formatting                                  |
-| `render.go`         | Template functions and inline SVG charts                                      |
-| `report.html.tmpl`  | The report document (no scripts; CSS-only tabs, filters and expanders)        |
-| `evidence.html.tmpl` | Analytics breakdowns and the competitor, citation and Maps evidence tables  |
+| File                  | What it does                                                                                       |
+| --------------------- | -------------------------------------------------------------------------------------------------- |
+| `handler.go`          | `POST /api/v1/projects/{projectId}/reports/{preview,generate,options,layouts/list,layouts/save,layouts/delete}` |
+| `layout.go`           | The layout model, widget types, their sources, metrics and views, and validation                   |
+| `service.go`          | Loads only the sources a layout uses (in parallel, cached 5 minutes), renders, saves, shares       |
+| `cache.go`            | Per workspace + project + period cache of source reads; errors are not cached                      |
+| `widgets.go`          | Turns each widget and the data into a view: KPIs, tables, bars, stacked bars, notes                |
+| `sources.go`          | Adapters: Search Console (`gsc`), Google Analytics for the whole site (`ga4` explorer), rank tracking |
+| `evidence.go`         | Read-only adapters for Uplumo Analytics, AI Visibility (with the previous check) and Local Visibility |
+| `repository.go`       | Reads `projects`, `go_audits`, `go_audit_issues`, `go_audit_lighthouse_results`, `backlink_snapshots` |
+| `layouts.go`          | `go_report_layouts`: designs saved for the whole workspace                                         |
+| `insights.go`         | "What happened" lines: changes, low-quality growth, traffic spikes, AI and ranking notes           |
+| `render.go`           | Template functions, inline SVG charts and the document view                                        |
+| `layout.html.tmpl`    | The report document: cover, page menu, widget grid (no scripts)                                    |
+| `evidence.html.tmpl`  | Uplumo Analytics and Local Visibility blocks reused inside widgets                                 |
 
-Frontend: `frontend/src/client/features/reports/SiteReportBuilder.tsx`
-(the "Create client report" dialog) and `generateSiteReport` in `reportApi.ts`.
+Frontend: `frontend/src/client/features/reports/ReportBuilder.tsx` (route
+`/p/$projectId/reports/new`), `BuilderOutline.tsx`, `WidgetPicker.tsx`,
+`WidgetSettings.tsx`, `BuilderInspector.tsx`, `BuilderActions.tsx`,
+`reportLayout.ts`, `widgetCatalog.ts`, `reportBuilderApi.ts`.
 
-Tables written: `reports` only, through `reports.Service.Save` (and `Share`
-when the client link is switched on). No new table or migration.
+Tables: `reports` (through `reports.Service.Save` and `Share`) and
+`go_report_layouts` (migration `00063`).

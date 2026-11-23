@@ -76,6 +76,7 @@ import { Route as AppPProjectIdRankTrackingIndexRouteImport } from './routes/_ap
 import { Route as AppPProjectIdRankTrackingConfigIdRouteImport } from './routes/_app/p/$projectId/rank-tracking/$configId'
 import { Route as AppPProjectIdReportsIndexRouteImport } from './routes/_app/p/$projectId/reports/index'
 import { Route as AppPProjectIdReportsReportIdRouteImport } from './routes/_app/p/$projectId/reports/$reportId'
+import { Route as AppPProjectIdReportsNewRouteImport } from './routes/_app/p/$projectId/reports/new'
 import { Route as AppPProjectIdReportsTemplatesRouteImport } from './routes/_app/p/$projectId/reports/templates'
 import { Route as AppPProjectIdSettingsIndexRouteImport } from './routes/_app/p/$projectId/settings/index'
 import { Route as AppPProjectIdSettingsContextRouteImport } from './routes/_app/p/$projectId/settings/context'
@@ -441,6 +442,11 @@ const AppPProjectIdReportsReportIdRoute =
     path: '/reports/$reportId',
     getParentRoute: () => AppPProjectIdRouteRoute,
   } as any)
+const AppPProjectIdReportsNewRoute = AppPProjectIdReportsNewRouteImport.update({
+  id: '/reports/new',
+  path: '/reports/new',
+  getParentRoute: () => AppPProjectIdRouteRoute,
+} as any)
 const AppPProjectIdReportsTemplatesRoute =
   AppPProjectIdReportsTemplatesRouteImport.update({
     id: '/reports/templates',
@@ -533,6 +539,7 @@ export interface FileRoutesByFullPath {
   '/p/$projectId/ai-visibility/test': typeof AppPProjectIdAiVisibilityTestRoute
   '/p/$projectId/rank-tracking/$configId': typeof AppPProjectIdRankTrackingConfigIdRoute
   '/p/$projectId/reports/$reportId': typeof AppPProjectIdReportsReportIdRoute
+  '/p/$projectId/reports/new': typeof AppPProjectIdReportsNewRoute
   '/p/$projectId/reports/templates': typeof AppPProjectIdReportsTemplatesRoute
   '/p/$projectId/settings/context': typeof AppPProjectIdSettingsContextRoute
   '/p/$projectId/settings/integrations': typeof AppPProjectIdSettingsIntegrationsRoute
@@ -598,6 +605,7 @@ export interface FileRoutesByTo {
   '/p/$projectId/ai-visibility/test': typeof AppPProjectIdAiVisibilityTestRoute
   '/p/$projectId/rank-tracking/$configId': typeof AppPProjectIdRankTrackingConfigIdRoute
   '/p/$projectId/reports/$reportId': typeof AppPProjectIdReportsReportIdRoute
+  '/p/$projectId/reports/new': typeof AppPProjectIdReportsNewRoute
   '/p/$projectId/reports/templates': typeof AppPProjectIdReportsTemplatesRoute
   '/p/$projectId/settings/context': typeof AppPProjectIdSettingsContextRoute
   '/p/$projectId/settings/integrations': typeof AppPProjectIdSettingsIntegrationsRoute
@@ -673,6 +681,7 @@ export interface FileRoutesById {
   '/_app/p/$projectId/ai-visibility/test': typeof AppPProjectIdAiVisibilityTestRoute
   '/_app/p/$projectId/rank-tracking/$configId': typeof AppPProjectIdRankTrackingConfigIdRoute
   '/_app/p/$projectId/reports/$reportId': typeof AppPProjectIdReportsReportIdRoute
+  '/_app/p/$projectId/reports/new': typeof AppPProjectIdReportsNewRoute
   '/_app/p/$projectId/reports/templates': typeof AppPProjectIdReportsTemplatesRoute
   '/_app/p/$projectId/settings/context': typeof AppPProjectIdSettingsContextRoute
   '/_app/p/$projectId/settings/integrations': typeof AppPProjectIdSettingsIntegrationsRoute
@@ -746,6 +755,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/ai-visibility/test'
     | '/p/$projectId/rank-tracking/$configId'
     | '/p/$projectId/reports/$reportId'
+    | '/p/$projectId/reports/new'
     | '/p/$projectId/reports/templates'
     | '/p/$projectId/settings/context'
     | '/p/$projectId/settings/integrations'
@@ -811,6 +821,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/ai-visibility/test'
     | '/p/$projectId/rank-tracking/$configId'
     | '/p/$projectId/reports/$reportId'
+    | '/p/$projectId/reports/new'
     | '/p/$projectId/reports/templates'
     | '/p/$projectId/settings/context'
     | '/p/$projectId/settings/integrations'
@@ -885,6 +896,7 @@ export interface FileRouteTypes {
     | '/_app/p/$projectId/ai-visibility/test'
     | '/_app/p/$projectId/rank-tracking/$configId'
     | '/_app/p/$projectId/reports/$reportId'
+    | '/_app/p/$projectId/reports/new'
     | '/_app/p/$projectId/reports/templates'
     | '/_app/p/$projectId/settings/context'
     | '/_app/p/$projectId/settings/integrations'
@@ -1379,6 +1391,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPProjectIdReportsReportIdRouteImport
       parentRoute: typeof AppPProjectIdRouteRoute
     }
+    '/_app/p/$projectId/reports/new': {
+      id: '/_app/p/$projectId/reports/new'
+      path: '/reports/new'
+      fullPath: '/p/$projectId/reports/new'
+      preLoaderRoute: typeof AppPProjectIdReportsNewRouteImport
+      parentRoute: typeof AppPProjectIdRouteRoute
+    }
     '/_app/p/$projectId/reports/templates': {
       id: '/_app/p/$projectId/reports/templates'
       path: '/reports/templates'
@@ -1523,6 +1542,7 @@ interface AppPProjectIdRouteRouteChildren {
   AppPProjectIdSettingsRoute: typeof AppPProjectIdSettingsRouteWithChildren
   AppPProjectIdIndexRoute: typeof AppPProjectIdIndexRoute
   AppPProjectIdReportsReportIdRoute: typeof AppPProjectIdReportsReportIdRoute
+  AppPProjectIdReportsNewRoute: typeof AppPProjectIdReportsNewRoute
   AppPProjectIdReportsTemplatesRoute: typeof AppPProjectIdReportsTemplatesRoute
   AppPProjectIdAuditIndexRoute: typeof AppPProjectIdAuditIndexRoute
   AppPProjectIdReportsIndexRoute: typeof AppPProjectIdReportsIndexRoute
@@ -1552,6 +1572,7 @@ const AppPProjectIdRouteRouteChildren: AppPProjectIdRouteRouteChildren = {
   AppPProjectIdSettingsRoute: AppPProjectIdSettingsRouteWithChildren,
   AppPProjectIdIndexRoute: AppPProjectIdIndexRoute,
   AppPProjectIdReportsReportIdRoute: AppPProjectIdReportsReportIdRoute,
+  AppPProjectIdReportsNewRoute: AppPProjectIdReportsNewRoute,
   AppPProjectIdReportsTemplatesRoute: AppPProjectIdReportsTemplatesRoute,
   AppPProjectIdAuditIndexRoute: AppPProjectIdAuditIndexRoute,
   AppPProjectIdReportsIndexRoute: AppPProjectIdReportsIndexRoute,

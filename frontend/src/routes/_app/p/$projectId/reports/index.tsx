@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { PageHeader } from "@/client/components/PageHeader";
 import { Button } from "@/client/components/ui/button";
 import { PenLine, Sparkles } from "lucide-react";
@@ -17,7 +17,6 @@ import {
 } from "@/client/features/reports/reportApi";
 import { REPORT_APP_LIST_LIMIT } from "@/types/schemas/reports";
 import { ManualReportForm } from "@/client/features/reports/ManualReportForm";
-import { SiteReportBuilder } from "@/client/features/reports/SiteReportBuilder";
 
 export const Route = createFileRoute("/_app/p/$projectId/reports/")({
   component: ReportsPage,
@@ -29,7 +28,9 @@ function ReportsPage() {
     null,
   );
   const [manualReportOpen, setManualReportOpen] = useState(false);
-  const [builderOpen, setBuilderOpen] = useState(false);
+  const navigate = useNavigate();
+  const openBuilder = () =>
+    void navigate({ to: "/p/$projectId/reports/new", params: { projectId } });
 
   const reportsQuery = useQuery({
     queryKey: reportsQueryKey(projectId),
@@ -71,7 +72,7 @@ function ReportsPage() {
                 <PenLine data-icon="inline-start" />
                 Write manually
               </Button>
-              <Button onClick={() => setBuilderOpen(true)}>
+              <Button onClick={openBuilder}>
                 <Sparkles data-icon="inline-start" />
                 Create client report
               </Button>
@@ -85,7 +86,7 @@ function ReportsPage() {
               projectId={projectId}
               reports={data.reports}
               onDelete={setPendingDelete}
-              onCreate={() => setBuilderOpen(true)}
+              onCreate={openBuilder}
             />
           )}
         </QueryState>
@@ -97,12 +98,6 @@ function ReportsPage() {
           isPending={deleteMutation.isPending}
           onClose={() => setPendingDelete(null)}
           onConfirm={() => deleteMutation.mutate(pendingDelete.id)}
-        />
-      ) : null}
-      {builderOpen ? (
-        <SiteReportBuilder
-          projectId={projectId}
-          onClose={() => setBuilderOpen(false)}
         />
       ) : null}
       {manualReportOpen ? (

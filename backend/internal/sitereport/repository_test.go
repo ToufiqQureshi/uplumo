@@ -158,6 +158,17 @@ func TestRepositoryReadsOnlyThisProjectsFinishedData(t *testing.T) {
 	if none, err := repo.LatestAudit(ctx, "p", "new-domain.example"); err != nil || none != nil {
 		t.Errorf("no audit = %+v, %v", none, err)
 	}
+	// A crawl that failed late still found real issues, and a project
+	// domain saved with a scheme and www still matches the crawl's host.
+	if _, err := repo.DB.Exec(ctx, `INSERT INTO go_audits VALUES
+		('late-fail','p3','https://shop.test/','failed',35,'2026-11-21T10:00:00Z','2026-11-21T10:30:00Z'),
+		('empty-fail','p3','https://shop.test/','failed',0,'2026-11-22T10:00:00Z','2026-11-22T10:01:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	partial, err := repo.LatestAudit(ctx, "p3", "https://www.shop.test")
+	if err != nil || partial == nil || partial.PagesCrawled != 35 {
+		t.Errorf("failed audit with crawled pages = %+v, %v", partial, err)
+	}
 
 	links, err := repo.LatestBacklinks(ctx, "p", "example.com")
 	if err != nil || links == nil || *links.ReferringDomains != 45 || *links.NewReferringDomains != 6 || links.CapturedAt.IsZero() {

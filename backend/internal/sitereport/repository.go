@@ -4,9 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -42,13 +40,15 @@ func (r Repository) LatestAudit(ctx context.Context, projectID, domain string) (
 	if domain == "" {
 		return nil, nil
 	}
+	// A failed audit that crawled pages still has real issues (the dashboard
+	// shows them); only audits still running or with no pages are skipped.
 	audits, err := r.DB.Query(ctx, `SELECT id, start_url, pages_crawled, started_at, completed_at FROM go_audits
-        WHERE project_id=$1 AND status='completed' ORDER BY started_at DESC, id DESC`, projectID)
+        WHERE project_id=$1 AND (status='completed' OR (status='failed' AND pages_crawled > 0))
+        ORDER BY started_at DESC, id DESC`, projectID)
 	if err != nil {
 		return nil, fmt.Errorf("load latest audit: %w", err)
 	}
 	defer audits.Close()
-	domain = strings.TrimPrefix(strings.ToLower(domain), "www.")
 	var auditID string
 	out := Audit{}
 	for audits.Next() {
@@ -59,8 +59,8 @@ func (r Repository) LatestAudit(ctx context.Context, projectID, domain string) (
 		if err := audits.Scan(&id, &startURL, &pages, &startedAt, &completedAt); err != nil {
 			return nil, fmt.Errorf("read audit: %w", err)
 		}
-		parsed, err := url.Parse(startURL)
-		if err != nil || strings.TrimPrefix(strings.ToLower(parsed.Hostname()), "www.") != domain {
+		// The project domain may be saved with a scheme or www; compare hosts.
+		if !matchesDomain(evidenceDomain(startURL), domain) {
 			continue
 		}
 		auditID, out.PagesCrawled = id, pages

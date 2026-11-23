@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/client/lib/uplumoApi";
 import {
   deleteReport,
-  generateSiteReport,
   getReport,
   listReports,
   saveReport,
@@ -189,68 +188,5 @@ describe("reports API", () => {
         }),
       },
     ]);
-  });
-});
-
-describe("generateSiteReport", () => {
-  it("posts the builder choices without the project id in the body", async () => {
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      Response.json({
-        reportId: "r9",
-        title: "SEO report",
-        shareToken: null,
-        included: ["audit", "analytics", "competitors", "ai_visibility"],
-        skipped: [{ section: "local_visibility", reason: "No saved checks." }],
-      }),
-    );
-    const out = await generateSiteReport({
-      data: {
-        projectId: "p 1",
-        title: "SEO report",
-        periodDays: 28,
-        sections: [
-          "audit",
-          "analytics",
-          "competitors",
-          "ai_visibility",
-          "local_visibility",
-        ],
-        note: "",
-        workCompleted: "Updated the comparison page",
-        nextSteps: "",
-        share: false,
-      },
-    });
-    expect(out.included).toEqual([
-      "audit",
-      "analytics",
-      "competitors",
-      "ai_visibility",
-    ]);
-    expect(out.skipped[0]).toEqual({
-      section: "local_visibility",
-      reason: "No saved checks.",
-    });
-    expect(fetchMock.mock.calls[0]).toMatchObject([
-      "/api/v1/projects/p%201/reports/generate",
-      {
-        body: JSON.stringify({
-          title: "SEO report",
-          periodDays: 28,
-          sections: [
-            "audit",
-            "analytics",
-            "competitors",
-            "ai_visibility",
-            "local_visibility",
-          ],
-          note: "",
-          workCompleted: "Updated the comparison page",
-          nextSteps: "",
-          share: false,
-        }),
-      },
-    ]);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

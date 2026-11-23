@@ -415,7 +415,7 @@ func run(logger *slog.Logger) (err error) {
 		localReportSource.Plans = gateSvc.Gate(planCatalog.LocalVisibility)
 	}
 	siteReports := &sitereport.Service{
-		Store: sitereport.Repository{DB: db}, Search: sitereport.GSC{Service: gscService}, Traffic: sitereport.GA4{Service: ga4Svc},
+		Store: sitereport.Repository{DB: db}, Search: sitereport.GSC{Service: gscService}, Site: sitereport.GA4{Service: ga4Svc},
 		Rankings: sitereport.RankTracking{Service: rankTrackingService}, Reports: reportsSvc, Branding: brandingSvc.Get, Logger: logger,
 		Analytics: sitereport.UplumoAnalytics{Service: analyticsService}.Read,
 		AI:        sitereport.AITracking{Service: aiTracking}.Read,
@@ -495,6 +495,7 @@ func run(logger *slog.Logger) (err error) {
 			CrawlerAccess:       crawlerAccessSvc,
 			Activation:          &activation.Service{Store: activation.Repository{DB: db}},
 			SiteReports:         siteReports,
+			ReportLayouts:       sitereport.LayoutStore{DB: db},
 			Reports:             reportsSvc,
 			Support:             supportSvc,
 			Customers:           customersSvc,

@@ -3,7 +3,9 @@ package sitereport
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
+	"time"
 )
 
 // Highlight is one data-backed takeaway shown at the top of the report. Every
@@ -23,14 +25,7 @@ func Highlights(s Snapshot) []Highlight {
 		action := a.LeadActions[0]
 		out = append(out, Highlight{Tone: "flat", Title: fmt.Sprintf("%s recorded %d times", action.Name, action.Count), Detail: "Configured lead action in Uplumo Analytics.", Anchor: "analytics"})
 	}
-	if t := s.Traffic; t != nil && t.KeyEvents.Value != nil {
-		switch {
-		case positive(t.KeyEvents.Previous):
-			out = append(out, changeHighlight("Organic key events", *t.KeyEvents.Value, *t.KeyEvents.Previous, period, "traffic"))
-		case positive(t.KeyEvents.Value):
-			out = append(out, Highlight{Tone: "flat", Title: fmt.Sprintf("%s key events from organic visits", Number(*t.KeyEvents.Value)), Anchor: "traffic"})
-		}
-	}
+	out = append(out, siteHighlights(s.Site, period)...)
 	if q := s.Search; q != nil {
 		if q.HasPrevious && q.Previous.Clicks > 0 {
 			out = append(out, changeHighlight("Search clicks", q.Current.Clicks, q.Previous.Clicks, period, "search"))
@@ -48,13 +43,12 @@ func Highlights(s Snapshot) []Highlight {
 			out = append(out, Highlight{Tone: "flat", Title: fmt.Sprintf("%d %s close to the top results", n, plural(n, "query", "queries")), Detail: fmt.Sprintf("Ranking 5 to 20 with %s impressions between them.", Number(sumImpressions(q.Opportunities))), Anchor: "opportunities"})
 		}
 	}
-	if t := s.Traffic; t != nil && t.Sessions.Value != nil {
-		if t.Sessions.Previous != nil && *t.Sessions.Previous > 0 {
-			out = append(out, changeHighlight("Organic visits", *t.Sessions.Value, *t.Sessions.Previous, period, "traffic"))
-		}
-	}
 	if a := s.AI; a != nil {
-		out = append(out, Highlight{Tone: "flat", Title: fmt.Sprintf("Cited in %d of %d tracked AI answers", a.Cited, a.Answered), Detail: "Latest saved AI visibility check.", Anchor: "ai-visibility"})
+		h := Highlight{Tone: "flat", Title: fmt.Sprintf("Cited in %d of %d tracked AI answers", a.Cited, a.Answered), Detail: "Latest saved AI visibility check.", Anchor: "ai-visibility"}
+		if rivals := aiRivals(a, 1); len(rivals.Rows) > 0 {
+			h.Detail = fmt.Sprintf("AI cites %s most often instead (%s answers).", rivals.Rows[0].Cells[0].Text, rivals.Rows[0].Cells[1].Text)
+		}
+		out = append(out, h)
 	}
 	if l := s.Local; l != nil && l.Check != nil && l.Check.MapsAvailable() && l.Check.YourRank > 0 {
 		out = append(out, Highlight{Tone: "flat", Title: fmt.Sprintf("Google Maps position %d", l.Check.YourRank), Detail: l.Check.SearchTerm, Anchor: "local-visibility"})
@@ -97,44 +91,6 @@ func Highlights(s Snapshot) []Highlight {
 	return out
 }
 
-func priorities(s Snapshot) []Highlight {
-	var out []Highlight
-	if s.Audit != nil {
-		for _, issue := range s.Audit.Issues {
-			if issue.Severity == "critical" && len(issue.Examples) > 0 {
-				out = append(out, Highlight{Title: "Fix " + strings.ToLower(issueLabel(issue.Type)), Detail: fmt.Sprintf("%d affected pages, including %s", issue.Pages, issue.Examples[0]), Anchor: "audit"})
-				break
-			}
-		}
-	}
-	if s.Search != nil && len(s.Search.Opportunities) > 0 {
-		row := s.Search.Opportunities[0]
-		out = append(out, Highlight{Title: fmt.Sprintf("Improve the page targeting %q", row.Query), Detail: fmt.Sprintf("%s · position %s · %s impressions", row.Page, Position(row.Position), Number(row.Impressions)), Anchor: "opportunities"})
-	}
-	if s.Local != nil && s.Local.Check != nil {
-		for _, fix := range s.Local.Check.Fixes {
-			if fix.Status == "missing" || fix.Status == "behind" {
-				out = append(out, Highlight{Title: fix.Title, Detail: fix.Detail, Anchor: "local-visibility"})
-				break
-			}
-		}
-	}
-	if s.AI != nil {
-		for _, answer := range s.AI.Evidence {
-			if answerPriority(answer) != 1 {
-				continue
-			}
-			for _, source := range answer.Sources {
-				if source.Brand != "" {
-					out = append(out, Highlight{Title: "Review the citation gap for " + answer.Engine, Detail: fmt.Sprintf("%q cited %s.", answer.Prompt, source.Brand), Anchor: "ai-visibility"})
-					return firstN(out, 3)
-				}
-			}
-		}
-	}
-	return firstN(out, 3)
-}
-
 func changeHighlight(label string, current, previous float64, period, anchor string) Highlight {
 	change := (current - previous) / previous * 100
 	h := Highlight{Tone: "flat", Title: label + " held steady", Anchor: anchor,
@@ -148,11 +104,15 @@ func changeHighlight(label string, current, previous float64, period, anchor str
 	return h
 }
 
-// summary is the report list's preview text: the client message when there
-// is one, else the top highlights.
-func summary(s Snapshot) string {
-	if s.Note != "" {
-		return truncate(s.Note, 2_000)
+// summary is the report list's preview text: the first note the author
+// wrote, else the top highlights.
+func summary(s Snapshot, l Layout) string {
+	for _, page := range l.Pages {
+		for _, w := range page.Widgets {
+			if w.Type == WidgetText {
+				return truncate(w.Options.Text, 2_000)
+			}
+		}
 	}
 	lines := []string{}
 	for _, h := range firstN(Highlights(s), 4) {
@@ -229,3 +189,88 @@ func Percent(v float64) string {
 func Position(v float64) string { return trimZero(fmt.Sprintf("%.1f", v)) }
 
 func trimZero(s string) string { return strings.TrimSuffix(s, ".0") }
+
+// siteHighlights reads Google Analytics for the whole site: visitor change,
+// low-quality growth and an unusual busiest day with the channel behind it.
+func siteHighlights(t *SiteTraffic, period string) []Highlight {
+	if t == nil {
+		return nil
+	}
+	var out []Highlight
+	users, prevUsers := deref(t.Totals["totalUsers"]), deref(t.PrevTotals["totalUsers"])
+	if prevUsers >= minCompareBase {
+		out = append(out, changeHighlight("Website visitors", users, prevUsers, period, "traffic"))
+	} else if users > 0 {
+		out = append(out, Highlight{Tone: "flat", Title: fmt.Sprintf("%s website visitors", Number(users)), Detail: "Too few visits before to compare with.", Anchor: "traffic"})
+	}
+	visits, prevVisits := deref(t.Totals["sessions"]), deref(t.PrevTotals["sessions"])
+	length, prevLength := deref(t.Totals["averageSessionDuration"]), deref(t.PrevTotals["averageSessionDuration"])
+	if prevVisits >= minCompareBase && visits >= prevVisits*1.5 && prevLength > 0 && length <= prevLength/2 {
+		out = append(out, Highlight{Tone: "down", Title: "Visits grew, but each visit got much shorter",
+			Detail: fmt.Sprintf("Average visit fell from %s to %s: much of the new traffic is likely bots or people who did not find what they wanted.", duration(prevLength), duration(length)), Anchor: "traffic"})
+	}
+	if h, ok := spikeHighlight(t); ok {
+		out = append(out, h)
+	}
+	if events := deref(t.Totals["keyEvents"]); events > 0 {
+		out = append(out, Highlight{Tone: "flat", Title: fmt.Sprintf("%s key events", Number(events)), Detail: "Sign-ups, leads or sales marked in Google Analytics.", Anchor: "traffic"})
+	}
+	return out
+}
+
+// spikeHighlight names a day with 20+ visits and three times a usual day,
+// and the channel that brought most of them. When 80% of that channel's
+// visits left at once, it says they look like bots.
+func spikeHighlight(t *SiteTraffic) (Highlight, bool) {
+	type dayTotal struct {
+		date     string
+		sessions float64
+	}
+	byDay := map[string]float64{}
+	for _, row := range t.ChannelTrend {
+		byDay[rowText(row, "date")] += deref(rowNumber(row, "sessions"))
+	}
+	var days []dayTotal
+	for d, err := parseDay(t.Range.Current.StartDate); err == nil && d.Format(day) <= t.Range.Current.EndDate; d = d.AddDate(0, 0, 1) {
+		key := d.Format("20060102")
+		days = append(days, dayTotal{key, byDay[key]})
+	}
+	if len(days) < 7 {
+		return Highlight{}, false
+	}
+	values := make([]float64, len(days))
+	peak := days[0]
+	for i, d := range days {
+		values[i] = d.sessions
+		if d.sessions > peak.sessions {
+			peak = d
+		}
+	}
+	slices.Sort(values)
+	usual := values[len(values)/2]
+	if len(values)%2 == 0 {
+		usual = (values[len(values)/2-1] + values[len(values)/2]) / 2
+	}
+	if peak.sessions < minCompareBase || peak.sessions < 3*math.Max(usual, 1) {
+		return Highlight{}, false
+	}
+	var top map[string]any
+	for _, row := range t.ChannelTrend {
+		if rowText(row, "date") == peak.date && (top == nil || deref(rowNumber(row, "sessions")) > deref(rowNumber(top, "sessions"))) {
+			top = row
+		}
+	}
+	date, _ := time.Parse("20060102", peak.date)
+	h := Highlight{Tone: "flat", Anchor: "traffic",
+		Title: fmt.Sprintf("%s had %s visits, about %.0f× a usual day", date.Format("2 Jan"), Number(peak.sessions), peak.sessions/math.Max(usual, 1))}
+	if visits := deref(rowNumber(top, "sessions")); visits > 0 {
+		channel := rowText(top, "sessionDefaultChannelGroup")
+		bounce := 1 - deref(rowNumber(top, "engagedSessions"))/visits
+		h.Detail = fmt.Sprintf("%s of them came from %s.", Number(visits), channel)
+		if bounce >= 0.8 {
+			h.Tone = "down"
+			h.Detail = fmt.Sprintf("%s of them came from %s and %s left at once: they look like bots, not real visitors.", Number(visits), channel, Percent(bounce*100))
+		}
+	}
+	return h, true
+}

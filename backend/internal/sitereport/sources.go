@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/ga4"
 	"github.com/toufiqqureshi/uplumo/backend/internal/gsc"
@@ -107,150 +108,82 @@ func changes(rows []gsc.QueryChange) []Change {
 	return firstN(out, 10)
 }
 
-// GA4 reads Google Analytics organic-search traffic through the project's own
-// connection: 3 free reads per report.
+// PageRows reads every page's clicks for the period and the one before, for
+// "pages you choose" widgets: two free Search Console reads.
+func (g GSC) PageRows(ctx context.Context, organizationID, projectID string, p Period) (*PageRows, error) {
+	if g.Service == nil {
+		return nil, ErrNotConnected
+	}
+	read := func(start, end time.Time) ([]Row, error) {
+		_, rows, err := g.Service.GetPageRows(ctx, organizationID, projectID, start.Format(day), end.Format(day))
+		if err != nil {
+			return nil, err
+		}
+		out := make([]Row, 0, len(rows))
+		for _, r := range rows {
+			if len(r.Keys) > 0 && r.Keys[0] != "" {
+				out = append(out, Row{Key: r.Keys[0], Clicks: r.Clicks, Impressions: r.Impressions, CTR: r.CTR, Position: r.Position})
+			}
+		}
+		return out, nil
+	}
+	current, err := read(p.Start, p.End)
+	if err != nil {
+		return nil, fmt.Errorf("load page rows: %w", err)
+	}
+	previous, err := read(p.PrevStart, p.PrevEnd)
+	if err != nil {
+		return nil, fmt.Errorf("load previous page rows: %w", err)
+	}
+	return &PageRows{Current: current, Previous: previous}, nil
+}
+
+// GA4 reads Google Analytics for the whole site through the project's own
+// connection. The overview is one free batch read; chosen pages one more.
 type GA4 struct{ Service *ga4.Service }
 
-// Traffic returns organic sessions, users, engagement and key events.
-func (g GA4) Traffic(ctx context.Context, projectID string, p Period) (*Traffic, error) {
+func (g GA4) connected(ctx context.Context, projectID string) error {
 	if g.Service == nil || g.Service.Connections == nil {
-		return nil, ErrNotConnected
+		return ErrNotConnected
 	}
 	if _, err := g.Service.Connections.GetByProjectID(ctx, projectID); err != nil {
 		if errors.Is(err, ga4.ErrConnectionNotFound) {
-			return nil, ErrNotConnected
+			return ErrNotConnected
 		}
-		return nil, fmt.Errorf("load analytics connection: %w", err)
+		return fmt.Errorf("load analytics connection: %w", err)
 	}
-	raw, err := g.Service.GetOrganicOverview(ctx, projectID, ga4.OrganicOverviewInput{StartDate: p.Start.Format(day), EndDate: p.End.Format(day), Trend: "daily"})
+	return nil
+}
+
+func explorerDates(p Period) ga4.ExplorerDates {
+	return ga4.ExplorerDates{StartDate: p.Start.Format(day), EndDate: p.End.Format(day)}
+}
+
+// Site returns totals, daily visits by channel, audience and landing pages.
+func (g GA4) Site(ctx context.Context, projectID string, p Period) (*SiteTraffic, error) {
+	if err := g.connected(ctx, projectID); err != nil {
+		return nil, err
+	}
+	overview, err := g.Service.GetExplorerOverview(ctx, projectID, explorerDates(p))
 	if err != nil {
 		return nil, err
 	}
-	var overview struct {
-		Request struct {
-			CurrencyCode string `json:"currencyCode"`
-		} `json:"request"`
-		Current  map[string]*float64 `json:"current"`
-		Previous map[string]*float64 `json:"previous"`
-		Trend    []map[string]any    `json:"trend"`
-		Metadata struct {
-			HasLimitedData bool `json:"hasLimitedData"`
-		} `json:"reportMetadata"`
-	}
-	if err := roundTrip(raw, &overview); err != nil {
-		return nil, fmt.Errorf("decode analytics overview: %w", err)
-	}
-	metric := func(name string) Metric {
-		return Metric{Value: overview.Current[name], Previous: overview.Previous[name]}
-	}
-	out := &Traffic{
-		Currency: overview.Request.CurrencyCode,
-		Limited:  overview.Metadata.HasLimitedData,
-		Sessions: metric("sessions"), Users: metric("activeUsers"), EngagedSessions: metric("engagedSessions"),
-		EngagementRate: metric("engagementRate"), KeyEvents: metric("keyEvents"), Revenue: metric("purchaseRevenue"),
-	}
-	for _, row := range overview.Trend {
-		date, _ := row["date"].(string)
-		sessions, _ := row["sessions"].(float64)
-		if len(date) == 8 {
-			date = date[:4] + "-" + date[4:6] + "-" + date[6:]
-		}
-		if date != "" {
-			out.Daily = append(out.Daily, TrafficDay{Date: date, Sessions: sessions})
-		}
-	}
-	out.Daily = fillDays(p, out.Daily, func(d TrafficDay) string { return d.Date }, func(date string) TrafficDay { return TrafficDay{Date: date} })
-	for _, breakdown := range []struct {
-		kind               ga4.ReportKind
-		channel, dimension string
-		rows               *[]GA4Row
-	}{
-		{ga4.TrafficAcquisition, "all", "sessionDefaultChannelGroup", &out.Channels},
-		{ga4.LandingPages, "all", "landingPage", &out.LandingPages},
-		{ga4.KeyEvents, "organic_search", "eventName", &out.Events},
-	} {
-		rows, limited, err := g.breakdown(ctx, projectID, p, breakdown.kind, breakdown.channel, breakdown.dimension)
-		if err != nil {
-			out.breakdownError = errors.Join(out.breakdownError, fmt.Errorf("load %s: %w", breakdown.kind, err))
-			out.Limited = true
-			continue
-		}
-		*breakdown.rows = rows
-		out.Limited = out.Limited || limited
-	}
-	return out, nil
+	return &SiteTraffic{ExplorerOverview: overview}, nil
 }
 
-func (t *Traffic) hasData() bool {
-	return t.HasOrganic() || len(t.Channels)+len(t.LandingPages)+len(t.Events) > 0
-}
-
-// HasOrganic reports whether either period has organic sessions.
-func (t *Traffic) HasOrganic() bool {
-	return positive(t.Sessions.Value) || positive(t.Sessions.Previous)
-}
-
-func (g GA4) breakdown(ctx context.Context, projectID string, p Period, kind ga4.ReportKind, channel, dimension string) ([]GA4Row, bool, error) {
-	raw, err := g.Service.RunReport(ctx, projectID, ga4.ReportInput{
-		Kind: kind, Channel: channel, Limit: new(evidenceRows), ComparePreviousPeriod: kind == ga4.KeyEvents,
-		StartDate: p.Start.Format(day), EndDate: p.End.Format(day),
+// Pages returns landing pages with the chosen metrics for both periods.
+func (g GA4) Pages(ctx context.Context, projectID string, p Period, metrics []string) (*ga4.ExplorerReport, error) {
+	if err := g.connected(ctx, projectID); err != nil {
+		return nil, err
+	}
+	report, err := g.Service.RunExplorerReport(ctx, projectID, ga4.ExplorerReportInput{
+		ExplorerDates: explorerDates(p), Dimensions: []string{"landingPage"}, Metrics: metrics, Limit: 250,
 	})
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
-	var payload struct {
-		Rows     []map[string]json.RawMessage `json:"rows"`
-		Metadata struct {
-			Limited bool `json:"hasLimitedData"`
-		} `json:"reportMetadata"`
-		Comparison struct {
-			Coverage struct {
-				Complete bool `json:"complete"`
-			} `json:"coverage"`
-			Rows []struct {
-				Dimensions map[string]string `json:"dimensions"`
-				Metrics    map[string]struct {
-					Current, Previous *float64
-				} `json:"metrics"`
-			} `json:"rows"`
-		} `json:"comparison"`
-	}
-	if err := roundTrip(raw, &payload); err != nil {
-		return nil, false, err
-	}
-	var out []GA4Row
-	if kind == ga4.KeyEvents {
-		for _, row := range payload.Comparison.Rows {
-			events := row.Metrics["keyEvents"]
-			if !positive(events.Current) && !positive(events.Previous) {
-				continue
-			}
-			out = append(out, GA4Row{Name: row.Dimensions[dimension], KeyEvents: events.Current, PreviousKeyEvents: events.Previous})
-		}
-		return firstN(out, evidenceRows), payload.Metadata.Limited || !payload.Comparison.Coverage.Complete, nil
-	}
-	for _, row := range payload.Rows {
-		var item GA4Row
-		fields := map[string]any{
-			dimension: &item.Name, "hostName": &item.Host,
-			"sessions": &item.Sessions, "keyEvents": &item.KeyEvents, "engagementRate": &item.EngagementRate,
-		}
-		for key, value := range fields {
-			if raw := row[key]; len(raw) > 0 {
-				if err := json.Unmarshal(raw, value); err != nil {
-					return nil, false, fmt.Errorf("decode GA4 %s: %w", key, err)
-				}
-			}
-		}
-		if positive(item.Sessions) || positive(item.KeyEvents) {
-			item.Name = reportPath(item.Name)
-			out = append(out, item)
-		}
-	}
-	return out, payload.Metadata.Limited, nil
+	return &report, nil
 }
-
-func positive(value *float64) bool { return value != nil && *value > 0 }
 
 // RankTracking reads stored rank snapshots; it never starts a paid check.
 type RankTracking struct{ Service *ranktracking.Service }
@@ -268,7 +201,9 @@ func (r RankTracking) Rankings(ctx context.Context, projectID, domain string, p 
 	var chosen *ranktracking.ConfigSummary
 	for i := range configs {
 		c := &configs[i]
-		if c.KeywordCount == 0 || c.LastRunCompletedAt == nil {
+		// A newer run that is still going or failed must not hide the
+		// results earlier runs saved: any saved check counts.
+		if c.KeywordCount == 0 || (c.LastRunCompletedAt == nil && c.LastCheckedAt == nil) {
 			continue
 		}
 		if chosen == nil || strings.EqualFold(c.Domain, domain) && !strings.EqualFold(chosen.Domain, domain) {

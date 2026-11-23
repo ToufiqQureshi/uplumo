@@ -1,3 +1,12 @@
+## 23 Nov 2026 — Client report builder
+
+- Owner: reports have "kuch khaas info nai", agency clients ignore them: no AI citations, no competitor ranking and volume, no Search Console or GA4 page-level story, no AI visibility story. Agent checked a live preview: audit and rank sections were hidden although data existed (strict audit status/domain match; rankings needed the newest run to finish), AI section only listed prompts, GA4 was organic only, title showed the project name "Default".
+- Owner: competitors = their rankings and search volume only (no paid traffic estimates). Everything must be the user's choice: what to show per source, which pages, GA4 and AI choices, colours, fonts; professional UI with charts and bars; research the market first.
+- Agent researched AgencyAnalytics (add-on-hover widget picker, 12-column grid), Whatagraph (right drawer for widget settings and theme) and Semrush My Reports, and shared a clickable mockup (claude.ai artifact "Uplumo report builder"). Owner allowed installing @dnd-kit.
+- Built (one PR, not merged yet): pages-of-widgets layout model, 29 widgets across Search Console, GA4 (whole site), AI visibility (mention/cite share vs last check, who AI cites instead, prompt × engine grid), rankings vs chosen competitors with monthly searches, Uplumo Analytics, local, audit, backlinks, notes; theme (brand colour, font, cover, change badges); workspace templates (`go_report_layouts`, migration 00063); 5-minute read cache; audit/rank bugs fixed. 0 paid calls.
+- Dashboard question answered: keep GA4 as the one "Website visitors" number and make the Uplumo Analytics card about AI traffic and lead actions only. Waiting for owner's yes before changing the dashboard.
+- Waiting for owner: merge the report builder PR (merging deploys).
+
 ## 23 Nov 2026 — GA4 tab QA and fixes
 
 - Owner: "pura ga4 qa test karle ... har ek cheez sahi se data dikhra ha ya nai". Agent QA'd the live tab in the owner's Chrome: numbers matched Google; found Explore 502 on any period with no traffic (90 days, 12 months, Products), Escape clearing every picked field, report notes judged from one page only, "(not set)" flagged as a page, tiny-base "+4300%" changes.
