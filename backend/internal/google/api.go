@@ -34,13 +34,18 @@ type APIError struct {
 // Error implements error without including provider data or credentials.
 func (e APIError) Error() string { return "google api request failed" }
 
-// APIClient sends authorized, bounded Google API requests.
-type APIClient struct {
-	Tokens    TokenSource
-	Client    *http.Client
-	mu        sync.Mutex
+// breakerState tracks circuit breaker state for a single user.
+type breakerState struct {
 	failures  int
 	openUntil time.Time
+}
+
+// APIClient sends authorized, bounded Google API requests.
+type APIClient struct {
+	Tokens   TokenSource
+	Client   *http.Client
+	mu       sync.Mutex
+	breakers map[string]breakerState // keyed by user ID
 }
 
 // TokenSource supplies a fresh token and refreshes a token rejected with 401.
@@ -69,26 +74,60 @@ func (c *APIClient) client() *http.Client {
 	return &http.Client{Timeout: googleAPITimeout}
 }
 
-func (c *APIClient) available(now time.Time) bool {
+func (c *APIClient) available(userID string, now time.Time) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return !now.Before(c.openUntil)
+	state, ok := c.breakers[userID]
+	if !ok {
+		return true
+	}
+	return !now.Before(state.openUntil)
 }
 
-func (c *APIClient) recordFailure(now time.Time) {
+func (c *APIClient) recordFailure(userID string, now time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.failures++
-	if c.failures >= 5 {
-		c.openUntil = now.Add(30 * time.Second)
-		c.failures = 0
+
+	if c.breakers == nil {
+		c.breakers = make(map[string]breakerState)
+	}
+
+	state := c.breakers[userID]
+	state.failures++
+	if state.failures >= 5 {
+		state.openUntil = now.Add(30 * time.Second)
+		state.failures = 0
+	}
+	c.breakers[userID] = state
+
+	// Bound the map: clean up expired entries when map gets large
+	if len(c.breakers) > 10000 {
+		expired := []string{}
+		for id, s := range c.breakers {
+			if now.After(s.openUntil) {
+				expired = append(expired, id)
+			}
+		}
+		for _, id := range expired {
+			delete(c.breakers, id)
+		}
 	}
 }
 
-func (c *APIClient) recordSuccess() {
+func (c *APIClient) recordSuccess(userID string) {
 	c.mu.Lock()
-	c.failures = 0
-	c.mu.Unlock()
+	defer c.mu.Unlock()
+
+	if c.breakers == nil {
+		return
+	}
+
+	state, ok := c.breakers[userID]
+	if !ok {
+		return
+	}
+	state.failures = 0
+	c.breakers[userID] = state
 }
 
 // DoJSON performs a bounded API call, refreshes once after 401, and retries
@@ -99,7 +138,7 @@ func (c *APIClient) DoJSON(ctx context.Context, input APIRequest) error {
 		(input.Method == http.MethodPost && input.Body == nil) {
 		return errors.New("invalid google api request")
 	}
-	if !c.available(time.Now()) {
+	if !c.available(input.UserID, time.Now()) {
 		return errors.New("google api temporarily unavailable")
 	}
 	token, err := c.Tokens.AccessToken(ctx, input.UserID, input.Provider, input.AccountID, "")
@@ -138,9 +177,9 @@ func (c *APIClient) DoJSON(ctx context.Context, input APIRequest) error {
 		resp, err := c.client().Do(req)
 		if err != nil {
 			cancel()
-			c.recordFailure(time.Now())
+			c.recordFailure(input.UserID, time.Now())
 			if !input.Retryable || attempt == maxAPIAttempts-1 {
-				return errors.New("google api temporarily unavailable")
+				return fmt.Errorf("google api temporarily unavailable: %w", err)
 			}
 			if err := apiBackoff(ctx, attempt, 0); err != nil {
 				return err
@@ -165,7 +204,7 @@ func (c *APIClient) DoJSON(ctx context.Context, input APIRequest) error {
 			_ = resp.Body.Close()
 			cancel()
 			if resp.StatusCode >= 500 {
-				c.recordFailure(time.Now())
+				c.recordFailure(input.UserID, time.Now())
 			}
 			if input.Retryable && attempt < maxAPIAttempts-1 {
 				if err := apiBackoff(ctx, attempt, parseRetryAfter(retryAfter)); err != nil {
@@ -195,7 +234,7 @@ func (c *APIClient) DoJSON(ctx context.Context, input APIRequest) error {
 		if err := json.Unmarshal(data, input.Response); err != nil {
 			return fmt.Errorf("%w: %w", ErrInvalidAPIResponse, err)
 		}
-		c.recordSuccess()
+		c.recordSuccess(input.UserID)
 		return nil
 	}
 	return errors.New("google api retry limit reached")
