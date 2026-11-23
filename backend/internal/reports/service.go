@@ -103,7 +103,7 @@ func (s *Service) save(ctx context.Context, store Store, in SaveInput, size int)
 		return SaveResult{}, err
 	}
 	if clash != "" && clash != existing.ID {
-		return SaveResult{}, fail("VALIDATION_ERROR", "A report with this title already exists in the project. Pass its reportId to replace it, or use another title.")
+		return SaveResult{}, ErrTitleTaken
 	}
 	if existing.ID == "" {
 		count, err := store.Count(ctx, in.ProjectID)

@@ -15,6 +15,7 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -119,32 +120,34 @@ export function BuilderActions({
           <ChevronDown data-icon="inline-end" className="opacity-60" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-72">
-          <DropdownMenuLabel>Start from</DropdownMenuLabel>
-          <DropdownMenuItem
-            onClick={() => onLoad(defaultLayout(layout.theme.accent))}
-          >
-            Standard monthly report
-          </DropdownMenuItem>
-          {(layouts.data ?? []).map((saved) => (
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>Start from</DropdownMenuLabel>
             <DropdownMenuItem
-              key={saved.id}
-              onClick={() => onLoad(saved.layout)}
-              className="justify-between gap-2"
+              onClick={() => onLoad(defaultLayout(layout.theme.accent))}
             >
-              <span className="truncate">{saved.name}</span>
-              <button
-                type="button"
-                aria-label={`Delete template ${saved.name}`}
-                className="grid size-6 place-items-center rounded hover:bg-destructive/10 hover:text-destructive"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  removeTemplate.mutate(saved.id);
-                }}
-              >
-                <Trash2 className="size-3.5" />
-              </button>
+              Standard monthly report
             </DropdownMenuItem>
-          ))}
+            {(layouts.data ?? []).map((saved) => (
+              <DropdownMenuItem
+                key={saved.id}
+                onClick={() => onLoad(saved.layout)}
+                className="justify-between gap-2"
+              >
+                <span className="truncate">{saved.name}</span>
+                <button
+                  type="button"
+                  aria-label={`Delete template ${saved.name}`}
+                  className="grid size-6 place-items-center rounded hover:bg-destructive/10 hover:text-destructive"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    removeTemplate.mutate(saved.id);
+                  }}
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             onClick={() => {

@@ -380,6 +380,18 @@ func samePage(item, candidate string) bool {
 	return ip == cp && (ih == "" || ch == "" || ih == ch)
 }
 
+// uniquePages drops items that name a page already listed, so
+// "https://site.com/pricing" and "/pricing" make one row.
+func uniquePages(items []string) []string {
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		if !slices.ContainsFunc(out, func(seen string) bool { return samePage(seen, item) }) {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
 func findRow(rows []Row, item string) (Row, bool) {
 	for _, r := range rows {
 		if samePage(item, r.Key) {
@@ -397,7 +409,7 @@ func chosenSearchPages(p *PageRows, o WidgetOptions, changes bool) *tableView {
 	for _, m := range o.Metrics {
 		t.Head = append(t.Head, colView{Label: searchMetricLabels[m], Num: true})
 	}
-	for _, item := range o.Items {
+	for _, item := range uniquePages(o.Items) {
 		now, found := findRow(p.Current, item)
 		before, had := findRow(p.Previous, item)
 		row := rowView{Cells: []cellView{keyCell(cmp.Or(now.Key, item), true)}}
@@ -594,7 +606,7 @@ func chosenSitePages(report *ga4.ExplorerReport, o WidgetOptions, changes bool) 
 	for _, m := range o.Metrics {
 		out.Head = append(out.Head, colView{Label: siteMetricLabels[m], Num: true})
 	}
-	for _, item := range o.Items {
+	for _, item := range uniquePages(o.Items) {
 		idx := slices.IndexFunc(report.Rows, func(r ga4.ExplorerRow) bool { return samePage(item, r.Dimensions["landingPage"]) })
 		r := rowView{Cells: []cellView{{Text: item}}}
 		for _, m := range o.Metrics {

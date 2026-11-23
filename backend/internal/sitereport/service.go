@@ -112,6 +112,9 @@ func (s *Service) generate(ctx context.Context, organizationID, projectID string
 		ProjectID: projectID, OrganizationID: organizationID, Title: in.Title, Summary: summary(snap, in.Layout),
 		HTML: draft.HTML, Skill: new("Site report"), CreatedBy: author.Name, CreatedByUserID: author.UserID,
 	})
+	if errors.Is(err, reports.ErrTitleTaken) {
+		return Result{}, invalid("A report with this title already exists. Change the title at the top and save again.")
+	}
 	if err != nil {
 		return Result{}, err
 	}
@@ -525,15 +528,22 @@ func (s *Service) Options(ctx context.Context, organizationID, projectID string,
 			*list = append(*list, value)
 		}
 	}
+	// Search Console lists full URLs and Analytics lists paths: suggest each
+	// page once, as the path people type.
+	addPage := func(page string) {
+		if _, path := pageKey(page); strings.HasPrefix(path, "/") {
+			add(&out.Pages, path)
+		}
+	}
 	if snap.Search != nil {
 		for _, r := range snap.Search.TopPages {
-			add(&out.Pages, r.Key)
+			addPage(r.Key)
 		}
 	}
 	if snap.Site != nil {
 		for _, row := range snap.Site.LandingPages {
 			if page := rowText(row, "landingPage"); !unknownValue(page) {
-				add(&out.Pages, page)
+				addPage(page)
 			}
 		}
 	}

@@ -40,6 +40,9 @@ type Error struct{ Code, Message string }
 
 func (e *Error) Error() string { return e.Message }
 
+// ErrTitleTaken is returned when another report in the project has the title.
+var ErrTitleTaken error = &Error{Code: "VALIDATION_ERROR", Message: "A report with this title already exists in the project. Pass its reportId to replace it, or use another title."}
+
 func fail(code, message string) error { return &Error{Code: code, Message: message} }
 
 // Metadata describes a saved report without its HTML document.
