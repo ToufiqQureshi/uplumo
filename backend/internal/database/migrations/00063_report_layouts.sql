@@ -14,5 +14,17 @@ CREATE TABLE go_report_layouts (
 
 CREATE INDEX go_report_layouts_org_updated_idx ON go_report_layouts (organization_id, updated_at DESC);
 
+ALTER TABLE go_report_layouts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON go_report_layouts FROM PUBLIC;
+-- +goose StatementBegin
+DO $$
+DECLARE client_role text;
+BEGIN
+    FOR client_role IN SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated') LOOP
+        EXECUTE format('REVOKE ALL ON TABLE go_report_layouts FROM %I', client_role);
+    END LOOP;
+END $$;
+-- +goose StatementEnd
+
 -- +goose Down
 DROP TABLE go_report_layouts;
