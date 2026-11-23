@@ -170,6 +170,10 @@ func TestRenderEveryWidgetIsSafeAndSelfContained(t *testing.T) {
 		// The busiest day is named with its channel and flagged as bots: a
 		// warning, not a drop arrow.
 		"look like bots", `<li class="warn"><span class="dot">!</span><span><b>`,
+		// Charts the client reads at a glance: trends under the headline
+		// numbers, coloured positions, the channel donut, the AI share ring,
+		// the new vs returning bar and numbered pages.
+		`<svg class="spark"`, `<span class="pos `, `<div class="donut">`, `<svg class="share"`, `<div class="split"`, `<h2><span>01</span>`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("report is missing %q", want)
@@ -212,6 +216,26 @@ func TestRenderExplainsWidgetsWithoutData(t *testing.T) {
 	}
 	if len(skipped) != 1 || skipped[0].WidgetID != "s" || skipped[0].Section != SectionSearch {
 		t.Errorf("skipped = %+v", skipped)
+	}
+}
+
+func TestVisualsSkipNothingToDraw(t *testing.T) {
+	if got := sparkline([]float64{0, 0, 0}); got != "" {
+		t.Errorf("a flat zero line should not be drawn: %s", got)
+	}
+	if got := sparkline([]float64{5}); got != "" {
+		t.Errorf("one day is not a trend: %s", got)
+	}
+	if got := shareRing(1, 0); got != "" {
+		t.Errorf("no answers is not 0%%: %s", got)
+	}
+	for position, want := range map[float64]string{0: "", 3: "top", 10: "top", 10.4: "near", 20: "near", 41: "far"} {
+		if got := positionTone(position); got != want {
+			t.Errorf("positionTone(%v) = %q, want %q", position, got, want)
+		}
+	}
+	if channelDonut(&SiteTraffic{}) != nil || audienceSplit(&SiteTraffic{}) != nil {
+		t.Error("no visits should draw nothing")
 	}
 }
 

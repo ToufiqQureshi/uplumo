@@ -6,6 +6,7 @@ import { Input } from "@/client/components/ui/input";
 import { Textarea } from "@/client/components/ui/textarea";
 import type { ReportOptions } from "./reportBuilderApi";
 import { MAX_ITEMS, type Widget } from "./reportLayout";
+import { ShapeArt } from "./ShapeArt";
 import { catalogEntry, type ItemKind } from "./widgetCatalog";
 
 const LIMITS = [5, 10, 20, 50];
@@ -244,13 +245,21 @@ export function WidgetSettings({
           <Field label="Show as">
             <div className="flex gap-1.5">
               {entry.views.map((v) => (
-                <Chip
+                <button
                   key={v.value}
-                  on={o.view === v.value}
+                  type="button"
+                  aria-pressed={o.view === v.value}
                   onClick={() => set({ view: v.value })}
+                  className={cn(
+                    "flex w-16 flex-col items-center gap-1 rounded-lg border px-1.5 pb-1.5 pt-2 text-xs font-medium transition-colors hover:border-foreground/40",
+                    o.view === v.value
+                      ? "border-foreground bg-muted text-foreground"
+                      : "text-muted-foreground",
+                  )}
                 >
+                  <ShapeArt shape={v.label} className="h-5 w-8" />
                   {v.label}
-                </Chip>
+                </button>
               ))}
             </div>
           </Field>
