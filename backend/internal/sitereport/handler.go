@@ -1,6 +1,7 @@
 package sitereport
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -13,62 +14,98 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/reports"
 )
 
-const maxRequestBody = 64 << 10
+// A layout holds up to 60 widgets with notes of 4,000 characters each.
+const maxRequestBody = 512 << 10
+
+// LayoutRepository keeps the workspace's saved report designs.
+type LayoutRepository interface {
+	List(ctx context.Context, organizationID string) ([]SavedLayout, error)
+	Save(ctx context.Context, organizationID, userID string, in SavedLayout) (SavedLayout, error)
+	Delete(ctx context.Context, organizationID, id string) error
+}
 
 // Deps provides dependencies for the site report handler.
 type Deps struct {
 	Logger            *slog.Logger
 	Service           *Service
+	Layouts           LayoutRepository
 	WithSession       func(http.Handler) http.Handler
 	WithProjectAccess func(http.Handler) http.Handler
 }
 
-// Mount registers the create and private preview endpoints.
+// caller is the signed-in member and the project's workspace.
+type caller struct {
+	userID, name, organizationID, projectID string
+}
+
+// Mount registers the report builder endpoints. All are project scoped, so
+// a member only reaches projects (and the workspace) they belong to.
 func Mount(mux *http.ServeMux, d Deps) {
-	for _, action := range []string{"generate", "preview"} {
+	routes := map[string]func(http.ResponseWriter, *http.Request, caller){
+		"generate": d.generate, "preview": d.preview, "options": d.options,
+		"layouts/list": d.listLayouts, "layouts/save": d.saveLayout, "layouts/delete": d.deleteLayout,
+	}
+	for action, handle := range routes {
 		mux.Handle("POST /api/v1/projects/{projectId}/reports/"+action, d.WithSession(d.WithProjectAccess(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			d.generate(w, r, action == "preview")
+			if c, ok := d.caller(w, r); ok {
+				handle(w, r, c)
+			}
 		}))))
 	}
 }
 
-func (d Deps) generate(w http.ResponseWriter, r *http.Request, preview bool) {
+func (d Deps) caller(w http.ResponseWriter, r *http.Request) (caller, bool) {
 	if d.Service == nil {
 		httpx.WriteError(w, http.StatusServiceUnavailable, "reports_unavailable", "Site reports are not available on this server.")
-		return
-	}
-	var in Input
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRequestBody))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&in); err != nil || decoder.Decode(new(any)) != io.EOF {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid_request", "The request must be a single JSON object with valid fields.")
-		return
+		return caller{}, false
 	}
 	user, ok := auth.UserFromContext(r.Context())
 	if !ok {
 		httpx.WriteError(w, http.StatusUnauthorized, "unauthenticated", "Sign in to continue.")
-		return
+		return caller{}, false
 	}
 	orgID, ok := auth.ProjectOrganizationFromContext(r.Context())
 	if !ok {
 		httpx.WriteError(w, http.StatusInternalServerError, "internal", "Something went wrong.")
-		return
-	}
-	if preview {
-		result, err := d.Service.Preview(r.Context(), orgID, r.PathValue("projectId"), in)
-		if err != nil {
-			d.writeError(w, r, err)
-			return
-		}
-		w.Header().Set("Cache-Control", "no-store")
-		httpx.WriteJSON(w, http.StatusOK, result)
-		return
+		return caller{}, false
 	}
 	name := strings.TrimSpace(user.Name)
 	if name == "" {
 		name = "Workspace member"
 	}
-	result, err := d.Service.Generate(r.Context(), orgID, r.PathValue("projectId"), Author{UserID: user.ID, Name: name}, in)
+	return caller{userID: user.ID, name: name, organizationID: orgID, projectID: r.PathValue("projectId")}, true
+}
+
+func decode(w http.ResponseWriter, r *http.Request, into any) bool {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRequestBody))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(into); err != nil || decoder.Decode(new(any)) != io.EOF {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_request", "The request must be a single JSON object with valid fields.")
+		return false
+	}
+	return true
+}
+
+func (d Deps) preview(w http.ResponseWriter, r *http.Request, c caller) {
+	var in Input
+	if !decode(w, r, &in) {
+		return
+	}
+	result, err := d.Service.Preview(r.Context(), c.organizationID, c.projectID, in)
+	if err != nil {
+		d.writeError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	httpx.WriteJSON(w, http.StatusOK, result)
+}
+
+func (d Deps) generate(w http.ResponseWriter, r *http.Request, c caller) {
+	var in Input
+	if !decode(w, r, &in) {
+		return
+	}
+	result, err := d.Service.Generate(r.Context(), c.organizationID, c.projectID, Author{UserID: c.userID, Name: c.name}, in)
 	if err != nil {
 		d.writeError(w, r, err)
 		return
@@ -76,11 +113,76 @@ func (d Deps) generate(w http.ResponseWriter, r *http.Request, preview bool) {
 	httpx.WriteJSON(w, http.StatusOK, result)
 }
 
+func (d Deps) options(w http.ResponseWriter, r *http.Request, c caller) {
+	var in Input
+	if !decode(w, r, &in) {
+		return
+	}
+	result, err := d.Service.Options(r.Context(), c.organizationID, c.projectID, in)
+	if err != nil {
+		d.writeError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	httpx.WriteJSON(w, http.StatusOK, result)
+}
+
+func (d Deps) listLayouts(w http.ResponseWriter, r *http.Request, c caller) {
+	if !decode(w, r, &struct{}{}) || !d.hasLayouts(w) {
+		return
+	}
+	layouts, err := d.Layouts.List(r.Context(), c.organizationID)
+	if err != nil {
+		d.writeError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"layouts": layouts})
+}
+
+func (d Deps) saveLayout(w http.ResponseWriter, r *http.Request, c caller) {
+	var in SavedLayout
+	if !decode(w, r, &in) || !d.hasLayouts(w) {
+		return
+	}
+	in.UpdatedAt = ""
+	saved, err := d.Layouts.Save(r.Context(), c.organizationID, c.userID, in)
+	if err != nil {
+		d.writeError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, saved)
+}
+
+func (d Deps) deleteLayout(w http.ResponseWriter, r *http.Request, c caller) {
+	var in struct {
+		ID string `json:"id"`
+	}
+	if !decode(w, r, &in) || !d.hasLayouts(w) {
+		return
+	}
+	if err := d.Layouts.Delete(r.Context(), c.organizationID, in.ID); err != nil {
+		d.writeError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"id": in.ID})
+}
+
+func (d Deps) hasLayouts(w http.ResponseWriter) bool {
+	if d.Layouts == nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "reports_unavailable", "Report templates are not available on this server.")
+		return false
+	}
+	return true
+}
+
 func (d Deps) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	if typed, ok := errors.AsType[*Error](err); ok {
 		status := http.StatusBadRequest
-		if typed.Code == "reports_unavailable" {
+		switch typed.Code {
+		case "reports_unavailable":
 			status = http.StatusServiceUnavailable
+		case "layout_not_found":
+			status = http.StatusNotFound
 		}
 		httpx.WriteError(w, status, typed.Code, typed.Message)
 		return

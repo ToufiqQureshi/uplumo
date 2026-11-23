@@ -2,6 +2,7 @@ package sitereport
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -25,18 +26,16 @@ func (s *evidenceRankSource) Rankings(context.Context, string, string, Period) (
 
 func TestGenerateIncludesDashboardEvidenceInSharedReport(t *testing.T) {
 	saver := &fakeSaver{}
-	service := newService(&fakeSearch{data: fullSearch()}, saver)
+	service := newService(&fakeSearch{data: fullSearch(), pages: fullSnapshot().SearchPages}, saver)
 	rankings := fullSnapshot().Rankings
 	rankings.Rows[0].Volume = new(12345)
 	rankings.Rows[0].Competitors = []CompetitorRank{{Rank: 2, Domain: "rival.example", URL: "https://rival.example/ranking-page"}}
 	ranks := &evidenceRankSource{result: rankings}
 	service.Rankings = ranks
 
-	traffic := fullSnapshot().Traffic
-	traffic.Channels = []GA4Row{{Name: "Paid Search", Sessions: new(12.0), EngagementRate: new(0.5)}}
-	traffic.LandingPages = []GA4Row{{Name: "/pricing", Sessions: new(123.0)}}
-	traffic.Events = []GA4Row{{Name: "purchase", KeyEvents: new(48.0), PreviousKeyEvents: new(31.0)}}
-	service.Traffic = fakeTraffic{data: traffic}
+	site := fullSite()
+	site.Channels = append(site.Channels, map[string]any{"sessionDefaultChannelGroup": "Paid Search", "sessions": 12.0, "bounceRate": 0.5})
+	service.Site = &fakeSite{data: site}
 	service.Analytics = func(context.Context, string, Period) (*AnalyticsSnapshot, error) {
 		return &AnalyticsSnapshot{
 			Visitors: 120, PreviousVisitors: 99,
@@ -59,22 +58,33 @@ func TestGenerateIncludesDashboardEvidenceInSharedReport(t *testing.T) {
 		}, nil
 	}
 	input := validInput()
-	input.WorkCompleted = "Updated the comparison page <script>\nhttps://example.com/comparison"
+	var widgets []Widget
+	for t := range widgetSources {
+		o := WidgetOptions{}
+		switch t {
+		case WidgetText, WidgetHeading:
+			o.Text = "Updated the comparison page <script>"
+		case WidgetGSCChosenPages, WidgetGA4ChosenPages:
+			o.Items = []string{"/pricing"}
+		}
+		widgets = append(widgets, widget(string(t), t, o))
+	}
+	input.Layout = Layout{Pages: []LayoutPage{{ID: "all", Title: "Everything", Widgets: widgets}}}
 	result, err := service.Generate(t.Context(), "org", "proj", Author{UserID: "u1", Name: "Editor"}, input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(result.Included, AllSections) || len(result.Skipped) != 0 || ranks.reads != 1 ||
+	// Rankings and competitors read the same stored checks: once each.
+	if len(result.Skipped) != 0 || ranks.reads != 2 ||
 		len(saver.saved) != 1 || !slices.Equal(saver.shared, []string{result.ReportID}) {
 		t.Fatalf("result = %+v, rank reads = %d, saved = %d, shared = %v", result, ranks.reads, len(saver.saved), saver.shared)
 	}
 	html := saver.saved[0].HTML
 	for _, want := range []string{
-		"Executive summary", "Work completed", "Updated the comparison page &lt;script&gt;",
-		`href="https://example.com/comparison"`, "Organic key events up 55%", "Paid Search", "purchase", "/pricing",
-		"call_button_click", "Visits referred by AI assistants", "12,345", "https://rival.example/ranking-page",
-		"ChatGPT", "Where should I stay?", "https://example.com/cited", "https://rival.example/cited",
-		"Project position #2", "Maps rank grid", "Other Hotel", ">4.6<", "4.7 average rating", "31 reviews",
+		"What happened", "Updated the comparison page &lt;script&gt;", "Paid Search", "/pricing",
+		"call_button_click", "Visits referred by AI assistants", "12,345", "rival.example",
+		"ChatGPT", "Where should I stay?", "Cited", "Not mentioned",
+		"Your position #2", "Maps rank grid", "Other Hotel", ">4.6<", "4.7 average rating", "31 reviews",
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("generated report is missing %q", want)
@@ -115,10 +125,9 @@ func TestCitationEvidencePreservesSourceOrderAndRejectsUnsafeLinks(t *testing.T)
 	if matchesDomain("fake-example.com", "example.com") || !matchesDomain("blog.example.com", "www.example.com") {
 		t.Fatal("citation ownership must match a complete domain suffix")
 	}
-	snap := Snapshot{AI: data}
-	steps := priorities(snap)
-	if len(steps) != 1 || steps[0].Anchor != "ai-visibility" || !strings.Contains(steps[0].Detail, "Which is closest?") {
-		t.Fatalf("unexpected evidence-backed priorities: %+v", steps)
+	first, second := data.Evidence[0], data.Evidence[1]
+	if !first.Cited || second.Cited || citedInstead(second) != "cites rival.example" {
+		t.Fatalf("citation flags = %+v / %+v", first, second)
 	}
 }
 
@@ -131,11 +140,19 @@ func TestLargeRankReportStaysWithinSharedHTMLLimit(t *testing.T) {
 		}
 		rankings.Rows = append(rankings.Rows, row)
 	}
-	html, err := Render(Snapshot{Project: Project{Name: "Example Hotel"}, Rankings: rankings, Competitors: rankings})
+	var widgets []Widget
+	for i, t := range []WidgetType{WidgetRankCompetitors, WidgetRankKeywords, WidgetRankMovers, WidgetRankGroups} {
+		widgets = append(widgets, widget(fmt.Sprint(i), t, WidgetOptions{Limit: maxWidgetLimit}))
+	}
+	layout, err := normalizeLayout(Layout{Pages: []LayoutPage{{ID: "r", Title: "Rankings", Widgets: widgets}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(html) > reports.MaxHTMLBytes || !strings.Contains(html, "of 200 keywords with competitor results") || !strings.Contains(html, "https://rival.example/") {
-		t.Fatalf("rank report did not keep bounded, labelled evidence, got %d bytes", len(html))
+	html, _, err := Render("Ranks", layout, Snapshot{Project: Project{Name: "Example Hotel"}, Rankings: rankings, Competitors: rankings})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(html) > reports.MaxHTMLBytes || strings.Count(html, "<tr>") > 3*maxWidgetLimit+10 {
+		t.Fatalf("rank report must stay bounded, got %d bytes", len(html))
 	}
 }

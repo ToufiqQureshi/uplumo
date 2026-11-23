@@ -7,6 +7,8 @@ package sitereport
 import (
 	"errors"
 	"time"
+
+	"github.com/toufiqqureshi/uplumo/backend/internal/ga4"
 )
 
 // Section names a part of the report the user can include.
@@ -52,38 +54,35 @@ func (e *Error) Error() string { return e.Message }
 
 func invalid(message string) error { return &Error{Code: "validation_error", Message: message} }
 
-// Input is one "Create report" click.
+// Input is one report the user built: its period and layout.
 type Input struct {
-	Title         string    `json:"title"`
-	PeriodDays    int       `json:"periodDays"`
-	StartDate     string    `json:"startDate,omitempty"`
-	EndDate       string    `json:"endDate,omitempty"`
-	Sections      []Section `json:"sections"`
-	Note          string    `json:"note"`
-	WorkCompleted string    `json:"workCompleted"`
-	NextSteps     string    `json:"nextSteps"`
-	Share         bool      `json:"share"`
+	Title      string `json:"title"`
+	PeriodDays int    `json:"periodDays"`
+	StartDate  string `json:"startDate,omitempty"`
+	EndDate    string `json:"endDate,omitempty"`
+	Layout     Layout `json:"layout"`
+	Share      bool   `json:"share"`
 }
 
-// Result says what was saved and which sections had no data to show.
+// Result says what was saved and which widgets had no data to show.
 type Result struct {
 	ReportID   string        `json:"reportId"`
 	Title      string        `json:"title"`
 	ShareToken *string       `json:"shareToken"`
-	Included   []Section     `json:"included"`
 	Skipped    []SkippedPart `json:"skipped"`
 }
 
-// Preview is the private document and its unavailable sections.
+// Preview is the private document and the widgets without data.
 type Preview struct {
 	HTML    string        `json:"html"`
 	Skipped []SkippedPart `json:"skipped"`
 }
 
-// SkippedPart explains why a requested section is not in the report.
+// SkippedPart explains why a widget shows no data.
 type SkippedPart struct {
-	Section Section `json:"section"`
-	Reason  string  `json:"reason"`
+	WidgetID string  `json:"widgetId"`
+	Section  Section `json:"section"`
+	Reason   string  `json:"reason"`
 }
 
 // Project is the site the report is about.
@@ -99,24 +98,36 @@ type Period struct {
 	Start, End, PrevStart, PrevEnd time.Time
 }
 
-// Snapshot is everything one report renders. A nil section was skipped.
+// Snapshot is everything one report renders. A nil source had no data; the
+// reason is in Reasons.
 type Snapshot struct {
-	Project       Project
-	Period        Period
-	GeneratedAt   time.Time
-	Accent        string
-	Note          string
-	WorkCompleted string
-	NextSteps     string
-	Search        *Search
-	Traffic       *Traffic
-	Analytics     *AnalyticsSnapshot
-	Rankings      *Rankings
-	Competitors   *Rankings
-	AI            *AIVisibility
-	Local         *LocalVisibility
-	Audit         *Audit
-	Backlinks     *Backlinks
+	Project     Project
+	Period      Period
+	GeneratedAt time.Time
+	Accent      string
+	Search      *Search
+	Site        *SiteTraffic
+	Analytics   *AnalyticsSnapshot
+	Rankings    *Rankings
+	Competitors *Rankings
+	AI          *AIVisibility
+	Local       *LocalVisibility
+	Audit       *Audit
+	Backlinks   *Backlinks
+	// SearchPages and SitePages answer "pages you choose" widgets.
+	SearchPages *PageRows
+	SitePages   *ga4.ExplorerReport
+	Reasons     map[Section]string
+}
+
+// PageRows are Search Console rows for every page in both periods.
+type PageRows struct {
+	Current, Previous []Row
+}
+
+// SiteTraffic is Google Analytics for the whole site, every channel.
+type SiteTraffic struct {
+	ga4.ExplorerOverview
 }
 
 // Search is Search Console performance for the period.
@@ -174,36 +185,7 @@ type Opportunity struct {
 	Position    float64 `json:"position"`
 }
 
-// Traffic is Google Analytics organic-search traffic for the period.
-type Traffic struct {
-	Currency        string
-	Sessions        Metric
-	Users           Metric
-	EngagedSessions Metric
-	EngagementRate  Metric
-	KeyEvents       Metric
-	Revenue         Metric
-	Daily           []TrafficDay
-	Channels        []GA4Row
-	LandingPages    []GA4Row
-	Events          []GA4Row
-	Limited         bool
-	breakdownError  error
-}
-
-// GA4Row is a channel, landing page or key event from an existing GA4 report.
-type GA4Row struct {
-	Name, Host                          string
-	Sessions, KeyEvents, EngagementRate *float64
-	PreviousKeyEvents                   *float64
-}
-
-// Metric is a value and its previous-period value, either possibly unknown.
-type Metric struct {
-	Value, Previous *float64
-}
-
-// TrafficDay is one day of organic sessions.
+// TrafficDay is one day of visits.
 type TrafficDay struct {
 	Date     string
 	Sessions float64

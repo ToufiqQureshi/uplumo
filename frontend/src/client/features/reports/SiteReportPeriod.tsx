@@ -1,4 +1,4 @@
-import { Input } from "@/client/components/ui/input";
+import { DateRangePicker } from "@/client/components/DateRangePicker";
 import { cn } from "cn";
 
 const periods = [
@@ -87,6 +87,14 @@ export function reportPeriodError(period: ReportPeriod, now = new Date()) {
   return days > 90 ? "Choose a date range of up to 90 days." : null;
 }
 
+/** The report period as the API takes it. */
+export function periodInput(period: ReportPeriod) {
+  return "startDate" in period
+    ? { startDate: period.startDate, endDate: period.endDate }
+    : { periodDays: period.key };
+}
+
+/** Presets plus a two-month calendar for exact dates. */
 export function SiteReportPeriod({
   period,
   onChange,
@@ -95,80 +103,41 @@ export function SiteReportPeriod({
   onChange: (value: ReportPeriod) => void;
 }) {
   const now = new Date();
-  const latest = latestDate(now);
+  const latest = dayISO(latestDate(now));
+  const dates = "startDate" in period ? period : rollingDates(period.key, now);
   return (
-    <div className="space-y-2">
-      <p className="text-sm font-medium" id="period-label">
-        Period
-      </p>
+    <div className="flex flex-wrap items-center gap-2">
       <div
         role="group"
-        aria-labelledby="period-label"
-        className="inline-flex flex-wrap rounded-lg border border-border bg-muted/40 p-1"
+        aria-label="Report period"
+        className="inline-flex flex-wrap rounded-lg border border-border bg-muted/40 p-0.5"
       >
-        {periods.map(({ key, label }) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={period.key === key}
-            onClick={() => onChange(chooseReportPeriod(key, period, now))}
-            className={cn(
-              "rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:text-foreground",
-              period.key === key && "bg-background text-foreground shadow-sm",
-            )}
-          >
-            {label}
-          </button>
-        ))}
+        {periods
+          .filter(({ key }) => key !== "custom")
+          .map(({ key, label }) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={period.key === key}
+              onClick={() => onChange(chooseReportPeriod(key, period, now))}
+              className={cn(
+                "rounded-md px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground",
+                period.key === key && "bg-background text-foreground shadow-sm",
+              )}
+            >
+              {label}
+            </button>
+          ))}
       </div>
-      {"startDate" in period ? (
-        <>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="min-w-0 space-y-1 text-sm font-medium">
-              <span>From</span>
-              <Input
-                type="date"
-                max={dayISO(latest)}
-                value={period.startDate}
-                onChange={(event) =>
-                  onChange({
-                    ...period,
-                    key: "custom",
-                    startDate: event.target.value,
-                  })
-                }
-                required
-              />
-            </label>
-            <label className="min-w-0 space-y-1 text-sm font-medium">
-              <span>To</span>
-              <Input
-                type="date"
-                min={period.startDate || undefined}
-                max={dayISO(latest)}
-                value={period.endDate}
-                onChange={(event) =>
-                  onChange({
-                    ...period,
-                    key: "custom",
-                    endDate: event.target.value,
-                  })
-                }
-                required
-              />
-            </label>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Up to 90 days. Search data is available through{" "}
-            {formatDay(latest, true)}.
-          </p>
-        </>
-      ) : (
-        <p className="text-xs text-muted-foreground">
-          {reportPeriodLabel(period, now)}, compared with the {period.key} days
-          before.
-        </p>
-      )}
+      <DateRangePicker
+        startDate={dates.startDate}
+        endDate={dates.endDate}
+        max={latest}
+        note="Up to 90 days"
+        onApply={(startDate, endDate) =>
+          onChange({ key: "custom", startDate, endDate })
+        }
+      />
     </div>
   );
 }

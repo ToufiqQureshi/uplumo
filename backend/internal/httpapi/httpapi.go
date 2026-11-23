@@ -175,7 +175,9 @@ type Deps struct {
 	// Reports owns project report documents, templates, and sharing.
 	Reports *reports.Service
 	// SiteReports builds client reports from the project's connected data.
-	SiteReports             *sitereport.Service
+	SiteReports *sitereport.Service
+	// ReportLayouts keeps the workspace's saved report designs.
+	ReportLayouts           sitereport.LayoutRepository
 	PublicURL               *url.URL
 	OpenRouterConfigured    bool
 	ContentWriterConfigured bool
@@ -397,7 +399,7 @@ func NewHandler(d Deps) http.Handler {
 		View:              reportViewDeps(d),
 		WithProjectAccess: func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) },
 	})
-	sitereport.Mount(mux, sitereport.Deps{Logger: d.Logger, Service: d.SiteReports, WithSession: withSession,
+	sitereport.Mount(mux, sitereport.Deps{Logger: d.Logger, Service: d.SiteReports, Layouts: d.ReportLayouts, WithSession: withSession,
 		WithProjectAccess: func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) },
 	})
 	projects.Mount(mux, projects.Deps{Logger: d.Logger, Service: d.Projects, WithSession: withSession, WithProjectAccess: func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) }})

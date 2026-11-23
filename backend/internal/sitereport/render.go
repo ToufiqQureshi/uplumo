@@ -7,7 +7,6 @@ import (
 	"html/template"
 	"math"
 	"net/url"
-	"slices"
 	"strings"
 	"time"
 
@@ -15,86 +14,50 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/reports"
 )
 
-//go:embed report.html.tmpl
-var reportTemplateText string
+//go:embed layout.html.tmpl
+var layoutTemplateText string
 
 //go:embed evidence.html.tmpl
 var evidenceTemplateText string
 
-// defaultAccent is Uplumo's brand green, used when the workspace has no
-// white-label accent.
+// defaultAccent is Uplumo's brand green, used when neither the report nor
+// the workspace sets a colour.
 const defaultAccent = "#65a30d"
 
-// maxRankRows caps the keyword table so a large tracking list still fits the
-// 500 KB report limit.
-const maxRankRows = 200
-
 var reportTemplate = template.Must(template.New("report").Funcs(template.FuncMap{
-	"num":            Number,
-	"compact":        Compact,
-	"pos":            Position,
-	"rate":           func(v float64) string { return Percent(v * 100) },
-	"delta":          delta,
-	"posDelta":       positionDelta,
-	"ptDelta":        pointDelta,
-	"mdelta":         metricDelta,
-	"mval":           metricValue,
-	"date":           func(t time.Time) string { return t.Format("2 Jan 2006") },
-	"short":          shortURL,
-	"href":           safeHref,
-	"label":          issueLabel,
-	"width":          widthStyle,
-	"ring":           scoreRing,
-	"rankMove":       rankMove,
-	"deref":          func(v *int) int { return *v },
-	"deref64":        func(v *int64) int64 { return *v },
-	"lineChart":      lineChart,
-	"searchSeries":   searchSeries,
-	"trafficSeries":  trafficSeries,
-	"rankRows":       firstN[RankRow],
-	"ga4Bars":        ga4Bars,
-	"analyticsBars":  analyticsBars,
-	"rankBars":       rankBars,
-	"topCompetitors": func(rows []CompetitorRank) []CompetitorRank { return firstN(rows, 5) },
-	"workLines": func(text string) []string {
-		lines := strings.Split(text, "\n")
-		for i, line := range lines {
-			lines[i] = strings.TrimSpace(line)
-		}
-		return lines
-	},
-	"count": func(n int64) string { return Number(float64(n)) },
-	"amount": func(n *float64) string {
-		if n == nil {
-			return "—"
-		}
-		return Number(*n)
-	},
-	"engagement": func(n *float64) string {
-		if n == nil {
-			return "—"
-		}
-		return Percent(*n * 100)
-	},
-	"siteSeries": analyticsSeries,
+	"num":     Number,
+	"compact": Compact,
+	"date":    func(t time.Time) string { return t.Format("2 Jan 2006") },
+	"short":   shortURL,
+	"href":    safeHref,
+	"label":   issueLabel,
+	"width":   widthStyle,
+	"height": func(p float64) template.CSS {
+		return template.CSS(fmt.Sprintf("height:%.2f%%", math.Max(0, math.Min(100, p))))
+	}, // #nosec G203 -- a formatted number.
+	"ring":          scoreRing,
+	"deref":         func(v *int) int { return *v },
+	"deref64":       func(v *int64) int64 { return *v },
+	"lineChart":     lineChart,
+	"trafficSeries": trafficSeries,
+	"analyticsBars": analyticsBars,
+	"count":         func(n int64) string { return Number(float64(n)) },
+	"siteSeries":    analyticsSeries,
 	"rating": func(value *float64) string {
 		if value == nil {
 			return "—"
 		}
 		return fmt.Sprintf("%.1f", *value)
 	},
-	"rankClass":  rankClass,
-	"share":      func(part, total int) float64 { return float64(part) / math.Max(float64(total), 1) * 100 },
-	"sub":        func(a, b int) int { return a - b },
-	"ms":         func(v float64) string { return trimZero(fmt.Sprintf("%.1f", v/1000)) + " s" },
-	"cls":        func(v float64) string { return fmt.Sprintf("%.2f", v) },
-	"inp":        func(v float64) string { return Number(v) + " ms" },
-	"paragraphs": paragraphs,
-	"inum":       func(n int) string { return Number(float64(n)) },
-	"float":      func(n int64) float64 { return float64(n) },
-	"str":        func(u template.URL) string { return string(u) },
-	"dict":       dict,
-}).Parse(reportTemplateText + evidenceTemplateText))
+	"sub":   func(a, b int) int { return a - b },
+	"ms":    func(v float64) string { return trimZero(fmt.Sprintf("%.1f", v/1000)) + " s" },
+	"cls":   func(v float64) string { return fmt.Sprintf("%.2f", v) },
+	"inp":   func(v float64) string { return Number(v) + " ms" },
+	"inum":  func(n int) string { return Number(float64(n)) },
+	"float": func(n int64) float64 { return float64(n) },
+	"str":   func(u template.URL) string { return string(u) },
+	"dict":  dict,
+}).Parse(layoutTemplateText + evidenceTemplateText))
 
 // dict passes named values to a nested template.
 func dict(pairs ...any) (map[string]any, error) {
@@ -112,124 +75,71 @@ func dict(pairs ...any) (map[string]any, error) {
 	return out, nil
 }
 
-type view struct {
-	Snapshot
-	AccentCSS       template.CSS
-	Where           string
-	Highlights      []Highlight
-	Priorities      []Highlight
-	Sections        []navItem
-	RankLimit       int
-	CompetitorRows  []RankRow
-	CompetitorTotal int
+type docView struct {
+	Title, Where string
+	Period       Period
+	ShowPeriod   bool
+	GeneratedAt  time.Time
+	AccentCSS    template.CSS
+	FontCSS      template.CSS
+	Cover        string
+	Pages        []pageView
 }
 
-type navItem struct{ ID, Label string }
+type pageView struct {
+	ID, Title string
+	Widgets   []widgetView
+}
 
-// Render turns a snapshot into one self-contained HTML document. It has no
-// scripts and loads nothing, so it renders the same inside the report
-// sandbox, on the public share link and in print.
-func Render(s Snapshot) (string, error) {
+// Render turns a layout and its data into one self-contained HTML document.
+// It has no scripts and loads nothing, so it renders the same inside the
+// report sandbox, on the public share link and in print. It also lists the
+// widgets that had no data.
+func Render(title string, layout Layout, snap Snapshot) (string, []SkippedPart, error) {
 	accent := defaultAccent
-	if hexColor.MatchString(s.Accent) {
-		accent = s.Accent
+	switch {
+	case hexColor.MatchString(layout.Theme.Accent):
+		accent = layout.Theme.Accent
+	case hexColor.MatchString(snap.Accent):
+		accent = snap.Accent
 	}
-	v := view{Snapshot: s, Highlights: firstN(Highlights(s), 6), Where: s.Project.Domain, RankLimit: maxRankRows}
-	if s.AI != nil {
-		ai := *s.AI
-		ai.Evidence = slices.Clone(ai.Evidence)
-		v.AI = &ai
+	where := snap.Project.Domain
+	if where == "" {
+		where = snap.Project.Name
 	}
-	if s.NextSteps == "" {
-		v.Priorities = priorities(s)
+	v := docView{Title: title, Where: where, Period: snap.Period, GeneratedAt: snap.GeneratedAt, Cover: layout.Theme.Cover,
+		// #nosec G203 -- accent is a validated hex colour and fonts come from a fixed list.
+		AccentCSS: template.CSS(accent), FontCSS: template.CSS(themeFonts[layout.Theme.Font])}
+	if v.Title == "" {
+		v.Title = "Report for " + where
 	}
-	// #nosec G203 -- accent is a validated six-digit hex color.
-	v.AccentCSS = template.CSS(accent)
-	if v.Where == "" {
-		v.Where = s.Project.Name
+	if v.FontCSS == "" {
+		// #nosec G203 -- a fixed font stack from themeFonts.
+		v.FontCSS = template.CSS(themeFonts["sans"])
 	}
-	v.Sections = append(v.Sections, navItem{"summary", "Executive summary"})
-	if s.Search != nil {
-		v.Sections = append(v.Sections, navItem{"search", "Google Search"})
-	}
-	if s.Traffic != nil {
-		v.Sections = append(v.Sections, navItem{"traffic", "Google Analytics"})
-	}
-	if s.Analytics != nil {
-		v.Sections = append(v.Sections, navItem{"analytics", "Uplumo Analytics"})
-	}
-	if s.Rankings != nil {
-		v.Sections = append(v.Sections, navItem{"rankings", "Rankings"})
-	}
-	if s.Competitors != nil {
-		v.Sections = append(v.Sections, navItem{"competitors", "Competitors"})
-		rows := competitorRows(s.Competitors.Rows)
-		v.CompetitorTotal = len(rows)
-		v.CompetitorRows = firstN(rows, maxRankRows)
-	}
-	if s.AI != nil {
-		v.Sections = append(v.Sections, navItem{"ai-visibility", "AI visibility"})
-	}
-	if s.Local != nil {
-		v.Sections = append(v.Sections, navItem{"local-visibility", "Local visibility"})
-	}
-	if s.Audit != nil {
-		v.Sections = append(v.Sections, navItem{"audit", "Site health"})
-	}
-	if s.Backlinks != nil {
-		v.Sections = append(v.Sections, navItem{"backlinks", "Backlinks"})
+	skipped := []SkippedPart{}
+	for _, page := range layout.Pages {
+		pv := pageView{ID: page.ID, Title: page.Title}
+		for _, w := range page.Widgets {
+			wv := buildWidget(w, snap, layout.Theme)
+			if wv.Kind == "empty" {
+				skipped = append(skipped, SkippedPart{WidgetID: w.ID, Section: widgetSources[w.Type], Reason: wv.Empty})
+			}
+			if section := widgetSources[w.Type]; wv.Kind != "empty" && (section == SectionSearch || section == SectionTraffic || section == SectionAnalytics) {
+				v.ShowPeriod = true
+			}
+			pv.Widgets = append(pv.Widgets, wv)
+		}
+		v.Pages = append(v.Pages, pv)
 	}
 	var buf bytes.Buffer
-	for {
-		buf.Reset()
-		if err := reportTemplate.Execute(&buf, v); err != nil {
-			return "", fmt.Errorf("render site report: %w", err)
-		}
-		if buf.Len() <= reports.MaxHTMLBytes {
-			return buf.String(), nil
-		}
-		switch {
-		case trimCitationSources(v.AI):
-		case len(v.CompetitorRows) > 1:
-			v.CompetitorRows = v.CompetitorRows[:len(v.CompetitorRows)/2]
-		case s.Rankings != nil && len(s.Rankings.Rows) > 1 && v.RankLimit > 1:
-			v.RankLimit = min(v.RankLimit, len(s.Rankings.Rows)) / 2
-		case v.AI != nil && len(v.AI.Evidence) > 1:
-			v.AI.Evidence = v.AI.Evidence[:len(v.AI.Evidence)/2]
-		default:
-			return "", invalid("This report is too large. Choose fewer sections and try again.")
-		}
+	if err := reportTemplate.Execute(&buf, v); err != nil {
+		return "", nil, fmt.Errorf("render site report: %w", err)
 	}
-}
-
-func trimCitationSources(ai *AIVisibility) bool {
-	if ai == nil {
-		return false
+	if buf.Len() > reports.MaxHTMLBytes {
+		return "", nil, invalid("This report is too large. Remove some widgets or show fewer rows and try again.")
 	}
-	trimmed := false
-	for i := range ai.Evidence {
-		answer := &ai.Evidence[i]
-		if len(answer.Sources) <= 6 {
-			continue
-		}
-		rows := slices.Clone(answer.Sources)
-		slices.SortStableFunc(rows, func(a, b AISource) int { return sourcePriority(a) - sourcePriority(b) })
-		rows = rows[:max(6, len(rows)/2)]
-		slices.SortFunc(rows, func(a, b AISource) int { return a.Position - b.Position })
-		answer.Sources = rows
-		trimmed = true
-	}
-	return trimmed
-}
-
-func competitorRows(rows []RankRow) []RankRow {
-	var out []RankRow
-	for _, row := range rows {
-		if len(row.Competitors) > 0 {
-			out = append(out, row)
-		}
-	}
-	return out
+	return buf.String(), skipped, nil
 }
 
 type barRow struct {
@@ -240,38 +150,10 @@ type barRow struct {
 	Other, OtherWidth float64
 }
 
-func ga4Bars(rows []GA4Row) []barRow {
-	var bars []barRow
-	for _, row := range rows {
-		if row.Sessions != nil {
-			bars = append(bars, barRow{Key: row.Name, Label: row.Name, Value: *row.Sessions})
-		}
-	}
-	return scaleBars(bars)
-}
-
 func analyticsBars(rows []analytics.AcquisitionCount) []barRow {
 	var bars []barRow
 	for _, row := range rows {
 		bars = append(bars, barRow{Key: row.Channel, Label: row.Channel, Value: float64(row.Sessions)})
-	}
-	return scaleBars(bars)
-}
-
-func rankBars(rows []RankRow) []barRow {
-	var bars []barRow
-	for _, row := range firstN(rows, 8) {
-		best := row.Competitors[0]
-		for _, competitor := range row.Competitors[1:] {
-			if competitor.Rank < best.Rank {
-				best = competitor
-			}
-		}
-		item := barRow{Key: row.Keyword, Label: row.Keyword, Comparison: best.Domain, Other: float64(best.Rank)}
-		if row.Position != nil {
-			item.Value = float64(*row.Position)
-		}
-		bars = append(bars, item)
 	}
 	return scaleBars(bars)
 }
@@ -319,20 +201,6 @@ func pointDelta(current, previous float64) Delta {
 	return toned(diff, trimZero(fmt.Sprintf("%.1f", math.Abs(diff)))+" pts", false)
 }
 
-func metricDelta(m Metric) Delta {
-	if m.Value == nil || m.Previous == nil {
-		return Delta{}
-	}
-	return delta(*m.Value, *m.Previous)
-}
-
-func metricValue(m Metric) float64 {
-	if m.Value == nil {
-		return 0
-	}
-	return *m.Value
-}
-
 // toned marks a change up or down; lowerIsBetter flips the tone for
 // positions, where a smaller number is a better ranking.
 func toned(change float64, magnitude string, lowerIsBetter bool) Delta {
@@ -366,23 +234,6 @@ func rankMove(r RankRow) Delta {
 		return Delta{Text: "—", Tone: "flat"}
 	}
 	return toned(float64(change), fmt.Sprintf("%d", abs(change)), false)
-}
-
-func rankClass(r RankRow) string {
-	classes := []string{}
-	if r.Position != nil && *r.Position <= 10 {
-		classes = append(classes, "t10")
-	}
-	if r.Position == nil {
-		classes = append(classes, "nr")
-	}
-	switch move := rankMove(r); move.Tone {
-	case "up":
-		classes = append(classes, "mu")
-	case "down":
-		classes = append(classes, "md")
-	}
-	return strings.Join(classes, " ")
 }
 
 func abs(n int) int {

@@ -16,6 +16,7 @@ import (
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/auth"
 	"github.com/toufiqqureshi/uplumo/backend/internal/branding"
+	"github.com/toufiqqureshi/uplumo/backend/internal/ga4"
 	"github.com/toufiqqureshi/uplumo/backend/internal/reports"
 )
 
@@ -38,32 +39,110 @@ func fullSearch() *Search {
 	return s
 }
 
-func fullSnapshot() Snapshot {
-	t := &Traffic{Currency: "USD", Sessions: Metric{ptr(2410.0), ptr(2005.0)}, Users: Metric{ptr(1980.0), ptr(1700.0)}, EngagedSessions: Metric{ptr(1500.0), ptr(1200.0)}, EngagementRate: Metric{ptr(0.62), ptr(0.6)}, KeyEvents: Metric{ptr(48.0), ptr(31.0)}, Revenue: Metric{ptr(0.0), ptr(0.0)}}
-	for i := range 28 {
-		t.Daily = append(t.Daily, TrafficDay{Date: time.Date(2026, 10, 7, 0, 0, 0, 0, time.UTC).AddDate(0, 0, i).Format(day), Sessions: float64(70 + i*3)})
+func fullSite() *SiteTraffic {
+	n := func(v float64) *float64 { return &v }
+	o := ga4.ExplorerOverview{
+		Range:      ga4.ExplorerRange{Current: ga4.DateRange{StartDate: "2026-10-07", EndDate: "2026-11-03"}, Currency: "USD"},
+		Totals:     map[string]*float64{"totalUsers": n(350), "newUsers": n(345), "sessions": n(387), "bounceRate": n(0.654), "averageSessionDuration": n(53), "keyEvents": n(0), "screenPageViews": n(785)},
+		PrevTotals: map[string]*float64{"totalUsers": n(12), "newUsers": n(12), "sessions": n(32), "bounceRate": n(0.5), "averageSessionDuration": n(454), "keyEvents": n(0), "screenPageViews": n(187)},
+		Channels: []map[string]any{
+			{"sessionDefaultChannelGroup": "Direct", "sessions": 269.0, "bounceRate": 0.736, "keyEvents": 0.0},
+			{"sessionDefaultChannelGroup": "Referral", "sessions": 47.0, "bounceRate": 0.298, "keyEvents": 0.0},
+		},
+		LandingPages: []map[string]any{
+			{"landingPage": "/", "sessions": 297.0, "bounceRate": 0.62, "averageSessionDuration": 41.0, "keyEvents": 0.0},
+			{"landingPage": "(not set)", "sessions": 11.0, "bounceRate": 0.91, "averageSessionDuration": 4.0, "keyEvents": 0.0},
+			{"landingPage": "/pricing", "sessions": 14.0, "bounceRate": 0.57, "averageSessionDuration": 149.0, "keyEvents": 0.0},
+		},
+		Audience: []map[string]any{
+			{"newVsReturning": "new", "activeUsers": 348.0, "engagementRate": 0.336, "keyEvents": 0.0},
+			{"newVsReturning": "returning", "activeUsers": 14.0, "engagementRate": 0.531, "keyEvents": 0.0},
+		},
 	}
+	for i := range 28 {
+		date := time.Date(2026, 10, 7, 0, 0, 0, 0, time.UTC).AddDate(0, 0, i).Format("20060102")
+		o.ChannelTrend = append(o.ChannelTrend, map[string]any{"date": date, "sessionDefaultChannelGroup": "Organic Search", "sessions": 8.0, "engagedSessions": 6.0})
+	}
+	o.ChannelTrend = append(o.ChannelTrend, map[string]any{"date": "20261020", "sessionDefaultChannelGroup": "Direct", "sessions": 70.0, "engagedSessions": 3.0})
+	return &SiteTraffic{ExplorerOverview: o}
+}
+
+func fullAI() *AIVisibility {
+	return &AIVisibility{CheckedAt: fixedNow.AddDate(0, 0, -2), Brand: "Acme", Domain: "example.com", Answered: 4, Mentioned: 2, Cited: 1,
+		Previous: &AIRun{Answered: 4, Mentioned: 1, Cited: 0},
+		Evidence: []AIAnswer{
+			{Prompt: "best billing company", Engine: "ChatGPT", Mentioned: true, Cited: true, Sources: []AISource{{Domain: "example.com", Owned: true}, {Domain: "rival.com"}}},
+			{Prompt: "best billing company", Engine: "Gemini", Mentioned: true, Sources: []AISource{{Domain: "rival.com"}}},
+			{Prompt: "billing cost", Engine: "ChatGPT", Sources: []AISource{{Domain: "rival.com"}, {Domain: "other.org"}}},
+			{Prompt: "billing cost", Engine: "Gemini"},
+		}}
+}
+
+func fullRankings() *Rankings {
 	r := &Rankings{Domain: "example.com", Location: "United States", Device: "desktop", CheckedAt: ptr(fixedNow.AddDate(0, 0, -1)), Rows: []RankRow{
-		{Keyword: "medical billing", Position: ptr(2), Previous: ptr(5), URL: "https://example.com/", Volume: ptr(12100)},
-		{Keyword: "rcm services", Position: ptr(9), Previous: ptr(8), URL: "https://example.com/rcm", Volume: ptr(880)},
+		{Keyword: "medical billing", Position: ptr(2), Previous: ptr(5), URL: "https://example.com/", Volume: ptr(12100), Competitors: []CompetitorRank{{Rank: 1, Domain: "rival.com"}, {Rank: 4, Domain: "www.other.org"}}},
+		{Keyword: "rcm services", Position: ptr(9), Previous: ptr(8), URL: "https://example.com/rcm", Volume: ptr(880), Competitors: []CompetitorRank{{Rank: 12, Domain: "rival.com"}}},
 		{Keyword: "billing audit", Position: ptr(15), Previous: nil},
 		{Keyword: "coding company", Position: nil, Previous: ptr(18)},
 	}}
 	summarizeRanks(r)
+	return r
+}
+
+func fullSnapshot() Snapshot {
 	a := &Audit{CompletedAt: fixedNow.AddDate(0, 0, -2), PagesCrawled: 182, Critical: 4, Warning: 37, Info: 60, Issues: []Issue{
 		{Type: "broken-internal-link", Severity: "critical", Pages: 4, Examples: []string{"https://example.com/a", "https://example.com/b"}},
 		{Type: "missing-meta-description", Severity: "warning", Pages: 37, Examples: []string{"https://example.com/c"}},
 	}, Lighthouse: &Lighthouse{Pages: 5, Performance: ptr(72), Accessibility: ptr(94), BestPractices: ptr(100), SEO: ptr(45), LCPMillis: ptr(2900.0), CLS: ptr(0.04), INPMillis: ptr(180.0)}}
 	b := &Backlinks{CapturedAt: fixedNow.AddDate(0, 0, -3), Rank: ptr[int64](312), Backlinks: ptr[int64](4210), ReferringDomains: ptr[int64](286), NewReferringDomains: ptr[int64](14), LostReferringDomains: ptr[int64](3)}
+	ranks := fullRankings()
 	return Snapshot{
 		Project: Project{Name: "Acme", Domain: "example.com"}, Period: periodFor(fixedNow, 28), GeneratedAt: fixedNow,
-		Note: "Hi team,\n\nGreat month: billing pages are climbing.", NextSteps: "Fix the 4 broken links.\n\nRefresh the RCM page.",
-		Search: fullSearch(), Traffic: t, Rankings: r, Audit: a, Backlinks: b,
+		Search: fullSearch(), Site: fullSite(), Rankings: ranks, Competitors: ranks, AI: fullAI(), Audit: a, Backlinks: b,
+		SearchPages: &PageRows{
+			Current:  []Row{{Key: "https://www.example.com/pricing/", Clicks: 30, Impressions: 900, CTR: 0.033, Position: 8}},
+			Previous: []Row{{Key: "https://example.com/pricing", Clicks: 20, Impressions: 600, CTR: 0.033, Position: 10}},
+		},
+		SitePages: &ga4.ExplorerReport{ExplorerTable: ga4.ExplorerTable{Rows: []ga4.ExplorerRow{
+			{Dimensions: map[string]string{"landingPage": "/pricing"}, Current: map[string]*float64{"sessions": ptr(14.0)}, Previous: map[string]*float64{"sessions": ptr(3.0)}},
+		}}},
+		Reasons: map[Section]string{},
 	}
 }
 
-func TestRenderFullSnapshotIsSafeAndSelfContained(t *testing.T) {
-	html, err := Render(fullSnapshot())
+func widget(id string, t WidgetType, o WidgetOptions) Widget {
+	return Widget{ID: id, Type: t, Options: o}
+}
+
+// everyWidget is a layout that uses each widget once.
+func everyWidget() Layout {
+	var widgets []Widget
+	for t := range widgetSources {
+		o := WidgetOptions{}
+		switch t {
+		case WidgetHeading, WidgetText:
+			o.Text = "Hi team,\n\nGreat month: billing pages are climbing."
+		case WidgetGSCChosenPages:
+			o.Items = []string{"/pricing", "https://example.com/missing"}
+		case WidgetGA4ChosenPages:
+			o.Items = []string{"https://www.example.com/pricing/"}
+		case WidgetRankCompetitors:
+			o.Items = []string{"other.org", "rival.com"}
+		}
+		widgets = append(widgets, widget(string(t), t, o))
+	}
+	l, err := normalizeLayout(Layout{Theme: Theme{Accent: "#5b3df5", Font: "serif", Cover: "color", ShowChanges: true}, Pages: []LayoutPage{
+		{ID: "one", Title: "Overview", Widgets: widgets[:len(widgets)/2]},
+		{ID: "two", Title: "Details", Widgets: widgets[len(widgets)/2:]},
+	}})
+	if err != nil {
+		panic(err)
+	}
+	return l
+}
+
+func TestRenderEveryWidgetIsSafeAndSelfContained(t *testing.T) {
+	html, skipped, err := Render("Acme · October", everyWidget(), fullSnapshot())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,35 +155,75 @@ func TestRenderFullSnapshotIsSafeAndSelfContained(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		`id="search"`, `id="traffic"`, `id="rankings"`, `id="audit"`, `id="backlinks"`, `id="next"`, `id="opportunities"`,
-		"Search clicks up 23%", "revenue cycle management &lt;script&gt;", "/services/billing", "Broken internal link",
-		"Missing meta description", "and 2 more", "Lost", "New", "+14", "Great month", "Refresh the RCM page", "#65a30d",
+		`id="page-one"`, `id="page-two"`, `href="#page-two"`, "#5b3df5", "Georgia", `class="cover color"`,
+		"revenue cycle management &lt;script&gt;", "/services/billing", "Broken internal link", "+14", "Great month",
+		// Chosen Search Console page found despite www, slash and path-only input; a missing one says so.
+		"/pricing", "No Google impressions in this period",
+		// Analytics for the whole site, without the (not set) landing page.
+		"Visits per day, by source", "Direct", "Referral", "Returning",
+		// AI: rivals, prompt grid, change since the last check.
+		"rival.com", "Not mentioned", "cites rival.com", "▲ 25 pts",
+		// Rankings next to the chosen competitor, matched without www.
+		"other.org", "#4", "ahead of you", "12,100",
+		// The busiest day is named with its channel and flagged as bots.
+		"look like bots",
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("report is missing %q", want)
 		}
 	}
-	if strings.Contains(html, "Revenue USD") {
-		t.Error("zero revenue must not render a card")
+	if strings.Contains(html, "(not set)") {
+		t.Error("GA4's (not set) landing page must not be listed")
+	}
+	if strings.Contains(html, "2,817%") || strings.Contains(html, "2817%") {
+		t.Error("visitors grew from 12: too small a base to show a percent")
+	}
+	// The Uplumo Analytics, Local and audit widgets have no data in this snapshot.
+	if len(skipped) != 2 {
+		t.Errorf("skipped = %+v", skipped)
 	}
 }
 
-func TestRenderOmitsSectionsWithoutData(t *testing.T) {
-	snap := Snapshot{Project: Project{Name: "Only audit"}, Period: periodFor(fixedNow, 7), GeneratedAt: fixedNow, Audit: &Audit{CompletedAt: fixedNow, PagesCrawled: 1}}
-	html, err := Render(snap)
+func TestRenderExplainsWidgetsWithoutData(t *testing.T) {
+	snap := Snapshot{Project: Project{Name: "Only audit"}, Period: periodFor(fixedNow, 7), GeneratedAt: fixedNow,
+		Audit: &Audit{CompletedAt: fixedNow, PagesCrawled: 1}, Reasons: map[Section]string{SectionSearch: "Google Search Console is not connected for this project."}}
+	layout, err := normalizeLayout(Layout{Pages: []LayoutPage{{ID: "p", Title: "Health", Widgets: []Widget{
+		widget("a", WidgetAudit, WidgetOptions{}), widget("s", WidgetGSCKPIs, WidgetOptions{}),
+	}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, absent := range []string{`id="search"`, `id="traffic"`, `id="rankings"`, `id="backlinks"`, `id="next"`, `class="note"`} {
-		if strings.Contains(html, absent) {
-			t.Errorf("empty section rendered: %s", absent)
+	html, skipped, err := Render("", layout, snap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(html, "The audit found no issues.") || !strings.Contains(html, "<h1>Report for Only audit</h1>") ||
+		!strings.Contains(html, "not connected for this project") {
+		t.Error("audit-only report is missing its content or the reason search is empty")
+	}
+	if strings.Contains(html, "compared with") || strings.Contains(html, `class="toc"`) {
+		t.Error("a report without period widgets must not claim a comparison window, and one page needs no page menu")
+	}
+	if len(skipped) != 1 || skipped[0].WidgetID != "s" || skipped[0].Section != SectionSearch {
+		t.Errorf("skipped = %+v", skipped)
+	}
+}
+
+func TestPageKeyMatchesHowPeopleTypePages(t *testing.T) {
+	for _, tt := range []struct {
+		item, row string
+		same      bool
+	}{
+		{"/pricing", "https://www.example.com/pricing/", true},
+		{"example.com/pricing", "https://example.com/pricing", true},
+		{"https://example.com/pricing?utm=x", "https://example.com/pricing", true},
+		{"/pricing", "/pricing-old", false},
+		{"https://other.com/pricing", "https://example.com/pricing", false},
+		{"/", "https://example.com", true},
+	} {
+		if got := samePage(tt.item, tt.row); got != tt.same {
+			t.Errorf("samePage(%q, %q) = %v", tt.item, tt.row, got)
 		}
-	}
-	if strings.Contains(html, "compared with") || !strings.Contains(html, "Prepared <b>6 Nov 2026</b>") {
-		t.Error("a report without period data must not claim a comparison window")
-	}
-	if !strings.Contains(html, "The audit found no issues.") || !strings.Contains(html, "<h1>Only audit</h1>") {
-		t.Error("audit-only report is missing its content")
 	}
 }
 
@@ -158,11 +277,45 @@ func TestFormatting(t *testing.T) {
 		Position(12): "12", issueLabel("missing-h1"): "Missing H1", issueLabel("http-links"): "HTTP links",
 		shortURL("https://example.com/a?b=1"): "/a?b=1", shortURL("https://example.com"): "/", shortURL("not a url"): "not a url",
 		string(safeHref("javascript:alert(1)")): "", string(safeHref("https://u:p@example.com")): "",
+		duration(53): "53s", duration(454): "7m 34s", duration(3700): "1h 1m",
 	}
 	for got, want := range tests {
 		if got != want {
 			t.Errorf("got %q, want %q", got, want)
 		}
+	}
+}
+
+func TestLayoutValidation(t *testing.T) {
+	page := func(widgets ...Widget) []LayoutPage { return []LayoutPage{{ID: "p", Title: "Page", Widgets: widgets}} }
+	many := make([]Widget, maxLayoutWidgets+1)
+	for i := range many {
+		many[i] = widget(fmt.Sprintf("w%d", i), WidgetSummary, WidgetOptions{})
+	}
+	tests := map[string]Layout{
+		"no pages":        {},
+		"bad accent":      {Theme: Theme{Accent: "red"}, Pages: page()},
+		"bad font":        {Theme: Theme{Font: "comic"}, Pages: page()},
+		"unknown widget":  {Pages: page(widget("w", "ads_spend", WidgetOptions{}))},
+		"duplicate id":    {Pages: page(widget("w", WidgetSummary, WidgetOptions{}), widget("w", WidgetSummary, WidgetOptions{}))},
+		"bad metric":      {Pages: page(widget("w", WidgetGSCKPIs, WidgetOptions{Metrics: []string{"revenue"}}))},
+		"bad view":        {Pages: page(widget("w", WidgetGSCQueries, WidgetOptions{View: "pie"}))},
+		"empty text":      {Pages: page(widget("w", WidgetText, WidgetOptions{Text: " "}))},
+		"long text":       {Pages: page(widget("w", WidgetText, WidgetOptions{Text: strings.Repeat("é", maxWidgetTextChars+1)}))},
+		"too many items":  {Pages: page(widget("w", WidgetGSCChosenPages, WidgetOptions{Items: strings.Split(strings.Repeat("a,", maxWidgetItems+1), ",")}))},
+		"too many rows":   {Pages: page(widget("w", WidgetGSCQueries, WidgetOptions{Limit: maxWidgetLimit + 1}))},
+		"too many widget": {Pages: page(many...)},
+		"untitled page":   {Pages: []LayoutPage{{ID: "p", Title: " "}}},
+	}
+	for name, l := range tests {
+		if _, err := normalizeLayout(l); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	l, err := normalizeLayout(Layout{Pages: page(widget("w", WidgetGSCQueries, WidgetOptions{}))})
+	if err != nil || l.Theme.Font != "sans" || l.Pages[0].Widgets[0].Width != "full" || l.Pages[0].Widgets[0].Options.Limit != defaultWidgetLimit ||
+		len(l.Pages[0].Widgets[0].Options.Metrics) != 4 || l.Pages[0].Widgets[0].Options.View != "table" {
+		t.Fatalf("defaults = %+v, %v", l, err)
 	}
 }
 
@@ -185,10 +338,13 @@ func (f fakeStore) LatestBacklinks(context.Context, string, string) (*Backlinks,
 }
 
 type fakeSearch struct {
-	data  *Search
-	err   error
-	calls atomic.Int32
-	gate  chan struct{}
+	data       *Search
+	pages      *PageRows
+	err        error
+	calls      atomic.Int32
+	pageCalls  atomic.Int32
+	gate       chan struct{}
+	failsFirst atomic.Bool
 }
 
 func (f *fakeSearch) Search(context.Context, string, string, Period) (*Search, error) {
@@ -196,15 +352,31 @@ func (f *fakeSearch) Search(context.Context, string, string, Period) (*Search, e
 	if f.gate != nil {
 		<-f.gate
 	}
+	if f.failsFirst.CompareAndSwap(true, false) {
+		return nil, errors.New("google 503")
+	}
 	return f.data, f.err
 }
 
-type fakeTraffic struct {
-	data *Traffic
-	err  error
+func (f *fakeSearch) PageRows(context.Context, string, string, Period) (*PageRows, error) {
+	f.pageCalls.Add(1)
+	return f.pages, f.err
 }
 
-func (f fakeTraffic) Traffic(context.Context, string, Period) (*Traffic, error) { return f.data, f.err }
+type fakeSite struct {
+	data       *SiteTraffic
+	err        error
+	pageCalls  atomic.Int32
+	gotMetrics []string
+}
+
+func (f *fakeSite) Site(context.Context, string, Period) (*SiteTraffic, error) { return f.data, f.err }
+
+func (f *fakeSite) Pages(_ context.Context, _ string, _ Period, metrics []string) (*ga4.ExplorerReport, error) {
+	f.pageCalls.Add(1)
+	f.gotMetrics = metrics
+	return fullSnapshot().SitePages, nil
+}
 
 type fakeRanks struct{ data *Rankings }
 
@@ -240,7 +412,7 @@ func newService(search *fakeSearch, saver *fakeSaver) *Service {
 	snap := fullSnapshot()
 	return &Service{
 		Store:  fakeStore{project: snap.Project, audit: snap.Audit, links: snap.Backlinks},
-		Search: search, Traffic: fakeTraffic{err: ErrNotConnected}, Rankings: fakeRanks{data: snap.Rankings},
+		Search: search, Site: &fakeSite{err: ErrNotConnected}, Rankings: fakeRanks{data: snap.Rankings},
 		Reports: saver, Now: func() time.Time { return fixedNow },
 		Branding: func(context.Context, string) (branding.Branding, bool, error) {
 			return branding.Branding{BrandName: "Agency", AccentColor: "#7c3aed"}, true, nil
@@ -248,11 +420,18 @@ func newService(search *fakeSearch, saver *fakeSaver) *Service {
 	}
 }
 
-func validInput() Input {
-	return Input{Title: "Acme · October", PeriodDays: 28, Sections: AllSections, Note: "", NextSteps: "Ship it", Share: true}
+func searchLayout() Layout {
+	return Layout{Pages: []LayoutPage{{ID: "p", Title: "Search", Widgets: []Widget{
+		widget("summary", WidgetSummary, WidgetOptions{}), widget("kpis", WidgetGSCKPIs, WidgetOptions{}),
+		widget("visits", WidgetGA4KPIs, WidgetOptions{}), widget("ranks", WidgetRankKeywords, WidgetOptions{}),
+	}}}}
 }
 
-func TestGenerateSavesSharesAndExplainsSkippedSections(t *testing.T) {
+func validInput() Input {
+	return Input{Title: "Acme · October", PeriodDays: 28, Layout: searchLayout(), Share: true}
+}
+
+func TestGenerateSavesSharesAndExplainsEmptyWidgets(t *testing.T) {
 	saver := &fakeSaver{}
 	svc := newService(&fakeSearch{data: fullSearch()}, saver)
 	got, err := svc.Generate(t.Context(), "org", "proj", Author{UserID: "u1", Name: "Toufiq"}, validInput())
@@ -269,22 +448,12 @@ func TestGenerateSavesSharesAndExplainsSkippedSections(t *testing.T) {
 	if !strings.Contains(in.HTML, "#7c3aed") || !strings.Contains(in.Summary, "Search clicks up") {
 		t.Error("report must use the workspace accent and summarize highlights")
 	}
-	if fmt.Sprint(got.Included) != "[search rankings audit backlinks]" {
-		t.Errorf("included = %v", got.Included)
-	}
-	wantSkipped := []Section{SectionTraffic, SectionAnalytics, SectionCompetitors, SectionAI, SectionLocal}
-	if len(got.Skipped) != len(wantSkipped) || !strings.Contains(got.Skipped[0].Reason, "not connected") {
+	if len(got.Skipped) != 1 || got.Skipped[0].WidgetID != "visits" || !strings.Contains(got.Skipped[0].Reason, "not connected") {
 		t.Errorf("skipped = %+v", got.Skipped)
-	} else {
-		for i, part := range got.Skipped {
-			if part.Section != wantSkipped[i] || part.Reason == "" {
-				t.Errorf("skipped[%d] = %+v", i, part)
-			}
-		}
 	}
 }
 
-func TestGenerateSkipsFailedSourceInsteadOfFailing(t *testing.T) {
+func TestGenerateShowsFailedSourceAsEmptyWidget(t *testing.T) {
 	saver := &fakeSaver{}
 	svc := newService(&fakeSearch{err: errors.New("google 503")}, saver)
 	svc.Logger = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -292,37 +461,65 @@ func TestGenerateSkipsFailedSourceInsteadOfFailing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Skipped[0].Section != SectionSearch || !strings.Contains(got.Skipped[0].Reason, "Try again") {
+	if !strings.Contains(fmt.Sprint(got.Skipped), "Try again") || !strings.Contains(saver.saved[0].HTML, "Try again in a few minutes") {
 		t.Errorf("skipped = %+v", got.Skipped)
-	}
-	if strings.Contains(saver.saved[0].HTML, `id="search"`) {
-		t.Error("failed section must not render")
 	}
 }
 
-func TestGenerateRefusesWhenNoSectionHasData(t *testing.T) {
-	saver := &fakeSaver{}
-	svc := &Service{Store: fakeStore{project: Project{Domain: "example.com"}}, Search: &fakeSearch{data: &Search{}}, Reports: saver, Now: func() time.Time { return fixedNow }}
-	_, err := svc.Generate(t.Context(), "org", "proj", Author{}, Input{Title: "x", PeriodDays: 7, Sections: AllSections})
-	typed, ok := errors.AsType[*Error](err)
-	if !ok || typed.Code != "no_report_data" || !strings.Contains(typed.Message, "no search data") || !strings.Contains(typed.Message, "Rank Tracking") {
-		t.Fatalf("err = %v", err)
+func TestPreviewReusesReadsButRetriesFailures(t *testing.T) {
+	search := &fakeSearch{data: fullSearch()}
+	search.failsFirst.Store(true)
+	svc := newService(search, &fakeSaver{})
+	svc.Logger = slog.New(slog.NewTextHandler(io.Discard, nil))
+	in := validInput()
+	for range 3 {
+		if _, err := svc.Preview(t.Context(), "org", "proj", in); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if len(saver.saved) != 0 {
-		t.Fatal("nothing should be saved")
+	// The failed first read is retried; the good second read is reused.
+	if search.calls.Load() != 2 {
+		t.Fatalf("Search Console read %d times for 3 previews", search.calls.Load())
+	}
+	svc.Now = func() time.Time { return fixedNow.Add(dataCacheTTL + time.Second) }
+	if _, err := svc.Preview(t.Context(), "org", "proj", in); err != nil || search.calls.Load() != 3 {
+		t.Fatalf("stale data must be read again: calls=%d err=%v", search.calls.Load(), err)
+	}
+	if _, err := svc.Preview(t.Context(), "other-org", "proj", in); err != nil || search.calls.Load() != 4 {
+		t.Fatal("another workspace must never get this workspace's cached data")
+	}
+}
+
+func TestChosenPagesReadOnceForAllWidgets(t *testing.T) {
+	search := &fakeSearch{data: fullSearch(), pages: fullSnapshot().SearchPages}
+	site := &fakeSite{data: fullSite()}
+	svc := newService(search, &fakeSaver{})
+	svc.Site = site
+	in := validInput()
+	in.Layout.Pages[0].Widgets = append(in.Layout.Pages[0].Widgets,
+		widget("g1", WidgetGSCChosenPages, WidgetOptions{Items: []string{"/pricing"}}),
+		widget("g2", WidgetGSCChosenPages, WidgetOptions{Items: []string{"/"}}),
+		widget("a1", WidgetGA4ChosenPages, WidgetOptions{Items: []string{"/pricing"}, Metrics: []string{"sessions"}}),
+		widget("a2", WidgetGA4ChosenPages, WidgetOptions{Items: []string{"/"}, Metrics: []string{"keyEvents", "sessions"}}),
+	)
+	got, err := svc.Preview(t.Context(), "org", "proj", in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if search.pageCalls.Load() != 1 || site.pageCalls.Load() != 1 || fmt.Sprint(site.gotMetrics) != "[keyEvents sessions]" {
+		t.Fatalf("page reads: search=%d analytics=%d metrics=%v", search.pageCalls.Load(), site.pageCalls.Load(), site.gotMetrics)
+	}
+	if !strings.Contains(got.HTML, "No visits started on this page in this period") {
+		t.Error("a chosen page without visits must say so")
 	}
 }
 
 func TestGenerateValidatesInput(t *testing.T) {
 	tests := map[string]Input{
-		"empty title":    {Title: "  ", PeriodDays: 28, Sections: AllSections},
-		"long title":     {Title: strings.Repeat("é", 121), PeriodDays: 28, Sections: AllSections},
-		"bad period":     {Title: "x", PeriodDays: 30, Sections: AllSections},
-		"no sections":    {Title: "x", PeriodDays: 28},
-		"bad section":    {Title: "x", PeriodDays: 28, Sections: []Section{"ads"}},
-		"long note":      {Title: "x", PeriodDays: 28, Sections: AllSections, Note: strings.Repeat("a", maxNoteChars+1)},
-		"long work log":  {Title: "x", PeriodDays: 28, Sections: AllSections, WorkCompleted: strings.Repeat("é", maxNoteChars+1)},
-		"long nextsteps": {Title: "x", PeriodDays: 28, Sections: AllSections, NextSteps: strings.Repeat("a", maxNoteChars+1)},
+		"empty title": {Title: "  ", PeriodDays: 28, Layout: searchLayout()},
+		"long title":  {Title: strings.Repeat("é", 121), PeriodDays: 28, Layout: searchLayout()},
+		"bad period":  {Title: "x", PeriodDays: 30, Layout: searchLayout()},
+		"no pages":    {Title: "x", PeriodDays: 28},
 	}
 	for name, in := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -384,7 +581,51 @@ func (f *failingShare) Share(context.Context, string, string) (reports.Metadata,
 	return reports.Metadata{}, errors.New("db down")
 }
 
+func TestOptionsListTheProjectsOwnChoices(t *testing.T) {
+	svc := newService(&fakeSearch{data: fullSearch()}, &fakeSaver{})
+	svc.Site = &fakeSite{data: fullSite()}
+	svc.AI = func(context.Context, string, string) (*AIVisibility, error) { return fullAI(), nil }
+	got, err := svc.Options(t.Context(), "org", "proj", Input{PeriodDays: 28})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(fmt.Sprint(got.Pages), "/pricing") || strings.Contains(fmt.Sprint(got.Pages), "(not set)") ||
+		fmt.Sprint(got.Keywords) != "[medical billing rcm services billing audit coding company]" ||
+		!strings.Contains(fmt.Sprint(got.Competitors), "rival.com") || len(got.Prompts) != 2 {
+		t.Fatalf("options = %+v", got)
+	}
+	if got.Sources[SectionSearch] != "" || !strings.Contains(got.Sources[SectionAnalytics], "no traffic") {
+		t.Errorf("sources = %+v", got.Sources)
+	}
+}
+
 // --- handler ---
+
+type fakeLayouts struct {
+	mu    sync.Mutex
+	items []SavedLayout
+}
+
+func (f *fakeLayouts) List(context.Context, string) ([]SavedLayout, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.items, nil
+}
+
+func (f *fakeLayouts) Save(_ context.Context, org, _ string, in SavedLayout) (SavedLayout, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	in.ID = org + "-layout"
+	f.items = append(f.items, in)
+	return in, nil
+}
+
+func (f *fakeLayouts) Delete(_ context.Context, _, id string) error {
+	if id != "org-layout" {
+		return &Error{Code: "layout_not_found", Message: "That report template no longer exists."}
+	}
+	return nil
+}
 
 func TestHandler(t *testing.T) {
 	saver := &fakeSaver{}
@@ -396,39 +637,39 @@ func TestHandler(t *testing.T) {
 			next.ServeHTTP(w, r.WithContext(auth.WithProjectOrganization(ctx, "org")))
 		})
 	}
-	Mount(mux, Deps{Service: svc, WithSession: identity, WithProjectAccess: func(h http.Handler) http.Handler { return h }})
+	Mount(mux, Deps{Service: svc, Layouts: &fakeLayouts{}, WithSession: identity, WithProjectAccess: func(h http.Handler) http.Handler { return h }})
+	layout := `{"pages":[{"id":"p","title":"Search","widgets":[{"id":"k","type":"gsc_kpis","options":{}}]}]}`
+	call := func(action, body string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/projects/p1/reports/"+action, strings.NewReader(body)))
+		return rec
+	}
 	tests := []struct {
-		body   string
-		status int
-		want   string
+		action, body string
+		status       int
+		want         string
 	}{
-		{`{"title":"A","periodDays":28,"sections":["search"],"note":"","nextSteps":"","share":false}`, 200, `"reportId":"r1"`},
-		{`{"title":"A","periodDays":28,"sections":["search"],"extra":1}`, 400, "invalid_request"},
-		{`{"title":"A"} {}`, 400, "invalid_request"},
-		{`{"title":"","periodDays":28,"sections":["search"]}`, 400, "validation_error"},
+		{"generate", `{"title":"A","periodDays":28,"layout":` + layout + `,"share":false}`, 200, `"reportId":"r1"`},
+		{"generate", `{"title":"A","periodDays":28,"layout":` + layout + `,"extra":1}`, 400, "invalid_request"},
+		{"generate", `{"title":"A"} {}`, 400, "invalid_request"},
+		{"generate", `{"title":"","periodDays":28,"layout":` + layout + `}`, 400, "validation_error"},
+		{"preview", `{"startDate":"2026-10-01","endDate":"2026-10-30","layout":` + layout + `}`, 200, "1 Oct 2026 – 30 Oct 2026"},
+		{"options", `{"periodDays":28}`, 200, `"keywords":["medical billing"`},
+		{"layouts/save", `{"name":"Monthly","layout":` + layout + `}`, 200, `"id":"org-layout"`},
+		{"layouts/list", `{}`, 200, `"name":"Monthly"`},
+		{"layouts/delete", `{"id":"someone-elses"}`, 404, "layout_not_found"},
 	}
 	for _, tt := range tests {
-		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/projects/p1/reports/generate", strings.NewReader(tt.body)))
+		rec := call(tt.action, tt.body)
 		if rec.Code != tt.status || !strings.Contains(rec.Body.String(), tt.want) {
-			t.Errorf("%s = %d %s", tt.body, rec.Code, rec.Body)
+			t.Errorf("%s %s = %d %s", tt.action, tt.body, rec.Code, rec.Body)
 		}
 	}
-	if len(saver.saved) != 1 || saver.saved[0].CreatedBy != "Workspace member" || saver.saved[0].ProjectID != "p1" {
-		t.Fatalf("saved = %+v", saver.saved)
-	}
-	preview := httptest.NewRecorder()
-	mux.ServeHTTP(preview, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/projects/p1/reports/preview", strings.NewReader(
-		`{"title":"Draft","startDate":"2026-10-01","endDate":"2026-10-30","sections":["search"],"share":true}`,
-	)))
-	if preview.Code != 200 || preview.Header().Get("Cache-Control") != "no-store" ||
-		!strings.Contains(preview.Body.String(), "1 Oct 2026 – 30 Oct 2026") || len(saver.saved) != 1 || len(saver.shared) != 0 {
-		t.Fatalf("private preview status=%d saves=%d shares=%d", preview.Code, len(saver.saved), len(saver.shared))
+	if len(saver.saved) != 1 || saver.saved[0].CreatedBy != "Workspace member" || saver.saved[0].ProjectID != "p1" || len(saver.shared) != 0 {
+		t.Fatalf("saved = %+v shared = %v", saver.saved, saver.shared)
 	}
 	saver.saveErr = &reports.Error{Code: "VALIDATION_ERROR", Message: "A report with this title already exists in the project."}
-	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/projects/p1/reports/generate", strings.NewReader(`{"title":"B","periodDays":7,"sections":["audit"]}`)))
-	if rec.Code != 400 || !strings.Contains(rec.Body.String(), "already exists") {
+	if rec := call("generate", `{"title":"B","periodDays":7,"layout":`+layout+`}`); rec.Code != 400 || !strings.Contains(rec.Body.String(), "already exists") {
 		t.Fatalf("duplicate title = %d %s", rec.Code, rec.Body)
 	}
 }

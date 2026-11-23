@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/branding"
+	"github.com/toufiqqureshi/uplumo/backend/internal/ga4"
 	"github.com/toufiqqureshi/uplumo/backend/internal/reports"
 	"golang.org/x/sync/singleflight"
 )
@@ -31,11 +32,13 @@ type Store interface {
 // SearchSource reads Search Console; ErrNotConnected when the project has none.
 type SearchSource interface {
 	Search(ctx context.Context, organizationID, projectID string, p Period) (*Search, error)
+	PageRows(ctx context.Context, organizationID, projectID string, p Period) (*PageRows, error)
 }
 
-// TrafficSource reads Google Analytics; ErrNotConnected when the project has none.
-type TrafficSource interface {
-	Traffic(ctx context.Context, projectID string, p Period) (*Traffic, error)
+// SiteSource reads Google Analytics; ErrNotConnected when the project has none.
+type SiteSource interface {
+	Site(ctx context.Context, projectID string, p Period) (*SiteTraffic, error)
+	Pages(ctx context.Context, projectID string, p Period, metrics []string) (*ga4.ExplorerReport, error)
 }
 
 // RankSource reads stored rank snapshots; nil when nothing is tracked.
@@ -53,7 +56,7 @@ type ReportSaver interface {
 type Service struct {
 	Store     Store
 	Search    SearchSource
-	Traffic   TrafficSource
+	Site      SiteSource
 	Rankings  RankSource
 	Analytics func(context.Context, string, Period) (*AnalyticsSnapshot, error)
 	AI        func(context.Context, string, string) (*AIVisibility, error)
@@ -63,6 +66,7 @@ type Service struct {
 	Logger    *slog.Logger
 	Now       func() time.Time
 	flight    singleflight.Group
+	cache     dataCache
 }
 
 // Author is the signed-in member who clicked "Create report".
@@ -70,13 +74,13 @@ type Author struct{ UserID, Name string }
 
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
-// Generate collects every chosen section, renders one document and saves it.
+// Generate collects what the layout needs, renders one document and saves it.
 // A double click with identical inputs shares one run instead of saving twice.
 func (s *Service) Generate(ctx context.Context, organizationID, projectID string, author Author, in Input) (Result, error) {
 	if s == nil || s.Store == nil || s.Reports == nil {
 		return Result{}, &Error{Code: "reports_unavailable", Message: "Site reports are not available on this server."}
 	}
-	in, err := normalize(in)
+	in, err := normalize(in, true)
 	if err != nil {
 		return Result{}, err
 	}
@@ -105,13 +109,13 @@ func (s *Service) generate(ctx context.Context, organizationID, projectID string
 		return Result{}, err
 	}
 	saved, err := s.Reports.Save(ctx, reports.SaveInput{
-		ProjectID: projectID, OrganizationID: organizationID, Title: in.Title, Summary: summary(snap),
+		ProjectID: projectID, OrganizationID: organizationID, Title: in.Title, Summary: summary(snap, in.Layout),
 		HTML: draft.HTML, Skill: new("Site report"), CreatedBy: author.Name, CreatedByUserID: author.UserID,
 	})
 	if err != nil {
 		return Result{}, err
 	}
-	result := Result{ReportID: saved.ReportID, Title: saved.Title, Included: includedSections(snap), Skipped: draft.Skipped}
+	result := Result{ReportID: saved.ReportID, Title: saved.Title, Skipped: draft.Skipped}
 	if in.Share {
 		meta, err := s.Reports.Share(ctx, projectID, saved.ReportID)
 		if err != nil {
@@ -128,7 +132,7 @@ func (s *Service) Preview(ctx context.Context, organizationID, projectID string,
 	if s == nil || s.Store == nil {
 		return Preview{}, &Error{Code: "reports_unavailable", Message: "Site reports are not available on this server."}
 	}
-	in, err := normalize(in)
+	in, err := normalize(in, false)
 	if err != nil {
 		return Preview{}, err
 	}
@@ -148,229 +152,256 @@ func (s *Service) prepare(ctx context.Context, organizationID, projectID string,
 	if err != nil {
 		return Preview{}, Snapshot{}, err
 	}
-	snap := Snapshot{Project: project, Period: period, GeneratedAt: now.UTC(), Note: in.Note,
-		WorkCompleted: in.WorkCompleted, NextSteps: in.NextSteps, Accent: s.accent(ctx, organizationID)}
-	skipped := s.collect(ctx, organizationID, projectID, in.Sections, &snap)
-	if len(includedSections(snap)) == 0 {
-		return Preview{}, Snapshot{}, &Error{Code: "no_report_data", Message: noDataMessage(skipped)}
-	}
-	html, err := Render(snap)
+	snap := Snapshot{Project: project, Period: period, GeneratedAt: now.UTC(), Accent: s.accent(ctx, organizationID)}
+	s.collect(ctx, organizationID, projectID, in.Layout, &snap)
+	html, skipped, err := Render(in.Title, in.Layout, snap)
 	if err != nil {
 		return Preview{}, Snapshot{}, err
 	}
 	return Preview{HTML: html, Skipped: skipped}, snap, nil
 }
 
-// collect fills the chosen sections. Google reads run in parallel; a source
-// that fails skips its section instead of failing the whole report.
-func (s *Service) collect(ctx context.Context, organizationID, projectID string, sections []Section, snap *Snapshot) []SkippedPart {
+// collect loads every source the layout reads, in parallel. A source that
+// fails or has no data leaves its widgets empty with a reason the user can
+// act on; it never fails the whole report.
+func (s *Service) collect(ctx context.Context, organizationID, projectID string, layout Layout, snap *Snapshot) {
 	var mu sync.Mutex
-	skipped := []SkippedPart{}
-	skip := func(section Section, reason string) {
-		mu.Lock()
-		skipped = append(skipped, SkippedPart{Section: section, Reason: reason})
-		mu.Unlock()
-	}
-	fail := func(section Section, source string, err error) {
-		if errors.Is(err, ErrNotConnected) {
-			skip(section, source+" is not connected for this project.")
-			return
-		}
-		s.log(ctx, "load site report section", err, "section", string(section))
-		skip(section, "Could not load "+source+" data right now. Try again in a few minutes.")
-	}
+	snap.Reasons = map[Section]string{}
 	var wg sync.WaitGroup
-	wantRankings := slices.Contains(sections, SectionRankings)
-	wantCompetitors := slices.Contains(sections, SectionCompetitors)
-	for _, section := range sections {
-		switch section {
-		case SectionSearch:
-			wg.Go(func() {
-				if s.Search == nil {
-					fail(section, "Google Search Console", ErrNotConnected)
-					return
-				}
-				data, err := s.Search.Search(ctx, organizationID, projectID, snap.Period)
-				switch {
-				case errors.Is(err, errSearchRangeUnavailable):
-					skip(section, "Search Console does not cover the full selected period.")
-				case err != nil:
-					fail(section, "Google Search Console", err)
-				case data.Current.Impressions == 0 && data.Previous.Impressions == 0:
-					skip(section, "Google Search Console has no search data for this period yet.")
-				default:
-					snap.Search = data
-				}
-			})
-		case SectionTraffic:
-			wg.Go(func() {
-				if s.Traffic == nil {
-					fail(section, "Google Analytics", ErrNotConnected)
-					return
-				}
-				data, err := s.Traffic.Traffic(ctx, projectID, snap.Period)
-				switch {
-				case err != nil:
-					fail(section, "Google Analytics", err)
-				case data == nil || !data.hasData():
-					if data != nil && data.breakdownError != nil {
-						fail(section, "Google Analytics", data.breakdownError)
-					} else {
-						skip(section, "Google Analytics recorded no traffic or key events in this period.")
-					}
-				default:
-					if data.breakdownError != nil {
-						s.log(ctx, "load Google Analytics report breakdown", data.breakdownError)
-					}
-					snap.Traffic = data
-				}
-			})
-		case SectionAnalytics:
-			wg.Go(func() {
-				var data *AnalyticsSnapshot
-				var err error
-				if s.Analytics != nil {
-					data, err = s.Analytics(ctx, projectID, snap.Period)
-				}
-				switch {
-				case err != nil:
-					fail(section, "Uplumo Analytics", err)
-				case data == nil:
-					skip(section, "Uplumo Analytics has no traffic or tracked activity in this period.")
-				default:
-					snap.Analytics = data
-				}
-			})
-		case SectionAI:
-			wg.Go(func() {
-				var data *AIVisibility
-				var err error
-				if s.AI != nil {
-					data, err = s.AI(ctx, organizationID, projectID)
-				}
-				switch {
-				case err != nil:
-					fail(section, "AI Visibility", err)
-				case data == nil:
-					skip(section, "No AI Visibility answers have been saved yet.")
-				default:
-					snap.AI = data
-				}
-			})
-		case SectionLocal:
-			wg.Go(func() {
-				var data *LocalVisibility
-				var err error
-				if s.Local != nil {
-					data, err = s.Local(ctx, organizationID, projectID, snap.GeneratedAt)
-				}
-				switch {
-				case err != nil:
-					fail(section, "Local Visibility", err)
-				case data == nil:
-					skip(section, "No Google Maps, profile or reviews checks have been saved yet.")
-				default:
-					snap.Local = data
-				}
-			})
-		case SectionRankings, SectionCompetitors:
-			if wantRankings && section == SectionCompetitors {
-				continue
+	for _, section := range layoutSections(layout) {
+		wg.Go(func() {
+			value, reason := s.cachedSection(ctx, organizationID, projectID, section, snap.Project, snap.Period)
+			mu.Lock()
+			defer mu.Unlock()
+			if reason != "" {
+				snap.Reasons[section] = reason
+				return
 			}
-			wg.Go(func() {
-				var data *Rankings
-				var err error
-				if s.Rankings != nil {
-					data, err = s.Rankings.Rankings(ctx, projectID, snap.Project.Domain, snap.Period)
+			setSection(snap, section, value)
+		})
+	}
+	if layoutHas(layout, WidgetGSCChosenPages) {
+		wg.Go(func() {
+			value, reason := s.cached(cacheKey(organizationID, projectID, "search-pages", snap.Period), func() (any, string) {
+				if s.Search == nil {
+					return nil, notConnected("Google Search Console")
 				}
-				if wantRankings {
-					switch {
-					case err != nil:
-						fail(SectionRankings, "rank tracking", err)
-					case data == nil || data.Total == 0:
-						skip(SectionRankings, "No keyword has a finished rank check yet. Add keywords in Rank Tracking first.")
-					default:
-						snap.Rankings = data
-					}
-				}
-				if !wantCompetitors {
-					return
-				}
-				switch {
-				case err != nil:
-					fail(SectionCompetitors, "rank tracking", err)
-				case data == nil || !slices.ContainsFunc(data.Rows, func(row RankRow) bool { return len(row.Competitors) > 0 }):
-					skip(SectionCompetitors, "No competitor positions are saved for the tracked keywords yet.")
-				default:
-					snap.Competitors = data
-				}
+				rows, err := s.Search.PageRows(ctx, organizationID, projectID, snap.Period)
+				return s.outcome(ctx, rows, err, "Google Search Console", "")
 			})
-		case SectionAudit:
-			wg.Go(func() {
-				data, err := s.Store.LatestAudit(ctx, projectID, snap.Project.Domain)
-				switch {
-				case err != nil:
-					fail(section, "site audit", err)
-				case data == nil:
-					skip(section, "No site audit has finished for this domain. Run one from Site Audit first.")
-				default:
-					snap.Audit = data
+			mu.Lock()
+			defer mu.Unlock()
+			if rows, ok := value.(*PageRows); ok && reason == "" {
+				snap.SearchPages = rows
+			}
+		})
+	}
+	if metrics := chosenSiteMetrics(layout); len(metrics) > 0 {
+		wg.Go(func() {
+			value, reason := s.cached(cacheKey(organizationID, projectID, "site-pages:"+strings.Join(metrics, ","), snap.Period), func() (any, string) {
+				if s.Site == nil {
+					return nil, notConnected("Google Analytics")
 				}
+				report, err := s.Site.Pages(ctx, projectID, snap.Period, metrics)
+				return s.outcome(ctx, report, err, "Google Analytics", "")
 			})
-		case SectionBacklinks:
-			wg.Go(func() {
-				var data *Backlinks
-				var err error
-				if snap.Project.Domain != "" {
-					data, err = s.Store.LatestBacklinks(ctx, projectID, snap.Project.Domain)
-				}
-				switch {
-				case err != nil:
-					fail(section, "backlink", err)
-				case data == nil:
-					skip(section, "No backlink snapshot is saved yet. Refresh backlinks on the dashboard first.")
-				default:
-					snap.Backlinks = data
-				}
-			})
-		}
+			mu.Lock()
+			defer mu.Unlock()
+			if report, ok := value.(*ga4.ExplorerReport); ok && reason == "" {
+				snap.SitePages = report
+			}
+		})
 	}
 	wg.Wait()
-	slices.SortFunc(skipped, func(a, b SkippedPart) int { return order(a.Section) - order(b.Section) })
-	return skipped
 }
 
-func normalize(in Input) (Input, error) {
+// chosenSiteMetrics is every metric the layout's GA4 chosen-page widgets
+// show, so one Google read serves all of them.
+func chosenSiteMetrics(l Layout) []string {
+	var out []string
+	for _, page := range l.Pages {
+		for _, w := range page.Widgets {
+			if w.Type != WidgetGA4ChosenPages {
+				continue
+			}
+			for _, m := range w.Options.Metrics {
+				if !slices.Contains(out, m) {
+					out = append(out, m)
+				}
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+func (s *Service) cachedSection(ctx context.Context, organizationID, projectID string, section Section, project Project, p Period) (any, string) {
+	return s.cached(cacheKey(organizationID, projectID, string(section), p), func() (any, string) {
+		return s.loadSection(ctx, organizationID, projectID, section, project, p)
+	})
+}
+
+// loadSection reads one source. It returns the data, or a reason when the
+// source has none.
+func (s *Service) loadSection(ctx context.Context, organizationID, projectID string, section Section, project Project, p Period) (any, string) {
+	switch section {
+	case SectionSearch:
+		if s.Search == nil {
+			return nil, notConnected("Google Search Console")
+		}
+		data, err := s.Search.Search(ctx, organizationID, projectID, p)
+		switch {
+		case errors.Is(err, errSearchRangeUnavailable):
+			return nil, "Search Console does not cover the full selected period."
+		case err == nil && data != nil && data.Current.Impressions == 0 && data.Previous.Impressions == 0:
+			return nil, "Google Search Console has no search data for this period yet."
+		}
+		return s.outcome(ctx, data, err, "Google Search Console", "")
+	case SectionTraffic:
+		if s.Site == nil {
+			return nil, notConnected("Google Analytics")
+		}
+		data, err := s.Site.Site(ctx, projectID, p)
+		if err == nil && (data == nil || data.Totals["sessions"] == nil || *data.Totals["sessions"] == 0) {
+			return nil, "Google Analytics recorded no visits in this period."
+		}
+		return s.outcome(ctx, data, err, "Google Analytics", "")
+	case SectionAnalytics:
+		const empty = "Uplumo Analytics has no traffic or tracked activity in this period."
+		if s.Analytics == nil {
+			return nil, empty
+		}
+		data, err := s.Analytics(ctx, projectID, p)
+		return s.outcome(ctx, data, err, "Uplumo Analytics", empty)
+	case SectionAI:
+		const empty = "No AI Visibility answers have been saved yet."
+		if s.AI == nil {
+			return nil, empty
+		}
+		data, err := s.AI(ctx, organizationID, projectID)
+		return s.outcome(ctx, data, err, "AI Visibility", empty)
+	case SectionLocal:
+		const empty = "No Google Maps, profile or reviews checks have been saved yet."
+		if s.Local == nil {
+			return nil, empty
+		}
+		data, err := s.Local(ctx, organizationID, projectID, s.now().UTC())
+		return s.outcome(ctx, data, err, "Local Visibility", empty)
+	case SectionRankings, SectionCompetitors:
+		const empty = "No keyword has a saved rank check yet. Add keywords in Rank Tracking first."
+		if s.Rankings == nil {
+			return nil, empty
+		}
+		data, err := s.Rankings.Rankings(ctx, projectID, project.Domain, p)
+		if err == nil && (data == nil || data.Total == 0) {
+			return nil, empty
+		}
+		if err == nil && section == SectionCompetitors && !slices.ContainsFunc(data.Rows, func(row RankRow) bool { return len(row.Competitors) > 0 }) {
+			return nil, "No competitor positions are saved for the tracked keywords yet."
+		}
+		return s.outcome(ctx, data, err, "rank tracking", empty)
+	case SectionAudit:
+		data, err := s.Store.LatestAudit(ctx, projectID, project.Domain)
+		return s.outcome(ctx, data, err, "site audit", "No site audit with crawled pages for this domain yet. Run one from Site Audit first.")
+	case SectionBacklinks:
+		if project.Domain == "" {
+			return nil, "Add the project's domain to report backlinks."
+		}
+		data, err := s.Store.LatestBacklinks(ctx, projectID, project.Domain)
+		return s.outcome(ctx, data, err, "backlink", "No backlink snapshot is saved yet. Refresh backlinks on the dashboard first.")
+	}
+	return nil, "Unknown data source."
+}
+
+// outcome turns a source read into data or a reason. A typed nil pointer
+// is "no data", explained by empty.
+func (s *Service) outcome(ctx context.Context, data any, err error, source, empty string) (any, string) {
+	if err != nil {
+		if errors.Is(err, ErrNotConnected) {
+			return nil, notConnected(source)
+		}
+		s.log(ctx, "load site report data", err, "source", source)
+		return nil, "Could not load " + source + " data right now. Try again in a few minutes."
+	}
+	if isNil(data) {
+		if empty == "" {
+			empty = source + " has no data for this period."
+		}
+		return nil, empty
+	}
+	return data, ""
+}
+
+func isNil(v any) bool {
+	switch x := v.(type) {
+	case nil:
+		return true
+	case *Search:
+		return x == nil
+	case *SiteTraffic:
+		return x == nil
+	case *AnalyticsSnapshot:
+		return x == nil
+	case *AIVisibility:
+		return x == nil
+	case *LocalVisibility:
+		return x == nil
+	case *Rankings:
+		return x == nil
+	case *Audit:
+		return x == nil
+	case *Backlinks:
+		return x == nil
+	case *PageRows:
+		return x == nil
+	case *ga4.ExplorerReport:
+		return x == nil
+	}
+	return false
+}
+
+func setSection(snap *Snapshot, section Section, value any) {
+	switch v := value.(type) {
+	case *Search:
+		snap.Search = v
+	case *SiteTraffic:
+		snap.Site = v
+	case *AnalyticsSnapshot:
+		snap.Analytics = v
+	case *AIVisibility:
+		snap.AI = v
+	case *LocalVisibility:
+		snap.Local = v
+	case *Rankings:
+		if section == SectionCompetitors {
+			snap.Competitors = v
+		} else {
+			snap.Rankings = v
+		}
+	case *Audit:
+		snap.Audit = v
+	case *Backlinks:
+		snap.Backlinks = v
+	}
+}
+
+func notConnected(source string) string { return source + " is not connected for this project." }
+
+func normalize(in Input, needTitle bool) (Input, error) {
 	in.Title = strings.TrimSpace(in.Title)
-	in.Note = strings.TrimSpace(in.Note)
-	in.WorkCompleted = strings.TrimSpace(in.WorkCompleted)
-	in.NextSteps = strings.TrimSpace(in.NextSteps)
 	switch {
-	case in.Title == "":
+	case needTitle && in.Title == "":
 		return in, invalid("Add a report title.")
 	case utf8.RuneCountInString(in.Title) > maxTitleChars:
 		return in, invalid(fmt.Sprintf("Keep the title to %d characters or fewer.", maxTitleChars))
-	case utf8.RuneCountInString(in.Note) > maxNoteChars || utf8.RuneCountInString(in.NextSteps) > maxNoteChars || utf8.RuneCountInString(in.WorkCompleted) > maxNoteChars:
-		return in, invalid(fmt.Sprintf("Keep the message, work completed and next steps to %d characters each.", maxNoteChars))
 	case in.StartDate == "" && in.EndDate == "" && !slices.Contains(PeriodDays, in.PeriodDays):
 		return in, invalid("Choose a preset or enter a custom date range.")
-	case len(in.Sections) == 0:
-		return in, invalid("Choose at least one section.")
 	}
-	seen := map[Section]bool{}
-	for _, section := range in.Sections {
-		if !slices.Contains(AllSections, section) {
-			return in, invalid("Choose sections from the list.")
-		}
-		seen[section] = true
+	layout, err := normalizeLayout(in.Layout)
+	if err != nil {
+		return in, err
 	}
-	// A new slice: the caller's (and AllSections) must not be reordered.
-	in.Sections = make([]Section, 0, len(seen))
-	for _, section := range AllSections {
-		if seen[section] {
-			in.Sections = append(in.Sections, section)
-		}
-	}
+	in.Layout = layout
 	return in, nil
 }
 
@@ -411,30 +442,6 @@ func makePeriod(start, end time.Time, custom bool) Period {
 	return Period{Days: days, Custom: custom, Start: start, End: end, PrevStart: prevEnd.AddDate(0, 0, -(days - 1)), PrevEnd: prevEnd}
 }
 
-func includedSections(s Snapshot) []Section {
-	present := map[Section]bool{
-		SectionSearch: s.Search != nil, SectionTraffic: s.Traffic != nil, SectionRankings: s.Rankings != nil,
-		SectionAudit: s.Audit != nil, SectionBacklinks: s.Backlinks != nil,
-		SectionAnalytics: s.Analytics != nil, SectionCompetitors: s.Competitors != nil,
-		SectionAI: s.AI != nil, SectionLocal: s.Local != nil,
-	}
-	out := []Section{}
-	for _, section := range AllSections {
-		if present[section] {
-			out = append(out, section)
-		}
-	}
-	return out
-}
-
-func noDataMessage(skipped []SkippedPart) string {
-	reasons := make([]string, 0, len(skipped))
-	for _, part := range skipped {
-		reasons = append(reasons, part.Reason)
-	}
-	return "None of the chosen sections has data to report yet. " + strings.Join(reasons, " ")
-}
-
 func order(section Section) int { return slices.Index(AllSections, section) }
 
 func (s *Service) accent(ctx context.Context, organizationID string) string {
@@ -463,4 +470,93 @@ func (s *Service) log(ctx context.Context, msg string, err error, args ...any) {
 	if s.Logger != nil && ctx.Err() == nil {
 		s.Logger.ErrorContext(ctx, msg, append([]any{"err", err}, args...)...)
 	}
+}
+
+// Options lists what the builder can offer for this project: whether each
+// source has data (and why not), and the pages, keywords, competitors and
+// prompts the project's own data holds, for "choose" widgets.
+type Options struct {
+	Sources     map[Section]string `json:"sources"`
+	Pages       []string           `json:"pages"`
+	Keywords    []string           `json:"keywords"`
+	Competitors []string           `json:"competitors"`
+	Prompts     []string           `json:"prompts"`
+}
+
+const maxOptionItems = 200
+
+// Options reads every source once (or from the cache) for the period.
+func (s *Service) Options(ctx context.Context, organizationID, projectID string, in Input) (Options, error) {
+	if s == nil || s.Store == nil {
+		return Options{}, &Error{Code: "reports_unavailable", Message: "Site reports are not available on this server."}
+	}
+	in.Layout = Layout{Pages: []LayoutPage{{ID: "all", Title: "All", Widgets: []Widget{{ID: "summary", Type: WidgetSummary}}}}}
+	in, err := normalize(in, false)
+	if err != nil {
+		return Options{}, err
+	}
+	run, cancel := context.WithTimeout(ctx, generateTimeout)
+	defer cancel()
+	period, err := resolvePeriod(in, s.now())
+	if err != nil {
+		return Options{}, err
+	}
+	project, err := s.Store.Project(run, organizationID, projectID)
+	if err != nil {
+		return Options{}, err
+	}
+	snap := Snapshot{Project: project, Period: period}
+	var all []Widget
+	for _, section := range AllSections {
+		for t, src := range widgetSources {
+			if src == section {
+				all = append(all, Widget{ID: string(t), Type: t})
+				break
+			}
+		}
+	}
+	s.collect(run, organizationID, projectID, Layout{Pages: []LayoutPage{{ID: "all", Title: "All", Widgets: all}}}, &snap)
+	out := Options{Sources: map[Section]string{}, Pages: []string{}, Keywords: []string{}, Competitors: []string{}, Prompts: []string{}}
+	for _, section := range AllSections {
+		out.Sources[section] = snap.Reasons[section]
+	}
+	add := func(list *[]string, value string) {
+		if value != "" && len(*list) < maxOptionItems && !slices.Contains(*list, value) {
+			*list = append(*list, value)
+		}
+	}
+	if snap.Search != nil {
+		for _, r := range snap.Search.TopPages {
+			add(&out.Pages, r.Key)
+		}
+	}
+	if snap.Site != nil {
+		for _, row := range snap.Site.LandingPages {
+			if page := rowText(row, "landingPage"); !unknownValue(page) {
+				add(&out.Pages, page)
+			}
+		}
+	}
+	for _, r := range []*Rankings{snap.Rankings, snap.Competitors} {
+		if r == nil {
+			continue
+		}
+		for _, row := range r.Rows {
+			add(&out.Keywords, row.Keyword)
+			for _, c := range row.Competitors {
+				add(&out.Competitors, c.Domain)
+			}
+		}
+	}
+	if snap.AI != nil {
+		for _, answer := range snap.AI.Evidence {
+			add(&out.Prompts, answer.Prompt)
+			for _, source := range answer.Sources {
+				if !source.Owned {
+					add(&out.Competitors, source.Domain)
+				}
+			}
+		}
+	}
+	return out, nil
 }
