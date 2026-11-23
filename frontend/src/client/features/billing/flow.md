@@ -15,7 +15,7 @@ None to DataForSEO or OpenRouter. One Razorpay create call at most (subscription
 ## Payments and receipts
 
 1. The Billing page shows **Payments and receipts** to owners and admins (`receipts/PaymentsCard.tsx`) when the workspace has at least one payment. It reads `GET /api/v1/billing/payments` (`billing.Service.Payments`) from `go_billing_payments`, newest first.
-2. **View receipt** opens `/billing/receipts/$paymentId`, which reads `GET /api/v1/billing/payments/{id}/receipt`. A payment of another workspace answers 404. **Download PDF** opens the browser's print dialog; the print styles show only the receipt.
+2. **View receipt** opens `/billing/receipts/$paymentId`, which reads `GET /api/v1/billing/payments/{id}/receipt`. A payment of another workspace answers 404. **Download PDF** opens the browser's print dialog; the print styles show only the receipt. It displays the payment date, status, original amount, and any refund/net amount. INR receipts explain that GST is not charged because Uplumo is not GST registered.
 3. **Billing details** (name, address, country, tax ID) are read from `GET /api/v1/billing/details` and saved with `POST /api/v1/billing/details` into `go_billing_details`. Every receipt, old ones included, shows the current details.
 
 Paid calls: none. Everything is read from Uplumo's own database; Razorpay is not called.
