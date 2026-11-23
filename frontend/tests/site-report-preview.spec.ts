@@ -1,20 +1,29 @@
 import { expect, test } from "@playwright/test";
+import { z } from "zod";
 import { installGrowthFixtures } from "./search-growth.fixtures";
 
-type Body = {
-  periodDays?: number;
-  startDate?: string;
-  endDate?: string;
-  share?: boolean;
-  layout: {
-    theme: { accent: string };
-    pages: {
-      id: string;
-      title: string;
-      widgets: { type: string; options: { items?: string[] } }[];
-    }[];
-  };
-};
+const bodySchema = z.object({
+  periodDays: z.number().optional(),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+  share: z.boolean().optional(),
+  layout: z.object({
+    theme: z.object({ accent: z.string() }),
+    pages: z.array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        widgets: z.array(
+          z.object({
+            type: z.string(),
+            options: z.object({ items: z.array(z.string()).optional() }),
+          }),
+        ),
+      }),
+    ),
+  }),
+});
+type Body = z.infer<typeof bodySchema>;
 
 /** A tiny stand-in for the server's document: one section per page. */
 function reportHtml(body: Body) {
@@ -59,12 +68,12 @@ test("builder previews the real report, adds a chosen-pages widget and saves onc
     }),
   );
   await page.route(`${path}/preview`, (route) => {
-    const body = route.request().postDataJSON() as Body;
+    const body = bodySchema.parse(route.request().postDataJSON());
     previews.push(body);
     return route.fulfill({ json: { html: reportHtml(body), skipped: [] } });
   });
   await page.route(`${path}/generate`, (route) => {
-    generated.push(route.request().postDataJSON() as Body);
+    generated.push(bodySchema.parse(route.request().postDataJSON()));
     return route.fulfill({
       json: { reportId: "r1", title: "Report", shareToken: null, skipped: [] },
     });
