@@ -30,7 +30,6 @@ import {
   shareChange,
 } from "@/client/features/dashboard/aiVisibilityInsight";
 import { aiLeadVisitors } from "@/client/features/dashboard/aiTrafficStats";
-import { RankTrackingCard } from "@/client/features/dashboard/RankTrackingInsightCard";
 
 // Every card here reads data Uplumo already stored. None of these requests
 // buys provider work, so opening the dashboard stays free.
