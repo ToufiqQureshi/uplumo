@@ -182,8 +182,7 @@ export function BuilderOutline({
                             className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-1 text-left text-sm hover:bg-muted"
                           >
                             <div
-                              className="w-9 shrink-0 rounded bg-muted p-0.5 aria-hidden:true"
-                              style={{ width: "36px", height: "28px" }}
+                              className="h-7 w-9 shrink-0 rounded bg-muted p-0.5"
                               aria-hidden="true"
                             >
                               <div className="flex h-full flex-col gap-0.5">

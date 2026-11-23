@@ -26,8 +26,9 @@ export function thumbnailRows(
       i++;
     } else {
       // This is a half-width widget; check if the next one is also half
-      const nextWidget = i + 1 < widgets.length ? widgets[i + 1] : null;
-      const nextIsHalf = nextWidget && nextWidget.width === "half";
+      // A heading is always full width, even when its width says half.
+      const next = widgets.at(i + 1);
+      const nextIsHalf = next?.type !== "heading" && next?.width === "half";
 
       if (nextIsHalf) {
         rows.push("half-pair");

@@ -56,6 +56,14 @@ describe("pageThumbnail", () => {
     expect(result).toEqual(["full", "full", "full", "full", "full", "full"]);
   });
 
+  it("never pairs a half widget with a heading after it", () => {
+    const widgets: Widget[] = [
+      { ...newWidget("gsc_queries"), width: "half" },
+      { ...newWidget("heading"), width: "half" },
+    ];
+    expect(thumbnailRows(widgets)).toEqual(["half", "full"]);
+  });
+
   it("treats heading widgets as full-width even if they have width set", () => {
     const widgets: Widget[] = [
       { ...newWidget("heading"), width: "half" },
