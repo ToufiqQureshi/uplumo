@@ -8,7 +8,7 @@ import type { DashboardLayoutCard } from "@/client/features/dashboard/dashboardA
 export const DASHBOARD_CARDS = [
   { id: "ai_visibility", label: "AI visibility" },
   { id: "gsc", label: "Search performance (Google)" },
-  { id: "analytics", label: "Visitors and AI traffic" },
+  { id: "analytics", label: "AI traffic and leads" },
   { id: "rank_tracking", label: "Rank tracking" },
   { id: "audit", label: "Site audit" },
   { id: "backlinks", label: "Backlink pulse" },
