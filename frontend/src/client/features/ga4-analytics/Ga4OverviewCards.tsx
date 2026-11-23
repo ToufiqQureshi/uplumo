@@ -1,29 +1,33 @@
-import { useState } from "react";
-import { Line, LineChart } from "recharts";
-import { MousePointerClick, UserPlus, Users } from "lucide-react";
+import { Bar, BarChart } from "recharts";
 import {
   ChartGrid,
   ChartXAxis,
   ChartYAxis,
 } from "@/client/components/ChartAxes";
-import { SegmentedToggle } from "@/client/components/SegmentedToggle";
 import { StatTile } from "@/client/components/StatTile";
 import {
   Card,
-  CardAction,
   CardContent,
   CardHeader,
   CardTitle,
 } from "@/client/components/ui/card";
 import {
   ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
   type ChartConfig,
 } from "@/client/components/ui/chart";
 import type { Ga4Overview } from "./ga4Api";
 import { formatDuration, formatMetric } from "./ga4Fields";
-import { audienceSplit, fillTrend, findProblemPages, num } from "./ga4Insights";
+import {
+  audienceSplit,
+  channelStack,
+  findProblemPages,
+  num,
+  tileDelta,
+} from "./ga4Insights";
 
 const countFormat = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 0,
@@ -43,7 +47,7 @@ export function Totals({ overview }: { overview: Ga4Overview }) {
     {
       label: "Visitors",
       value: count(t.totalUsers),
-      delta: { current: t.totalUsers, previous: p.totalUsers },
+      delta: tileDelta(t.totalUsers, p.totalUsers, p.totalUsers),
       hint:
         split.total > 0
           ? `${count(split.newUsers)} new · ${count(split.returning)} returning`
@@ -52,18 +56,19 @@ export function Totals({ overview }: { overview: Ga4Overview }) {
     {
       label: "New visitors",
       value: count(t.newUsers),
-      delta: { current: t.newUsers, previous: p.newUsers },
+      delta: tileDelta(t.newUsers, p.newUsers, p.newUsers),
     },
     {
       label: "Visits",
       value: count(t.sessions),
-      delta: { current: t.sessions, previous: p.sessions },
+      delta: tileDelta(t.sessions, p.sessions, p.sessions),
       hint: `${count(t.screenPageViews)} page views`,
     },
     {
       label: "Bounce rate",
       value: percent(t.bounceRate),
-      delta: { current: t.bounceRate, previous: p.bounceRate },
+      delta: tileDelta(t.bounceRate, p.bounceRate, p.sessions),
+      deltaUnit: "points" as const,
       lowerIsBetter: true,
       hint: "Visits that left without engaging",
     },
@@ -73,15 +78,16 @@ export function Totals({ overview }: { overview: Ga4Overview }) {
         t.averageSessionDuration == null
           ? "—"
           : formatDuration(t.averageSessionDuration),
-      delta: {
-        current: t.averageSessionDuration,
-        previous: p.averageSessionDuration,
-      },
+      delta: tileDelta(
+        t.averageSessionDuration,
+        p.averageSessionDuration,
+        p.sessions,
+      ),
     },
     {
       label: "Key events",
       value: count(t.keyEvents),
-      delta: { current: t.keyEvents, previous: p.keyEvents },
+      delta: tileDelta(t.keyEvents, p.keyEvents, p.keyEvents),
       hint: "Sign-ups, leads or sales you marked in GA4",
     },
   ];
@@ -94,7 +100,7 @@ export function Totals({ overview }: { overview: Ga4Overview }) {
         "TYPE_CURRENCY",
         range.currency,
       ),
-      delta: { current: t.totalRevenue, previous: p.totalRevenue },
+      delta: tileDelta(t.totalRevenue, p.totalRevenue, p.sessions),
     });
   }
   return (
@@ -106,17 +112,13 @@ export function Totals({ overview }: { overview: Ga4Overview }) {
   );
 }
 
-const TREND_METRICS = [
-  { value: "activeUsers", label: "Visitors", icon: <Users /> },
-  { value: "newUsers", label: "New visitors", icon: <UserPlus /> },
-  { value: "sessions", label: "Visits", icon: <MousePointerClick /> },
-] as const;
-type TrendMetric = (typeof TREND_METRICS)[number]["value"];
-const TREND_CONFIG = {
-  activeUsers: { label: "Visitors", color: "var(--chart-1)" },
-  newUsers: { label: "New visitors", color: "var(--chart-2)" },
-  sessions: { label: "Visits", color: "var(--chart-3)" },
-} satisfies ChartConfig;
+const CHANNEL_COLORS = [
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+];
 
 function dayLabel(value: string): string {
   return new Date(`${value}T00:00:00Z`).toLocaleDateString(undefined, {
@@ -126,28 +128,27 @@ function dayLabel(value: string): string {
   });
 }
 
-/** Every day of the period, with 0 for days Google returned no row. */
+/** Visits per day, stacked by where they came from, so a jump in the chart
+ *  shows its source. Days with no visits are 0. */
 export function Trend({ overview }: { overview: Ga4Overview }) {
-  const [metric, setMetric] = useState<TrendMetric>("activeUsers");
+  const { series, days } = channelStack(overview);
+  const config: ChartConfig = Object.fromEntries(
+    series.map((item, i) => [
+      item.key,
+      { label: item.label, color: CHANNEL_COLORS[i % CHANNEL_COLORS.length] },
+    ]),
+  );
   return (
     <Card className="gap-0">
-      <CardHeader className="flex-row items-center justify-between border-b py-3">
-        <CardTitle>Day by day</CardTitle>
-        <CardAction>
-          <SegmentedToggle
-            items={[...TREND_METRICS]}
-            value={metric}
-            onChange={setMetric}
-            showLabels
-          />
-        </CardAction>
+      <CardHeader className="border-b py-3">
+        <CardTitle>Visits per day, by source</CardTitle>
+        <p className="text-xs text-muted-foreground">
+          Hover a day to see which channels its visits came from.
+        </p>
       </CardHeader>
       <CardContent className="pt-4">
-        <ChartContainer config={TREND_CONFIG} className="h-56">
-          <LineChart
-            data={fillTrend(overview)}
-            margin={{ top: 8, right: 8, left: 0 }}
-          >
+        <ChartContainer config={config} className="h-60">
+          <BarChart data={days} margin={{ top: 8, right: 8, left: 0 }}>
             <ChartGrid />
             <ChartXAxis dataKey="date" tickFormatter={dayLabel} />
             <ChartYAxis allowDecimals={false} tickFormatter={count} />
@@ -161,14 +162,17 @@ export function Trend({ overview }: { overview: Ga4Overview }) {
                 />
               }
             />
-            <Line
-              type="monotone"
-              dataKey={metric}
-              stroke={`var(--color-${metric})`}
-              strokeWidth={2}
-              dot={false}
-            />
-          </LineChart>
+            <ChartLegend content={<ChartLegendContent />} />
+            {series.map((item, i) => (
+              <Bar
+                key={item.key}
+                dataKey={item.key}
+                stackId="visits"
+                fill={`var(--color-${item.key})`}
+                radius={i === series.length - 1 ? [3, 3, 0, 0] : 0}
+              />
+            ))}
+          </BarChart>
         </ChartContainer>
       </CardContent>
     </Card>

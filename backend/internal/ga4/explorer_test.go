@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -59,7 +60,12 @@ func TestExplorerOverviewReadsEverythingInOneBatchCall(t *testing.T) {
 		trend := ProviderResponse{DimensionHeaders: headers("date"), MetricHeaders: headers("activeUsers", "newUsers", "sessions"), Rows: []ProviderRow{{DimensionValues: vals("20261121"), MetricValues: vals("40", "30", "55")}}}
 		audience := ProviderResponse{DimensionHeaders: headers("newVsReturning"), MetricHeaders: headers("activeUsers", "sessions", "engagementRate", "keyEvents"), Rows: []ProviderRow{
 			{DimensionValues: vals("new"), MetricValues: vals("700", "800", "0.5", "10")}, {DimensionValues: vals("returning"), MetricValues: vals("250", "600", "0.7", "30")}}}
-		channels := ProviderResponse{DimensionHeaders: headers("sessionDefaultChannelGroup"), MetricHeaders: headers("sessions", "activeUsers", "bounceRate", "keyEvents"), Rows: []ProviderRow{{DimensionValues: vals("Organic Search"), MetricValues: vals("900", "600", "0.4", "30")}}}
+		channels := ProviderResponse{DimensionHeaders: headers("date", "sessionDefaultChannelGroup"), MetricHeaders: headers("sessions", "engagedSessions", "keyEvents"), Rows: []ProviderRow{
+			{DimensionValues: vals("20261120", "Organic Search"), MetricValues: vals("400", "300", "10")},
+			{DimensionValues: vals("20261120", "Direct"), MetricValues: vals("100", "20", "0")},
+			{DimensionValues: vals("20261121", "Organic Search"), MetricValues: vals("500", "240", "20")},
+			{DimensionValues: vals("20261121", "Direct"), MetricValues: vals("900", "100", "1")},
+		}}
 		landing := ProviderResponse{DimensionHeaders: headers("landingPage"), MetricHeaders: headers("sessions", "bounceRate", "averageSessionDuration", "keyEvents"), Rows: []ProviderRow{{DimensionValues: vals("/pricing"), MetricValues: vals("300", "0.8", "20", "0")}}}
 		return batchRunResponse{Reports: []ProviderResponse{totals, trend, audience, channels, landing}}, nil
 	}}
@@ -81,8 +87,18 @@ func TestExplorerOverviewReadsEverythingInOneBatchCall(t *testing.T) {
 	if *got.Totals["totalUsers"] != 1000 || *got.PrevTotals["keyEvents"] != 50 || *got.Totals["bounceRate"] != 0.43 {
 		t.Fatalf("totals = %#v / %#v", got.Totals, got.PrevTotals)
 	}
-	if len(got.Trend) != 1 || len(got.Audience) != 2 || got.Channels[0]["sessionDefaultChannelGroup"] != "Organic Search" || got.LandingPages[0]["bounceRate"] != 0.8 {
+	if len(got.Trend) != 1 || len(got.Audience) != 2 || len(got.ChannelTrend) != 4 || got.LandingPages[0]["bounceRate"] != 0.8 {
 		t.Fatalf("overview = %#v", got)
+	}
+	// Channels are summed from the daily rows, most visits first; bounce is
+	// rebuilt from engaged sessions (Organic Search: 1 - 540/900 = 0.4).
+	direct, organic := got.Channels[0], got.Channels[1]
+	if len(got.Channels) != 2 || direct["sessionDefaultChannelGroup"] != "Direct" || direct["sessions"] != 1000.0 || direct["keyEvents"] != 1.0 ||
+		organic["sessions"] != 900.0 || math.Abs(organic["bounceRate"].(float64)-0.4) > 1e-9 {
+		t.Fatalf("channels = %#v", got.Channels)
+	}
+	if byDay := batch.Requests[3]; len(byDay.Dimensions) != 2 || byDay.Dimensions[0].Name != "date" || byDay.Limit != "10000" {
+		t.Fatalf("channel request = %#v", byDay)
 	}
 	for _, r := range batch.Requests {
 		if r.DimensionFilter != nil {
@@ -242,6 +258,42 @@ func TestRunExplorerReportAcceptsCustomDefinitionsAndMaxSize(t *testing.T) {
 	in := ExplorerReportInput{Dimensions: []string{"customEvent:author", "country", "city", "date"}, Metrics: []string{"sessions", "activeUsers", "newUsers", "bounceRate", "keyEvents", "eventCount", "screenPageViews", "engagementRate", "totalRevenue", "customEvent:score"}, Limit: 250}
 	if _, err := explorerService(g).RunExplorerReport(context.Background(), "project-1", in); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A period with no traffic (a new property, a site without ecommerce, a
+// previous period before tracking began) is empty data, not a bad report.
+func TestRunExplorerReportTreatsEmptyPeriodsAsNoData(t *testing.T) {
+	dims, mets := headers("country"), headers("sessions", "bounceRate")
+	withRows := ProviderResponse{DimensionHeaders: dims, MetricHeaders: mets, RowCount: 1, Rows: []ProviderRow{{DimensionValues: vals("India"), MetricValues: vals("38", "0.58")}},
+		Totals: []ProviderRow{{DimensionValues: vals("RESERVED_TOTAL"), MetricValues: vals("38", "0.58")}}}
+	empties := map[string]ProviderResponse{
+		"nothing":           {},
+		"headers only":      {DimensionHeaders: dims, MetricHeaders: mets},
+		"metric headers":    {MetricHeaders: mets},
+		"empty totals":      {DimensionHeaders: dims, MetricHeaders: mets, Totals: []ProviderRow{{DimensionValues: vals("RESERVED_TOTAL")}}},
+		"blank total value": {DimensionHeaders: dims, MetricHeaders: mets, Totals: []ProviderRow{{MetricValues: vals("", "")}}},
+	}
+	input := ExplorerReportInput{Dimensions: []string{"country"}, Metrics: []string{"sessions", "bounceRate"}}
+	for name, empty := range empties {
+		t.Run(name+" previous", func(t *testing.T) {
+			got, err := explorerService(&explorerGoogle{answer: reportAnswer(withRows, empty)}).RunExplorerReport(context.Background(), "project-1", input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if *got.Totals["sessions"] != 38 || got.PrevTotals["sessions"] != nil || got.Rows[0].Previous != nil {
+				t.Fatalf("report = %#v", got)
+			}
+		})
+		t.Run(name+" both", func(t *testing.T) {
+			got, err := explorerService(&explorerGoogle{answer: reportAnswer(empty, empty)}).RunExplorerReport(context.Background(), "project-1", input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got.Rows) != 0 || got.Totals["sessions"] != nil || got.TotalRowCount != 0 {
+				t.Fatalf("report = %#v", got)
+			}
+		})
 	}
 }
 

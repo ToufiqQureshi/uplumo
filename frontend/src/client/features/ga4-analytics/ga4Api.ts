@@ -22,6 +22,8 @@ const overviewSchema = z.object({
   trend: z.array(rowSchema),
   audience: z.array(rowSchema),
   channels: z.array(rowSchema),
+  /** Visits per day per channel; the trend chart and spike notes use it. */
+  channelTrend: z.array(rowSchema),
   landingPages: z.array(rowSchema),
   limitedData: z.boolean(),
 });

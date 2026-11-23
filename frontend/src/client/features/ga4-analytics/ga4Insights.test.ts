@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { Ga4Field, Ga4Overview, Ga4Report } from "./ga4Api";
+import type { Ga4Overview } from "./ga4Api";
 import { ga4PresetDates } from "./Ga4DateRange";
 import { reportRequest } from "./Ga4Explore";
 import {
@@ -9,12 +9,15 @@ import {
   metricKind,
 } from "./ga4Fields";
 import {
-  analyseReport,
   buildOverviewInsights,
   change,
+  channelStack,
   fillTrend,
   findProblemPages,
+  spikeInsight,
+  tileDelta,
 } from "./ga4Insights";
+import { comparable } from "./ga4ReportInsights";
 
 const range = {
   current: { startDate: "2026-11-01", endDate: "2026-11-03" },
@@ -62,6 +65,26 @@ beforeEach(() => {
       { sessionDefaultChannelGroup: "Organic Search", sessions: 900 },
       { sessionDefaultChannelGroup: "Direct", sessions: 300 },
     ],
+    channelTrend: [
+      {
+        date: "20261101",
+        sessionDefaultChannelGroup: "Organic Search",
+        sessions: 400,
+        engagedSessions: 300,
+      },
+      {
+        date: "20261102",
+        sessionDefaultChannelGroup: "Organic Search",
+        sessions: 500,
+        engagedSessions: 300,
+      },
+      {
+        date: "20261102",
+        sessionDefaultChannelGroup: "Direct",
+        sessions: 300,
+        engagedSessions: 100,
+      },
+    ],
     landingPages: [
       {
         landingPage: "/",
@@ -82,6 +105,13 @@ beforeEach(() => {
         sessions: 5,
         bounceRate: 1,
         averageSessionDuration: 1,
+        keyEvents: 0,
+      },
+      {
+        landingPage: "(not set)",
+        sessions: 200,
+        bounceRate: 0.95,
+        averageSessionDuration: 2,
         keyEvents: 0,
       },
       {
@@ -126,6 +156,23 @@ describe("overview analysis", () => {
     ]);
   });
 
+  it("warns when visits grow but each visit gets much shorter", () => {
+    overview.totals = {
+      ...overview.totals,
+      sessions: 387,
+      averageSessionDuration: 53,
+    };
+    overview.previousTotals = {
+      ...overview.previousTotals,
+      sessions: 32,
+      averageSessionDuration: 454,
+    };
+    const texts = buildOverviewInsights(overview).map((i) => i.text);
+    expect(texts).toContain(
+      "Visits grew 1109%, but the average visit fell from 7m 34s to 53s. Much of the new traffic is likely bots or people who did not find what they wanted, so do not count it as real growth yet.",
+    );
+  });
+
   it("says nothing for an empty property", () => {
     overview.totals = { ...overview.totals, totalUsers: null };
     expect(buildOverviewInsights(overview)).toEqual([]);
@@ -159,93 +206,81 @@ describe("overview analysis", () => {
   });
 });
 
-const fields: Ga4Field[] = [
-  {
-    apiName: "sessions",
-    uiName: "Sessions",
-    description: "",
-    category: "Session",
-    type: "TYPE_INTEGER",
-    custom: false,
-  },
-  {
-    apiName: "bounceRate",
-    uiName: "Bounce rate",
-    description: "",
-    category: "Session",
-    type: "TYPE_FLOAT",
-    custom: false,
-  },
-];
+describe("spikes and the chart by source", () => {
+  function tenDays(rows: Ga4Overview["channelTrend"]): Ga4Overview {
+    return {
+      ...overview,
+      range: {
+        ...range,
+        current: { startDate: "2026-11-01", endDate: "2026-11-10" },
+      },
+      channelTrend: rows,
+    };
+  }
+  const usualDays = Array.from({ length: 10 }, (_, i) => ({
+    date: `202611${String(i + 1).padStart(2, "0")}`,
+    sessionDefaultChannelGroup: "Organic Search",
+    sessions: 8,
+    engagedSessions: 6,
+  }));
 
-function report(rows: Ga4Report["rows"]): Ga4Report {
-  return {
-    range,
-    dimensions: ["country"],
-    metrics: ["sessions", "bounceRate"],
-    rows,
-    totalRowCount: rows.length,
-    totals: { sessions: 1000, bounceRate: 0.4 },
-    previousTotals: { sessions: 800, bounceRate: 0.45 },
-    offset: 0,
-    limitedData: false,
-  };
-}
-
-describe("custom report analysis", () => {
-  it("reads totals, the top row, movers and weak rows", () => {
-    const result = analyseReport(
-      report([
+  it("names the day, the channel behind it and bot-like behaviour", () => {
+    const spike = spikeInsight(
+      tenDays([
+        ...usualDays,
         {
-          dimensions: { country: "India" },
-          current: { sessions: 600, bounceRate: 0.3 },
-          previous: { sessions: 300, bounceRate: 0.4 },
-        },
-        {
-          dimensions: { country: "Brazil" },
-          current: { sessions: 300, bounceRate: 0.75 },
-          previous: { sessions: 400, bounceRate: 0.5 },
-        },
-        {
-          dimensions: { country: "日本" },
-          current: { sessions: 5, bounceRate: 1 },
-          previous: null,
+          date: "20261105",
+          sessionDefaultChannelGroup: "Direct",
+          sessions: 70,
+          engagedSessions: 3,
         },
       ]),
-      fields,
     );
-    expect(result.insights.map((i) => i.text)).toEqual([
-      "Sessions up 25%: 800 → 1,000.",
-      "India brings 60% of all sessions.",
-      "Biggest gain: India gained 300 sessions (+100%).",
-      "Biggest drop: Brazil lost 100 sessions (-25%).",
-      "Weakest bounce rate: Brazil at 75.0% (whole site: 40.0%).",
+    expect(spike?.tone).toBe("bad");
+    expect(spike?.text).toMatch(
+      /had 78 visits, about 10× a usual day \(8\)\. 70 of them came from Direct, and 96% of those left without engaging/,
+    );
+  });
+
+  it("explains a real spike without calling it bots", () => {
+    const spike = spikeInsight(
+      tenDays([
+        ...usualDays,
+        {
+          date: "20261105",
+          sessionDefaultChannelGroup: "Organic Social",
+          sessions: 40,
+          engagedSessions: 30,
+        },
+      ]),
+    );
+    expect(spike?.tone).toBe("info");
+    expect(spike?.text).toMatch(/40 of them came from Organic Social\.$/);
+  });
+
+  it("stays quiet on an ordinary month or a short period", () => {
+    expect(spikeInsight(tenDays(usualDays))).toBeNull();
+    expect(spikeInsight(overview)).toBeNull();
+  });
+
+  it("stacks the biggest channels and folds the rest into Other, with empty days at 0", () => {
+    const { series, days } = channelStack(overview, 1);
+    expect(series).toEqual([
+      { key: "c0", label: "Organic Search" },
+      { key: "c1", label: "Other" },
     ]);
-    // The 5-session row is too small to judge.
-    expect([...result.flaggedRows]).toEqual([1]);
+    expect(days).toEqual([
+      { date: "2026-11-01", c0: 400, c1: 0 },
+      { date: "2026-11-02", c0: 500, c1: 300 },
+      { date: "2026-11-03", c0: 0, c1: 0 },
+    ]);
   });
 
-  it("skips shares when rows are not sorted by the counted metric", () => {
-    const result = analyseReport(
-      report([
-        {
-          dimensions: { country: "A" },
-          current: { sessions: 10, bounceRate: 0.4 },
-          previous: null,
-        },
-        {
-          dimensions: { country: "B" },
-          current: { sessions: 900, bounceRate: 0.4 },
-          previous: null,
-        },
-      ]),
-      fields,
-    );
-    expect(result.insights.some((i) => i.text.includes("brings"))).toBe(false);
-  });
-
-  it("handles a report with no rows", () => {
-    expect(analyseReport(report([]), fields).flaggedRows.size).toBe(0);
+  it("compares only with a previous period big enough to mean something", () => {
+    expect(tileDelta(350, 19, 19)).toBeUndefined();
+    expect(tileDelta(0.65, 0.5, 20)).toEqual({ current: 0.65, previous: 0.5 });
+    expect(comparable(1)).toBe(false);
+    expect(comparable(20)).toBe(true);
   });
 });
 

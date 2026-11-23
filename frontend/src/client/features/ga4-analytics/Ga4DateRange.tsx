@@ -1,6 +1,4 @@
-import { useEffect, useState } from "react";
-import { Button } from "@/client/components/ui/button";
-import { Input } from "@/client/components/ui/input";
+import { DateRangePicker } from "@/client/components/DateRangePicker";
 import {
   Select,
   SelectContent,
@@ -73,13 +71,6 @@ export function Ga4DateRange({
   applied: Dates;
   onChange: (dates: Partial<Dates>) => void;
 }) {
-  const [startDate, setStartDate] = useState(applied.startDate);
-  const [endDate, setEndDate] = useState(applied.endDate);
-  useEffect(() => {
-    setStartDate(applied.startDate);
-    setEndDate(applied.endDate);
-  }, [applied.startDate, applied.endDate]);
-
   const now = new Date();
   const today = new Date(
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
@@ -98,14 +89,9 @@ export function Ga4DateRange({
         );
       })?.value ?? "custom");
   const maxDate = iso(new Date(today.getTime() - 86_400_000));
-  const canApply =
-    Boolean(startDate) &&
-    startDate <= endDate &&
-    endDate <= maxDate &&
-    (startDate !== applied.startDate || endDate !== applied.endDate);
 
   return (
-    <div className="flex flex-wrap items-end gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <Select
         items={items}
         value={preset}
@@ -133,35 +119,13 @@ export function Ga4DateRange({
           ))}
         </SelectContent>
       </Select>
-      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-        From
-        <Input
-          type="date"
-          className="h-8 w-36"
-          value={startDate}
-          max={maxDate}
-          onChange={(event) => setStartDate(event.target.value)}
-        />
-      </label>
-      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-        To
-        <Input
-          type="date"
-          className="h-8 w-36"
-          value={endDate}
-          max={maxDate}
-          onChange={(event) => setEndDate(event.target.value)}
-        />
-      </label>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={!canApply}
-        onClick={() => onChange({ startDate, endDate })}
-      >
-        Apply
-      </Button>
+      <DateRangePicker
+        startDate={applied.startDate}
+        endDate={applied.endDate}
+        max={maxDate}
+        note="Up to yesterday"
+        onApply={(startDate, endDate) => onChange({ startDate, endDate })}
+      />
     </div>
   );
 }

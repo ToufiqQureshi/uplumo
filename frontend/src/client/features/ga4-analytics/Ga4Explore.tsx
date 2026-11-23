@@ -234,6 +234,7 @@ export function Ga4Explore({
         <ReportResult
           report={report.data}
           fields={fields}
+          filtered={Boolean(applied.filter?.value.trim())}
           sort={sort}
           onSort={(orderBy) => {
             setOffset(0);

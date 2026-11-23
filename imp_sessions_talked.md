@@ -1,10 +1,19 @@
+## 23 Nov 2026 — GA4 tab QA and fixes
+
+- Owner: "pura ga4 qa test karle ... har ek cheez sahi se data dikhra ha ya nai". Agent QA'd the live tab in the owner's Chrome: numbers matched Google; found Explore 502 on any period with no traffic (90 days, 12 months, Products), Escape clearing every picked field, report notes judged from one page only, "(not set)" flagged as a page, tiny-base "+4300%" changes.
+- Owner: Visitors / New visitors / Visits charts "sab same dikhate ha ... tu decision le para ha ya nai". Agent: data was right (96% new, ~1 visit each) but useless; the Nov 11 spike was US Direct traffic with 95% bounce and 2s visits (bot-like) and the page did not say why.
+- Owner: "sab fix karna acche se ... one fix me ... main pe direct push kardena fir deploy" and "ye kis type ka calender ha ? accha bana isko".
+- Built in one commit, pushed straight to `main`: empty periods are no data (not 502) and 502s are logged; Escape fix; row notes only on complete reports; "(not set)" never flagged; changes only from a previous base of 20+; bounce in points; "Total of matching rows" under a filter; chart is visits per day stacked by source; new insights for a spike (with its channel, flagged as bot-like at 80%+ bounce) and for growth with much shorter visits; a two-month calendar replaces the browser date inputs on both Google Search tabs. 0 paid calls.
+- Installing `react-day-picker` was blocked by the permission check, so the calendar is our own small component on Base UI Popover.
+- Waiting for owner: the dashboard shows two visitor cards ("Visitors and AI traffic" from Uplumo Analytics, "Website visitors" from GA4) with different numbers; keep both or merge? The Reports page still has the browser date inputs.
+
 ## 22 Nov 2026 — GA4 tab on the Google Search page
 
 - Owner: "Search console and google analytics 4 ka pura data hum nai dikha paare". Agent found GA4 had no page, only an organic-only dashboard card; most GA4 backend routes had no screen.
 - Owner decided: GA4 is a tab next to Search Console on the Google Search page ("search console fir side me ga4 tab"), with dropdowns for every GA4 dimension and metric, data analysed in plain language (where visitors come from, bounce, bad pages, new vs returning, everything). Dashboard keeps a short overview that links to the tab. "abhi kaam start kar pr me ek".
 - Built (one PR): `?view=ga4` tab with dates, totals, trend, insights, sources, new vs returning, pages that need attention, and Explore (presets + any dimension/metric from Google's metadata, greyed incompatible fields, filter, sort, paging, change vs previous period, "Needs attention" rows). Dashboard card now shows all channels (was organic only). 0 paid calls; GA4 reads are free (1 batch call for the overview, 1 per report).
 - Owner: "humey value dena ha to tu apne hisab sab sahi kar". Agent decided: keep the insight thresholds (`RULES` in `ga4Insights.ts`); removed the screenless HTTP routes `reports/run`, `overview/organic`, `measurement-health`, `search-opportunities` (MCP and SAM still call the services). `growth/*` routes stay for now: they hold saved monitors and a cron, so removing them is its own PR.
-- Waiting for owner: merge PR #329 (merging deploys to production).
+- Merged and deployed (#329).
 
 ## 21 Nov 2026 — Exact client report dates
 

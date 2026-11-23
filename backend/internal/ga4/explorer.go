@@ -1,14 +1,17 @@
 package ga4
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"net/http"
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/google"
 )
@@ -23,6 +26,7 @@ const (
 	explorerPreviousLimit   = 1000
 	explorerTrendLimit      = 1000
 	explorerChannelLimit    = 25
+	explorerChannelDayLimit = 10000
 	explorerLandingLimit    = 100
 	explorerFilterMaxLength = 500
 )
@@ -104,6 +108,7 @@ type ExplorerOverview struct {
 	Trend        []map[string]any    `json:"trend"`
 	Audience     []map[string]any    `json:"audience"`
 	Channels     []map[string]any    `json:"channels"`
+	ChannelTrend []map[string]any    `json:"channelTrend"`
 	LandingPages []map[string]any    `json:"landingPages"`
 	LimitedData  bool                `json:"limitedData"`
 }
@@ -225,7 +230,8 @@ func (s *Service) GetExplorerOverview(ctx context.Context, projectID string, dat
 		{DateRanges: []DateRange{period.Current}, Dimensions: []Name{{Name: "date"}}, Metrics: fieldNames([]string{"activeUsers", "newUsers", "sessions"}), Offset: "0", Limit: strconv.Itoa(explorerTrendLimit),
 			OrderBys: []OrderBy{{Dimension: &DimensionOrder{DimensionName: "date"}}}},
 		ranked("newVsReturning", []string{"activeUsers", "sessions", "engagementRate", "keyEvents"}, "activeUsers", 5),
-		ranked("sessionDefaultChannelGroup", []string{"sessions", "activeUsers", "bounceRate", "keyEvents"}, "sessions", explorerChannelLimit),
+		{DateRanges: []DateRange{period.Current}, Dimensions: fieldNames([]string{"date", "sessionDefaultChannelGroup"}), Metrics: fieldNames([]string{"sessions", "engagedSessions", "keyEvents"}),
+			Offset: "0", Limit: strconv.Itoa(explorerChannelDayLimit), OrderBys: []OrderBy{{Dimension: &DimensionOrder{DimensionName: "date"}}}},
 		ranked("landingPage", []string{"sessions", "bounceRate", "averageSessionDuration", "keyEvents"}, "sessions", explorerLandingLimit),
 	}
 	reports, err := s.runBatch(ctx, connection, requests)
@@ -237,7 +243,7 @@ func (s *Service) GetExplorerOverview(ctx context.Context, projectID string, dat
 		return ExplorerOverview{}, err
 	}
 	out := ExplorerOverview{Range: period, Totals: totals, PrevTotals: prevTotals, LimitedData: limited}
-	targets := []*[]map[string]any{&out.Trend, &out.Audience, &out.Channels, &out.LandingPages}
+	targets := []*[]map[string]any{&out.Trend, &out.Audience, &out.ChannelTrend, &out.LandingPages}
 	for i, target := range targets {
 		report, err := normalize(reports[i+1], requests[i+1])
 		if err != nil {
@@ -246,7 +252,45 @@ func (s *Service) GetExplorerOverview(ctx context.Context, projectID string, dat
 		*target = report.Rows
 		out.LimitedData = out.LimitedData || report.Metadata.HasLimitedData
 	}
+	out.Channels = channelTotals(out.ChannelTrend)
 	return out, nil
+}
+
+// channelTotals sums the daily channel rows into one row per channel, most
+// visits first. Bounce rate is rebuilt from engaged sessions, which add up
+// across days, so it matches Google's own channel bounce rate.
+func channelTotals(days []map[string]any) []map[string]any {
+	type total struct {
+		name                         string
+		sessions, engaged, keyEvents float64
+	}
+	byChannel := map[string]*total{}
+	for _, row := range days {
+		name, _ := row["sessionDefaultChannelGroup"].(string)
+		t := byChannel[name]
+		if t == nil {
+			t = &total{name: name}
+			byChannel[name] = t
+		}
+		sessions, _ := row["sessions"].(float64)
+		engaged, _ := row["engagedSessions"].(float64)
+		keyEvents, _ := row["keyEvents"].(float64)
+		t.sessions += sessions
+		t.engaged += engaged
+		t.keyEvents += keyEvents
+	}
+	totals := slices.SortedFunc(maps.Values(byChannel), func(a, b *total) int {
+		return cmp.Or(cmp.Compare(b.sessions, a.sessions), strings.Compare(a.name, b.name))
+	})
+	out := make([]map[string]any, 0, min(len(totals), explorerChannelLimit))
+	for _, t := range totals[:min(len(totals), explorerChannelLimit)] {
+		var bounce any
+		if t.sessions > 0 {
+			bounce = 1 - t.engaged/t.sessions
+		}
+		out = append(out, map[string]any{"sessionDefaultChannelGroup": t.name, "sessions": t.sessions, "bounceRate": bounce, "keyEvents": t.keyEvents})
+	}
+	return out
 }
 
 // rangeTotals reads a report with no dimensions over two named date ranges.
@@ -458,7 +502,7 @@ func explorerTable(current, previous ProviderResponse, currentRequest, previousR
 		response ProviderResponse
 		target   map[string]*float64
 	}{{current, totals}, {previous, prevTotals}} {
-		if len(pair.response.Totals) == 0 {
+		if len(pair.response.Totals) == 0 || len(pair.response.Rows) == 0 {
 			continue
 		}
 		if len(pair.response.Totals[0].MetricValues) != len(metrics) {

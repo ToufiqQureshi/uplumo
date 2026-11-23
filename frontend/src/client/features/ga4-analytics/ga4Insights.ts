@@ -1,22 +1,11 @@
-import type { Ga4Overview, Ga4Report, Ga4Row } from "./ga4Api";
-import {
-  fieldLabel,
-  fieldType,
-  formatDimension,
-  formatDuration,
-  formatMetric,
-  isAdditive,
-  isQualityMetric,
-  lowerIsBetter,
-  metricKind,
-} from "./ga4Fields";
-import type { Ga4Field } from "./ga4Api";
+import type { Ga4Overview, Ga4Row } from "./ga4Api";
+import { formatDuration } from "./ga4Fields";
 
 export type Insight = { tone: "good" | "bad" | "info"; text: string };
 
 /** Rules that decide when a number is worth a line. One place, so the
  *  analysis stays consistent and testable. */
-const RULES = {
+export const RULES = {
   /** Changes smaller than this, in percent, are noise. */
   minChangePercent: 10,
   /** A previous period needs this many users or sessions to compare with. */
@@ -30,13 +19,33 @@ const RULES = {
   /** A duration this much shorter than the site's is a problem. */
   durationShareWorse: 0.5,
   maxProblemRows: 5,
+  /** A day is a spike when it has this many visits and this many times a
+   *  usual (median) day. */
+  minSpikeVisits: 20,
+  spikeFactor: 3,
+  /** Visits up this much while the average visit got this much shorter
+   *  means the new traffic is mostly not real interest. */
+  qualityGrowthPercent: 50,
+  qualityDurationDrop: 0.5,
+  /** A share of visits leaving at once that suggests bots. */
+  botBounce: 0.8,
 };
+
+/** GA4's placeholders for "no value": nobody can act on these rows. */
+export function isUnknownValue(value: unknown): boolean {
+  return (
+    value === "" ||
+    value === "(not set)" ||
+    value === "(other)" ||
+    value === "(not provided)"
+  );
+}
 
 const countFormat = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 0,
 });
-const n = (value: number) => countFormat.format(value);
-const pct = (value: number) => `${Math.round(value * 100)}%`;
+export const n = (value: number) => countFormat.format(value);
+export const pct = (value: number) => `${Math.round(value * 100)}%`;
 
 export function num(row: Ga4Row | undefined, name: string): number | null {
   const value = row?.[name];
@@ -53,7 +62,19 @@ export function change(
   return ((current - previous) / previous) * 100;
 }
 
-function rowVolumeFloor(total: number): number {
+/** A tile's comparison, or undefined when the previous period is too small
+ *  to compare with. `base` is the previous count, or previous visits for a
+ *  rate or an average. */
+export function tileDelta(
+  current: number | null | undefined,
+  previous: number | null | undefined,
+  base: number | null | undefined,
+) {
+  if (base == null || base < RULES.minCompareBase) return undefined;
+  return { current: current ?? null, previous: previous ?? null };
+}
+
+export function rowVolumeFloor(total: number): number {
   return Math.max(RULES.minRowVolume, total * RULES.minRowShare);
 }
 
@@ -74,7 +95,7 @@ export function findProblemPages(overview: Ga4Overview): ProblemPage[] {
   for (const row of overview.landingPages) {
     const page = typeof row.landingPage === "string" ? row.landingPage : "";
     const sessions = num(row, "sessions") ?? 0;
-    if (!page || sessions < floor) continue;
+    if (isUnknownValue(page) || sessions < floor) continue;
     const reasons: string[] = [];
     const bounce = num(row, "bounceRate");
     if (
@@ -110,7 +131,12 @@ function bestConvertingPage(overview: Ga4Overview) {
   for (const row of overview.landingPages) {
     const sessions = num(row, "sessions") ?? 0;
     const events = num(row, "keyEvents") ?? 0;
-    if (sessions < floor || events <= 0 || typeof row.landingPage !== "string")
+    if (
+      sessions < floor ||
+      events <= 0 ||
+      typeof row.landingPage !== "string" ||
+      isUnknownValue(row.landingPage)
+    )
       continue;
     const rate = events / sessions;
     if (!best || rate > best.rate) best = { page: row.landingPage, rate };
@@ -129,6 +155,86 @@ export function audienceSplit(overview: Ga4Overview) {
   return { newUsers, returning, total: newUsers + returning };
 }
 
+function median(values: number[]): number {
+  if (!values.length) return 0;
+  const sorted = [...values];
+  sorted.sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function shortDay(compact: string): string {
+  const iso = `${compact.slice(0, 4)}-${compact.slice(4, 6)}-${compact.slice(6, 8)}`;
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+/** The busiest day when it stands far above a usual day, with the channel
+ *  that caused it, so a spike in the chart comes with its reason. */
+export function spikeInsight(overview: Ga4Overview): Insight | null {
+  const byDate = new Map<string, number>();
+  for (const row of overview.channelTrend) {
+    const date = String(row.date ?? "");
+    byDate.set(date, (byDate.get(date) ?? 0) + (num(row, "sessions") ?? 0));
+  }
+  const days = fillTrend(overview).map((day) => {
+    const date = day.date.replaceAll("-", "");
+    return { date, sessions: byDate.get(date) ?? 0 };
+  });
+  if (days.length < 7) return null;
+  const usual = median(days.map((day) => day.sessions));
+  let peak = days[0];
+  for (const day of days) if (day.sessions > peak.sessions) peak = day;
+  if (
+    peak.sessions < RULES.minSpikeVisits ||
+    peak.sessions < RULES.spikeFactor * Math.max(usual, 1)
+  )
+    return null;
+  let top: Ga4Row | undefined;
+  for (const row of overview.channelTrend) {
+    if (row.date !== peak.date) continue;
+    if (!top || (num(row, "sessions") ?? 0) > (num(top, "sessions") ?? 0))
+      top = row;
+  }
+  const lead = `${shortDay(peak.date)} had ${n(peak.sessions)} visits, about ${Math.round(peak.sessions / Math.max(usual, 1))}× a usual day (${n(usual)}).`;
+  const sessions = num(top, "sessions") ?? 0;
+  if (!top || !sessions) return { tone: "info", text: lead };
+  const bounce = 1 - (num(top, "engagedSessions") ?? 0) / sessions;
+  const from = `${n(sessions)} of them came from ${String(top.sessionDefaultChannelGroup)}`;
+  if (bounce >= RULES.botBounce) {
+    return {
+      tone: "bad",
+      text: `${lead} ${from}, and ${pct(bounce)} of those left without engaging, so they look like bots rather than real visitors.`,
+    };
+  }
+  return { tone: "info", text: `${lead} ${from}.` };
+}
+
+/** More visits that are each much shorter: growth that is not real
+ *  interest yet (bots, wrong audience). */
+function qualityInsight(overview: Ga4Overview): Insight | null {
+  const { totals, previousTotals: prev } = overview;
+  const growth = change(totals.sessions, prev.sessions);
+  const now = totals.averageSessionDuration;
+  const before = prev.averageSessionDuration;
+  if (
+    growth === null ||
+    growth < RULES.qualityGrowthPercent ||
+    now == null ||
+    before == null ||
+    before <= 0 ||
+    now > before * (1 - RULES.qualityDurationDrop)
+  )
+    return null;
+  return {
+    tone: "bad",
+    text: `Visits grew ${Math.round(growth)}%, but the average visit fell from ${formatDuration(before)} to ${formatDuration(now)}. Much of the new traffic is likely bots or people who did not find what they wanted, so do not count it as real growth yet.`,
+  };
+}
+
 /** Plain-language lines about the whole site, each backed by its numbers. */
 export function buildOverviewInsights(overview: Ga4Overview): Insight[] {
   const { totals, previousTotals: prev } = overview;
@@ -143,6 +249,11 @@ export function buildOverviewInsights(overview: Ga4Overview): Insight[] {
       text: `Visitors ${userChange > 0 ? "up" : "down"} ${Math.abs(Math.round(userChange))}%: ${n(prev.totalUsers ?? 0)} → ${n(users)} compared with the previous period.`,
     });
   }
+
+  const quality = qualityInsight(overview);
+  if (quality) out.push(quality);
+  const spike = spikeInsight(overview);
+  if (spike) out.push(spike);
 
   const split = audienceSplit(overview);
   if (split.total > 0) {
@@ -214,170 +325,6 @@ export function buildOverviewInsights(overview: Ga4Overview): Insight[] {
   return out;
 }
 
-type ReportAnalysis = { insights: Insight[]; flaggedRows: Set<number> };
-
-function rowName(report: Ga4Report, index: number): string {
-  const row = report.rows[index];
-  return report.dimensions
-    .map((d) => formatDimension(d, row.dimensions[d] ?? ""))
-    .join(" · ");
-}
-
-type Ctx = {
-  report: Ga4Report;
-  fields: Ga4Field[] | undefined;
-  label: (name: string) => string;
-  fmt: (value: number, name: string) => string;
-};
-
-function totalInsight(ctx: Ctx, primary: string): Insight | null {
-  const total = ctx.report.totals[primary];
-  const before = ctx.report.previousTotals[primary];
-  const delta = change(total, before);
-  if (
-    total == null ||
-    delta === null ||
-    Math.abs(delta) < RULES.minChangePercent
-  )
-    return null;
-  const good = lowerIsBetter(primary) ? delta < 0 : delta > 0;
-  return {
-    tone: good ? "good" : "bad",
-    text: `${fieldLabel(ctx.fields, primary)} ${delta > 0 ? "up" : "down"} ${Math.abs(Math.round(delta))}%: ${ctx.fmt(before ?? 0, primary)} → ${ctx.fmt(total, primary)}.`,
-  };
-}
-
-/** The top row's share, only when rows are ranked by the counted metric. */
-function shareInsight(ctx: Ctx, primary: string): Insight | null {
-  const { rows, totals } = ctx.report;
-  const total = totals[primary];
-  const top = rows[0]?.current[primary];
-  if (!total || rows.length < 2 || top == null || top <= 0) return null;
-  const ordered = rows.every(
-    (row, i) =>
-      i === 0 ||
-      (row.current[primary] ?? 0) <= (rows[i - 1].current[primary] ?? 0),
-  );
-  if (!ordered) return null;
-  return {
-    tone: "info",
-    text: `${rowName(ctx.report, 0)} brings ${pct(top / total)} of all ${ctx.label(primary)}.`,
-  };
-}
-
-type Mover = { index: number; delta: number };
-
-function moverInsights(ctx: Ctx, primary: string): Insight[] {
-  const { report } = ctx;
-  let gain: Mover | null = null;
-  let loss: Mover | null = null;
-  for (const [index, row] of report.rows.entries()) {
-    const now = row.current[primary];
-    const then = row.previous?.[primary];
-    if (now == null || then == null) continue;
-    const delta = now - then;
-    if (delta > 0 && (!gain || delta > gain.delta)) gain = { index, delta };
-    if (delta < 0 && (!loss || delta < loss.delta)) loss = { index, delta };
-  }
-  const floor = rowVolumeFloor(report.totals[primary] ?? 0);
-  const describe = (mover: Mover, word: string) => {
-    const then = report.rows[mover.index].previous?.[primary] ?? 0;
-    const percent =
-      then > 0
-        ? ` (${mover.delta > 0 ? "+" : ""}${Math.round((mover.delta / then) * 100)}%)`
-        : "";
-    return `${rowName(report, mover.index)} ${word} ${ctx.fmt(Math.abs(mover.delta), primary)} ${ctx.label(primary)}${percent}.`;
-  };
-  const out: Insight[] = [];
-  if (gain && gain.delta >= floor) {
-    out.push({
-      tone: "good",
-      text: `Biggest gain: ${describe(gain, "gained")}`,
-    });
-  }
-  if (loss && -loss.delta >= floor) {
-    out.push({ tone: "bad", text: `Biggest drop: ${describe(loss, "lost")}` });
-  }
-  return out;
-}
-
-function isWorse(metric: string, kind: string, value: number, site: number) {
-  if (kind !== "percent") {
-    return site > 0 && value < site * RULES.durationShareWorse;
-  }
-  return lowerIsBetter(metric)
-    ? value - site >= RULES.ratePointsWorse
-    : site - value >= RULES.ratePointsWorse;
-}
-
-/** Rows with enough volume whose quality metric is clearly worse than the
- *  site's own value for the same period. */
-function qualityInsights(
-  ctx: Ctx,
-  volume: string,
-  flaggedRows: Set<number>,
-): Insight[] {
-  const { report, fields } = ctx;
-  const floor = rowVolumeFloor(report.totals[volume] ?? 0);
-  const out: Insight[] = [];
-  for (const metric of report.metrics.filter(isQualityMetric)) {
-    const site = report.totals[metric];
-    if (site == null) continue;
-    const kind = metricKind(metric, fieldType(fields, metric));
-    let worst: { index: number; value: number } | null = null;
-    for (const [index, row] of report.rows.entries()) {
-      const value = row.current[metric];
-      if (value == null || (row.current[volume] ?? 0) < floor) continue;
-      if (!isWorse(metric, kind, value, site)) continue;
-      flaggedRows.add(index);
-      if (!worst || Math.abs(value - site) > Math.abs(worst.value - site)) {
-        worst = { index, value };
-      }
-    }
-    if (worst) {
-      out.push({
-        tone: "bad",
-        text: `Weakest ${ctx.label(metric)}: ${rowName(report, worst.index)} at ${ctx.fmt(worst.value, metric)} (whole site: ${ctx.fmt(site, metric)}).`,
-      });
-    }
-  }
-  return out;
-}
-
-/** Lines about a report the user built: the period change, which rows
- *  carry the total, the biggest movers and rows that do clearly worse
- *  than the whole site. Only metrics in the report are used. */
-export function analyseReport(
-  report: Ga4Report,
-  fields: Ga4Field[] | undefined,
-): ReportAnalysis {
-  const ctx: Ctx = {
-    report,
-    fields,
-    label: (name) => fieldLabel(fields, name).toLowerCase(),
-    fmt: (value, name) =>
-      formatMetric(value, name, fieldType(fields, name), report.range.currency),
-  };
-  const additive = report.metrics.filter((m) =>
-    isAdditive(m, fieldType(fields, m)),
-  );
-  const primary = additive[0] ?? report.metrics[0];
-  const flaggedRows = new Set<number>();
-  const insights: Insight[] = [];
-  const total = totalInsight(ctx, primary);
-  if (total) insights.push(total);
-  if (additive.length) {
-    const share = shareInsight(ctx, primary);
-    if (share) insights.push(share);
-    insights.push(...moverInsights(ctx, primary));
-  }
-  const volume = additive.find(
-    (m) => metricKind(m, fieldType(fields, m)) === "count",
-  );
-  if (volume) insights.push(...qualityInsights(ctx, volume, flaggedRows));
-  return { insights, flaggedRows };
-}
-
 type TrendPoint = { activeUsers: number; newUsers: number; sessions: number };
 
 export function fillTrend(overview: Ga4Overview) {
@@ -405,4 +352,43 @@ export function fillTrend(overview: Ga4Overview) {
     });
   }
   return days;
+}
+
+type StackSeries = { key: string; label: string };
+
+/** Visits per day split into the biggest channels plus "Other", for the
+ *  stacked chart. Series keys are c0, c1… so they work as CSS names. */
+export function channelStack(overview: Ga4Overview, maxChannels = 4) {
+  const totals = new Map<string, number>();
+  for (const row of overview.channelTrend) {
+    const name = String(row.sessionDefaultChannelGroup ?? "");
+    totals.set(name, (totals.get(name) ?? 0) + (num(row, "sessions") ?? 0));
+  }
+  const ranked = [...totals.entries()].filter(([, sessions]) => sessions > 0);
+  ranked.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const top = ranked.slice(0, maxChannels).map(([name]) => name);
+  const series: StackSeries[] = top.map((label, i) => ({
+    key: `c${i}`,
+    label,
+  }));
+  const otherKey = `c${top.length}`;
+  if (ranked.length > top.length)
+    series.push({ key: otherKey, label: "Other" });
+
+  const byDate = new Map<string, Record<string, number>>();
+  for (const row of overview.channelTrend) {
+    const date = String(row.date ?? "");
+    const index = top.indexOf(String(row.sessionDefaultChannelGroup ?? ""));
+    const key = index === -1 ? otherKey : `c${index}`;
+    const values = byDate.get(date) ?? {};
+    values[key] = (values[key] ?? 0) + (num(row, "sessions") ?? 0);
+    byDate.set(date, values);
+  }
+  const days = fillTrend(overview).map((day) => {
+    const values = byDate.get(day.date.replaceAll("-", "")) ?? {};
+    const point: Record<string, string | number> = { date: day.date };
+    for (const item of series) point[item.key] = values[item.key] ?? 0;
+    return point;
+  });
+  return { series, days };
 }

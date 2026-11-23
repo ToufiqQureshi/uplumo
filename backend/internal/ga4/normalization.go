@@ -15,8 +15,9 @@ func normalize(response ProviderResponse, request APIRequest) (normalizedReport,
 		expectedMetrics = append(expectedMetrics, item.Name)
 	}
 	dimensions, metrics := names(response.DimensionHeaders), names(response.MetricHeaders)
-	headerlessEmpty := response.DimensionHeaders == nil && response.MetricHeaders == nil && len(response.Rows) == 0
-	if !headerlessEmpty && (!sameStrings(dimensions, expectedDimensions) || !sameStrings(metrics, expectedMetrics)) {
+	// Google may drop headers or totals when a period has no rows; there is
+	// nothing to misread then, so an empty report is just empty.
+	if len(response.Rows) > 0 && (!sameStrings(dimensions, expectedDimensions) || !sameStrings(metrics, expectedMetrics)) {
 		return normalizedReport{}, fmt.Errorf("malformed GA4 report headers")
 	}
 	restricted := make(map[string]MetricRestriction)

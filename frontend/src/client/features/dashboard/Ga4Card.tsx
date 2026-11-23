@@ -15,6 +15,7 @@ import {
 import {
   audienceSplit,
   fillTrend,
+  tileDelta,
 } from "@/client/features/ga4-analytics/ga4Insights";
 import { ApiError } from "@/client/lib/uplumoApi";
 import { Skeleton } from "@/client/components/ui/skeleton";
@@ -103,7 +104,7 @@ export function Ga4Card({
             <StatTile
               label="Visitors"
               value={count(t.totalUsers)}
-              delta={{ current: t.totalUsers, previous: p.totalUsers }}
+              delta={tileDelta(t.totalUsers, p.totalUsers, p.totalUsers)}
               hint={
                 split && split.total > 0
                   ? `${count(split.newUsers)} new · ${count(split.returning)} returning`
@@ -113,7 +114,7 @@ export function Ga4Card({
             <StatTile
               label="Visits"
               value={count(t.sessions)}
-              delta={{ current: t.sessions, previous: p.sessions }}
+              delta={tileDelta(t.sessions, p.sessions, p.sessions)}
             />
             <StatTile
               label="Bounce rate"
@@ -122,13 +123,14 @@ export function Ga4Card({
                   ? "—"
                   : `${(t.bounceRate * 100).toFixed(1)}%`
               }
-              delta={{ current: t.bounceRate, previous: p.bounceRate }}
+              delta={tileDelta(t.bounceRate, p.bounceRate, p.sessions)}
+              deltaUnit="points"
               lowerIsBetter
             />
             <StatTile
               label="Key events"
               value={count(t.keyEvents)}
-              delta={{ current: t.keyEvents, previous: p.keyEvents }}
+              delta={tileDelta(t.keyEvents, p.keyEvents, p.keyEvents)}
             />
           </div>
           <ChartContainer config={chartConfig} className="h-24">

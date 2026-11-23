@@ -229,6 +229,11 @@ func writeError(logger *slog.Logger, w http.ResponseWriter, r *http.Request, err
 		case "ga4_reconnect_required", "ga4_property_inaccessible", "ga4_report_incompatible", "ga4_malformed_response", "ga4_quota_exhausted", "ga4_upstream_unavailable", "gsc_reconnect_required", "gsc_upstream_unavailable":
 			status = http.StatusBadGateway
 		}
+		if status == http.StatusBadGateway {
+			// The edge proxy replaces 502 bodies, so the log is the only
+			// place the reason survives.
+			logger.WarnContext(r.Context(), "GA4 upstream problem", "code", typed.Code, "path", r.URL.Path)
+		}
 		body := map[string]any{"error": map[string]string{"code": typed.Code, "message": typed.Message}}
 		if typed.RetryAfterSeconds != nil {
 			body["retryAfterSeconds"] = *typed.RetryAfterSeconds

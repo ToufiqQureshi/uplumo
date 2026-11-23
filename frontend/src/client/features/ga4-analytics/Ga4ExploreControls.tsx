@@ -76,9 +76,12 @@ export function FieldPicker({
         multiple
         items={items}
         value={value}
-        onValueChange={(next) =>
-          onChange(next.slice(0, max).map((field) => field.apiName))
-        }
+        onValueChange={(next, details) => {
+          // Base UI clears every chip on Escape when the list is closed;
+          // Escape should only close the list.
+          if (details.reason === "escape-key") return;
+          onChange(next.slice(0, max).map((field) => field.apiName));
+        }}
         itemToStringLabel={(field) =>
           `${field.uiName} ${field.apiName} ${field.category}`
         }

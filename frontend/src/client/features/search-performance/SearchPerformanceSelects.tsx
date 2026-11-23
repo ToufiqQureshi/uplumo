@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import {
   GSC_DEVICES,
   GSC_SEARCH_TYPES,
@@ -14,8 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/client/components/ui/select";
-import { Input } from "@/client/components/ui/input";
-import { Button } from "@/client/components/ui/button";
+import { DateRangePicker } from "@/client/components/DateRangePicker";
 import { countryName } from "@/client/lib/countryNames";
 
 const DEVICE_LABELS: Record<SearchPerformanceDevice, string> = {
@@ -137,12 +135,6 @@ function SearchPerformanceDateRange({
 }) {
   const appliedStart = search.startDate ?? reportRange.startDate;
   const appliedEnd = search.endDate ?? reportRange.endDate;
-  const [startDate, setStartDate] = useState(appliedStart);
-  const [endDate, setEndDate] = useState(appliedEnd);
-  useEffect(() => {
-    setStartDate(appliedStart);
-    setEndDate(appliedEnd);
-  }, [appliedStart, appliedEnd]);
 
   const now = new Date();
   const today = new Date(
@@ -153,11 +145,6 @@ function SearchPerformanceDateRange({
   const earliest = subtractUTCMonths(today, 16);
   const minDate = formatDate(earliest);
   const maxDate = formatDate(latest);
-  const canApply =
-    startDate >= minDate &&
-    startDate <= endDate &&
-    endDate <= maxDate &&
-    (startDate !== appliedStart || endDate !== appliedEnd);
 
   const presetItems = [
     ...ROLLING_PRESETS,
@@ -185,7 +172,7 @@ function SearchPerformanceDateRange({
   };
 
   return (
-    <div className="flex flex-wrap items-end gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <Select items={presetItems} value={preset} onValueChange={choosePreset}>
         <SelectTrigger size="sm" className="w-40" aria-label="Date range">
           <SelectValue />
@@ -203,36 +190,13 @@ function SearchPerformanceDateRange({
         </SelectContent>
       </Select>
 
-      <label className="grid gap-1 text-[11px] text-muted-foreground">
-        From
-        <Input
-          type="date"
-          aria-label="Start date"
-          className="h-8 w-36 px-2 text-xs"
-          min={minDate}
-          max={endDate || maxDate}
-          value={startDate}
-          onChange={(event) => setStartDate(event.target.value)}
-        />
-      </label>
-      <label className="grid gap-1 text-[11px] text-muted-foreground">
-        To
-        <Input
-          type="date"
-          aria-label="End date"
-          className="h-8 w-36 px-2 text-xs"
-          min={startDate || minDate}
-          max={maxDate}
-          value={endDate}
-          onChange={(event) => setEndDate(event.target.value)}
-        />
-      </label>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={!canApply}
-        onClick={() =>
+      <DateRangePicker
+        startDate={appliedStart}
+        endDate={appliedEnd}
+        min={minDate}
+        max={maxDate}
+        note="Up to 16 months; recent days can lag by 3 days"
+        onApply={(startDate, endDate) =>
           onSearchChange({
             page: undefined,
             range: undefined,
@@ -240,12 +204,7 @@ function SearchPerformanceDateRange({
             endDate,
           })
         }
-      >
-        Apply
-      </Button>
-      <span className="pb-1 text-xs text-muted-foreground">
-        Up to 16 months; recent data can lag by 3 days.
-      </span>
+      />
     </div>
   );
 }

@@ -6,6 +6,8 @@ import { cn } from "cn";
  * `delta` compares the value with the previous period and shows the percent
  * change. It shows nothing when either side is missing or the previous value
  * is zero. `lowerIsBetter` colors a fall green, for numbers like bounce rate.
+ * `deltaUnit="points"` is for rates stored as 0-1 fractions: 0.50 → 0.65
+ * shows "▲ 15 pts", not "▲ 30%".
  */
 export function StatTile({
   label,
@@ -13,6 +15,7 @@ export function StatTile({
   tone,
   delta,
   lowerIsBetter = false,
+  deltaUnit = "percent",
   hint,
 }: {
   label: string;
@@ -21,9 +24,14 @@ export function StatTile({
   tone?: "success" | "destructive";
   delta?: { current: number | null; previous: number | null };
   lowerIsBetter?: boolean;
+  deltaUnit?: "percent" | "points";
   hint?: string;
 }) {
-  const percent = delta ? percentChange(delta.current, delta.previous) : null;
+  const percent = !delta
+    ? null
+    : deltaUnit === "points"
+      ? pointChange(delta.current, delta.previous)
+      : percentChange(delta.current, delta.previous);
   const good = percent !== null && (lowerIsBetter ? percent < 0 : percent > 0);
   const bad = percent !== null && (lowerIsBetter ? percent > 0 : percent < 0);
   return (
@@ -47,12 +55,21 @@ export function StatTile({
           )}
         >
           {percent > 0 ? "▲ " : percent < 0 ? "▼ " : ""}
-          {Math.abs(percent)}%
+          {Math.abs(percent)}
+          {deltaUnit === "points" ? " pts" : "%"}
         </p>
       )}
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
     </div>
   );
+}
+
+function pointChange(
+  current: number | null,
+  previous: number | null,
+): number | null {
+  if (current === null || previous === null) return null;
+  return Math.round((current - previous) * 100);
 }
 
 function percentChange(
