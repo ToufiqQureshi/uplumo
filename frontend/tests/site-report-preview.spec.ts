@@ -116,6 +116,13 @@ test("builder previews the real report, adds a chosen-pages widget and saves onc
   await page.getByRole("button", { name: "Use #0b6bcb" }).click();
   await expect.poll(() => previews.at(-1)?.layout.theme.accent).toBe("#0b6bcb");
 
+  // The Templates menu opens without crashing the page.
+  await page.getByRole("button", { name: "Templates" }).click();
+  await expect(
+    page.getByRole("menuitem", { name: "Standard monthly report" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+
   await page.getByRole("button", { name: "Save report", exact: true }).click();
   await page
     .getByRole("dialog")

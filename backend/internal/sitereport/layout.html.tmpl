@@ -42,7 +42,7 @@ main{padding:28px 0 56px}
 .lines{display:grid;gap:10px;margin:0;padding:0;list-style:none}
 .lines li{display:flex;gap:12px;align-items:flex-start}
 .lines .dot{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:9px;font-size:13px;font-weight:700}
-.lines .up .dot{color:var(--up);background:var(--up-bg)}.lines .down .dot{color:var(--down);background:var(--down-bg)}.lines .flat .dot{color:var(--flat);background:var(--flat-bg)}
+.lines .up .dot{color:var(--up);background:var(--up-bg)}.lines .down .dot{color:var(--down);background:var(--down-bg)}.lines .flat .dot{color:var(--flat);background:var(--flat-bg)}.lines .warn .dot{color:var(--warn);background:var(--warn-bg)}
 .lines b{display:block;font-size:14.5px}.lines span.d{display:block;font-size:13px;color:var(--muted)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .kpi{padding:14px 16px;border-radius:12px;background:var(--soft)}
@@ -69,7 +69,7 @@ th{font-size:12px;font-weight:600;color:var(--muted);background:var(--soft);whit
 tr:last-child td{border-bottom:0}
 tbody tr:hover td{background:var(--soft)}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-td.key{max-width:420px;overflow-wrap:anywhere}
+td.key{min-width:9em;max-width:420px;overflow-wrap:break-word}
 td a{text-decoration:none}td a:hover{text-decoration:underline;color:var(--accent)}
 td small{display:block;margin-top:2px;font-size:11.5px;color:var(--muted);white-space:normal}
 tr.up td:first-child{box-shadow:inset 3px 0 var(--up)}tr.down td:first-child{box-shadow:inset 3px 0 var(--down)}
@@ -119,7 +119,8 @@ details li{margin:4px 0;overflow-wrap:anywhere}
 .rank-grid span{display:grid;place-items:center;min-height:38px;background:var(--soft);border-radius:4px;text-align:center;font-size:.78rem;overflow-wrap:anywhere}
 .rank-grid .grid-top{background:var(--up-bg);color:var(--up)}.rank-grid .grid-missing{border:1px dashed currentColor;color:var(--muted)}
 footer{margin-top:8px;font-size:12.5px;color:var(--muted);text-align:center}
-@media (max-width:720px){.grid{grid-template-columns:1fr}.w.half{grid-column:1/-1}.cover{padding:32px 0 24px}.w{padding:16px}.sev{grid-template-columns:1fr}}
+@media screen and (max-width:900px){.grid{grid-template-columns:1fr}.w.half{grid-column:1/-1}}
+@media (max-width:720px){.cover{padding:32px 0 24px}.w{padding:16px}.sev{grid-template-columns:1fr}}
 @media print{body{background:#fff}.toc{display:none}.page{break-before:page}.page:first-of-type{break-before:auto}.w{box-shadow:none;break-inside:avoid-page}details ul{display:block}.stack .day:hover{opacity:1}}
 </style>
 </head>
@@ -154,7 +155,7 @@ footer{margin-top:8px;font-size:12.5px;color:var(--muted);text-align:center}
 <header><h3>{{.Title}}</h3>{{if .Source}}<p class="src">{{.Source}}</p>{{end}}</header>
 {{- if eq .Kind "empty"}}<p class="empty">{{.Empty}}</p>
 {{- else if eq .Kind "text"}}<div class="prose">{{range .Paragraphs}}<p>{{.}}</p>{{end}}</div>
-{{- else if eq .Kind "lines"}}<ul class="lines">{{range .Lines}}<li class="{{.Tone}}"><span class="dot">{{if eq .Tone "up"}}↑{{else if eq .Tone "down"}}↓{{else}}•{{end}}</span><span><b>{{.Title}}</b>{{if .Detail}}<span class="d">{{.Detail}}</span>{{end}}</span></li>{{end}}</ul>
+{{- else if eq .Kind "lines"}}<ul class="lines">{{range .Lines}}<li class="{{.Tone}}"><span class="dot">{{if eq .Tone "up"}}↑{{else if eq .Tone "down"}}↓{{else if eq .Tone "warn"}}!{{else}}•{{end}}</span><span><b>{{.Title}}</b>{{if .Detail}}<span class="d">{{.Detail}}</span>{{end}}</span></li>{{end}}</ul>
 {{- else if eq .Kind "kpis"}}<div class="kpis">{{range .KPIs}}<div class="kpi"><span class="k">{{.Label}}</span><span class="v">{{.Value}}</span>{{template "badge" .Badge}}{{if .Was}}<span class="p">{{.Was}}</span>{{end}}</div>{{end}}</div>
 {{- else if eq .Kind "charts"}}{{range .Charts}}{{.}}{{end}}
 {{- else if eq .Kind "table"}}{{template "table" .Table}}

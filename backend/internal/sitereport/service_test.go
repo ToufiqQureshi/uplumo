@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -123,7 +124,8 @@ func everyWidget() Layout {
 		case WidgetHeading, WidgetText:
 			o.Text = "Hi team,\n\nGreat month: billing pages are climbing."
 		case WidgetGSCChosenPages:
-			o.Items = []string{"/pricing", "https://example.com/missing"}
+			// The second item is the first page again, typed as a full URL.
+			o.Items = []string{"/pricing", "https://www.example.com/pricing/", "https://example.com/missing"}
 		case WidgetGA4ChosenPages:
 			o.Items = []string{"https://www.example.com/pricing/"}
 		case WidgetRankCompetitors:
@@ -165,8 +167,9 @@ func TestRenderEveryWidgetIsSafeAndSelfContained(t *testing.T) {
 		"rival.com", "Not mentioned", "cites rival.com", "▲ 25 pts",
 		// Rankings next to the chosen competitor, matched without www.
 		"other.org", "#4", "ahead of you", "12,100",
-		// The busiest day is named with its channel and flagged as bots.
-		"look like bots",
+		// The busiest day is named with its channel and flagged as bots: a
+		// warning, not a drop arrow.
+		"look like bots", `<li class="warn"><span class="dot">!</span><span><b>`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("report is missing %q", want)
@@ -174,6 +177,9 @@ func TestRenderEveryWidgetIsSafeAndSelfContained(t *testing.T) {
 	}
 	if strings.Contains(html, "(not set)") {
 		t.Error("GA4's (not set) landing page must not be listed")
+	}
+	if n := strings.Count(html, "https://www.example.com/pricing/"); n > 1 {
+		t.Errorf("a page typed twice is listed %d times", n)
 	}
 	if strings.Contains(html, "2,817%") || strings.Contains(html, "2817%") {
 		t.Error("visitors grew from 12: too small a base to show a percent")
@@ -589,6 +595,10 @@ func TestOptionsListTheProjectsOwnChoices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Search Console's full URL and Analytics' path are one suggestion.
+	if !slices.Contains(got.Pages, "/services/billing") || slices.ContainsFunc(got.Pages, func(p string) bool { return !strings.HasPrefix(p, "/") }) {
+		t.Errorf("pages = %q", got.Pages)
+	}
 	if !strings.Contains(fmt.Sprint(got.Pages), "/pricing") || strings.Contains(fmt.Sprint(got.Pages), "(not set)") ||
 		fmt.Sprint(got.Keywords) != "[medical billing rcm services billing audit coding company]" ||
 		!strings.Contains(fmt.Sprint(got.Competitors), "rival.com") || len(got.Prompts) != 2 {
@@ -668,8 +678,10 @@ func TestHandler(t *testing.T) {
 	if len(saver.saved) != 1 || saver.saved[0].CreatedBy != "Workspace member" || saver.saved[0].ProjectID != "p1" || len(saver.shared) != 0 {
 		t.Fatalf("saved = %+v shared = %v", saver.saved, saver.shared)
 	}
-	saver.saveErr = &reports.Error{Code: "VALIDATION_ERROR", Message: "A report with this title already exists in the project."}
-	if rec := call("generate", `{"title":"B","periodDays":7,"layout":`+layout+`}`); rec.Code != 400 || !strings.Contains(rec.Body.String(), "already exists") {
+	// The builder tells people to change the title, not to pass a reportId.
+	saver.saveErr = reports.ErrTitleTaken
+	if rec := call("generate", `{"title":"B","periodDays":7,"layout":`+layout+`}`); rec.Code != 400 ||
+		!strings.Contains(rec.Body.String(), "Change the title") || strings.Contains(rec.Body.String(), "reportId") {
 		t.Fatalf("duplicate title = %d %s", rec.Code, rec.Body)
 	}
 }

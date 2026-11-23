@@ -31,6 +31,11 @@
   or the wrong audience), a day with 3× the usual visits and the channel
   behind it (called bot-like when 80% of those visits left at once), AI
   citation share and who AI cites instead, rank movement, audit and links.
+  Problems that are not a drop (bot-like spikes, shorter visits, critical
+  audit issues) get a "!" warning, never a down arrow.
+- **Narrow screens stack cards.** Below 900 px (the builder preview, phones)
+  half-width cards take the full width so tables stay readable; text in a
+  table wraps between words, never mid-word.
 - **GA4 placeholders are not pages.** "(not set)" and similar rows are never
   listed as landing pages or suggestions.
 - **Double clicks save once.** Concurrent saves from the same author with

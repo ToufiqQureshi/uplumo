@@ -11,7 +11,7 @@ import (
 // Highlight is one data-backed takeaway shown at the top of the report. Every
 // highlight comes from a number in the snapshot; none is generic advice.
 type Highlight struct {
-	Tone   string // "up", "down" or "flat"
+	Tone   string // "up", "down", "flat" or "warn" (a problem, not a drop)
 	Title  string
 	Detail string
 	Anchor string
@@ -73,7 +73,7 @@ func Highlights(s Snapshot) []Highlight {
 			}
 		}
 		if critical > 0 {
-			out = append(out, Highlight{Tone: "down", Title: fmt.Sprintf("%d critical %s to fix", critical, plural(critical, "issue", "issues")), Detail: fmt.Sprintf("Found on %s of %s crawled pages.", Number(float64(a.Critical)), Number(float64(a.PagesCrawled))), Anchor: "audit"})
+			out = append(out, Highlight{Tone: "warn", Title: fmt.Sprintf("%d critical %s to fix", critical, plural(critical, "issue", "issues")), Detail: fmt.Sprintf("Found on %s of %s crawled pages.", Number(float64(a.Critical)), Number(float64(a.PagesCrawled))), Anchor: "audit"})
 		} else {
 			out = append(out, Highlight{Tone: "up", Title: "No critical site issues", Detail: fmt.Sprintf("Across %s crawled pages.", Number(float64(a.PagesCrawled))), Anchor: "audit"})
 		}
@@ -206,7 +206,7 @@ func siteHighlights(t *SiteTraffic, period string) []Highlight {
 	visits, prevVisits := deref(t.Totals["sessions"]), deref(t.PrevTotals["sessions"])
 	length, prevLength := deref(t.Totals["averageSessionDuration"]), deref(t.PrevTotals["averageSessionDuration"])
 	if prevVisits >= minCompareBase && visits >= prevVisits*1.5 && prevLength > 0 && length <= prevLength/2 {
-		out = append(out, Highlight{Tone: "down", Title: "Visits grew, but each visit got much shorter",
+		out = append(out, Highlight{Tone: "warn", Title: "Visits grew, but each visit got much shorter",
 			Detail: fmt.Sprintf("Average visit fell from %s to %s: much of the new traffic is likely bots or people who did not find what they wanted.", duration(prevLength), duration(length)), Anchor: "traffic"})
 	}
 	if h, ok := spikeHighlight(t); ok {
@@ -268,7 +268,7 @@ func spikeHighlight(t *SiteTraffic) (Highlight, bool) {
 		bounce := 1 - deref(rowNumber(top, "engagedSessions"))/visits
 		h.Detail = fmt.Sprintf("%s of them came from %s.", Number(visits), channel)
 		if bounce >= 0.8 {
-			h.Tone = "down"
+			h.Tone = "warn"
 			h.Detail = fmt.Sprintf("%s of them came from %s and %s left at once: they look like bots, not real visitors.", Number(visits), channel, Percent(bounce*100))
 		}
 	}
