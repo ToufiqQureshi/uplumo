@@ -1,3 +1,10 @@
+## 23 Nov 2026 — Payment receipt redesign
+
+- Owner: the receipt "ek dum basic and fake site ka lagta ha". No business address: he runs it alone, so the seller block stays Uplumo, uplumo.com and the support email. "Hum gst nai bharte to sahi se likhna hoga dekh web se".
+- Agent checked the web: an unregistered seller must not print "Tax Invoice", show a GSTIN or charge GST. Rupee receipts now say "This is a payment receipt, not a tax invoice. The supplier is not registered under GST, so no GST has been charged." (replaces "GST not applicable"). Owner should confirm the line with a CA.
+- Built (PR, branch `receipt-design`): logo header, amount block with Paid/Refunded badge, subtotal/total, computer-generated note, A4 print without the browser's date/URL header. Frontend only, 0 paid calls.
+- Open: "Razorpay" is hard-coded on the receipt; should come from the payment record.
+
 ## 23 Nov 2026 — Client report builder
 
 - Owner: reports have "kuch khaas info nai", agency clients ignore them: no AI citations, no competitor ranking and volume, no Search Console or GA4 page-level story, no AI visibility story. Agent checked a live preview: audit and rank sections were hidden although data existed (strict audit status/domain match; rankings needed the newest run to finish), AI section only listed prompts, GA4 was organic only, title showed the project name "Default".
