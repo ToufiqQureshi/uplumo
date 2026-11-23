@@ -7,6 +7,7 @@ import {
   formatAmount,
   formatPaidOn,
   receiptQueryOptions,
+  refundStatus,
 } from "@/client/features/billing/receipts/receiptsApi";
 import { SUPPORT_EMAIL } from "@/client/lib/support";
 
@@ -98,12 +99,18 @@ function ReceiptPage() {
             </div>
           ) : null}
         </div>
-        <dl className="grid gap-3 border-y border-neutral-200 py-3 sm:grid-cols-3">
+        <dl className="grid gap-3 border-y border-neutral-200 py-3 sm:grid-cols-4">
           <div>
             <dt className="text-xs uppercase tracking-wider text-neutral-500">
-              Paid on
+              Receipt date
             </dt>
             <dd>{formatPaidOn(r.paidAt)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wider text-neutral-500">
+              Status
+            </dt>
+            <dd>{refundStatus(r)}</dd>
           </div>
           <div>
             <dt className="text-xs uppercase tracking-wider text-neutral-500">
@@ -132,25 +139,40 @@ function ReceiptPage() {
                 {formatAmount(r.amount, r.currency)}
               </td>
             </tr>
-            {r.refunded > 0 ? (
-              <tr className="border-b border-neutral-200">
-                <td className="py-2">Refunded</td>
-                <td className="py-2 text-right tabular-nums">
-                  −{formatAmount(r.refunded, r.currency)}
-                </td>
-              </tr>
-            ) : null}
-            <tr className="font-semibold">
+            <tr
+              className={
+                r.refunded > 0 ? "border-b border-neutral-200" : "font-semibold"
+              }
+            >
               <td className="py-2">Total paid</td>
               <td className="py-2 text-right tabular-nums">
-                {formatAmount(r.amount - r.refunded, r.currency)}
+                {formatAmount(r.amount, r.currency)}
               </td>
             </tr>
+            {r.refunded > 0 ? (
+              <>
+                <tr className="border-b border-neutral-200">
+                  <td className="py-2">Refunded</td>
+                  <td className="py-2 text-right tabular-nums">
+                    −{formatAmount(r.refunded, r.currency)}
+                  </td>
+                </tr>
+                <tr className="font-semibold">
+                  <td className="py-2">Net paid after refund</td>
+                  <td className="py-2 text-right tabular-nums">
+                    {formatAmount(r.amount - r.refunded, r.currency)}
+                  </td>
+                </tr>
+              </>
+            ) : null}
           </tbody>
         </table>
         <p className="border-t border-neutral-200 pt-3 text-xs text-neutral-500">
-          {r.currency === "INR" ? "GST not applicable. " : ""}Thank you for your
-          payment. Questions about this receipt? {SUPPORT_EMAIL}
+          {r.currency === "INR"
+            ? "GST not charged — Uplumo is not registered under GST. "
+            : ""}
+          Thank you for your payment. Questions about this receipt?{" "}
+          {SUPPORT_EMAIL}
         </p>
       </article>
     </div>
