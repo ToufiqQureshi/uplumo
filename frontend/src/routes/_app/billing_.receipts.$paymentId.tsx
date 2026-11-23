@@ -14,11 +14,15 @@ export const Route = createFileRoute("/_app/billing_/receipts/$paymentId")({
   component: ReceiptPage,
 });
 
-// Printing shows only the receipt sheet, without the app around it.
-const printCss = `@media print {
+// Printing shows only the receipt sheet, without the app around it. A zero
+// page margin also drops the browser's date, title and URL from the PDF.
+const printCss = `@page { size: A4; margin: 0; }
+@media print {
   body * { visibility: hidden; }
   #receipt, #receipt * { visibility: visible; }
-  #receipt { position: absolute; inset: 0 auto auto 0; width: 100%; border: 0; box-shadow: none; }
+  #receipt { position: absolute; inset: 0 auto auto 0; width: 100%; border-radius: 0; box-shadow: none; }
+  #receipt { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #receipt-sheet { padding: 16mm 18mm; }
 }`;
 
 function ReceiptPage() {
@@ -43,8 +47,10 @@ function ReceiptPage() {
 
   const r = receipt.data;
   const b = r.billedTo;
+  const paidOn = formatPaidOn(r.paidAt);
+  const amount = formatAmount(r.amount, r.currency);
   return (
-    <div className="mx-auto max-w-2xl space-y-4 px-4 py-6 pb-24">
+    <div className="mx-auto max-w-3xl space-y-4 px-4 py-6 pb-24">
       <style>{printCss}</style>
       <div className="flex flex-wrap justify-between gap-2">
         <Button variant="ghost" render={<Link to="/billing" />}>
@@ -60,98 +66,126 @@ function ReceiptPage() {
       ) : null}
       <article
         id="receipt"
-        className="space-y-6 rounded-md bg-white p-6 text-sm text-neutral-900 shadow sm:p-9"
+        className="overflow-hidden rounded-md bg-white text-sm text-neutral-900 shadow"
       >
-        <div className="flex flex-wrap justify-between gap-4">
-          <p className="font-serif text-3xl">Uplumo</p>
-          <div className="text-right">
-            <p className="text-xs font-medium uppercase tracking-widest">
-              Payment receipt
-            </p>
-            <p className="font-mono">{r.receiptNo}</p>
-          </div>
-        </div>
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div>
-            <p className="mb-1 text-xs uppercase tracking-wider text-neutral-500">
-              From
-            </p>
-            <p className="font-semibold">Uplumo</p>
-            <p>uplumo.com</p>
-            <p>{SUPPORT_EMAIL}</p>
-          </div>
-          {b.name ? (
+        <div className="h-1 bg-neutral-900" />
+        <div id="receipt-sheet" className="space-y-10 p-6 sm:p-12">
+          <header className="flex items-start justify-between gap-4">
+            <div className="space-y-4">
+              <h1 className="text-3xl font-semibold tracking-tight">Receipt</h1>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
+                <dt className="text-neutral-500">Receipt number</dt>
+                <dd className="font-medium">{r.receiptNo}</dd>
+                <dt className="text-neutral-500">Date paid</dt>
+                <dd>{paidOn}</dd>
+                <dt className="text-neutral-500">Payment method</dt>
+                <dd>Razorpay</dd>
+                <dt className="text-neutral-500">Payment ID</dt>
+                <dd className="font-mono text-xs leading-5 break-all">
+                  {r.paymentId}
+                </dd>
+              </dl>
+            </div>
+            <img src="/logo.svg" alt="Uplumo" className="size-12" />
+          </header>
+
+          <section className="grid grid-cols-2 gap-6">
             <div>
-              <p className="mb-1 text-xs uppercase tracking-wider text-neutral-500">
-                Billed to
-              </p>
-              <p className="font-semibold">{b.name}</p>
-              {b.address ? (
-                <p className="whitespace-pre-line">{b.address}</p>
+              <p className="font-semibold">Uplumo</p>
+              <p>uplumo.com</p>
+              <p>{SUPPORT_EMAIL}</p>
+            </div>
+            {b.name ? (
+              <div>
+                <p className="font-semibold">Bill to</p>
+                <p>{b.name}</p>
+                {b.address ? (
+                  <p className="whitespace-pre-line">{b.address}</p>
+                ) : null}
+                {b.country ? <p>{b.country}</p> : null}
+                {b.taxId ? (
+                  <p>
+                    Tax ID: <span className="font-mono">{b.taxId}</span>
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </section>
+
+          <section className="space-y-2">
+            <p className="text-2xl font-semibold tabular-nums">
+              {amount} paid on {paidOn}
+            </p>
+            <p className="text-neutral-600">Thank you for your business!</p>
+          </section>
+
+          <section>
+            <table className="w-full tabular-nums">
+              <thead>
+                <tr className="border-b border-neutral-900 text-left text-xs text-neutral-500">
+                  <th className="pb-2 font-normal">Description</th>
+                  <th className="w-16 pb-2 text-right font-normal">Qty</th>
+                  <th className="w-28 pb-2 text-right font-normal">
+                    Unit price
+                  </th>
+                  <th className="w-28 pb-2 text-right font-normal">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="py-3 font-medium">{r.item}</td>
+                  <td className="py-3 text-right">1</td>
+                  <td className="py-3 text-right">{amount}</td>
+                  <td className="py-3 text-right">{amount}</td>
+                </tr>
+              </tbody>
+            </table>
+            <dl className="ml-auto w-full max-w-xs tabular-nums [&>div]:flex [&>div]:justify-between [&>div]:border-t [&>div]:border-neutral-200 [&>div]:py-2">
+              <div>
+                <dt>Subtotal</dt>
+                <dd>{amount}</dd>
+              </div>
+              <div>
+                <dt>Total</dt>
+                <dd>{amount}</dd>
+              </div>
+              <div className="font-semibold">
+                <dt>Amount paid</dt>
+                <dd>{amount}</dd>
+              </div>
+              {r.refunded > 0 ? (
+                <>
+                  <div>
+                    <dt>Refunded</dt>
+                    <dd>−{formatAmount(r.refunded, r.currency)}</dd>
+                  </div>
+                  <div className="font-semibold">
+                    <dt>Net amount</dt>
+                    <dd>{formatAmount(r.amount - r.refunded, r.currency)}</dd>
+                  </div>
+                </>
               ) : null}
-              {b.country ? <p>{b.country}</p> : null}
-              {b.taxId ? (
+            </dl>
+          </section>
+
+          <footer className="space-y-4 border-t border-neutral-200 pt-6 text-xs text-neutral-500">
+            <div className="space-y-1">
+              {r.currency === "INR" ? (
                 <p>
-                  Tax ID: <span className="font-mono">{b.taxId}</span>
+                  This is a payment receipt, not a tax invoice. The supplier is
+                  not registered under GST, so no GST has been charged.
                 </p>
               ) : null}
+              <p>
+                This is a computer-generated receipt and does not need a
+                signature. Questions? Write to {SUPPORT_EMAIL}.
+              </p>
             </div>
-          ) : null}
+            <p className="text-neutral-900">
+              {r.receiptNo} · {amount} paid on {paidOn}
+            </p>
+          </footer>
         </div>
-        <dl className="grid gap-3 border-y border-neutral-200 py-3 sm:grid-cols-3">
-          <div>
-            <dt className="text-xs uppercase tracking-wider text-neutral-500">
-              Paid on
-            </dt>
-            <dd>{formatPaidOn(r.paidAt)}</dd>
-          </div>
-          <div>
-            <dt className="text-xs uppercase tracking-wider text-neutral-500">
-              Paid via
-            </dt>
-            <dd>Razorpay</dd>
-          </div>
-          <div>
-            <dt className="text-xs uppercase tracking-wider text-neutral-500">
-              Payment ID
-            </dt>
-            <dd className="font-mono break-all">{r.paymentId}</dd>
-          </div>
-        </dl>
-        <table className="w-full">
-          <thead>
-            <tr className="border-b border-neutral-200 text-left text-xs uppercase tracking-wider text-neutral-500">
-              <th className="py-2 font-medium">Description</th>
-              <th className="py-2 text-right font-medium">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr className="border-b border-neutral-200">
-              <td className="py-2">{r.item}</td>
-              <td className="py-2 text-right tabular-nums">
-                {formatAmount(r.amount, r.currency)}
-              </td>
-            </tr>
-            {r.refunded > 0 ? (
-              <tr className="border-b border-neutral-200">
-                <td className="py-2">Refunded</td>
-                <td className="py-2 text-right tabular-nums">
-                  −{formatAmount(r.refunded, r.currency)}
-                </td>
-              </tr>
-            ) : null}
-            <tr className="font-semibold">
-              <td className="py-2">Total paid</td>
-              <td className="py-2 text-right tabular-nums">
-                {formatAmount(r.amount - r.refunded, r.currency)}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <p className="border-t border-neutral-200 pt-3 text-xs text-neutral-500">
-          {r.currency === "INR" ? "GST not applicable. " : ""}Thank you for your
-          payment. Questions about this receipt? {SUPPORT_EMAIL}
-        </p>
       </article>
     </div>
   );
