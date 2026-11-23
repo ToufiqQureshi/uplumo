@@ -22,6 +22,7 @@ export, white-label brand bar and public share link.
 | `layouts.go`          | `go_report_layouts`: designs saved for the whole workspace                                         |
 | `insights.go`         | "What happened" lines: changes, low-quality growth, traffic spikes, AI and ranking notes           |
 | `render.go`           | Template functions, inline SVG charts and the document view                                        |
+| `visuals.go`          | Sparklines under headline numbers, position colours, channel donut, AI share ring, new vs returning bar |
 | `layout.html.tmpl`    | The report document: cover, page menu, widget grid (no scripts)                                    |
 | `evidence.html.tmpl`  | Uplumo Analytics and Local Visibility blocks reused inside widgets                                 |
 

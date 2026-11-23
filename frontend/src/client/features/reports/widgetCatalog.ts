@@ -20,7 +20,7 @@ type CatalogEntry = {
   label: string;
   description: string;
   /** A short tag for the kind of drawing: numbers, a chart, a table. */
-  shape: "Numbers" | "Line" | "Bars" | "Table" | "Text" | "Section";
+  shape: "Numbers" | "Line" | "Bars" | "Table" | "Text" | "Section" | "Donut";
   metrics?: { value: string; label: string }[];
   views?: { value: string; label: string }[];
   items?: { kind: ItemKind; label: string; hint: string };
@@ -39,6 +39,10 @@ const TABLE_OR_BARS = [
   { value: "bars", label: "Bars" },
 ];
 const BARS_OR_TABLE = [TABLE_OR_BARS[1], TABLE_OR_BARS[0]];
+const DONUT_BARS_OR_TABLE = [
+  { value: "donut", label: "Donut" },
+  ...BARS_OR_TABLE,
+];
 const PAGES = {
   kind: "pages" as const,
   label: "Pages",
@@ -156,8 +160,8 @@ export const SOURCES: {
         type: "ga4_channels",
         label: "Where visitors come from",
         description: "Visits, share and bounce per channel",
-        shape: "Bars",
-        views: BARS_OR_TABLE,
+        shape: "Donut",
+        views: DONUT_BARS_OR_TABLE,
       },
       {
         type: "ga4_chosen_pages",

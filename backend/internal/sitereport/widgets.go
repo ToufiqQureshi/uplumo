@@ -26,6 +26,8 @@ type widgetView struct {
 	Table                                 *tableView
 	Bars                                  *barsView
 	Stack                                 *stackView
+	Donut                                 *donutView
+	Split                                 []splitView
 	Lines                                 []Highlight
 	Paragraphs                            []string
 	Note                                  string
@@ -38,6 +40,8 @@ type widgetView struct {
 type kpiView struct {
 	Label, Value, Was string
 	Badge             Delta
+	// Visual is a small trend or ring drawn under the number.
+	Visual template.HTML
 }
 
 type tableView struct {
@@ -60,6 +64,8 @@ type cellView struct {
 	Href      template.URL
 	Num       bool
 	Badge     Delta
+	// Tone colours a position: "top", "near" or "far".
+	Tone string
 }
 
 type barsView struct{ Rows []barView }
@@ -157,13 +163,18 @@ func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
 	case WidgetGA4SourcesTrend:
 		v.Kind, v.Stack = "stack", channelStack(snap.Site)
 	case WidgetGA4Channels:
-		v.setRows(channelRows(snap.Site), o)
+		if o.View == "donut" {
+			v.Kind, v.Donut = "donut", channelDonut(snap.Site)
+		} else {
+			v.setRows(channelRows(snap.Site), o)
+		}
 	case WidgetGA4Landing:
 		v.setRows(landingRows(snap.Site, o), o)
 	case WidgetGA4ChosenPages:
 		v.setRows(chosenSitePages(snap.SitePages, o, changes), o)
 	case WidgetGA4Audience:
 		v.setRows(audienceRows(snap.Site), WidgetOptions{View: "table"})
+		v.Split = audienceSplit(snap.Site)
 	case WidgetAISummary:
 		v.Kind, v.KPIs = "kpis", aiKPIs(snap.AI, changes)
 		v.Note = fmt.Sprintf("Latest saved check on %s.", snap.AI.CheckedAt.Format("2 Jan 2006"))
@@ -195,7 +206,7 @@ func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
 	if (v.Kind == "table" && (v.Table == nil || len(v.Table.Rows) == 0)) ||
 		(v.Kind == "bars" && (v.Bars == nil || len(v.Bars.Rows) == 0)) ||
 		(v.Kind == "kpis" && len(v.KPIs) == 0) || (v.Kind == "charts" && len(v.Charts) == 0) ||
-		(v.Kind == "stack" && v.Stack == nil) {
+		(v.Kind == "stack" && v.Stack == nil) || (v.Kind == "donut" && v.Donut == nil) {
 		v.Kind, v.Empty = "empty", emptyText(w)
 	}
 	return v
@@ -318,6 +329,9 @@ func searchKPIs(s *Search, metrics []string, changes bool) []kpiView {
 	var out []kpiView
 	for _, m := range metrics {
 		k := kpiView{Label: labels[m], Value: searchValue(now, m)}
+		if m == "clicks" || m == "impressions" {
+			k.Visual = sparkline(searchSeries(s.Daily, m == "impressions").Values)
+		}
 		if changes && s.HasPrevious && s.Previous.Impressions >= minCompareBase {
 			k.Badge, k.Was = searchChange(now, before, m), "was "+searchValue(before, m)
 		}
@@ -334,7 +348,11 @@ func searchRows(rows []Row, head string, o WidgetOptions, link bool) *tableView 
 	for _, r := range firstN(rows, o.Limit) {
 		row := rowView{Cells: []cellView{keyCell(r.Key, link)}}
 		for _, m := range o.Metrics {
-			row.Cells = append(row.Cells, cellView{Text: searchValue(r, m), Num: true})
+			cell := cellView{Text: searchValue(r, m), Num: true}
+			if m == "position" {
+				cell.Tone = positionTone(r.Position)
+			}
+			row.Cells = append(row.Cells, cell)
 		}
 		t.Rows = append(t.Rows, row)
 	}
@@ -531,6 +549,9 @@ func siteKPIs(t *SiteTraffic, metrics []string, changes bool) []kpiView {
 	var out []kpiView
 	for _, m := range metrics {
 		k := kpiView{Label: siteMetricLabels[m], Value: siteValue(m, t.Totals[m])}
+		if m == "sessions" {
+			k.Visual = sparkline(siteDailyVisits(t))
+		}
 		if changes {
 			if k.Badge = siteChange(m, t.Totals[m], t.PrevTotals[m], prevVisits); k.Badge.Text != "" {
 				k.Was = "was " + siteValue(m, t.PrevTotals[m])
@@ -748,7 +769,8 @@ func aiKPIs(a *AIVisibility, changes bool) []kpiView {
 		}
 		return Percent(float64(n) / float64(a.Answered) * 100)
 	}
-	mentioned := kpiView{Label: "Answers that mention the brand", Value: share(a.Mentioned), Was: fmt.Sprintf("%d of %d answers", a.Mentioned, a.Answered)}
+	mentioned := kpiView{Label: "Answers that mention the brand", Value: share(a.Mentioned), Was: fmt.Sprintf("%d of %d answers", a.Mentioned, a.Answered),
+		Visual: shareRing(a.Mentioned, a.Answered)}
 	cited := kpiView{Label: "Answers that cite the website", Value: share(a.Cited), Was: fmt.Sprintf("%d of %d answers", a.Cited, a.Answered)}
 	if p := a.Previous; changes && p != nil && p.Answered > 0 && a.Answered > 0 {
 		rate := func(n, of int) float64 { return float64(n) / float64(of) }

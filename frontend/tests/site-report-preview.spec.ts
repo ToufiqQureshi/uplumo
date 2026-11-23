@@ -74,6 +74,14 @@ test("builder previews the real report, adds a chosen-pages widget and saves onc
   });
   await page.route(`${path}/generate`, (route) => {
     generated.push(bodySchema.parse(route.request().postDataJSON()));
+    if (generated.length === 1) {
+      return route.fulfill({
+        status: 400,
+        json: {
+          error: { code: "validation_error", message: "Title already exists." },
+        },
+      });
+    }
     return route.fulfill({
       json: { reportId: "r1", title: "Report", shareToken: null, skipped: [] },
     });
@@ -123,13 +131,23 @@ test("builder previews the real report, adds a chosen-pages widget and saves onc
   ).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await page.getByRole("button", { name: "Save report", exact: true }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Save report", exact: true })
-    .click();
-  await expect.poll(() => generated.length).toBe(1);
-  expect(generated[0]).toMatchObject({ share: false, startDate: "2026-10-01" });
+  const saveDialog = page.getByRole("dialog");
+  const openSave = () =>
+    page.getByRole("button", { name: "Save report", exact: true }).click();
+  const confirmSave = () =>
+    saveDialog
+      .getByRole("button", { name: "Save report", exact: true })
+      .click();
+  // The first save hits a title clash; reopening the dialog starts clean.
+  await openSave();
+  await confirmSave();
+  await expect(saveDialog.getByText("Title already exists.")).toBeVisible();
+  await saveDialog.getByRole("button", { name: "Cancel" }).click();
+  await openSave();
+  await expect(saveDialog.getByText("Title already exists.")).toBeHidden();
+  await confirmSave();
+  await expect.poll(() => generated.length).toBe(2);
+  expect(generated[1]).toMatchObject({ share: false, startDate: "2026-10-01" });
   await expect(page).toHaveURL(/\/reports\/r1$/);
   expect(paid).toEqual([]);
 });

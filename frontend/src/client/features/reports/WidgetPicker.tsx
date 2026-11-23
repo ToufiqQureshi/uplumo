@@ -13,6 +13,7 @@ import {
 import { Input } from "@/client/components/ui/input";
 import type { ReportOptions } from "./reportBuilderApi";
 import { newWidget, type Widget, type WidgetType } from "./reportLayout";
+import { ShapeArt } from "./ShapeArt";
 import { SOURCES, type SourceId } from "./widgetCatalog";
 import { WidgetSettings } from "./WidgetSettings";
 
@@ -75,7 +76,7 @@ export function WidgetPicker({
             this project's own data.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid max-h-[68vh] min-h-0 grid-cols-1 overflow-y-auto md:grid-cols-[220px_300px_minmax(0,1fr)] md:overflow-hidden">
+        <div className="grid max-h-[68vh] min-h-0 grid-cols-1 overflow-y-auto md:grid-cols-[220px_minmax(0,1fr)_360px] md:overflow-hidden">
           <nav
             aria-label="Data source"
             className="space-y-1 border-b bg-muted/30 p-3 md:overflow-y-auto md:border-b-0 md:border-r"
@@ -96,15 +97,36 @@ export function WidgetPicker({
                     pick(s.widgets[0].type);
                   }}
                   className={cn(
-                    "flex w-full flex-col items-start rounded-lg px-3 py-2 text-left transition-colors hover:bg-background",
+                    "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-colors hover:bg-background",
                     s.id === sourceId &&
                       !needle &&
                       "bg-background shadow-sm ring-1 ring-border",
                   )}
                 >
-                  <span className="text-sm font-medium">{s.label}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium">{s.label}</span>
+                    <span
+                      className={cn(
+                        "flex items-center gap-1.5 text-xs",
+                        status
+                          ? "text-amber-700 dark:text-amber-300"
+                          : "text-muted-foreground",
+                      )}
+                    >
+                      {s.section ? (
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "size-1.5 rounded-full",
+                            status ? "bg-amber-500" : "bg-emerald-500",
+                          )}
+                        />
+                      ) : null}
+                      {status ? "No data yet" : s.description}
+                    </span>
+                  </span>
                   <span className="text-xs text-muted-foreground">
-                    {status ? "No data yet" : s.description}
+                    {s.widgets.length}
                   </span>
                 </button>
               );
@@ -124,31 +146,38 @@ export function WidgetPicker({
             <p className="px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               2 · Widget
             </p>
-            {entries.map((entry) => (
-              <button
-                key={entry.type}
-                type="button"
-                aria-pressed={draft.type === entry.type}
-                onClick={() => pick(entry.type)}
-                className={cn(
-                  "flex w-full items-start gap-3 rounded-lg border p-2.5 text-left transition-colors hover:border-foreground/40",
-                  draft.type === entry.type &&
-                    "border-foreground ring-1 ring-foreground",
-                )}
-              >
-                <span className="mt-0.5 shrink-0 rounded-md bg-muted px-1.5 py-1 text-[10px] font-semibold uppercase text-muted-foreground">
-                  {entry.shape}
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium">
-                    {entry.label}
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {entries.map((entry) => (
+                <button
+                  key={entry.type}
+                  type="button"
+                  aria-pressed={draft.type === entry.type}
+                  onClick={() => pick(entry.type)}
+                  className={cn(
+                    "flex w-full flex-col gap-2.5 rounded-xl border p-2.5 text-left transition-colors hover:border-foreground/40",
+                    draft.type === entry.type &&
+                      "border-primary ring-2 ring-primary/30",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "flex h-16 items-center justify-center rounded-lg bg-muted/60 text-muted-foreground",
+                      draft.type === entry.type && "text-primary",
+                    )}
+                  >
+                    <ShapeArt shape={entry.shape} className="h-9 w-16" />
                   </span>
-                  <span className="block text-xs text-muted-foreground">
-                    {entry.description}
+                  <span className="min-w-0 px-0.5">
+                    <span className="block text-sm font-medium">
+                      {entry.label}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {entry.description}
+                    </span>
                   </span>
-                </span>
-              </button>
-            ))}
+                </button>
+              ))}
+            </div>
             {entries.length === 0 ? (
               <p className="px-1 text-sm text-muted-foreground">
                 No widget matches “{query}”.

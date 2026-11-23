@@ -164,7 +164,10 @@ export function BuilderActions({
         size="sm"
         className="h-9"
         disabled={disabled}
-        onClick={() => setSaving(true)}
+        onClick={() => {
+          generate.reset();
+          setSaving(true);
+        }}
       >
         Save report
       </Button>

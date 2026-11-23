@@ -102,7 +102,7 @@ var widgetViews = map[WidgetType][]string{
 	WidgetGSCPages:       {"table", "bars"},
 	WidgetGSCChosenPages: {"table", "bars"},
 	WidgetGSCCountries:   {"table", "bars"},
-	WidgetGA4Channels:    {"bars", "table"},
+	WidgetGA4Channels:    {"donut", "bars", "table"},
 	WidgetGA4Landing:     {"table", "bars"},
 	WidgetGA4ChosenPages: {"table", "bars"},
 	WidgetAIRivals:       {"bars", "table"},

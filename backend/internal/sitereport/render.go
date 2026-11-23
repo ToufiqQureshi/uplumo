@@ -49,14 +49,15 @@ var reportTemplate = template.Must(template.New("report").Funcs(template.FuncMap
 		}
 		return fmt.Sprintf("%.1f", *value)
 	},
-	"sub":   func(a, b int) int { return a - b },
-	"ms":    func(v float64) string { return trimZero(fmt.Sprintf("%.1f", v/1000)) + " s" },
-	"cls":   func(v float64) string { return fmt.Sprintf("%.2f", v) },
-	"inp":   func(v float64) string { return Number(v) + " ms" },
-	"inum":  func(n int) string { return Number(float64(n)) },
-	"float": func(n int64) float64 { return float64(n) },
-	"str":   func(u template.URL) string { return string(u) },
-	"dict":  dict,
+	"sub":    func(a, b int) int { return a - b },
+	"pageno": func(i int) string { return fmt.Sprintf("%02d", i+1) },
+	"ms":     func(v float64) string { return trimZero(fmt.Sprintf("%.1f", v/1000)) + " s" },
+	"cls":    func(v float64) string { return fmt.Sprintf("%.2f", v) },
+	"inp":    func(v float64) string { return Number(v) + " ms" },
+	"inum":   func(n int) string { return Number(float64(n)) },
+	"float":  func(n int64) float64 { return float64(n) },
+	"str":    func(u template.URL) string { return string(u) },
+	"dict":   dict,
 }).Parse(layoutTemplateText + evidenceTemplateText))
 
 // dict passes named values to a nested template.
