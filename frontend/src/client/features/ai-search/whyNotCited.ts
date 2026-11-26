@@ -7,79 +7,10 @@ import type { TrackingAnswer } from "./trackingApi";
  * evidence (sites, pages, businesses) and one action.
  */
 
-// Directories, marketplaces and review sites. A local business wins these
-// answers by being listed and reviewed there, not by writing a blog post.
-const LISTING_SITES = new Set([
-  "justdial",
-  "tripadvisor",
-  "booking",
-  "makemytrip",
-  "goibibo",
-  "agoda",
-  "expedia",
-  "hotels",
-  "trivago",
-  "cleartrip",
-  "yatra",
-  "airbnb",
-  "zomato",
-  "swiggy",
-  "dineout",
-  "eazydiner",
-  "practo",
-  "lybrate",
-  "indiamart",
-  "tradeindia",
-  "sulekha",
-  "urbancompany",
-  "yelp",
-  "trustpilot",
-  "g2",
-  "capterra",
-  "clutch",
-  "goodfirms",
-  "glassdoor",
-  "ambitionbox",
-  "99acres",
-  "magicbricks",
-  "housing",
-  "nobroker",
-  "amazon",
-  "flipkart",
-  "yellowpages",
-  "shiksha",
-  "collegedunia",
-  "carwale",
-  "cardekho",
-  "zigwheels",
-]);
-
-// Places where people talk. AI quotes them for "what do people say" answers.
-const COMMUNITY_SITES = new Set([
-  "reddit",
-  "quora",
-  "youtube",
-  "wikipedia",
-  "linkedin",
-  "medium",
-  "facebook",
-  "instagram",
-  "twitter",
-  "x",
-  "pinterest",
-  "tiktok",
-]);
-
-type GapKind =
-  | "listings"
-  | "community"
-  | "competitor_pages"
-  | "named_not_linked"
-  | "not_named";
+type GapKind = "cited_pages" | "named_not_linked" | "not_named";
 
 export type GapAction =
   | { kind: "write"; label: string; keyword: string }
-  | { kind: "external"; label: string; href: string }
   | { kind: "track"; label: string };
 
 type CitationGap = {
@@ -104,20 +35,6 @@ const bare = (domain: string) =>
     .toLowerCase()
     .replace(/^www\./, "")
     .replace(/\.$/, "");
-
-/** The known site a domain belongs to (in.hotels.com -> "hotels"), or "". */
-const siteName = (domain: string) =>
-  bare(domain)
-    .split(".")
-    .find((label) => LISTING_SITES.has(label) || COMMUNITY_SITES.has(label)) ??
-  "";
-
-// A Google Maps place link is the business's Google Business Profile: the
-// listing that matters most for a local business.
-const GOOGLE_PROFILE = "Google Business Profile";
-const isGoogleMaps = (url: URL) =>
-  /(^|\.)google\.[a-z.]+$/.test(url.hostname) &&
-  (url.hostname.startsWith("maps.") || url.pathname.startsWith("/maps"));
 
 /** Drops tracking parameters (utm_source=chatgpt.com) so links read cleanly. */
 function cleanURL(raw: string) {
@@ -152,13 +69,9 @@ export function whyNotCited(
   ownDomain: string,
 ): WhyNotCited {
   const own = bare(ownDomain);
-  const listings = new Map<string, number>();
-  const listingAnswers = new Set<string>();
-  const community = new Map<string, number>();
-  const communityAnswers = new Set<string>();
-  const competitorPages = new Map<string, number>();
-  const competitorPrompts = new Map<string, number>();
-  const competitorAnswers = new Set<string>();
+  const pages = new Map<string, number>();
+  const pagePrompts = new Map<string, number>();
+  const pageAnswers = new Set<string>();
   const namedPrompts = new Map<string, number>();
   const instead = new Map<string, number>();
   let answered = 0;
@@ -190,51 +103,21 @@ export function whyNotCited(
     for (const c of answer.citations) {
       if (!c.domain || seen.has(c.url)) continue;
       seen.add(c.url);
-      const name = siteName(c.domain);
-      if (isGoogleMaps(new URL(c.url))) {
-        bump(listings, GOOGLE_PROFILE);
-        listingAnswers.add(answer.id);
-      } else if (LISTING_SITES.has(name)) {
-        bump(listings, bare(c.domain));
-        listingAnswers.add(answer.id);
-      } else if (COMMUNITY_SITES.has(name)) {
-        bump(community, bare(c.domain));
-        communityAnswers.add(answer.id);
-      } else {
-        bump(competitorPages, cleanURL(c.url));
-        bump(competitorPrompts, answer.prompt);
-        competitorAnswers.add(answer.id);
-      }
+      bump(pages, cleanURL(c.url));
+      bump(pagePrompts, answer.prompt);
+      pageAnswers.add(answer.id);
     }
   }
 
   const gaps: CitationGap[] = [];
-  if (listingAnswers.size) {
-    const sites = top(listings, 4);
+  if (pageAnswers.size) {
+    const prompt = top(pagePrompts, 1)[0];
     gaps.push({
-      kind: "listings",
-      title: "AI trusts listing and review sites you are not winning on",
-      detail: `In ${answersText(listingAnswers.size)} AI linked to ${sites.join(", ")} instead of your site. Get listed there with the same name, address and phone as your website, and ask happy customers for reviews.`,
-      evidence: sites,
-      answers: listingAnswers.size,
-      action: {
-        kind: "external",
-        label: `Open ${sites[0]}`,
-        href:
-          sites[0] === GOOGLE_PROFILE
-            ? "https://business.google.com/"
-            : `https://${sites[0]}`,
-      },
-    });
-  }
-  if (competitorAnswers.size) {
-    const prompt = top(competitorPrompts, 1)[0];
-    gaps.push({
-      kind: "competitor_pages",
-      title: "Other websites have a page that answers the question; you do not",
-      detail: `In ${answersText(competitorAnswers.size)} AI cited these pages. Write one page that answers "${prompt}" better: direct answer first, prices, location and an FAQ.`,
-      evidence: top(competitorPages, 5),
-      answers: competitorAnswers.size,
+      kind: "cited_pages",
+      title: "AI cites other pages for these questions, not yours",
+      detail: `In ${answersText(pageAnswers.size)} AI cited these pages. Write one page on your site that answers "${prompt}" better: a direct answer first, then what these pages cover.`,
+      evidence: top(pages, 5),
+      answers: pageAnswers.size,
       action: {
         kind: "write",
         label: "Write this page",
@@ -266,21 +149,6 @@ export function whyNotCited(
       evidence: names,
       answers: notNamed,
       action: { kind: "track", label: "Track these competitors" },
-    });
-  }
-  if (communityAnswers.size) {
-    const sites = top(community, 4);
-    gaps.push({
-      kind: "community",
-      title: "AI quotes what people say on community sites",
-      detail: `In ${answersText(communityAnswers.size)} AI linked to ${sites.join(", ")}. Answer real questions there and post short videos or guides that mention your business.`,
-      evidence: sites,
-      answers: communityAnswers.size,
-      action: {
-        kind: "external",
-        label: `Open ${sites[0]}`,
-        href: `https://${sites[0]}`,
-      },
     });
   }
   return {

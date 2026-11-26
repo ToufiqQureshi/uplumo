@@ -87,19 +87,6 @@ function GapButton({
         {action.label}
       </Button>
     );
-  if (action.kind === "external")
-    return (
-      <Button
-        size="sm"
-        variant="outline"
-        nativeButton={false}
-        render={
-          <a href={action.href} target="_blank" rel="noopener noreferrer" />
-        }
-      >
-        {action.label}
-      </Button>
-    );
   return (
     <Button
       size="sm"
