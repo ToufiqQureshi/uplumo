@@ -87,6 +87,8 @@ type RecommendedBrand struct {
 	Name     string `json:"name"`
 	Category string `json:"category,omitempty"`
 	Position int    `json:"position"`
+	// URL is the brand's own site when the answer linked it.
+	URL string `json:"url,omitempty"`
 }
 
 // storedBrand is one element of the brands column: a tracked brand's
@@ -98,6 +100,7 @@ type storedBrand struct {
 	Recommended bool   `json:"recommended,omitempty"`
 	Category    string `json:"category,omitempty"`
 	Position    int    `json:"position,omitempty"`
+	URL         string `json:"url,omitempty"`
 }
 
 // TrackingAnswer is saved evidence for one question and engine.
@@ -112,6 +115,7 @@ type TrackingAnswer struct {
 	Citations   []Citation         `json:"citations"`
 	Brands      []BrandObservation `json:"brands"`
 	Recommended []RecommendedBrand `json:"recommended"`
+	Details     AnswerDetails      `json:"details"`
 	ErrorCode   string             `json:"errorCode"`
 	CollectedAt *time.Time         `json:"collectedAt"`
 	// Sentiment is how the answer speaks about the brand ("" until the

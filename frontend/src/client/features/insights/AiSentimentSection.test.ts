@@ -57,6 +57,14 @@ function answer(
     sentiment: "",
     sentimentQuote: "",
     sentimentReason: "",
+    details: {
+      searchQueries: [],
+      searchResults: [],
+      ads: [],
+      businesses: [],
+      products: [],
+      googleResults: [],
+    },
     ...extra,
   } as TrackingAnswer;
 }

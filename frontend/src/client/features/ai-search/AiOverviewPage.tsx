@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight } from "lucide-react";
+import { sortBy } from "remeda";
 import { VisibilityAlerts } from "./VisibilityAlerts";
 import { Button } from "@/client/components/ui/button";
 import { useLatestAnswers } from "@/client/features/insights/useLatestAnswers";
@@ -13,9 +13,9 @@ import {
   visibilityVerdict,
 } from "./aiVisibilityMetrics";
 import { EngineName } from "./EngineName";
-import { GapQuestions } from "./components/GapQuestions";
-import { NamedQuestions } from "./components/NamedQuestions";
-import { WhyNotCitedCard } from "./components/WhyNotCitedCard";
+import { QuestionCard } from "./components/QuestionCard";
+import { engineLabel } from "./platformLabels";
+import { questionInsights } from "./questionInsights";
 
 const pct = (n: number, d: number) => (d ? Math.round((100 * n) / d) : 0);
 
@@ -73,58 +73,55 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
     ? pct(latest.mentioned, latest.answered) -
       pct(previous.mentioned, previous.answered)
     : null;
+  // Questions AI leaves the customer out of come first.
+  const questions = sortBy(
+    questionInsights(ai.answers, ai.configuration),
+    (q) => Number(q.won),
+  );
+  const won = questions.filter((q) => q.won).length;
+  const mentioned = engines.reduce((s, e) => s + e.mentioned, 0);
+  const engineNames = engines.map((e) => engineLabel(e.engine));
+  const engineText =
+    engineNames.length > 1
+      ? `${engineNames.slice(0, -1).join(", ")} and ${engineNames.at(-1)}`
+      : (engineNames[0] ?? "AI");
 
   return (
     <div className="flex flex-col gap-5">
       <section
         aria-label="Verdict"
-        className="flex flex-col gap-3 rounded-xl bg-foreground p-5 text-background sm:p-6"
+        className="flex flex-col gap-5 rounded-xl border bg-card p-5 sm:p-6"
       >
-        <span className="font-mono text-xs uppercase tracking-wider opacity-70">
-          Latest check · {new Date(latest.createdAt).toLocaleDateString()} ·{" "}
-          {answered} answers read
-          {change === null || change === 0
-            ? ""
-            : ` · ${change > 0 ? "▲" : "▼"} ${Math.abs(change)} points vs previous check`}
-        </span>
-        <p className="text-xl font-semibold leading-snug sm:text-2xl">
-          {verdict?.headline ?? "No answers could be read in the latest check."}
-          {verdict?.weakest
-            ? ` The weakest engine is ${verdict.weakest.label}: named in ${verdict.weakest.mentioned} of ${verdict.weakest.answered} answers.`
-            : ""}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {verdict && verdict.gaps > 0 ? (
-            <Button
-              variant="secondary"
-              nativeButton={false}
-              render={
-                <Link
-                  to="/p/$projectId/ai-visibility/prompts"
-                  params={{ projectId }}
-                  search={{ show: "gaps" }}
-                />
-              }
-            >
-              See the {verdict.gaps} question{verdict.gaps === 1 ? "" : "s"}{" "}
-              where AI leaves you out
-              <ArrowRight data-icon="inline-end" />
-            </Button>
-          ) : null}
-          <Button
-            variant="outline"
-            className="border-background/30 bg-transparent text-background hover:bg-background/10 hover:text-background"
-            nativeButton={false}
-            render={
-              <Link
-                to="/p/$projectId/ai-visibility/prompts"
-                params={{ projectId }}
-              />
-            }
-          >
-            Read the answers
-          </Button>
+        <div className="flex flex-col gap-2">
+          <p className="text-sm text-muted-foreground">
+            Latest check · {new Date(latest.createdAt).toLocaleDateString()}
+            {change === null || change === 0
+              ? ""
+              : ` · ${change > 0 ? "▲" : "▼"} ${Math.abs(change)} points vs previous check`}
+          </p>
+          <h2 className="text-2xl font-semibold leading-tight tracking-tight">
+            When your customers ask AI, it recommends you for {won} of{" "}
+            {questions.length} question{questions.length === 1 ? "" : "s"}.
+          </h2>
+          <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
+            We asked {engineText} the questions your customers ask and saved
+            every answer. {verdict?.headline ?? ""}
+            {verdict?.weakest
+              ? ` The weakest engine is ${verdict.weakest.label}: named in ${verdict.weakest.mentioned} of ${verdict.weakest.answered} answers.`
+              : ""}{" "}
+            Open a question below to see what AI said, which pages it used, and
+            what to change.
+          </p>
         </div>
+        <dl className="grid gap-3 sm:grid-cols-3">
+          <Tile label="answers read" value={answered} />
+          <Tile
+            label="recommend someone else"
+            value={answered - mentioned}
+            tone="bad"
+          />
+          <Tile label="name you" value={mentioned} tone="good" />
+        </dl>
       </section>
 
       {freshness.stale ? (
@@ -158,19 +155,35 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
         />
       ) : null}
 
-      <GapQuestions
-        projectId={projectId}
-        answers={ai.answers}
-        configuration={ai.configuration}
-      />
-
-      <WhyNotCitedCard
-        projectId={projectId}
-        answers={ai.answers}
-        ownDomain={ai.configuration.domain}
-      />
-
-      <NamedQuestions answers={ai.answers} brand={ai.configuration.brand} />
+      <section
+        aria-labelledby="questions-title"
+        className="flex flex-col gap-3"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <h2 id="questions-title" className="text-lg font-semibold">
+            Your {questions.length} question
+            {questions.length === 1 ? "" : "s"}
+          </h2>
+          <Link
+            to="/p/$projectId/ai-visibility/prompts"
+            params={{ projectId }}
+            className="text-sm font-medium underline underline-offset-4"
+          >
+            See all answers side by side
+          </Link>
+        </div>
+        <ol className="flex flex-col gap-3">
+          {questions.map((q, i) => (
+            <li key={q.prompt}>
+              <QuestionCard
+                projectId={projectId}
+                insight={q}
+                defaultOpen={i === 0}
+              />
+            </li>
+          ))}
+        </ol>
+      </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
         {shares.length > 1 ? (
@@ -285,6 +298,31 @@ function FirstRun({
         </Button>
       </div>
     </section>
+  );
+}
+
+const TILE_TONE = {
+  plain: "",
+  bad: "text-destructive",
+  good: "text-success",
+} as const;
+
+function Tile({
+  label,
+  value,
+  tone = "plain",
+}: {
+  label: string;
+  value: number;
+  tone?: keyof typeof TILE_TONE;
+}) {
+  return (
+    <div className="flex flex-col-reverse gap-1 rounded-lg bg-muted/60 px-4 py-3">
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className={`text-3xl font-semibold tabular-nums ${TILE_TONE[tone]}`}>
+        {value}
+      </dd>
+    </div>
   );
 }
 

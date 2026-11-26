@@ -55,15 +55,46 @@ test("every AI visibility tab and button works, and only clicks buy", async ({
   await page.goto(base);
   expect(paidCalls(log)).toEqual([]);
 
-  // Overview: logos beside engine names, both verdict buttons, the alerts.
+  // Overview: the summary, logos beside engine names, the alerts.
+  await expect(page.getByRole("region", { name: "Verdict" })).toContainText(
+    /it recommends you for \d+ of 2 questions/u,
+  );
   const engines = page.locator("section").filter({ hasText: "By AI engine" });
   await expect(engines.locator("img")).toHaveCount(2);
-  await page.getByText(/See the 1 question where AI leaves you out/u).click();
-  await expect(page).toHaveURL(new RegExp(`${base}/prompts\\?show=gaps$`, "u"));
-  await page.goBack();
-  await page.getByText("Read the answers", { exact: true }).click();
+  await page.getByText("See all answers side by side").click();
   await expect(page).toHaveURL(new RegExp(`${base}/prompts$`, "u"));
   await page.goBack();
+
+  // The first question is open: what AI said, why, what to do. All free.
+  const card = page.locator("article").filter({
+    hasText: "best crm for small teams",
+  });
+  await expect(card.getByText("What AI answered")).toBeVisible();
+  await expect(card).toContainText(
+    "AI found your page “Example features” while searching but did not use it in the answer.",
+  );
+  await expect(card).toContainText("Rival paid for an ad inside this answer.");
+  await expect(card).toContainText("best crm for small teams 2026");
+  await expect(card.getByText("Found", { exact: true })).toBeVisible();
+  await card.getByText("Read the full answer").click();
+  await expect(
+    page.getByRole("region", { name: "Saved answer" }),
+  ).toBeVisible();
+  await page.goBack();
+  // The fix opens the customer's own page in the editor.
+  await page
+    .locator("article")
+    .filter({ hasText: "best crm for small teams" })
+    .getByRole("button", { name: /Open the page/u })
+    .click();
+  await expect(page).toHaveURL(/content-editor\?draft=imported-pricing/u);
+  await page.goBack();
+  // Another question opens on click.
+  await page.getByRole("button", { name: /“cheap crm”/u }).click();
+  await expect(
+    page.locator("article").filter({ hasText: "cheap crm" }),
+  ).toContainText("What AI answered");
+  expect(paidCalls(log)).toEqual([]);
   const changes = page.getByRole("region", {
     name: "Changes since the previous check",
   });
@@ -107,31 +138,6 @@ test("every AI visibility tab and button works, and only clicks buy", async ({
     page.getByText("Pricing text from the live page."),
   ).toBeVisible();
   await page.goBack();
-
-  // Overview gaps: pick a question, then draft its page (one call).
-  await nav.getByRole("link", { name: "Overview", exact: true }).click();
-  await page.getByRole("button", { name: /best crm for small teams/u }).click();
-  // Asking again carries the question and brand into the form, buys nothing.
-  await page.getByText("Ask this question again").click();
-  await expect(page.getByLabel("Prompt")).toHaveValue(
-    "best crm for small teams",
-  );
-  await expect(page.getByLabel("Highlight brand (optional)")).toHaveValue(
-    "Example",
-  );
-  expect(paidCalls(log)).toEqual([]);
-  await page.goBack();
-  await page.getByRole("button", { name: /best crm for small teams/u }).click();
-  // The ceiling shown is the server's; the plan is written in the market's language.
-  await expect(
-    page.getByText("Up to 12 credits, charged at actual cost").first(),
-  ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Draft the page that wins this question" })
-    .click();
-  await expect(page.getByText("The best CRM for small teams")).toBeVisible();
-  const draft = log.bodies.find((b) => b.action === "outline");
-  expect(draft?.language).toBe("es");
 
   // Sentiment, under the answers: read the answers that name you (one call).
   await nav.getByRole("link", { name: "Answers", exact: true }).click();
@@ -210,7 +216,6 @@ test("every AI visibility tab and button works, and only clicks buy", async ({
   expect(
     countBy(paidCalls(log), (path) => path.split("/").slice(5).join("/")),
   ).toEqual({
-    "content/assistant/generate": 1,
     "ai-search/tracking/runs/r2/sentiment": 1,
     "ai-search/prompt-explorer": 1,
     "ai-search/brand-lookup": 1,

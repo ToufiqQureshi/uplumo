@@ -9,7 +9,7 @@ import type { TrackingAnswer } from "./trackingApi";
 
 type GapKind = "cited_pages" | "named_not_linked" | "not_named";
 
-export type GapAction =
+type GapAction =
   | { kind: "write"; label: string; keyword: string }
   | { kind: "track"; label: string };
 

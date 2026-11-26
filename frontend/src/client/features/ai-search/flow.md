@@ -13,6 +13,14 @@ nothing until the customer submits the form in this page load
 (`userRequestedRun.ts`). A reload, bookmark, shared link, redirect from an
 old URL or a "recent searches" link only fills the form.
 
+## Question cards: 0 paid calls
+
+Overview builds each question card in the browser (`questionInsights.ts`)
+from the saved answers and their `details`. The data arrives with the
+answer the check already bought (DataForSEO returns it in the same
+`task_get`), so keeping it costs nothing; buttons only open the Content
+Editor, the page in the editor or an external site.
+
 ## Changes since the previous check: 0 paid calls
 
 Overview finds the previous run with the same `scopeKey`, reads its saved
@@ -54,8 +62,8 @@ $0.001 per row. Cached 24 h per workspace and inputs; one flight per key.
 
 ## AI buttons: up to 15 credits per click
 
-Answers **Read n answers that name you** (sentiment), Overview **Draft the
-page that wins this question**, Setup **Suggest questions**: one OpenRouter
+Answers **Read n answers that name you** (sentiment), Setup **Suggest
+questions**: one OpenRouter
 call each, never retried by the browser, charged at actual cost up to 15
 credits. The sentiment button counts only answers that name the brand; the
 server marks the rest `not_mentioned` for free.

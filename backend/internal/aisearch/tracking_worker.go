@@ -110,7 +110,7 @@ func (s *Tracking) Execute(ctx context.Context, job jobs.Job) error {
 			if a.Status != "submitted" {
 				continue
 			}
-			done, answer, citations, recommended, e := s.collect(ctx, a)
+			done, answer, e := s.collect(ctx, a)
 			if errors.Is(e, errAnswerFailed) {
 				continue
 			}
@@ -123,7 +123,7 @@ func (s *Tracking) Execute(ctx context.Context, job jobs.Job) error {
 				pending = true
 				continue
 			}
-			if e = s.finishAnswer(ctx, a.ID, c, answer, citations, recommended, ""); e != nil {
+			if e = s.finishAnswer(ctx, a.ID, c, answer, ""); e != nil {
 				return e
 			}
 		}
@@ -190,7 +190,7 @@ func (s *Tracking) submit(ctx context.Context, org, run string, c TrackingConfig
 				if e != nil {
 					return e
 				}
-				if e = s.finishAnswer(ctx, a.ID, c, extractText(raw), extractCitations(raw), nil, ""); e != nil {
+				if e = s.finishAnswer(ctx, a.ID, c, trackedAnswer{Text: extractText(raw), Citations: extractCitations(raw), Details: responseDetails(raw)}, ""); e != nil {
 					return e
 				}
 			}
@@ -255,10 +255,10 @@ func (s *Tracking) submit(ctx context.Context, org, run string, c TrackingConfig
 	}
 	return nil
 }
-func (s *Tracking) collect(ctx context.Context, a TrackingAnswer) (bool, string, []Citation, []RecommendedBrand, error) {
+func (s *Tracking) collect(ctx context.Context, a TrackingAnswer) (bool, trackedAnswer, error) {
 	raw, err := s.Search.provider.client.DoUnmetered(ctx, http.MethodGet, trackingEndpoint(a.Engine)+"/task_get/advanced/"+url.PathEscape(a.TaskID), nil, true)
 	if err != nil {
-		return false, "", nil, nil, err
+		return false, trackedAnswer{}, err
 	}
 	var env struct {
 		StatusCode int `json:"status_code"`
@@ -268,29 +268,29 @@ func (s *Tracking) collect(ctx context.Context, a TrackingAnswer) (bool, string,
 		} `json:"tasks"`
 	}
 	if err = json.Unmarshal(raw, &env); err != nil {
-		return false, "", nil, nil, err
+		return false, trackedAnswer{}, err
 	}
 	if env.StatusCode != 20000 || len(env.Tasks) != 1 {
-		return false, "", nil, nil, errors.New("invalid task response")
+		return false, trackedAnswer{}, errors.New("invalid task response")
 	}
 	code := env.Tasks[0].StatusCode
 	if slices.Contains([]int{20100, 40601, 40602}, code) {
-		return false, "", nil, nil, nil
+		return false, trackedAnswer{}, nil
 	}
 	if code != 20000 && code != 40102 {
-		return false, "", nil, nil, s.failAnswer(ctx, a.ID, "provider_failed")
+		return false, trackedAnswer{}, s.failAnswer(ctx, a.ID, "provider_failed")
 	}
 	if len(env.Tasks[0].Result) == 0 {
-		return true, "", []Citation{}, nil, nil
+		return true, trackedAnswer{Citations: []Citation{}, Details: emptyDetails()}, nil
 	}
-	answer, citations, recommended, err := parseTrackingAnswer(env.Tasks[0].Result[0], a.Engine)
+	answer, err := parseTrackingAnswer(env.Tasks[0].Result[0], a.Engine)
 	if err != nil {
 		// A finished result that cannot be read will not change on the next
 		// poll; fail it now instead of polling until the run times out.
 		s.Search.logger.ErrorContext(ctx, "AI tracking result unreadable", "answer", a.ID, "engine", a.Engine, "err", err)
-		return false, "", nil, nil, s.failAnswer(ctx, a.ID, "unreadable_result")
+		return false, trackedAnswer{}, s.failAnswer(ctx, a.ID, "unreadable_result")
 	}
-	return true, answer, citations, recommended, nil
+	return true, answer, nil
 }
 
 // errAnswerFailed reports an answer collect marked failed: it is finished,
@@ -317,34 +317,66 @@ type trackingSource struct {
 type trackingBrandEntity struct {
 	Title    string `json:"title"`
 	Category string `json:"category"`
+	URLs     []struct {
+		URL string `json:"url"`
+	} `json:"urls"`
+}
+
+// trackedAnswer is what one finished answer yields.
+type trackedAnswer struct {
+	Text        string
+	Citations   []Citation
+	Recommended []RecommendedBrand
+	Details     AnswerDetails
 }
 
 const maxRecommendedBrands = 20
 
-func parseTrackingAnswer(raw []byte, engine string) (string, []Citation, []RecommendedBrand, error) {
+func parseTrackingAnswer(raw []byte, engine string) (trackedAnswer, error) {
 	var r struct {
-		Markdown string           `json:"markdown"`
-		Sources  []trackingSource `json:"sources"`
-		Items    []struct {
-			Type          string                `json:"type"`
+		Markdown      string                `json:"markdown"`
+		Sources       []trackingSource      `json:"sources"`
+		FanOutQueries []string              `json:"fan_out_queries"`
+		SearchResults []rawPage             `json:"search_results"`
+		BrandEntities []trackingBrandEntity `json:"brand_entities"`
+		Items         []struct {
+			scraperItem
 			Markdown      string                `json:"markdown"`
 			References    []trackingSource      `json:"references"`
 			BrandEntities []trackingBrandEntity `json:"brand_entities"`
-			// Raw because some SERP elements (related_searches) list plain
-			// keywords here, not objects.
-			Items []json.RawMessage `json:"items"`
 		} `json:"items"`
 	}
 	if err := json.Unmarshal(raw, &r); err != nil {
-		return "", nil, nil, err
+		return trackedAnswer{}, err
 	}
 	text, sources := r.Markdown, r.Sources
+	details := emptyDetails()
+	details.SearchQueries = searchQueries(r.FanOutQueries)
+	details.SearchResults = foundPages(r.SearchResults, maxDetailPages)
 	var entities []trackingBrandEntity
+	var organic []rawPage
 	for _, i := range r.Items {
 		// An AI Overview result also lists organic results; only the
 		// overview's own brands were named by the AI.
 		if engine != "google_ai_overview" || i.Type == "ai_overview" {
 			entities = append(entities, i.BrandEntities...)
+		}
+		if engine == "google_ai_overview" && i.Type == "organic" {
+			organic = append(organic, rawPage{URL: i.URL, Title: i.Title, RankGroup: i.RankGroup})
+		}
+		if engine == "chat_gpt" {
+			addCards(&details, i.scraperItem)
+		}
+	}
+	details.GoogleResults = foundPages(organic, maxDetailCards)
+	// The answer-level entities carry each brand's own site.
+	sites := map[string]string{}
+	for _, e := range append(r.BrandEntities, entities...) {
+		key := strings.ToLower(strings.TrimSpace(e.Title))
+		for _, u := range e.URLs {
+			if link, _ := detailLink(u.URL); link != "" && sites[key] == "" {
+				sites[key] = link
+			}
 		}
 	}
 	if engine == "google_ai_overview" {
@@ -392,7 +424,11 @@ func parseTrackingAnswer(raw []byte, engine string) (string, []Citation, []Recom
 			break
 		}
 	}
-	return truncate(text, 64000), citations, recommendedBrands(entities), nil
+	recommended := recommendedBrands(entities)
+	for i := range recommended {
+		recommended[i].URL = sites[strings.ToLower(recommended[i].Name)]
+	}
+	return trackedAnswer{Text: truncate(text, 64000), Citations: citations, Recommended: recommended, Details: details}, nil
 }
 
 // recommendedBrands keeps the distinct brands the AI named, first mention first.
@@ -416,7 +452,8 @@ func recommendedBrands(entities []trackingBrandEntity) []RecommendedBrand {
 
 var trackingURLs = regexp.MustCompile(`https?://[^\s)\]>]+|www\.[^\s)\]>]+`)
 
-func (s *Tracking) finishAnswer(ctx context.Context, id string, c TrackingConfig, text string, citations []Citation, recommended []RecommendedBrand, code string) error {
+func (s *Tracking) finishAnswer(ctx context.Context, id string, c TrackingConfig, answer trackedAnswer, code string) error {
+	text, citations, recommended := answer.Text, answer.Citations, answer.Recommended
 	brands := []TrackedBrand{{c.Brand, c.Domain}}
 	brands = append(brands, c.Competitors...)
 	observed := make([]storedBrand, 0, len(brands)+len(recommended))
@@ -434,7 +471,7 @@ func (s *Tracking) finishAnswer(ctx context.Context, id string, c TrackingConfig
 	}
 	// Tracked brands stay first: rate queries read brands->0 as the target.
 	for _, r := range recommended {
-		observed = append(observed, storedBrand{BrandObservation: BrandObservation{Name: r.Name}, Recommended: true, Category: r.Category, Position: r.Position})
+		observed = append(observed, storedBrand{BrandObservation: BrandObservation{Name: r.Name}, Recommended: true, Category: r.Category, Position: r.Position, URL: r.URL})
 	}
 	if citations == nil {
 		citations = []Citation{}
@@ -447,7 +484,11 @@ func (s *Tracking) finishAnswer(ctx context.Context, id string, c TrackingConfig
 	if e != nil {
 		return e
 	}
-	_, e = s.DB.Exec(ctx, `UPDATE go_ai_tracking_answers SET status='completed',answer=$2,citations=$3,brands=$4,collected_at=now(),error_code=$5 WHERE id=$1 AND status IN ('submitted','submitting')`, id, truncate(text, 64000), raw, br, code)
+	details, e := json.Marshal(answer.Details.orEmpty())
+	if e != nil {
+		return e
+	}
+	_, e = s.DB.Exec(ctx, `UPDATE go_ai_tracking_answers SET status='completed',answer=$2,citations=$3,brands=$4,details=$5,collected_at=now(),error_code=$6 WHERE id=$1 AND status IN ('submitted','submitting')`, id, truncate(text, 64000), raw, br, details, code)
 	return e
 }
 

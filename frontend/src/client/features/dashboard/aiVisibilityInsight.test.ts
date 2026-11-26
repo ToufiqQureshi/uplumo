@@ -34,6 +34,14 @@ function answer(
     sentiment: "",
     sentimentQuote: "",
     sentimentReason: "",
+    details: {
+      searchQueries: [],
+      searchResults: [],
+      ads: [],
+      businesses: [],
+      products: [],
+      googleResults: [],
+    },
     citations: citations.map((c) => ({
       url: `https://${c.domain ?? "x.test"}/p`,
       title: null,

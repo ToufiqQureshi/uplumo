@@ -109,7 +109,7 @@ func (s *Tracking) State(ctx context.Context, org, project string) (TrackingStat
 
 // Answers reads evidence only when the run, project and organization match.
 func (s *Tracking) Answers(ctx context.Context, org, project, runID string) ([]TrackingAnswer, error) {
-	rows, err := s.DB.Query(ctx, `SELECT a.id,a.prompt,a.topic,a.engine,a.status,a.task_id,a.answer,a.citations,a.brands,a.error_code,a.collected_at,a.sentiment,a.sentiment_quote,a.sentiment_reason
+	rows, err := s.DB.Query(ctx, `SELECT a.id,a.prompt,a.topic,a.engine,a.status,a.task_id,a.answer,a.citations,a.brands,a.details,a.error_code,a.collected_at,a.sentiment,a.sentiment_quote,a.sentiment_reason
  FROM go_ai_tracking_answers a JOIN go_ai_tracking_runs r ON r.id=a.run_id WHERE r.id=$1 AND r.organization_id=$2 AND r.project_id=$3 ORDER BY a.topic,a.prompt,a.engine`, runID, org, project)
 	if err != nil {
 		return nil, err
@@ -118,8 +118,8 @@ func (s *Tracking) Answers(ctx context.Context, org, project, runID string) ([]T
 	out := []TrackingAnswer{}
 	for rows.Next() {
 		var a TrackingAnswer
-		var citations, brands []byte
-		if err = rows.Scan(&a.ID, &a.Prompt, &a.Topic, &a.Engine, &a.Status, &a.TaskID, &a.Answer, &citations, &brands, &a.ErrorCode, &a.CollectedAt, &a.Sentiment, &a.SentimentQuote, &a.SentimentReason); err != nil {
+		var citations, brands, details []byte
+		if err = rows.Scan(&a.ID, &a.Prompt, &a.Topic, &a.Engine, &a.Status, &a.TaskID, &a.Answer, &citations, &brands, &details, &a.ErrorCode, &a.CollectedAt, &a.Sentiment, &a.SentimentQuote, &a.SentimentReason); err != nil {
 			return nil, err
 		}
 		if err = json.Unmarshal(citations, &a.Citations); err != nil {
@@ -129,6 +129,12 @@ func (s *Tracking) Answers(ctx context.Context, org, project, runID string) ([]T
 		if err != nil {
 			return nil, err
 		}
+		// Rows saved before details were kept read as empty lists.
+		a.Details = emptyDetails()
+		if err = json.Unmarshal(details, &a.Details); err != nil {
+			return nil, err
+		}
+		a.Details = a.Details.orEmpty()
 		out = append(out, a)
 	}
 	return out, rows.Err()
@@ -283,7 +289,7 @@ func splitStoredBrands(raw []byte) ([]BrandObservation, []RecommendedBrand, erro
 	tracked, recommended := []BrandObservation{}, []RecommendedBrand{}
 	for _, b := range stored {
 		if b.Recommended {
-			recommended = append(recommended, RecommendedBrand{Name: b.Name, Category: b.Category, Position: b.Position})
+			recommended = append(recommended, RecommendedBrand{Name: b.Name, Category: b.Category, Position: b.Position, URL: b.URL})
 			continue
 		}
 		tracked = append(tracked, b.BrandObservation)

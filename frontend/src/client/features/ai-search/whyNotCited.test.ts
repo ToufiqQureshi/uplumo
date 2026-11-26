@@ -32,6 +32,14 @@ function answer(over: Partial<TrackingAnswer> & { cites?: string[] }) {
     sentiment: "",
     sentimentQuote: "",
     sentimentReason: "",
+    details: {
+      searchQueries: [],
+      searchResults: [],
+      ads: [],
+      businesses: [],
+      products: [],
+      googleResults: [],
+    },
     ...rest,
   } satisfies TrackingAnswer;
 }

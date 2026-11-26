@@ -10,14 +10,18 @@
    3.0× as often as you"), with the weakest engine and the change since the
    previous comparable check. If the answers are older than the schedule
    allows (or over 30 days with automatic checks off), a note says so.
-   Below, in the order to act on them:
+   Three numbers follow: answers read, answers that recommend someone
+   else, answers that name you. Below:
    - what changed since the previous check of the same questions, each
      change linked to its answer;
-   - the questions where AI recommends someone else, with the answer text,
-     who it named and the sources it cited, and a button to draft the page;
-   - why AI is not citing the site, each reason with its evidence and one
-     action;
-   - the questions where AI already names the brand, with its words;
+   - one card per question, the ones AI leaves you out of first. The card
+     shows each engine's result (named you / did not name you) and who AI
+     recommended. Opened, it shows what each engine answered, why (every
+     line a fact from the saved answers: who it chose, whether AI found or
+     used your page, what it searched for, ratings, prices and ads it
+     showed, your Google rank next to an AI Overview), what to do (write a
+     page, fix the page AI found but ignored, get mentioned on a site AI
+     cited), and every page AI cited or found;
    - share of voice (only with competitors), a bar per engine and the sites
      AI cites most. Hosts of one site (www., blog., a proxy subdomain) count
      as one site.

@@ -82,10 +82,38 @@ const answer = (
   ],
   brands: brands(own, rival),
   recommended: rival ? [{ name: "Rival", position: 1 }] : [],
+  // What else the paid ChatGPT answer carried: its searches, a page of the
+  // customer's it found but did not use, and an ad.
+  details: {
+    searchQueries: engine === "chat_gpt" ? [`${prompt} 2026`] : [],
+    searchResults:
+      engine === "chat_gpt" && !own
+        ? [
+            {
+              url: "https://example.com/features",
+              domain: "example.com",
+              title: "Example features",
+            },
+          ]
+        : [],
+    ads:
+      engine === "chat_gpt" && !own
+        ? [
+            {
+              title: "Rival CRM",
+              url: "https://rival.example/ad",
+              domain: "rival.example",
+              advertiser: "Rival",
+            },
+          ]
+        : [],
+    businesses: [],
+    products: [],
+    googleResults: [],
+  },
 });
 
 const WRITER: Record<string, string> = {
-  outline: "## The best CRM for small teams",
   business_post: "We fixed it.",
 };
 

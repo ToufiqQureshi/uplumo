@@ -39,7 +39,7 @@ func TestTrackingMarksOnlyTheCustomersOwnCitations(t *testing.T) {
 		{URL: "https://other.com/", Domain: domain("other.com")},
 		{URL: "https://notacme.com/", Domain: domain("notacme.com")},
 	}
-	if err := svc.finishAnswer(ctx, answerID, c, "Acme and Other are good.", citations, nil, ""); err != nil {
+	if err := svc.finishAnswer(ctx, answerID, c, trackedAnswer{Text: "Acme and Other are good.", Citations: citations}, ""); err != nil {
 		t.Fatal(err)
 	}
 	answers, err := svc.Answers(ctx, org, project, run)
