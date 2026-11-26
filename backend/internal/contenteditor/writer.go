@@ -167,7 +167,6 @@ func (a *WriterAgent) Generate(ctx context.Context, organizationID string, input
 
 func (a *WriterAgent) generate(ctx context.Context, organizationID string, input WriterInput) (WriterOutput, error) {
 	// Pinned to the approved model so the per-action credit ceilings hold.
-	// OPENROUTER_MODEL configures SAM and must not change these prices.
 	model := writerModel
 	maxTokens := writerOutputLimit(input.Action)
 	req := openrouter.Request{
