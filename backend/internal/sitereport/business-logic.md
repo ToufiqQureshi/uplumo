@@ -7,7 +7,7 @@
   chosen pages, keywords, competitors and prompts, order, width, colour, font
   and cover are the user's choice. Nothing is fixed except the limits below.
 - **Editing costs no extra reads.** Each source is read once per workspace,
-  project and period and reused for 5 minutes, so dragging widgets around
+  project and period and reused for 30 minutes, so dragging widgets around
   does not hammer Google. A failed read is not cached: the next edit retries.
   The cache key starts with the workspace, so one workspace never sees
   another's data.

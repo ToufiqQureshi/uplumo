@@ -13,7 +13,7 @@ export, white-label brand bar and public share link.
 | --------------------- | -------------------------------------------------------------------------------------------------- |
 | `handler.go`          | `POST /api/v1/projects/{projectId}/reports/{preview,generate,options,layouts/list,layouts/save,layouts/delete}` |
 | `layout.go`           | The layout model, widget types, their sources, metrics and views, and validation                   |
-| `service.go`          | Loads only the sources a layout uses (in parallel, cached 5 minutes), renders, saves, shares       |
+| `service.go`          | Loads only the sources a layout uses (in parallel, cached 30 minutes), renders, saves, shares      |
 | `cache.go`            | Per workspace + project + period cache of source reads; errors are not cached                      |
 | `widgets.go`          | Turns each widget and the data into a view: KPIs, tables, bars, stacked bars, notes                |
 | `sources.go`          | Adapters: Search Console (`gsc`), Google Analytics for the whole site (`ga4` explorer), rank tracking |
