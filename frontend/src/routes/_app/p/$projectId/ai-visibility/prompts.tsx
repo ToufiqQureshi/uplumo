@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { AiPromptsPage } from "@/client/features/ai-search/AiPromptsPage";
+import { AiSentimentSection } from "@/client/features/insights/AiSentimentSection";
 
 const searchSchema = z.object({
   show: z.enum(["all", "gaps", "named"]).optional().catch(undefined),
@@ -19,20 +20,23 @@ export const Route = createFileRoute(
     const { show = "all", q, e } = Route.useSearch();
     const navigate = Route.useNavigate();
     return (
-      <AiPromptsPage
-        projectId={projectId}
-        show={show}
-        initialOpen={q && e ? { prompt: q, engine: e } : null}
-        onShowChange={(next) =>
-          void navigate({
-            search: (prev) => ({
-              ...prev,
-              show: next === "all" ? undefined : next,
-            }),
-            replace: true,
-          })
-        }
-      />
+      <div className="flex flex-col gap-8">
+        <AiPromptsPage
+          projectId={projectId}
+          show={show}
+          initialOpen={q && e ? { prompt: q, engine: e } : null}
+          onShowChange={(next) =>
+            void navigate({
+              search: (prev) => ({
+                ...prev,
+                show: next === "all" ? undefined : next,
+              }),
+              replace: true,
+            })
+          }
+        />
+        <AiSentimentSection projectId={projectId} />
+      </div>
     );
   },
 });

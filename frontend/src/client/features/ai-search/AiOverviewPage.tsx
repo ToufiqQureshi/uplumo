@@ -6,18 +6,23 @@ import { Button } from "@/client/components/ui/button";
 import { useLatestAnswers } from "@/client/features/insights/useLatestAnswers";
 import { trackingApi, trackingKey } from "./trackingApi";
 import {
+  checkFreshness,
   citedSources,
   engineBreakdown,
   shareOfVoice,
   visibilityVerdict,
 } from "./aiVisibilityMetrics";
 import { EngineName } from "./EngineName";
+import { GapQuestions } from "./components/GapQuestions";
+import { NamedQuestions } from "./components/NamedQuestions";
+import { WhyNotCitedCard } from "./components/WhyNotCitedCard";
 
 const pct = (n: number, d: number) => (d ? Math.round((100 * n) / d) : 0);
 
 /**
  * The first thing a customer sees: one sentence on how AI treats the brand,
- * the numbers behind it, and a link to the proof. Reads saved answers only.
+ * then what to fix, with the saved answer behind each item. Reads saved
+ * answers only; nothing here buys anything on load.
  */
 export function AiOverviewPage({ projectId }: { projectId: string }) {
   const ai = useLatestAnswers(projectId);
@@ -50,9 +55,12 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
   const engines = engineBreakdown(ai.answers);
   const sources = citedSources(ai.answers, ai.configuration.domain).slice(0, 6);
   const answered = engines.reduce((s, e) => s + e.answered, 0);
-  const mentioned = engines.reduce((s, e) => s + e.mentioned, 0);
-  const cited = engines.reduce((s, e) => s + e.cited, 0);
   const latest = ai.run;
+  const freshness = checkFreshness(
+    latest.createdAt,
+    ai.configuration,
+    new Date(),
+  );
   const previous = state.data?.runs.find(
     (r) =>
       r.id !== latest.id &&
@@ -65,8 +73,6 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
     ? pct(latest.mentioned, latest.answered) -
       pct(previous.mentioned, previous.answered)
     : null;
-  const ownShare = shares.find((s) => s.own);
-  const rank = ownShare ? shares.indexOf(ownShare) + 1 : null;
 
   return (
     <div className="flex flex-col gap-5">
@@ -77,6 +83,9 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
         <span className="font-mono text-xs uppercase tracking-wider opacity-70">
           Latest check · {new Date(latest.createdAt).toLocaleDateString()} ·{" "}
           {answered} answers read
+          {change === null || change === 0
+            ? ""
+            : ` · ${change > 0 ? "▲" : "▼"} ${Math.abs(change)} points vs previous check`}
         </span>
         <p className="text-xl font-semibold leading-snug sm:text-2xl">
           {verdict?.headline ?? "No answers could be read in the latest check."}
@@ -118,6 +127,28 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
         </div>
       </section>
 
+      {freshness.stale ? (
+        <p
+          role="status"
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm"
+        >
+          <span>
+            These answers are {freshness.days} days old.{" "}
+            {ai.configuration.enabled
+              ? `A ${ai.configuration.interval} check should have run since then, so AI may say something different today.`
+              : "Automatic checks are off, so AI may say something different today."}
+          </span>
+          <Link
+            to="/p/$projectId/ai-visibility/setup"
+            params={{ projectId }}
+            hash="tracker-setup"
+            className="font-medium underline"
+          >
+            Review checks in Setup
+          </Link>
+        </p>
+      ) : null}
+
       {previous ? (
         <VisibilityAlerts
           projectId={projectId}
@@ -127,41 +158,19 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
         />
       ) : null}
 
-      <dl className="grid gap-3 sm:grid-cols-3">
-        <Stat
-          label="Answers that name you"
-          value={`${mentioned} of ${answered}`}
-          note={
-            change === null
-              ? "First comparable check"
-              : change === 0
-                ? "Same as the previous check"
-                : `${change > 0 ? "▲" : "▼"} ${Math.abs(change)} points vs previous check`
-          }
-          tone={
-            change === null || change === 0
-              ? "plain"
-              : change > 0
-                ? "up"
-                : "down"
-          }
-        />
-        <Stat
-          label="Share of voice"
-          // With no competitor tracked, "100%" says nothing.
-          value={ownShare && shares.length > 1 ? `${ownShare.share}%` : "—"}
-          note={
-            rank && shares.length > 1
-              ? `#${rank} of ${shares.length} tracked brands`
-              : "Add competitors in Setup to compare"
-          }
-        />
-        <Stat
-          label="Answers that link your site"
-          value={`${cited} of ${answered}`}
-          note={`${pct(cited, answered)}% cite ${ai.configuration.domain}`}
-        />
-      </dl>
+      <GapQuestions
+        projectId={projectId}
+        answers={ai.answers}
+        configuration={ai.configuration}
+      />
+
+      <WhyNotCitedCard
+        projectId={projectId}
+        answers={ai.answers}
+        ownDomain={ai.configuration.domain}
+      />
+
+      <NamedQuestions answers={ai.answers} brand={ai.configuration.brand} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         {shares.length > 1 ? (
@@ -276,36 +285,6 @@ function FirstRun({
         </Button>
       </div>
     </section>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  note,
-  tone = "plain",
-}: {
-  label: string;
-  value: string;
-  note: string;
-  tone?: "plain" | "up" | "down";
-}) {
-  return (
-    <div className="rounded-xl border bg-card p-4">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="mt-1 text-3xl font-semibold tabular-nums">{value}</dd>
-      <dd
-        className={
-          tone === "up"
-            ? "mt-1 text-sm font-medium text-success"
-            : tone === "down"
-              ? "mt-1 text-sm font-medium text-destructive"
-              : "mt-1 text-sm text-muted-foreground"
-        }
-      >
-        {note}
-      </dd>
-    </div>
   );
 }
 

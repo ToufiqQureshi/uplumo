@@ -114,7 +114,7 @@ const trackingAnswersSchema = z.array(
       )
       .default([]),
     // How the answer speaks about the brand; "" until classified (paid,
-    // on request, from the AI Sentiment page).
+    // on request, from the sentiment section of the Answers tab).
     sentiment: z
       .enum(["", "positive", "neutral", "negative", "not_mentioned"])
       .default(""),

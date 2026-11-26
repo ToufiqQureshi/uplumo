@@ -85,9 +85,7 @@ const answer = (
 });
 
 const WRITER: Record<string, string> = {
-  prompt_ideas:
-    "best|best crm for agencies\ncompare|crm vs spreadsheet for small teams",
-  action_plan: "1. Get listed on review.example.",
+  outline: "## The best CRM for small teams",
   business_post: "We fixed it.",
 };
 

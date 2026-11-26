@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/client/components/ui/button";
 import { TrackingForm } from "./TrackingForm";
 import { MarkdownAnswer } from "./components/MarkdownAnswer";
-import { WhyNotCitedCard } from "./components/WhyNotCitedCard";
 import { VisibilityInsights } from "./components/VisibilityInsights";
 import { engineLabel } from "./platformLabels";
 
@@ -39,7 +38,6 @@ export function PromptTrackingPage({ projectId }: { projectId: string }) {
       : false,
   });
   const summary = summarizeTracking(answers.data ?? []);
-  const selectedRun = state.data?.runs.find((r) => r.id === runId);
   const finished =
     state.data?.runs.filter((r) => r.status === "completed") ?? [];
   const [latest, previous] = finished;
@@ -183,13 +181,6 @@ export function PromptTrackingPage({ projectId }: { projectId: string }) {
       </section>
       {state.data.visibility ? (
         <VisibilityInsights metrics={state.data.visibility} />
-      ) : null}
-      {answers.data && selectedRun ? (
-        <WhyNotCitedCard
-          projectId={projectId}
-          answers={answers.data}
-          ownDomain={selectedRun.configuration.domain}
-        />
       ) : null}
       {runId ? (
         <section

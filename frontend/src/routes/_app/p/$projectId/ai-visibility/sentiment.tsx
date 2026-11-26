@@ -1,10 +1,15 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { AiSentimentPage } from "@/client/features/insights/AiSentimentPage";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+// Merged into another AI visibility tab. Old links and bookmarks keep working.
 export const Route = createFileRoute(
   "/_app/p/$projectId/ai-visibility/sentiment",
 )({
-  component: function Section() {
-    return <AiSentimentPage projectId={Route.useParams().projectId} />;
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: "/p/$projectId/ai-visibility/prompts",
+      params: { projectId: params.projectId },
+      hash: "sentiment",
+      replace: true,
+    });
   },
 });

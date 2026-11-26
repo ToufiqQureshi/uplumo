@@ -70,7 +70,7 @@ export function AiPromptsPage({
       <section className="flex flex-col items-start gap-3 rounded-xl border bg-card p-6">
         <h2 className="text-lg font-semibold">No answers saved yet</h2>
         <p className="text-sm text-muted-foreground">
-          Run a check from Setup & history, then every answer shows up here.
+          Run a check from Setup, then every answer shows up here.
         </p>
         <Button
           nativeButton={false}
@@ -88,6 +88,8 @@ export function AiPromptsPage({
   }
 
   const rows = promptMatrix(ai.answers);
+  // One shared topic labels nothing; show topics only when they differ.
+  const showTopics = new Set(rows.map((r) => r.topic)).size > 1;
   const engines = sortBy(
     [...new Set(ai.answers.map((a) => a.engine))],
     engineLabel,
@@ -161,7 +163,7 @@ export function AiPromptsPage({
                   className="max-w-xs px-4 py-3 text-left font-medium"
                 >
                   {row.prompt}
-                  {row.topic && row.topic !== "General" ? (
+                  {showTopics && row.topic && row.topic !== "General" ? (
                     <span className="block text-xs font-normal text-muted-foreground">
                       {row.topic}
                     </span>

@@ -1,10 +1,10 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
-// Merged into the AI visibility page. Old links and bookmarks keep working.
+// Merged into another AI visibility tab. Old links and bookmarks keep working.
 export const Route = createFileRoute("/_app/p/$projectId/ai-opportunities")({
   beforeLoad: ({ params }) => {
     throw redirect({
-      to: "/p/$projectId/ai-visibility/opportunities",
+      to: "/p/$projectId/ai-visibility",
       params: { projectId: params.projectId },
       replace: true,
     });

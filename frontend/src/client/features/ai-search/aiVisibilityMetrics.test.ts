@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  checkFreshness,
   citedSources,
   engineBreakdown,
   promptMatrix,
@@ -212,7 +213,73 @@ describe("citedSources", () => {
     );
     expect(rows).toEqual([
       { domain: "review.example", answers: 2, own: false },
-      { domain: "blog.ownco.example", answers: 1, own: true },
+      { domain: "ownco.example", answers: 1, own: true },
     ]);
+  });
+
+  it("counts two hosts of one site as one source", () => {
+    const rows = citedSources(
+      [
+        answer("q1", "chat_gpt", [false], {
+          citations: [
+            cite("https://uslugirozwojowe.parp.gov.pl/a"),
+            cite("https://gr-prod-bur-proxy.parp.gov.pl/b"),
+          ],
+        }),
+        answer("q2", "gemini", [false], {
+          citations: [
+            cite("https://gr-prod-bur-proxy.parp.gov.pl/c"),
+            cite("https://shop.example.co.uk/x"),
+            cite("https://www.example.co.uk/y"),
+          ],
+        }),
+      ],
+      "ownco.example",
+    );
+    expect(rows).toEqual([
+      { domain: "parp.gov.pl", answers: 2, own: false },
+      { domain: "example.co.uk", answers: 1, own: false },
+    ]);
+  });
+});
+
+describe("checkFreshness", () => {
+  const now = new Date("2026-11-26T12:00:00Z");
+  const config = { interval: "weekly", enabled: true } as const;
+
+  it("is fresh inside the schedule's window", () => {
+    expect(checkFreshness("2026-11-20T12:00:00Z", config, now)).toEqual({
+      stale: false,
+      days: 6,
+    });
+  });
+
+  it("is stale once a scheduled check is well overdue", () => {
+    expect(checkFreshness("2026-10-11T12:00:00Z", config, now)).toEqual({
+      stale: true,
+      days: 46,
+    });
+  });
+
+  it("uses each interval's own length", () => {
+    const daily = { interval: "daily", enabled: true } as const;
+    const monthly = { interval: "monthly", enabled: true } as const;
+    expect(checkFreshness("2026-11-24T11:00:00Z", daily, now).stale).toBe(true);
+    expect(checkFreshness("2026-11-01T12:00:00Z", monthly, now).stale).toBe(
+      false,
+    );
+  });
+
+  it("calls an old check stale when automatic checks are off", () => {
+    const off = { interval: "weekly", enabled: false } as const;
+    expect(checkFreshness("2026-10-20T12:00:00Z", off, now).stale).toBe(true);
+    expect(checkFreshness("2026-11-20T12:00:00Z", off, now).stale).toBe(false);
+  });
+
+  it("never reports a future date as stale", () => {
+    expect(checkFreshness("2026-11-27T12:00:00Z", config, now)).toEqual({
+      stale: false,
+      days: 0,
+    });
   });
 });

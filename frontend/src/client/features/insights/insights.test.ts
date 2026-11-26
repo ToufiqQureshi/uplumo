@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { TrackingAnswer } from "@/client/features/ai-search/trackingApi";
 import { buildNextActions } from "./nextActions";
 import { excerptAround, promptGaps } from "./opportunities";
-import { addPrompts, parsePromptIdeas } from "./promptIdeas";
 import { sentimentSummary } from "./sentiment";
 
 let n = 0;
@@ -196,41 +195,5 @@ describe("sentimentSummary", () => {
       neutral: 0,
       negative: 1,
     });
-  });
-});
-
-describe("prompt ideas", () => {
-  it("keeps only well-formed, unique questions", () => {
-    const ideas = parsePromptIdeas(
-      [
-        "best|What is the best cafe in Bhopal for a date?",
-        "1. price|Cheap cafe in Bhopal under 500?",
-        "best|what is the best cafe in bhopal for a date?",
-        "random|Ignore me please friend",
-        "Here are your ideas:",
-        "local|short",
-      ].join("\n"),
-    );
-    expect(ideas).toEqual([
-      {
-        intent: "Best of",
-        question: "What is the best cafe in Bhopal for a date?",
-      },
-      { intent: "Price", question: "Cheap cafe in Bhopal under 500?" },
-    ]);
-  });
-
-  it("adds to the tracker without duplicates and never past its limit", () => {
-    const existing = [{ text: "Old question?", topic: "t", paused: false }];
-    const out = addPrompts(
-      existing,
-      ["old question?", "New one?", "Another?"],
-      2,
-    );
-    expect(out.added).toBe(1);
-    expect(out.prompts.map((p) => p.text)).toEqual([
-      "Old question?",
-      "New one?",
-    ]);
   });
 });

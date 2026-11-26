@@ -21,17 +21,9 @@ test("every AI visibility tab and button works, and only clicks buy", async ({
   // Tabs: each opens its own address and shows its own content.
   const nav = page.getByRole("navigation", { name: "AI visibility sections" });
   for (const [label, path, marker] of [
-    ["Prompts", "/prompts", /click a cell to read the answer/u],
-    ["Opportunities", "/opportunities", /AI leaves you out of/u],
-    [
-      "Sentiment",
-      "/sentiment",
-      /What ChatGPT, Gemini and other assistants say/u,
-    ],
-    ["Test a question", "/test", /Ask any prompt across/u],
-    ["Market research", "/research", /See how AI search cites any brand/u],
-    ["Prompt ideas", "/ideas", /The questions your customers type/u],
-    ["Setup & history", "/setup", /Questions to monitor/u],
+    ["Answers", "/prompts", /click a cell to read the answer/u],
+    ["Research", "/test", /Ask any prompt across/u],
+    ["Setup", "/setup", /Questions to monitor/u],
     ["Overview", "", /AI names Rival 3\.0× as often as Example\./u],
   ] as const) {
     await nav.getByRole("link", { name: label, exact: true }).click();
@@ -41,6 +33,26 @@ test("every AI visibility tab and button works, and only clicks buy", async ({
     ).toHaveAttribute("aria-current", "page");
     await expect(page.getByText(marker).first()).toBeVisible();
   }
+  // Research holds both tools; the tab stays current on either.
+  await nav.getByRole("link", { name: "Research", exact: true }).click();
+  await page.getByRole("link", { name: "Look up any brand" }).click();
+  await expect(page).toHaveURL(new RegExp(`${base}/research(\\?.*)?$`, "u"));
+  await expect(
+    nav.getByRole("link", { name: "Research", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(
+    page.getByText(/See how AI search cites any brand/u).first(),
+  ).toBeVisible();
+  // Old tab addresses land on the tab that now holds them.
+  for (const [from, to] of [
+    ["/opportunities", ""],
+    ["/sentiment", "/prompts#sentiment"],
+    ["/ideas", "/setup"],
+  ] as const) {
+    await page.goto(`${base}${from}`);
+    await expect(page).toHaveURL(`${base}${to}`);
+  }
+  await page.goto(base);
   expect(paidCalls(log)).toEqual([]);
 
   // Overview: logos beside engine names, both verdict buttons, the alerts.
@@ -61,8 +73,8 @@ test("every AI visibility tab and button works, and only clicks buy", async ({
     page.getByRole("region", { name: "Saved answer" }),
   ).toContainText("What ChatGPT answered");
 
-  // Prompts: every filter and every cell.
-  await nav.getByRole("link", { name: "Prompts", exact: true }).click();
+  // Answers: every filter and every cell.
+  await nav.getByRole("link", { name: "Answers", exact: true }).click();
   const rows = page.locator("tbody tr");
   for (const [filter, count] of [
     [/AI leaves you out · 1/u, 1],
@@ -96,11 +108,11 @@ test("every AI visibility tab and button works, and only clicks buy", async ({
   ).toBeVisible();
   await page.goBack();
 
-  // Opportunities: pick a gap, then the paid action plan (one call).
-  await nav.getByRole("link", { name: "Opportunities", exact: true }).click();
+  // Overview gaps: pick a question, then draft its page (one call).
+  await nav.getByRole("link", { name: "Overview", exact: true }).click();
   await page.getByRole("button", { name: /best crm for small teams/u }).click();
-  // Re-check carries the question and brand into the form, and buys nothing.
-  await page.getByText("Re-check in Prompt Explorer").click();
+  // Asking again carries the question and brand into the form, buys nothing.
+  await page.getByText("Ask this question again").click();
   await expect(page.getByLabel("Prompt")).toHaveValue(
     "best crm for small teams",
   );
@@ -114,20 +126,24 @@ test("every AI visibility tab and button works, and only clicks buy", async ({
   await expect(
     page.getByText("Up to 12 credits, charged at actual cost").first(),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Make my action plan" }).click();
-  await expect(page.getByText("Get listed on review.example.")).toBeVisible();
-  const plan = log.bodies.find((b) => b.action === "action_plan");
-  expect(plan?.language).toBe("es");
+  await page
+    .getByRole("button", { name: "Draft the page that wins this question" })
+    .click();
+  await expect(page.getByText("The best CRM for small teams")).toBeVisible();
+  const draft = log.bodies.find((b) => b.action === "outline");
+  expect(draft?.language).toBe("es");
 
-  // Sentiment: classify (one call).
-  await nav.getByRole("link", { name: "Sentiment", exact: true }).click();
-  await page.getByRole("button", { name: /Classify \d+ answers?/u }).click();
+  // Sentiment, under the answers: read the answers that name you (one call).
+  await nav.getByRole("link", { name: "Answers", exact: true }).click();
+  await page
+    .getByRole("button", { name: /^Read \d+ answers? that names? you$/u })
+    .click();
   await expect
     .poll(() => paidCalls(log).filter((p) => p.endsWith("/sentiment")).length)
     .toBe(1);
 
   // Test a question: a submit buys once; a reload of that URL buys nothing.
-  await nav.getByRole("link", { name: "Test a question", exact: true }).click();
+  await nav.getByRole("link", { name: "Research", exact: true }).click();
   await page.getByLabel("Prompt").fill("best crm");
   await page.getByRole("button", { name: /^Run \d+ models?$/u }).click();
   await expect(
@@ -139,8 +155,8 @@ test("every AI visibility tab and button works, and only clicks buy", async ({
     page.getByText("Rival is popular for small teams."),
   ).toBeHidden();
 
-  // Market research: a submit buys once.
-  await nav.getByRole("link", { name: "Market research", exact: true }).click();
+  // Look up any brand: a submit buys once.
+  await page.getByRole("link", { name: "Look up any brand" }).click();
   await page.getByLabel("Brand name or domain").fill("example.com");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect
@@ -149,20 +165,8 @@ test("every AI visibility tab and button works, and only clicks buy", async ({
     )
     .toBe(1);
 
-  // Prompt ideas: generate (one call), pick one, add it to the tracker.
-  await nav.getByRole("link", { name: "Prompt ideas", exact: true }).click();
-  await page.getByLabel("Keyword").fill("crm");
-  await page.getByRole("button", { name: "Generate question ideas" }).click();
-  await page.getByRole("checkbox", { name: "best crm for agencies" }).click();
-  await page.getByRole("button", { name: "Add 1 to the tracker" }).click();
-  await expect(page.getByText(/Added 1 question/u)).toBeVisible();
-  const saves = log.bodies.filter((_, i) =>
-    log.calls[i]?.endsWith("/tracking/save"),
-  );
-  expect(saves.at(-1)?.prompts).toHaveLength(3);
-
-  // Setup & history: add and remove a question, review, save, run, history.
-  await nav.getByRole("link", { name: "Setup & history", exact: true }).click();
+  // Setup: add and remove a question, review, save, run, history.
+  await nav.getByRole("link", { name: "Setup", exact: true }).click();
   await page.getByRole("button", { name: "Add question" }).click();
   await expect(
     page.getByRole("textbox", { name: /Question 3/u }),
@@ -187,7 +191,7 @@ test("every AI visibility tab and button works, and only clicks buy", async ({
   await page.getByRole("button", { name: "Save questions & schedule" }).click();
   await expect
     .poll(() => log.calls.filter((p) => p.endsWith("/tracking/save")).length)
-    .toBe(2);
+    .toBe(1);
   await page.getByRole("button", { name: "View answers" }).nth(1).click();
   await expect
     .poll(() => log.calls.some((p) => p.endsWith("/tracking/runs/r1")))
@@ -206,7 +210,7 @@ test("every AI visibility tab and button works, and only clicks buy", async ({
   expect(
     countBy(paidCalls(log), (path) => path.split("/").slice(5).join("/")),
   ).toEqual({
-    "content/assistant/generate": 2,
+    "content/assistant/generate": 1,
     "ai-search/tracking/runs/r2/sentiment": 1,
     "ai-search/prompt-explorer": 1,
     "ai-search/brand-lookup": 1,
@@ -238,7 +242,7 @@ test("a workspace without checks is sent to setup or a test question", async ({
   await page.goBack();
   await page.getByText("Set up tracking").click();
   await expect(page).toHaveURL(new RegExp(`${base}/setup$`, "u"));
-  await tabs(page, "Prompts");
+  await tabs(page, "Answers");
   await expect(page.getByText("No answers saved yet")).toBeVisible();
   await page.getByText("Go to setup").click();
   await expect(page).toHaveURL(new RegExp(`${base}/setup$`, "u"));

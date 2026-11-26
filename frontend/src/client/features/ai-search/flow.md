@@ -3,8 +3,8 @@
 ## Opening any tab: 0 paid calls
 
 Screen → `GET .../ai-search/tracking` (config, runs) → if a run finished,
-`GET .../tracking/runs/{runId}` (answers). Overview, Prompts,
-Opportunities, Sentiment and Ideas compute everything in the browser from
+`GET .../tracking/runs/{runId}` (answers). Overview and Answers compute
+everything in the browser from
 those answers (`aiVisibilityMetrics.ts`, `insights/*.ts`). Share of voice
 comes from the tracked brands in those answers, not from a provider call.
 
@@ -54,9 +54,11 @@ $0.001 per row. Cached 24 h per workspace and inputs; one flight per key.
 
 ## AI buttons: up to 15 credits per click
 
-Sentiment **Classify**, Opportunities **Make my action plan**, Prompt ideas
-**Suggest questions**: one OpenRouter call each, never retried by the
-browser, charged at actual cost up to 15 credits.
+Answers **Read n answers that name you** (sentiment), Overview **Draft the
+page that wins this question**, Setup **Suggest questions**: one OpenRouter
+call each, never retried by the browser, charged at actual cost up to 15
+credits. The sentiment button counts only answers that name the brand; the
+server marks the rest `not_mentioned` for free.
 
 Tests: `paid-refetch.test.ts` (no purchase from an opened URL, focus or
 reconnect), `tests/ai-tracking.spec.ts` (every tab and old URL, zero paid
