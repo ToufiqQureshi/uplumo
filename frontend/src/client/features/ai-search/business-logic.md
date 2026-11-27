@@ -45,3 +45,7 @@
   exactly what AI said.
 - **One run at a time per project**, guarded by the server (`409`) and an
   Idempotency-Key on the run request.
+- **"Get mentioned on" points at third-party pages only.** Never your site,
+  a tracked competitor's, a recommended business's, or a cited home page
+  (a home page is a business's own site, and the provider can misname a
+  business, so a name alone does not catch it).

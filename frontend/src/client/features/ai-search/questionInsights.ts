@@ -99,6 +99,15 @@ const money = (price: number, currency: string) => {
   }
 };
 
+/** A site's front page: its path is "/" or empty. */
+function isHomePage(url: string): boolean {
+  try {
+    return new URL(url).pathname.replace(/\/+$/u, "") === "";
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The part of an answer to show: from the first line naming one of names,
  * skipping image captions, which say little about who AI chose.
@@ -362,12 +371,17 @@ function nextSteps(q: Evidence, f: Facts): QuestionAction[] {
   }
   // A site AI cited that is neither yours, a tracked rival's, nor the
   // site of a business it recommended: a place to be mentioned.
-  // A chosen business's site: linked by the answer, or a cited page whose
-  // title carries its name (older answers kept no brand sites).
+  // A chosen business's site: linked by the answer, a cited page whose
+  // title carries its name (older answers kept no brand sites), or a cited
+  // home page, which is a business's own site, not a list it could join.
   const chosenSites = new Set([
     ...q.chosen.flatMap((c) => (c.url ? [citedSite(hostOf(c.url))] : [])),
     ...q.pages
-      .filter((p) => f.rivals.some((n) => p.title.toLowerCase().includes(n)))
+      .filter(
+        (p) =>
+          isHomePage(p.url) ||
+          f.rivals.some((n) => p.title.toLowerCase().includes(n)),
+      )
       .map((p) => citedSite(p.domain)),
   ]);
   const third = q.pages.find(
