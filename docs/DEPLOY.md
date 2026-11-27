@@ -36,8 +36,13 @@ traffic to a replacement deployment.
 
 1. Create the Postgres database in Supabase. In Railway, create a project and add **Redis**.
 2. Add a service from the GitHub repo `ToufiqQureshi/uplumo`, branch `main`.
-   Railway reads `railway.json`: it builds the Dockerfile and checks
-   `/readyz`.
+   The service's build and deploy settings (Dockerfile build, `/readyz`
+   healthcheck, 5 restarts) live in `.railway/railway.ts`. Railway does not
+   read it on deploy: after changing it, from the repo root run
+   `npm install --prefix .railway`, then `railway config plan` and
+   `railway config apply`. On Windows the SDK cannot find the CLI from its
+   npm shim; run it as `env "_=$R" "$R" config plan` with `R` set to the
+   path of `@railway/cli/bin/railway.exe`.
 
 ## 2. Set the variables
 
