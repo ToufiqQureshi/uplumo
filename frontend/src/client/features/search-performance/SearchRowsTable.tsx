@@ -27,6 +27,7 @@ export function SearchRowsTable({
   pageSize,
   isFiltered,
   isExporting,
+  showPosition,
   onPageChange,
   onPageSizeChange,
   onClearFilters,
@@ -39,6 +40,7 @@ export function SearchRowsTable({
   pageSize: number;
   isFiltered: boolean;
   isExporting: boolean;
+  showPosition: boolean;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
   onClearFilters: () => void;
@@ -90,6 +92,7 @@ export function SearchRowsTable({
         onClearFilters={onClearFilters}
         onFirstPage={() => onPageChange(1)}
         rowAction={dimension === "page" ? editPage : undefined}
+        showPosition={showPosition}
       />
       <TablePagination
         page={page}

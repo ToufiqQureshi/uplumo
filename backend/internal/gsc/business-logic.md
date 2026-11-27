@@ -26,3 +26,7 @@
   reach the long-tail count; the segment simply shows fewer searches.
 - **Bad filters never reach Google.** A regex that does not compile is refused
   here, because a request Google rejects is wasted quota.
+- **Brand split is Google's, not ours.** The Brand tab uses Google's own
+  `brandedClassification`; Uplumo keeps no brand word list. It is never asked
+  together with a keyword filter or for Discover and Google News, because
+  Google would refuse the read.

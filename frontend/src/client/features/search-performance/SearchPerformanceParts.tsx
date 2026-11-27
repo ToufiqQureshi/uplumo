@@ -18,6 +18,7 @@ function dimensionExportTable(
   dimension: SearchPerformanceTableDimension,
   rows: SearchPerformanceTableRow[],
   stamp: string,
+  showPosition: boolean,
 ): ExportTable {
   const isPage = dimension === "page";
   return {
@@ -27,14 +28,14 @@ function dimensionExportTable(
       "Clicks",
       "Impressions",
       "CTR",
-      "Position",
+      ...(showPosition ? ["Position"] : []),
     ],
     rows: rows.map((row) => [
       row.key,
       row.clicks,
       row.impressions,
       row.ctr,
-      row.position,
+      ...(showPosition ? [row.position] : []),
     ]),
   };
 }
@@ -54,9 +55,13 @@ export function exportDimensionRows(
   rows: SearchPerformanceTableRow[],
   range: Report["range"],
   target: ExportTarget,
+  showPosition: boolean,
 ): Promise<void> {
   const stamp = `${range.startDate}-to-${range.endDate}`;
-  return runExport(dimensionExportTable(dimension, rows, stamp), target);
+  return runExport(
+    dimensionExportTable(dimension, rows, stamp, showPosition),
+    target,
+  );
 }
 
 export function DimensionTable({
@@ -67,6 +72,7 @@ export function DimensionTable({
   onClearFilters,
   onFirstPage,
   rowAction,
+  showPosition,
 }: {
   rows: SearchPerformanceTableRow[];
   keyLabel: string;
@@ -75,10 +81,11 @@ export function DimensionTable({
   onClearFilters: () => void;
   onFirstPage: () => void;
   rowAction?: (key: string) => ReactNode;
+  showPosition: boolean;
 }) {
   const columns = useMemo(
-    () => buildDimensionColumns(keyLabel, rowAction),
-    [keyLabel, rowAction],
+    () => buildDimensionColumns(keyLabel, rowAction, showPosition),
+    [keyLabel, rowAction, showPosition],
   );
   const table = useDataTable({
     data: rows,

@@ -30,6 +30,9 @@ const SEARCH_TYPE_LABELS: Record<GscSearchType, string> = {
   image: "Images",
   video: "Videos",
   news: "News",
+  discover: "Discover",
+  googleNews: "Google News",
+  webMultimodal: "Google Lens",
 };
 const SEARCH_TYPE_OPTIONS = GSC_SEARCH_TYPES.map((value) => ({
   value,
@@ -245,7 +248,7 @@ export function SearchPerformanceSelects({
           }
         }}
       >
-        <SelectTrigger size="sm" className="w-32" aria-label="Search type">
+        <SelectTrigger size="sm" className="w-36" aria-label="Search type">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

@@ -16,7 +16,15 @@ export const SEARCH_PERFORMANCE_RANGES = [
   "last_16_months",
 ] as const;
 
-export const GSC_SEARCH_TYPES = ["web", "image", "video", "news"] as const;
+export const GSC_SEARCH_TYPES = [
+  "web",
+  "image",
+  "video",
+  "news",
+  "discover",
+  "googleNews",
+  "webMultimodal",
+] as const;
 
 /** Device values exactly as the GSC `device` dimension returns/accepts them. */
 export const GSC_DEVICES = ["DESKTOP", "MOBILE", "TABLET"] as const;
@@ -102,11 +110,26 @@ export const searchPerformanceTableExportInputSchema = z.object({
   dimension: z.enum(SEARCH_PERFORMANCE_TABLE_DIMENSIONS),
 });
 
+/** The two splits Google gives besides queries and pages. */
+export const SEARCH_PERFORMANCE_BREAKDOWNS = [
+  "brandedClassification",
+  "searchAppearance",
+] as const;
+export type SearchPerformanceBreakdown =
+  (typeof SEARCH_PERFORMANCE_BREAKDOWNS)[number];
+
+export const searchPerformanceBreakdownInputSchema = z.object({
+  ...searchPerformanceFilterShape,
+  dimension: z.enum(SEARCH_PERFORMANCE_BREAKDOWNS),
+});
+
 export const SEARCH_PERFORMANCE_TABS = [
   "queries",
   "pages",
   "countries",
   "devices",
+  "brand",
+  "appearance",
   "indexnow",
 ] as const;
 

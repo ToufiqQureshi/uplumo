@@ -1,5 +1,7 @@
 import { apiRequest } from "@/client/lib/uplumoApi";
 import {
+  SEARCH_PERFORMANCE_BREAKDOWNS,
+  searchPerformanceBreakdownInputSchema,
   searchPerformanceInputSchema,
   searchPerformanceTableExportInputSchema,
   searchPerformanceTableInputSchema,
@@ -130,6 +132,45 @@ export async function exportSearchPerformanceTable({
       dimension: z.enum(["query", "page"]),
       rows: z.array(dimensionRowSchema),
     }),
+    "POST",
+    input,
+  );
+}
+
+// Position is null for Discover and Google News, which have none.
+const breakdownMetricsSchema = z.object({
+  clicks: z.number(),
+  impressions: z.number(),
+  ctr: z.number(),
+  position: z.number().nullable(),
+});
+
+const breakdownSchema = z.discriminatedUnion("connected", [
+  z.object({ connected: z.literal(false) }),
+  z.object({
+    connected: z.literal(true),
+    dimension: z.enum(SEARCH_PERFORMANCE_BREAKDOWNS),
+    range: z.object({ comparisonAvailable: z.boolean() }),
+    rows: z.array(
+      breakdownMetricsSchema.extend({
+        key: z.string(),
+        previous: breakdownMetricsSchema.nullable(),
+      }),
+    ),
+    totals: breakdownMetricsSchema,
+  }),
+]);
+
+export async function getSearchPerformanceBreakdown({
+  data,
+}: {
+  data: z.input<typeof searchPerformanceBreakdownInputSchema>;
+}) {
+  const parsed = searchPerformanceBreakdownInputSchema.parse(data);
+  const { projectId, ...input } = parsed;
+  return apiRequest(
+    reportPath(projectId, "breakdown"),
+    breakdownSchema,
     "POST",
     input,
   );
