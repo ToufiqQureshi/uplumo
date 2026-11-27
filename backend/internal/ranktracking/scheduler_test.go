@@ -29,7 +29,7 @@ func newTickFixture(t *testing.T) tickFixture {
 	if _, err := pool.Exec(ctx, `INSERT INTO organization (id, name, slug, created_at) VALUES ($1, 'Tick', $1, now())`, org); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `INSERT INTO projects (id, organization_id, name, location_code, language_code) VALUES ($1, $2, 'P', 2840, 'en')`, f.project, org); err != nil {
+	if _, err := pool.Exec(ctx, `INSERT INTO projects (id, organization_id, name, domain, location_code, language_code) VALUES ($1, $2, 'P', 'example.com', 2840, 'en')`, f.project, org); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {

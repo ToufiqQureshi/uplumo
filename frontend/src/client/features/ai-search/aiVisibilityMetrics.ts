@@ -248,6 +248,24 @@ function safeHost(url: string): string {
   }
 }
 
+/** A check's day with the month spelled out: "27 Nov 2026", never 11/10. */
+export const checkDay = (iso: string) =>
+  new Date(iso).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
+/** A check's day and time, month spelled out. */
+export const checkTime = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 // A scheduled check may land up to a day late before the data counts as old.
 const SCHEDULE_DAYS = { daily: 2, weekly: 8, monthly: 32 } as const;

@@ -195,8 +195,10 @@ function extractThinkingBlocks(text: string): {
  * form a proper list item.
  */
 function normalizeLlmMarkdown(text: string): string {
-  return text.replace(
-    /^([ \t]*)([-*+]|\d+\.)[ \t]*\r?\n[ \t]*\r?\n(?=\S)(?![ \t]*(?:[-*+]|\d+\.)[ \t])/gm,
-    "$1$2 ",
-  );
+  return text
+    .replace(/\[Highlight (?:start|end)\]/gi, "")
+    .replace(
+      /^([ \t]*)([-*+]|\d+\.)[ \t]*\r?\n[ \t]*\r?\n(?=\S)(?![ \t]*(?:[-*+]|\d+\.)[ \t])/gm,
+      "$1$2 ",
+    );
 }

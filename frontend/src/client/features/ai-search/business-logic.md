@@ -32,6 +32,14 @@
 - **AI Mode only in its languages.** Saving a tracker with Google AI Mode
   and a language AI Mode lacks is refused, because DataForSEO bills a task
   it rejects.
+- **One project, one website.** The tracker's website must be the project's
+  own site (any of its hosts); saving another is refused, so a plan's
+  website allowance holds. Competitors are free to choose.
+- **A check is read with its own setup.** The Overview and Answers read the
+  latest check with the brand and site it ran for, not today's setup, so a
+  changed setup never relabels old answers.
+- **No technical text to customers.** Tracking errors answer with fixed
+  messages (`trackingFailure`); storage wrappers never reach the screen.
 - **Proof for every number.** Every cell opens the saved answer text,
   recommended businesses and citations, so an agency can show a client
   exactly what AI said.

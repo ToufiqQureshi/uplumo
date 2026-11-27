@@ -14,6 +14,7 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/backlinks"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/ids"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/market"
+	"github.com/toufiqqureshi/uplumo/backend/internal/platform/websites"
 )
 
 // ErrNotFound indicates that a project does not exist.
@@ -55,7 +56,7 @@ type Store interface {
 	Get(context.Context, string, string, bool) (Project, error)
 	Create(context.Context, string, Input) (Project, error)
 	CreateLimited(context.Context, string, Input, int) (Project, error)
-	Update(context.Context, string, string, Input) (Project, error)
+	Update(context.Context, string, string, Input, int) (Project, error)
 	Archive(context.Context, string, string, string) error
 	Restore(context.Context, string, string) error
 	RestoreLimited(context.Context, string, string, int) error
@@ -117,15 +118,23 @@ func (s *Service) Create(ctx context.Context, org, user string, in Input) (Proje
 	return s.Store.Create(ctx, org, in)
 }
 
-// Update validates and saves project details.
-func (s *Service) Update(ctx context.Context, org, id string, in Input) (Project, error) {
+// Update validates and saves project details. Only admins change a project,
+// and a project stays one website (see Repository.Update).
+func (s *Service) Update(ctx context.Context, org, user, id string, in Input) (Project, error) {
+	if err := s.requireAdmin(ctx, org, user); err != nil {
+		return Project{}, err
+	}
 	if err := validateName(in.Name); err != nil {
 		return Project{}, err
 	}
 	if err := normalize(&in); err != nil {
 		return Project{}, err
 	}
-	return s.Store.Update(ctx, org, id, in)
+	limit, err := s.siteLimit(ctx, org)
+	if err != nil {
+		return Project{}, err
+	}
+	return s.Store.Update(ctx, org, id, in, limit)
 }
 
 // Archive removes a project from active project lists.
@@ -291,6 +300,20 @@ func (r Repository) Create(ctx context.Context, org string, in Input) (Project, 
 	return r.CreateLimited(ctx, org, in, 0)
 }
 
+// placeholderHasWork is true when the Default project d already holds work a
+// customer saved: a tracker, rank tracking, an audit, drafts, saved keywords,
+// a local watch, a publishing or Google connection. Such a project is never
+// renamed into a new website, or that work would show under the wrong site.
+const placeholderHasWork = `EXISTS(SELECT 1 FROM go_ai_trackers w WHERE w.project_id=d.id)
+	OR EXISTS(SELECT 1 FROM go_rank_tracking_configs w WHERE w.project_id=d.id)
+	OR EXISTS(SELECT 1 FROM go_audits w WHERE w.project_id=d.id)
+	OR EXISTS(SELECT 1 FROM go_content_drafts w WHERE w.project_id=d.id)
+	OR EXISTS(SELECT 1 FROM go_saved_keywords w WHERE w.project_id=d.id)
+	OR EXISTS(SELECT 1 FROM go_local_watch w WHERE w.project_id=d.id)
+	OR EXISTS(SELECT 1 FROM go_site_connections w WHERE w.project_id=d.id)
+	OR EXISTS(SELECT 1 FROM gsc_connections w WHERE w.project_id=d.id)
+	OR EXISTS(SELECT 1 FROM ga4_connections w WHERE w.project_id=d.id)`
+
 // countedSites is the active-site filter for plan limits. The domain-less
 // "Default" placeholder is not a website, so it never uses up an allowance.
 const countedSites = `organization_id=$1 AND archived_at IS NULL AND NOT (name='Default' AND domain IS NULL)`
@@ -319,9 +342,10 @@ func (r Repository) CreateLimited(ctx context.Context, org string, in Input, lim
 	}
 	var p Project
 	if in.Domain != nil {
-		err = tx.QueryRow(ctx, `UPDATE projects SET name=$2,domain=$3,location_code=COALESCE($4,location_code),language_code=COALESCE($5,language_code)
+		err = tx.QueryRow(ctx, `UPDATE projects d SET name=$2,domain=$3,location_code=COALESCE($4,location_code),language_code=COALESCE($5,language_code)
 			WHERE organization_id=$1 AND archived_at IS NULL AND name='Default' AND domain IS NULL
 			AND (SELECT count(*) FROM projects WHERE organization_id=$1 AND archived_at IS NULL)=1
+			AND NOT (`+placeholderHasWork+`)
 			RETURNING id,name,domain,location_code,language_code,created_at`, org, in.Name, in.Domain, in.LocationCode, in.LanguageCode).Scan(&p.ID, &p.Name, &p.Domain, &p.LocationCode, &p.LanguageCode, &p.CreatedAt)
 		if err == nil {
 			if err := tx.Commit(ctx); err != nil {
@@ -354,18 +378,51 @@ func (r Repository) CreateLimited(ctx context.Context, org string, in Input, lim
 	return p, nil
 }
 
-// Update saves project details.
-func (r Repository) Update(ctx context.Context, org, id string, in Input) (Project, error) {
-	var p Project
-	err := r.DB.QueryRow(ctx, `UPDATE projects SET name=$3,domain=$4,location_code=COALESCE($5,location_code),language_code=COALESCE($6,language_code) WHERE organization_id=$1 AND id=$2 AND archived_at IS NULL RETURNING id,name,domain,location_code,language_code,created_at`, org, id, in.Name, in.Domain, in.LocationCode, in.LanguageCode).Scan(&p.ID, &p.Name, &p.Domain, &p.LocationCode, &p.LanguageCode, &p.CreatedAt)
+// Update saves project details. A project is one website: its domain may move
+// between hosts of that site (www., a subdomain) but not to another site or
+// back to none, and a project that held no website allowance (the Default
+// placeholder) takes one only within limit. limit <= 0 is uncapped.
+func (r Repository) Update(ctx context.Context, org, id string, in Input, limit int) (Project, error) {
+	tx, err := r.DB.Begin(ctx)
+	if err != nil {
+		return Project{}, fmt.Errorf("begin project update: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `SELECT id FROM organization WHERE id=$1 FOR UPDATE`, org); err != nil {
+		return Project{}, fmt.Errorf("lock organization for project update: %w", err)
+	}
+	var name string
+	var domain *string
+	err = tx.QueryRow(ctx, `SELECT name,domain FROM projects WHERE organization_id=$1 AND id=$2 AND archived_at IS NULL FOR UPDATE`, org, id).Scan(&name, &domain)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Project{}, ErrNotFound
 	}
+	if err != nil {
+		return Project{}, fmt.Errorf("read project for update: %w", err)
+	}
+	if domain != nil && (in.Domain == nil || !websites.SameSite(*domain, *in.Domain)) {
+		return Project{}, fail("CONFLICT", fmt.Sprintf("This project is for %s. To work on another website, create a new project.", *domain))
+	}
+	placeholder := func(name string, domain *string) bool { return name == "Default" && domain == nil }
+	if limit > 0 && placeholder(name, domain) && !placeholder(in.Name, in.Domain) {
+		var count int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM projects WHERE `+countedSites+` AND id<>$2`, org, id).Scan(&count); err != nil {
+			return Project{}, fmt.Errorf("count active sites: %w", err)
+		}
+		if count >= limit {
+			return Project{}, fail("LIMIT_REACHED", fmt.Sprintf("Your plan allows %d active website(s). Archive a site, or go to Billing to add a website or upgrade your plan.", limit))
+		}
+	}
+	var p Project
+	err = tx.QueryRow(ctx, `UPDATE projects SET name=$3,domain=$4,location_code=COALESCE($5,location_code),language_code=COALESCE($6,language_code) WHERE organization_id=$1 AND id=$2 AND archived_at IS NULL RETURNING id,name,domain,location_code,language_code,created_at`, org, id, in.Name, in.Domain, in.LocationCode, in.LanguageCode).Scan(&p.ID, &p.Name, &p.Domain, &p.LocationCode, &p.LanguageCode, &p.CreatedAt)
 	if err != nil {
 		if isUnique(err) {
 			return Project{}, fail("CONFLICT", `A project named "Default" with no domain already exists.`)
 		}
 		return Project{}, fmt.Errorf("update project: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Project{}, fmt.Errorf("commit project update: %w", err)
 	}
 	return p, nil
 }

@@ -26,7 +26,11 @@ export function useLatestAnswers(projectId: string) {
   return {
     isPending: state.isPending || (Boolean(latest) && answers.isPending),
     isError: state.isError || answers.isError,
-    configuration: state.data?.configuration ?? null,
+    // The latest run is read with the brand and site it checked; today's
+    // setup may name another one.
+    configuration: latest?.configuration ?? state.data?.configuration ?? null,
+    /** Today's setup: the schedule the next check follows. */
+    schedule: state.data?.configuration ?? null,
     maxPrompts: state.data?.maxPrompts ?? 0,
     run: latest ?? null,
     answers: answers.data ?? [],

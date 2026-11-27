@@ -6,6 +6,7 @@ import { TrackingForm } from "./TrackingForm";
 import { MarkdownAnswer } from "./components/MarkdownAnswer";
 import { VisibilityInsights } from "./components/VisibilityInsights";
 import { engineLabel } from "./platformLabels";
+import { checkTime } from "./aiVisibilityMetrics";
 
 import { trackingApi, trackingKey, summarizeTracking } from "./trackingApi";
 
@@ -110,11 +111,13 @@ export function PromptTrackingPage({ projectId }: { projectId: string }) {
         saved={state.data.configuration}
         providerConfigured={state.data.providerConfigured}
         maxPrompts={state.data.maxPrompts}
+        checkRunning={state.data.runs.some(
+          (r) => r.status === "queued" || r.status === "running",
+        )}
       />
       {state.data.nextCheckAt ? (
         <p className="text-sm">
-          Next automatic check:{" "}
-          {new Date(state.data.nextCheckAt).toLocaleString()}
+          Next automatic check: {checkTime(state.data.nextCheckAt)}
         </p>
       ) : null}
       <section className="space-y-3 rounded-xl border p-5">
@@ -139,9 +142,7 @@ export function PromptTrackingPage({ projectId }: { projectId: string }) {
             <tbody>
               {state.data.runs.map((r) => (
                 <tr key={r.id} className="border-t">
-                  <td className="py-3">
-                    {new Date(r.createdAt).toLocaleString()}
-                  </td>
+                  <td className="py-3">{checkTime(r.createdAt)}</td>
                   <td>
                     {r.status}
                     {r.failed ? ` · ${r.failed} failed` : ""}

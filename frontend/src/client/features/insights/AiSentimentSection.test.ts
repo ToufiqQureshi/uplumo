@@ -87,6 +87,7 @@ function latest(answers: TrackingAnswer[]) {
     isPending: false,
     isError: false,
     configuration,
+    schedule: configuration,
     maxPrompts: 30,
     run: {
       id: "run-1",

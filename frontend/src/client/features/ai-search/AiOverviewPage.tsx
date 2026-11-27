@@ -6,6 +6,7 @@ import { Button } from "@/client/components/ui/button";
 import { useLatestAnswers } from "@/client/features/insights/useLatestAnswers";
 import { trackingApi, trackingKey } from "./trackingApi";
 import {
+  checkDay,
   checkFreshness,
   citedSources,
   engineBreakdown,
@@ -58,7 +59,7 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
   const latest = ai.run;
   const freshness = checkFreshness(
     latest.createdAt,
-    ai.configuration,
+    ai.schedule ?? ai.configuration,
     new Date(),
   );
   const previous = state.data?.runs.find(
@@ -94,7 +95,7 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
       >
         <div className="flex flex-col gap-2">
           <p className="text-sm text-muted-foreground">
-            Latest check · {new Date(latest.createdAt).toLocaleDateString()}
+            Latest check · {checkDay(latest.createdAt)}
             {change === null || change === 0
               ? ""
               : ` · ${change > 0 ? "▲" : "▼"} ${Math.abs(change)} points vs previous check`}
@@ -131,8 +132,8 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
         >
           <span>
             These answers are {freshness.days} days old.{" "}
-            {ai.configuration.enabled
-              ? `A ${ai.configuration.interval} check should have run since then, so AI may say something different today.`
+            {(ai.schedule ?? ai.configuration).enabled
+              ? `A ${(ai.schedule ?? ai.configuration).interval} check should have run since then, so AI may say something different today.`
               : "Automatic checks are off, so AI may say something different today."}
           </span>
           <Link
@@ -161,8 +162,7 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
       >
         <div className="flex flex-wrap items-end justify-between gap-2">
           <h2 id="questions-title" className="text-lg font-semibold">
-            Your {questions.length} question
-            {questions.length === 1 ? "" : "s"}
+            {`Your ${questions.length} question${questions.length === 1 ? "" : "s"}`}
           </h2>
           <Link
             to="/p/$projectId/ai-visibility/prompts"

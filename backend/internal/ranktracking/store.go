@@ -21,6 +21,19 @@ const keywordColumns = `id, config_id, keyword, match_case, search_volume, keywo
 // Store is the Postgres repository for configs and keywords.
 type Store struct{ DB *pgxpool.Pool }
 
+// ProjectDomain is the project's website, nil when it has none. found is
+// false when no active project row exists (access was checked upstream).
+func (s Store) ProjectDomain(ctx context.Context, projectID string) (domain *string, found bool, err error) {
+	err = s.DB.QueryRow(ctx, `SELECT domain FROM projects WHERE id=$1 AND archived_at IS NULL`, projectID).Scan(&domain)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("read project domain: %w", err)
+	}
+	return domain, true, nil
+}
+
 type rowScanner interface{ Scan(...any) error }
 
 func scanConfig(row rowScanner) (Config, error) {

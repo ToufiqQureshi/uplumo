@@ -512,13 +512,13 @@ func TestSerpDepthStopsAtThePlanLimit(t *testing.T) {
 			t.Errorf("clean organization: %v", err)
 		}
 	})
-	if _, err := pool.Exec(ctx, `INSERT INTO projects (id, organization_id, name, location_code, language_code) VALUES ($1, $2, 'Live', 2840, 'en')`, project, org); err != nil {
+	if _, err := pool.Exec(ctx, `INSERT INTO projects (id, organization_id, name, domain, location_code, language_code) VALUES ($1, $2, 'Live', 'example.com', 2840, 'en')`, project, org); err != nil {
 		t.Fatal(err)
 	}
 	s.Usage = Store{DB: pool}
 	s.Limits = fakeKeywordLimits{depth: 30}
 
-	in := CreateInput{ProjectID: project, ProjectMarket: usMarket, Domain: "deep.example", SerpDepth: 40}
+	in := CreateInput{ProjectID: project, ProjectMarket: usMarket, Domain: "deep.example.com", SerpDepth: 40}
 	if _, err := s.CreateConfig(ctx, in); !errors.Is(err, ErrLimit) {
 		t.Fatalf("create at depth 40 on a top-30 plan error = %v, want ErrLimit", err)
 	}
@@ -552,8 +552,8 @@ func TestAddKeywordsStopsAtThePlanLimit(t *testing.T) {
 		}
 	})
 	other := project + "-archived"
-	if _, err := pool.Exec(ctx, `INSERT INTO projects (id, organization_id, name, location_code, language_code, archived_at)
-		VALUES ($1, $3, 'Live', 2840, 'en', NULL), ($2, $3, 'Archived', 2840, 'en', now())`, project, other, org); err != nil {
+	if _, err := pool.Exec(ctx, `INSERT INTO projects (id, organization_id, name, domain, location_code, language_code, archived_at)
+		VALUES ($1, $3, 'Live', 'example.com', 2840, 'en', NULL), ($2, $3, 'Archived', 'example.com', 2840, 'en', now())`, project, other, org); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
@@ -563,7 +563,7 @@ func TestAddKeywordsStopsAtThePlanLimit(t *testing.T) {
 	})
 	s.Usage = Store{DB: pool}
 	first := create(t, s, project, nil)
-	second := create(t, s, project, func(in *CreateInput) { in.Domain = "second.example" })
+	second := create(t, s, project, func(in *CreateInput) { in.Domain = "second.example.com" })
 
 	// Keywords of an archived project are not checked, so they do not count.
 	archived := create(t, s, other, nil)
@@ -610,7 +610,7 @@ func TestConcurrentKeywordAddsRespectOrganizationPlanLimit(t *testing.T) {
 	if _, err := pool.Exec(ctx, `INSERT INTO organization (id, name, slug, created_at) VALUES ($1, 'Concurrent limits', $1, now())`, org); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `INSERT INTO projects (id, organization_id, name, location_code, language_code) VALUES ($1, $2, 'Live', 2840, 'en')`, project, org); err != nil {
+	if _, err := pool.Exec(ctx, `INSERT INTO projects (id, organization_id, name, domain, location_code, language_code) VALUES ($1, $2, 'Live', 'example.com', 2840, 'en')`, project, org); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
@@ -619,7 +619,7 @@ func TestConcurrentKeywordAddsRespectOrganizationPlanLimit(t *testing.T) {
 		}
 	})
 	first := create(t, s, project, nil)
-	second := create(t, s, project, func(in *CreateInput) { in.Domain = "second.example" })
+	second := create(t, s, project, func(in *CreateInput) { in.Domain = "second.example.com" })
 	ready, release := make(chan struct{}, 2), make(chan struct{})
 	s.Usage = barrierKeywordUsage{Store: Store{DB: pool}, ready: ready, release: release}
 	s.Limits = fakeKeywordLimits{limit: 5}
@@ -657,5 +657,34 @@ func TestConcurrentKeywordAddsRespectOrganizationPlanLimit(t *testing.T) {
 	_, tracked, err := (Store{DB: pool}).OrganizationKeywords(ctx, project)
 	if err != nil || tracked != 5 {
 		t.Fatalf("tracked=%d, err=%v; want exactly 5", tracked, err)
+	}
+}
+
+// One project is one website: rank tracking stays on its hosts, so the
+// plan's website allowance cannot be stretched inside one project.
+func TestRankTrackingStaysOnTheProjectsWebsite(t *testing.T) {
+	ctx := context.Background()
+	pool := openPool(t)
+	s, project := newTestService(t, nil)
+	org := "org-site-" + project
+	if _, err := pool.Exec(ctx, `INSERT INTO organization (id, name, slug, created_at) VALUES ($1, 'Site rule', $1, now())`, org); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO projects (id, organization_id, name, domain, location_code, language_code) VALUES ($1, $2, 'Live', 'munchen-shop.de', 2840, 'en')`, project, org); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := pool.Exec(context.WithoutCancel(ctx), `DELETE FROM organization WHERE id = $1`, org); err != nil {
+			t.Errorf("clean organization: %v", err)
+		}
+	})
+	in := CreateInput{ProjectID: project, ProjectMarket: usMarket, Domain: "competitor-shop.de", SerpDepth: 10}
+	if _, err := s.CreateConfig(ctx, in); err == nil || !strings.Contains(err.Error(), "This project is for") {
+		t.Fatalf("tracking another website: err = %v, want it refused", err)
+	}
+	cfg := create(t, s, project, func(in *CreateInput) { in.Domain = "blog.munchen-shop.de" })
+	other := "competitor-shop.de"
+	if _, err := s.UpdateConfig(ctx, project, cfg.ID, UpdateInput{Domain: &other}); err == nil {
+		t.Fatal("moved a config to another website")
 	}
 }

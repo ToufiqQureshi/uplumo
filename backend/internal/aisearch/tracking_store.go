@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/pgdb"
+	"github.com/toufiqqureshi/uplumo/backend/internal/platform/websites"
 )
 
 const trackingQueue = "ai_visibility"
@@ -31,6 +32,22 @@ func (s *Tracking) Save(ctx context.Context, org, project string, c TrackingConf
 	}
 	if c.Enabled && s.Search == nil {
 		return badRequest("Configure the data provider before enabling checks.")
+	}
+	// A project is one website: the tracker watches that site, so the plan's
+	// website allowance holds. Competitors stay free to choose.
+	var site *string
+	err := s.DB.QueryRow(ctx, `SELECT domain FROM projects WHERE id=$1 AND organization_id=$2 AND archived_at IS NULL`, project, org).Scan(&site)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return errTrackingMissing
+	}
+	if err != nil {
+		return err
+	}
+	if site == nil {
+		return badRequest("Add your website's domain to this project first.")
+	}
+	if !websites.SameSite(*site, c.Domain) {
+		return badRequest(fmt.Sprintf("This project is for %s. Track %s from its own project.", *site, c.Domain))
 	}
 	raw, err := json.Marshal(c)
 	if err != nil {

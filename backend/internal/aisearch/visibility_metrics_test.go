@@ -20,7 +20,7 @@ func TestVisibilityHistoryReadsSavedScopedRuns(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	if _, err := db.Exec(ctx, `INSERT INTO projects(id,organization_id,name) VALUES($1,$2,'Visibility')`, project, org); err != nil {
+	if _, err := db.Exec(ctx, `INSERT INTO projects(id,organization_id,name,domain) VALUES($1,$2,'Visibility','acme.com')`, project, org); err != nil {
 		t.Fatal(err)
 	}
 	config := `{"domain":"shop.example"}`
