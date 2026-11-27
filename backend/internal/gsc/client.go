@@ -122,15 +122,18 @@ var SearchTypes = []string{"web", "image", "video", "news", "discover", "googleN
 // ValidSearchType reports whether value is a Search Console search type.
 func ValidSearchType(value string) bool { return slices.Contains(SearchTypes, value) }
 
-// SearchTypeHasQueries is false for Discover and Google News: Google has no
-// query dimension there, and a request that uses it is rejected.
+// SearchTypeHasQueries is false for Discover, Google News and Google Lens
+// (webMultimodal): Google has no query dimension there (Lens searches are
+// images), so a request that uses it is not sent.
 func SearchTypeHasQueries(searchType string) bool {
-	return searchType != "discover" && searchType != "googleNews"
+	return SearchTypeHasPosition(searchType) && searchType != "webMultimodal"
 }
 
 // SearchTypeHasPosition is false for Discover and Google News, which are
 // feeds with no ranking position.
-func SearchTypeHasPosition(searchType string) bool { return SearchTypeHasQueries(searchType) }
+func SearchTypeHasPosition(searchType string) bool {
+	return searchType != "discover" && searchType != "googleNews"
+}
 
 func validDimension(value string) bool {
 	switch value {

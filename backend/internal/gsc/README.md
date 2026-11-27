@@ -29,7 +29,8 @@ grant, and turns it into the Google Search page. Read-only: the grant is
 | `.../sitemaps` | Submitted sitemaps, up to 200 |
 
 Search types: web, image, video, news, discover, googleNews and webMultimodal
-(Google Lens). Discover and Google News have no keywords and no position.
+(Google Lens). Discover and Google News have no keywords and no position;
+Google Lens has position but no keywords (image searches).
 
 Filters (page, query, device, country, search type, dates) are shared by
 every route. A page or query filter can be `contains`, `notContains`,

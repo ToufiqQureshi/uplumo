@@ -156,8 +156,8 @@ func TestSearchTypesAreOneSourceOfTruth(t *testing.T) {
 	}
 }
 
-func TestReportForDiscoverAndGoogleNewsNeverReadsQueries(t *testing.T) {
-	for _, searchType := range []string{"discover", "googleNews"} {
+func TestReportWithoutKeywordsNeverReadsQueries(t *testing.T) {
+	for _, searchType := range []string{"discover", "googleNews", "webMultimodal"} {
 		t.Run(searchType, func(t *testing.T) {
 			client := &performanceClientStub{rows: []SearchRow{{Keys: []string{"https://example.test/"}, Clicks: 2, Impressions: 10}}}
 			request := httptest.NewRequestWithContext(t.Context(), "POST", "/report", strings.NewReader(`{"dateRange":"last_7_days","searchType":"`+searchType+`"}`))

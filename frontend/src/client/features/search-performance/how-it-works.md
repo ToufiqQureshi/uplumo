@@ -40,7 +40,8 @@
    list has Discover, Google News and Google Lens. Discover and Google News
    have no keywords and no ranking position at Google, so the Keywords and
    Brand tabs, the keyword filter and every position number are hidden
-   there.
+   there. Google Lens searches are images, so Lens has positions but no
+   keywords: Keywords, Brand and the keyword filter are hidden.
 8. **Narrow down.** Filters for search type, device, country, and page or
    keyword text (contains, equals, or a regular expression) apply to every
    number and table on the page.

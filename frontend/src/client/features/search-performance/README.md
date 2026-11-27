@@ -9,26 +9,26 @@ A second view, **Analytics (GA4)** (`?view=ga4`), shows Google Analytics; see
 
 ## Code map
 
-| File                               | What it does                                                                                             |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `SearchPerformancePage.tsx`        | The page: connection card, filter bar, totals, trend, insights                                           |
-| `SearchPerformanceTabs.tsx`        | The tab strip and its content; which tabs show per search type                                           |
-| `SearchBrandTab.tsx`               | Branded vs non-branded clicks, from Google's own classification                                          |
-| `SearchAppearanceTab.tsx`          | Clicks by rich result, video, FAQ, AMP and other appearances                                             |
-| `searchTypeRules.ts`               | Which tabs, columns and numbers a search type has (no keywords or position for Discover and Google News) |
-| `searchBreakdown.ts`               | Brand share line, readable appearance names                                                              |
-| `SearchPerformanceSelects.tsx`     | Date presets (rolling and calendar month), custom dates, type/device/country                             |
-| `SearchPerformanceTextFilters.tsx` | Page and keyword text filters, including regular expressions                                             |
-| `SearchPerformanceTotals.tsx`      | Clicks, impressions, CTR, position with change against the previous period                               |
-| `SearchPerformanceTrend.tsx`       | Daily clicks and impressions chart                                                                       |
-| `searchInsights.ts`                | Up to four "What changed" lines built from the loaded report                                             |
-| `SearchRowsTable.tsx`              | Paginated Keywords or Pages table with export                                                            |
-| `SearchBreakdownTable.tsx`         | Countries or Devices table with share of clicks                                                          |
-| `SearchPerformanceParts.tsx`       | Keywords/Pages table body and export helpers                                                             |
-| `SearchPerformanceColumns.tsx`     | Report types, table columns, number formatting                                                           |
-| `searchPerformanceApi.ts`          | `report`, `table`, `breakdown` and `export` calls with Zod response schemas                              |
-| `searchPerformanceQueries.ts`      | TanStack Query options for the table and the breakdown                                                   |
-| `../../lib/countryNames.ts`        | Search Console country code (`ind`) to a name in the viewer's language                                   |
+| File                               | What it does                                                                                                                   |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `SearchPerformancePage.tsx`        | The page: connection card, filter bar, totals, trend, insights                                                                 |
+| `SearchPerformanceTabs.tsx`        | The tab strip and its content; which tabs show per search type                                                                 |
+| `SearchBrandTab.tsx`               | Branded vs non-branded clicks, from Google's own classification                                                                |
+| `SearchAppearanceTab.tsx`          | Clicks by rich result, video, FAQ, AMP and other appearances                                                                   |
+| `searchTypeRules.ts`               | Which tabs, columns and numbers a search type has (no keywords or position for Discover and Google News; no keywords for Lens) |
+| `searchBreakdown.ts`               | Brand share line, readable appearance names                                                                                    |
+| `SearchPerformanceSelects.tsx`     | Date presets (rolling and calendar month), custom dates, type/device/country                                                   |
+| `SearchPerformanceTextFilters.tsx` | Page and keyword text filters, including regular expressions                                                                   |
+| `SearchPerformanceTotals.tsx`      | Clicks, impressions, CTR, position with change against the previous period                                                     |
+| `SearchPerformanceTrend.tsx`       | Daily clicks and impressions chart                                                                                             |
+| `searchInsights.ts`                | Up to four "What changed" lines built from the loaded report                                                                   |
+| `SearchRowsTable.tsx`              | Paginated Keywords or Pages table with export                                                                                  |
+| `SearchBreakdownTable.tsx`         | Countries or Devices table with share of clicks                                                                                |
+| `SearchPerformanceParts.tsx`       | Keywords/Pages table body and export helpers                                                                                   |
+| `SearchPerformanceColumns.tsx`     | Report types, table columns, number formatting                                                                                 |
+| `searchPerformanceApi.ts`          | `report`, `table`, `breakdown` and `export` calls with Zod response schemas                                                    |
+| `searchPerformanceQueries.ts`      | TanStack Query options for the table and the breakdown                                                                         |
+| `../../lib/countryNames.ts`        | Search Console country code (`ind`) to a name in the viewer's language                                                         |
 
 ## Routes
 

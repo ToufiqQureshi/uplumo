@@ -5,14 +5,15 @@ import {
 
 export type SearchPerformanceTab = (typeof SEARCH_PERFORMANCE_TABS)[number];
 
-/** Discover and Google News are feeds: Google gives no keywords and no
- *  ranking position for them (the Go side has the same rule). */
-export function searchTypeHasQueries(searchType: GscSearchType): boolean {
+/** Discover and Google News are feeds: no ranking position. The Go side
+ *  has the same rules. */
+export function searchTypeHasPosition(searchType: GscSearchType): boolean {
   return searchType !== "discover" && searchType !== "googleNews";
 }
 
-export function searchTypeHasPosition(searchType: GscSearchType): boolean {
-  return searchTypeHasQueries(searchType);
+/** No keywords for the feeds, nor for Google Lens (image searches). */
+export function searchTypeHasQueries(searchType: GscSearchType): boolean {
+  return searchTypeHasPosition(searchType) && searchType !== "webMultimodal";
 }
 
 /** The tabs a search type can show. Keywords and Brand need keywords. */

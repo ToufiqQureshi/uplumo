@@ -9,17 +9,20 @@ import { GSC_SEARCH_TYPES } from "@/types/schemas/search-performance";
 
 describe("search type rules", () => {
   it.each([
-    ["web", true],
-    ["image", true],
-    ["video", true],
-    ["news", true],
-    ["webMultimodal", true],
-    ["discover", false],
-    ["googleNews", false],
-  ] as const)("%s has keywords and position: %s", (type, expected) => {
-    expect(searchTypeHasQueries(type)).toBe(expected);
-    expect(searchTypeHasPosition(type)).toBe(expected);
-  });
+    ["web", true, true],
+    ["image", true, true],
+    ["video", true, true],
+    ["news", true, true],
+    ["webMultimodal", false, true],
+    ["discover", false, false],
+    ["googleNews", false, false],
+  ] as const)(
+    "%s has keywords %s and position %s",
+    (type, queries, position) => {
+      expect(searchTypeHasQueries(type)).toBe(queries);
+      expect(searchTypeHasPosition(type)).toBe(position);
+    },
+  );
 
   it("offers every search type of the schema, including the three new ones", () => {
     expect(GSC_SEARCH_TYPES).toEqual(
@@ -39,7 +42,7 @@ describe("search type rules", () => {
     ]);
   });
 
-  it.each(["discover", "googleNews"] as const)(
+  it.each(["discover", "googleNews", "webMultimodal"] as const)(
     "hides Keywords and Brand for %s",
     (type) => {
       expect(visibleTabs(type)).toEqual([
