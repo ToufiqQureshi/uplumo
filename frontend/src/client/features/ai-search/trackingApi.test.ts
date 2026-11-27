@@ -24,6 +24,14 @@ function answer(over: Partial<TrackingAnswer> = {}): TrackingAnswer {
     sentiment: "",
     sentimentQuote: "",
     sentimentReason: "",
+    details: {
+      searchQueries: [],
+      searchResults: [],
+      ads: [],
+      businesses: [],
+      products: [],
+      googleResults: [],
+    },
     brands: [
       { name: "Acme", domain: "acme.com", mentioned: true, cited: false },
     ],

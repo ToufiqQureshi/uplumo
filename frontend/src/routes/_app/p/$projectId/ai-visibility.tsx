@@ -13,7 +13,7 @@ function AiVisibilityLayout() {
       <div className="mx-auto max-w-7xl space-y-5">
         <PageHeader
           title="AI visibility"
-          description="What ChatGPT, Gemini, Google AI Overview, Perplexity and Claude say when your customers ask, with the answer behind every number."
+          description="What AI assistants answer when your customers ask, who they recommend, and what to fix first."
         />
         <AiVisibilityTabs projectId={projectId} />
         <Outlet />

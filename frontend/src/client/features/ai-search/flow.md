@@ -3,8 +3,8 @@
 ## Opening any tab: 0 paid calls
 
 Screen → `GET .../ai-search/tracking` (config, runs) → if a run finished,
-`GET .../tracking/runs/{runId}` (answers). Overview, Prompts,
-Opportunities, Sentiment and Ideas compute everything in the browser from
+`GET .../tracking/runs/{runId}` (answers). Overview and Answers compute
+everything in the browser from
 those answers (`aiVisibilityMetrics.ts`, `insights/*.ts`). Share of voice
 comes from the tracked brands in those answers, not from a provider call.
 
@@ -12,6 +12,14 @@ Test a question and Market research read their search from the URL but buy
 nothing until the customer submits the form in this page load
 (`userRequestedRun.ts`). A reload, bookmark, shared link, redirect from an
 old URL or a "recent searches" link only fills the form.
+
+## Question cards: 0 paid calls
+
+Overview builds each question card in the browser (`questionInsights.ts`)
+from the saved answers and their `details`. The data arrives with the
+answer the check already bought (DataForSEO returns it in the same
+`task_get`), so keeping it costs nothing; buttons only open the Content
+Editor, the page in the editor or an external site.
 
 ## Changes since the previous check: 0 paid calls
 
@@ -33,11 +41,17 @@ DataForSEO task per question per engine:
 | ------------------ | -------------------------------------------------- | ----------------------------- |
 | ChatGPT, Gemini    | `ai_optimization/{engine}/llm_scraper` (standard)  | $0.0012 per answer            |
 | Google AI Overview | `serp/google/organic` task (standard, AI Overview) | $0.0012 per answer            |
+| Google AI Mode     | `serp/google/ai_mode` task (standard)              | $0.0012 per answer            |
 | Claude, Perplexity | `ai_optimization/{engine}/llm_responses/live`      | hold $0.10, settled at actual |
 
 Example: 20 questions × ChatGPT + Gemini + AI Overview = 60 answers =
 $0.072 per check; weekly ≈ $0.31 a month. The hold settles to the real cost.
 A second click while a run is queued or running gets `409`.
+
+When the run ends (or times out), answers the provider accepted but never
+delivered (`failed` with a task id) are refunded once:
+`floor(n × $0.0012 × credits per $)` credits, in the same transaction that
+sets `go_ai_tracking_runs.refunded_credits`. Setup's history shows it.
 
 ## Test a question: 1 submit = 1 to 4 answers
 
@@ -54,9 +68,11 @@ $0.001 per row. Cached 24 h per workspace and inputs; one flight per key.
 
 ## AI buttons: up to 15 credits per click
 
-Sentiment **Classify**, Opportunities **Make my action plan**, Prompt ideas
-**Suggest questions**: one OpenRouter call each, never retried by the
-browser, charged at actual cost up to 15 credits.
+Answers **Read n answers that name you** (sentiment), Setup **Suggest
+questions**: one OpenRouter
+call each, never retried by the browser, charged at actual cost up to 15
+credits. The sentiment button counts only answers that name the brand; the
+server marks the rest `not_mentioned` for free.
 
 Tests: `paid-refetch.test.ts` (no purchase from an opened URL, focus or
 reconnect), `tests/ai-tracking.spec.ts` (every tab and old URL, zero paid

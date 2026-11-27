@@ -122,6 +122,8 @@ type llmResponse struct {
 	WebSearch     *bool          `json:"web_search"`
 	Items         []responseItem `json:"items"`
 	FanOutQueries []string       `json:"fan_out_queries"`
+	// SearchResults are the pages the model found while searching.
+	SearchResults []rawPage `json:"search_results"`
 }
 
 // Brand lookup API.

@@ -1,5 +1,6 @@
 import { firstBy, sortBy } from "remeda";
-import type { TrackingAnswer } from "./trackingApi";
+import { getDomain } from "tldts";
+import type { TrackingAnswer, TrackingConfig } from "./trackingApi";
 import { engineLabel } from "./platformLabels";
 
 /**
@@ -202,18 +203,21 @@ type CitedSource = {
   own: boolean;
 };
 
-/** Domains AI cites across the answers, most cited first. */
+/**
+ * Sites AI cites across the answers, most cited first. Hosts of one site
+ * (www.x.com, blog.x.com) count as that site once per answer.
+ */
 export function citedSources(
   answers: TrackingAnswer[],
   ownDomain: string,
 ): CitedSource[] {
-  const own = ownDomain.toLowerCase().replace(/^www\./, "");
+  const own = citedSite(ownDomain);
   const counts = new Map<string, number>();
   for (const a of answers) {
     if (!measured(a)) continue;
     const seen = new Set<string>();
     for (const c of a.citations) {
-      const domain = (c.domain ?? safeHost(c.url)).replace(/^www\./, "");
+      const domain = citedSite(c.domain ?? safeHost(c.url));
       if (!domain || seen.has(domain)) continue;
       seen.add(domain);
       counts.set(domain, (counts.get(domain) ?? 0) + 1);
@@ -223,11 +227,17 @@ export function citedSources(
     [...counts.entries()].map(([domain, n]) => ({
       domain,
       answers: n,
-      own: domain === own || domain.endsWith(`.${own}`),
+      own: domain === own,
     })),
     [(x) => x.answers, "desc"],
     (x) => x.domain,
   );
+}
+
+/** The registrable site of a host: blog.example.co.uk is example.co.uk. */
+export function citedSite(host: string): string {
+  const bare = host.toLowerCase().replace(/^www\./, "");
+  return bare ? (getDomain(bare) ?? bare) : "";
 }
 
 function safeHost(url: string): string {
@@ -236,4 +246,23 @@ function safeHost(url: string): string {
   } catch {
     return "";
   }
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+// A scheduled check may land up to a day late before the data counts as old.
+const SCHEDULE_DAYS = { daily: 2, weekly: 8, monthly: 32 } as const;
+// Without automatic checks, answers older than this no longer describe today.
+const UNSCHEDULED_DAYS = 30;
+
+/** How old the latest check is, and whether it is older than it should be. */
+export function checkFreshness(
+  checkedAt: string,
+  config: Pick<TrackingConfig, "interval" | "enabled">,
+  now: Date,
+): { stale: boolean; days: number } {
+  const age = Math.max(0, now.getTime() - new Date(checkedAt).getTime());
+  const limit = config.enabled
+    ? SCHEDULE_DAYS[config.interval]
+    : UNSCHEDULED_DAYS;
+  return { stale: age > limit * DAY_MS, days: Math.floor(age / DAY_MS) };
 }

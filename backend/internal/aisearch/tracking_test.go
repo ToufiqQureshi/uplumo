@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -19,6 +20,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/toufiqqureshi/uplumo/backend/internal/billing"
 	"github.com/toufiqqureshi/uplumo/backend/internal/database"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/dataforseo"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/jobs"
@@ -86,7 +88,8 @@ func TestTrackingEstimateAndFairScope(t *testing.T) {
 	}
 }
 func TestTrackingEvidenceSeparatesCitationsFromMentions(t *testing.T) {
-	text, citations, _, err := parseTrackingAnswer([]byte(`{"markdown":"Compare services [acme.com](https://acme.com).","sources":[{"url":"javascript:alert(1)"},{"url":"https://acme.com/guide"},{"url":"https://acme.com/guide"}]}`), "gemini")
+	got, err := parseTrackingAnswer([]byte(`{"markdown":"Compare services [acme.com](https://acme.com).","sources":[{"url":"javascript:alert(1)"},{"url":"https://acme.com/guide"},{"url":"https://acme.com/guide"}]}`), "gemini")
+	text, citations := got.Text, got.Citations
 	if err != nil || len(citations) != 1 {
 		t.Fatalf("citations=%+v err=%v", citations, err)
 	}
@@ -96,17 +99,18 @@ func TestTrackingEvidenceSeparatesCitationsFromMentions(t *testing.T) {
 	if !mentionsBrand(trackingProse("**Acme** is named here."), "Acme") {
 		t.Fatal("genuine mention disappeared")
 	}
-	text, _, _, err = parseTrackingAnswer([]byte(`{"items":[{"type":"organic","markdown":"Acme"}]}`), "google_ai_overview")
-	if err != nil || text != "" {
+	got, err = parseTrackingAnswer([]byte(`{"items":[{"type":"organic","markdown":"Acme"}]}`), "google_ai_overview")
+	if err != nil || got.Text != "" {
 		t.Fatal("organic result treated as AI Overview")
 	}
 	// A paid AI Overview SERP also carries related searches, whose items are
 	// plain keywords. Failing to parse them kept the answer "pending" until
 	// the run timed out, so the customer paid for an answer never shown.
-	text, citations, _, err = parseTrackingAnswer([]byte(`{"items":[
+	got, err = parseTrackingAnswer([]byte(`{"items":[
 		{"type":"ai_overview","markdown":"Acme leads.","references":[{"url":"https://acme.example/a","domain":"acme.example","source":"Acme Press","title":"Acme guide","text":"A short citation passage."}]},
 		{"type":"related_searches","items":["acme pricing","acme reviews"]},
 		{"type":"people_also_search","items":["acme vs rival"]}]}`), "google_ai_overview")
+	text, citations = got.Text, got.Citations
 	if err != nil || text != "Acme leads." || len(citations) != 1 {
 		t.Fatalf("text=%q citations=%+v err=%v, want the overview despite keyword-only items", text, citations, err)
 	}
@@ -205,6 +209,38 @@ func TestTrackingUnreadableResultFailsInsteadOfPollingUntilTimeout(t *testing.T)
 	if runCode == "collection_timeout" {
 		t.Fatal("run kept polling finished answers until it timed out")
 	}
+	// Both answers were accepted (and charged) but never delivered: the
+	// customer gets those credits back, once, rounded down.
+	want := int64(math.Floor(2 * 0.0012 * billing.CreditsPerProviderUSD))
+	balance := func() int64 {
+		var b int64
+		if err := db.QueryRow(context.Background(), `SELECT COALESCE((SELECT balance_credits FROM go_billing_credits WHERE organization_id=$1),0)`, org).Scan(&b); err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	if got := balance(); got != want {
+		t.Fatalf("refunded %d credits, want %d", got, want)
+	}
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			if err := svc.refundUndelivered(context.Background(), org, id); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if err = svc.Execute(ctx, jobs.Job{Payload: raw, Attempts: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if got := balance(); got != want {
+		t.Fatalf("after retries the refund is %d credits, want it once: %d", got, want)
+	}
+	state, err := svc.State(context.Background(), org, project)
+	if err != nil || state.Runs[0].RefundedCredits != want {
+		t.Fatalf("run refundedCredits = %+v err=%v", state.Runs, err)
+	}
 }
 
 func TestTrackingDurableCollectionAndTenantIsolation(t *testing.T) {
@@ -241,7 +277,7 @@ func TestTrackingDurableCollectionAndTenantIsolation(t *testing.T) {
 				t.Error(err)
 			}
 		} else {
-			if _, err := io.WriteString(w, `{"status_code":20000,"tasks":[{"status_code":20000,"result":[{"markdown":"Acme is a service.","sources":[{"url":"https://acme.com/guide"}]}]}]}`); err != nil {
+			if _, err := io.WriteString(w, `{"status_code":20000,"tasks":[{"status_code":20000,"result":[{"markdown":"Acme is a service.","sources":[{"url":"https://acme.com/guide"}],"fan_out_queries":["acme guide"],"search_results":[{"url":"https://acme.com/guide","title":"Guide"}]}]}]}`); err != nil {
 				t.Error(err)
 			}
 		}
@@ -291,6 +327,10 @@ func TestTrackingDurableCollectionAndTenantIsolation(t *testing.T) {
 	foreign, err := svc.Answers(ctx, "other-org", project, id)
 	if err != nil || len(foreign) != 0 {
 		t.Fatal("tenant leak", err)
+	}
+	saved, err := svc.Answers(ctx, org, project, id)
+	if err != nil || len(saved) == 0 || len(saved[0].Details.SearchQueries) != 1 || saved[0].Details.SearchQueries[0] != "acme guide" || len(saved[0].Details.SearchResults) != 1 || saved[0].Details.Ads == nil {
+		t.Fatalf("saved details = %+v err=%v, want the searches the paid answer carried", saved, err)
 	}
 	state, err := svc.State(ctx, org, project)
 	if err != nil || len(state.Runs) != 1 || state.Runs[0].Mentioned != 2 || state.Runs[0].Status != "completed" {
@@ -435,7 +475,8 @@ func TestTrackingKeepsTheBrandsTheAIRecommendedAndSourceNames(t *testing.T) {
 			{"type":"chat_gpt_text","brand_entities":[{"title":"MMR Hotels","category":"local_business"}]},
 			{"type":"chat_gpt_images","markdown":"![x](https://images.example/x.png)"},
 			{"type":"chat_gpt_text","brand_entities":[{"title":"Revnomix","category":"local_business"},{"title":" mmr hotels ","category":"local_business"},{"title":"  "}]}]}`
-	_, citations, recommended, err := parseTrackingAnswer([]byte(raw), "chat_gpt")
+	got, err := parseTrackingAnswer([]byte(raw), "chat_gpt")
+	citations, recommended := got.Citations, got.Recommended
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -446,7 +487,8 @@ func TestTrackingKeepsTheBrandsTheAIRecommendedAndSourceNames(t *testing.T) {
 		t.Fatalf("citations = %+v, want the publisher name and date kept", citations)
 	}
 	// An AI Overview result lists organic results too: their brands were not named by the AI.
-	_, _, recommended, _ = parseTrackingAnswer([]byte(`{"items":[{"type":"organic","brand_entities":[{"title":"Organic Co"}]},{"type":"ai_overview","markdown":"x","brand_entities":[{"title":"Overview Co"}]}]}`), "google_ai_overview")
+	got, _ = parseTrackingAnswer([]byte(`{"items":[{"type":"organic","brand_entities":[{"title":"Organic Co"}]},{"type":"ai_overview","markdown":"x","brand_entities":[{"title":"Overview Co"}]}]}`), "google_ai_overview")
+	recommended = got.Recommended
 	if len(recommended) != 1 || recommended[0].Name != "Overview Co" {
 		t.Fatalf("AI Overview recommended = %+v, want only the overview's brand", recommended)
 	}

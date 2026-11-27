@@ -91,15 +91,14 @@ test("AI visibility tabs show saved answers and buy nothing on load", async ({
   await expect(page.getByRole("region", { name: "Verdict" })).toContainText(
     "AI names Rival 3.0× as often as Example.",
   );
-  await expect(page.getByText("1 of 4", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("▲ 25 points vs previous check")).toBeVisible();
+  await expect(page.getByText(/▲ 25 points vs previous check/u)).toBeVisible();
 
   for (const [from, to] of [
     ["prompt-explorer?q=best%20crm", "ai-visibility/test?q=best"],
     ["brand-lookup?q=Example", "ai-visibility/research?q=Example"],
-    ["ai-opportunities", "ai-visibility/opportunities"],
-    ["ai-sentiment", "ai-visibility/sentiment"],
-    ["prompt-ideas", "ai-visibility/ideas"],
+    ["ai-opportunities", "ai-visibility$"],
+    ["ai-sentiment", "ai-visibility/prompts#sentiment"],
+    ["prompt-ideas", "ai-visibility/setup"],
   ] as const) {
     await page.goto(`/p/test-project/${from}`);
     await expect(page).toHaveURL(new RegExp(to.replace("?", "\\?"), "u"));

@@ -19,10 +19,13 @@ const (
 	serpQueuedPageUSD   = 0.0006
 	serpQueuedExtraUSD  = 0.0006
 	serpQueuedAIOUSD    = 0.0006
-	onPageBasicPageUSD  = 0.00015
-	onPageJSPageUSD     = 0.0015
-	serpPriorityFactor  = 2
-	serpOperatorFactor  = 5
+	// One Google AI Mode answer in the standard queue.
+	aiModeQueuedUSD    = 0.0012
+	aiModeLiveUSD      = 0.004
+	onPageBasicPageUSD = 0.00015
+	onPageJSPageUSD    = 0.0015
+	serpPriorityFactor = 2
+	serpOperatorFactor = 5
 	// DataForSEO Labs and Backlinks rates reflect their July 1, 2026 updates.
 	labsTaskUSD          = 0.012
 	labsRowUSD           = 0.00012
@@ -170,6 +173,16 @@ func taskCeiling(path string, task map[string]any) float64 {
 }
 
 func serpCeiling(path string, task map[string]any) float64 {
+	if strings.HasPrefix(path, "/v3/serp/google/ai_mode/") {
+		if !strings.Contains(path, "/task_post") {
+			return aiModeLiveUSD
+		}
+		price := aiModeQueuedUSD
+		if number(task, "priority", 1) >= 2 {
+			price *= serpPriorityFactor
+		}
+		return price
+	}
 	pages := math.Max(1, math.Ceil(number(task, "depth", defaultSerpDepth)/10))
 	price := serpLivePageUSD + (pages-1)*serpLiveExtraUSD
 	if strings.Contains(path, "/task_post") {

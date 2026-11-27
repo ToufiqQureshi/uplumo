@@ -102,6 +102,16 @@ func (s *CreditLedgerService) AddCredits(ctx context.Context, orgID string, amou
 	})
 }
 
+// RefundCreditsTx returns credits for work that was charged but not
+// delivered, inside the caller's transaction, so the caller can mark the
+// refund done in the same commit.
+func RefundCreditsTx(ctx context.Context, tx pgx.Tx, orgID string, amount int64, reason string) error {
+	if amount <= 0 {
+		return nil
+	}
+	return grantCreditsTx(ctx, tx, orgID, amount, reason)
+}
+
 // grantUpToTx grants amount, but never past a balance of ceiling, inside the
 // caller's transaction. It grants nothing when the balance is already there.
 func grantUpToTx(ctx context.Context, tx pgx.Tx, orgID string, amount, ceiling int64, reason string) error {

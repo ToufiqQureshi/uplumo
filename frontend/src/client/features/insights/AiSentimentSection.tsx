@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { Sparkles } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/client/components/ui/button";
@@ -24,10 +23,10 @@ const BAR: Record<Mood, string> = {
 };
 
 /**
- * How AI answers speak about the brand. Classifying is paid and only runs on
- * a click; reading the saved labels is free.
+ * How AI answers speak about the brand, under the answers grid. Classifying
+ * is paid and only runs on a click; reading the saved labels is free.
  */
-export function AiSentimentPage({ projectId }: { projectId: string }) {
+export function AiSentimentSection({ projectId }: { projectId: string }) {
   const client = useQueryClient();
   const ai = useLatestAnswers(projectId);
   const [mood, setMood] = useState<Mood | null>(null);
@@ -50,115 +49,112 @@ export function AiSentimentPage({ projectId }: { projectId: string }) {
       : [],
   );
 
-  if (ai.isPending)
-    return <p className="p-6 text-sm text-muted-foreground">Loading…</p>;
+  // Only answers that name the brand cost credits; the rest are marked free.
+  const toClassify = ai.answers.filter(
+    (a) =>
+      a.sentiment === "" &&
+      a.status === "completed" &&
+      a.answer.trim() !== "" &&
+      a.brands[0]?.mentioned,
+  ).length;
+
+  // The answers grid above already explains a missing or empty check.
+  if (ai.isPending || !ai.run || (s.total === 0 && toClassify === 0))
+    return null;
 
   return (
-    <div className="flex flex-col gap-6">
-      <p className="text-sm text-muted-foreground">
-        {`What ChatGPT, Gemini and other assistants say about ${brand}, and where it comes from.`}
-      </p>
-      {!ai.run ? (
-        <InsightCard
-          headline="Run your first AI Visibility check, then come back to see how AI talks about you."
-          evidence={[]}
-        >
-          <Button
-            nativeButton={false}
-            render={
-              <Link
-                to="/p/$projectId/ai-visibility/setup"
-                params={{ projectId }}
-              />
-            }
-          >
-            Set up the AI Visibility Tracker
-          </Button>
-        </InsightCard>
-      ) : (
-        <InsightCard
-          stamp={`Latest check · ${s.total} answers that mention you`}
-          headline={
-            s.total === 0 ? (
-              s.pending ? (
-                `${s.pending} saved answers are not classified yet. Classify them to see whether AI speaks well of ${brand}.`
-              ) : (
-                "No saved answer mentions you yet, so there is nothing to judge. Start with AI Opportunities."
-              )
-            ) : (
-              <>
-                AI speaks{" "}
-                <span className="text-success">
-                  well of you in {s.share("positive")}%
-                </span>{" "}
-                of answers that mention you
-                {s.counts.negative ? (
-                  <>
-                    , and{" "}
-                    <span className="text-destructive">
-                      negatively in {s.counts.negative}
-                    </span>
-                    {complaint ? <> (“{complaint}”)</> : null}
-                  </>
-                ) : null}
-                .
-              </>
-            )
-          }
-          evidence={MOODS.map((m) => ({
-            source: m,
-            text: `${s.counts[m]} answers · ${s.share(m)}%`,
-          }))}
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            {s.pending ? (
-              <Button
-                onClick={() => classify.mutate()}
-                disabled={classify.isPending}
-              >
-                <Sparkles aria-hidden />
-                {classify.isPending
-                  ? "Reading answers…"
-                  : `Classify ${Math.min(s.pending, 20)} answer${s.pending === 1 ? "" : "s"}`}
-              </Button>
-            ) : null}
-            {s.pending ? (
-              <MaxAiCredits suffix=" per click; answers that don’t name you are free" />
-            ) : null}
+    <section
+      id="sentiment"
+      aria-labelledby="sentiment-heading"
+      className="flex scroll-mt-4 flex-col gap-4"
+    >
+      <h2 id="sentiment-heading" className="text-lg font-semibold">
+        How AI talks about {brand}
+      </h2>
+      <InsightCard
+        stamp={
+          s.total
+            ? `Latest check · ${s.total} answers that name you`
+            : "Latest check · not read yet"
+        }
+        headline={
+          s.total === 0 ? (
+            `${toClassify} answer${toClassify === 1 ? " names" : "s name"} ${brand}. Read ${toClassify === 1 ? "it" : "them"} to see whether AI speaks well of you.`
+          ) : (
+            <>
+              AI speaks{" "}
+              <span className="text-success">
+                well of you in {s.share("positive")}%
+              </span>{" "}
+              of answers that mention you
+              {s.counts.negative ? (
+                <>
+                  , and{" "}
+                  <span className="text-destructive">
+                    negatively in {s.counts.negative}
+                  </span>
+                  {complaint ? <> (“{complaint}”)</> : null}
+                </>
+              ) : null}
+              .
+            </>
+          )
+        }
+        evidence={
+          s.total
+            ? MOODS.map((m) => ({
+                source: m,
+                text: `${s.counts[m]} answers · ${s.share(m)}%`,
+              }))
+            : []
+        }
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          {toClassify ? (
+            <Button
+              onClick={() => classify.mutate()}
+              disabled={classify.isPending}
+            >
+              <Sparkles aria-hidden />
+              {classify.isPending
+                ? "Reading answers…"
+                : `Read ${Math.min(toClassify, 20)} ${toClassify === 1 ? "answer that names" : "answers that name"} you`}
+            </Button>
+          ) : null}
+          {toClassify ? <MaxAiCredits suffix=" per click" /> : null}
+        </div>
+        {classify.isError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {getStandardErrorMessage(classify.error)}
+          </p>
+        ) : null}
+        {classify.data?.remaining ? (
+          <p className="text-sm text-muted-foreground">
+            {classify.data.remaining} answers left; click again to continue.
+          </p>
+        ) : null}
+        {negatives.length ? (
+          <div className="flex flex-col gap-3 border-t pt-4">
+            <span className="font-mono text-xs text-muted-foreground">
+              FIX THE COMPLAINT
+            </span>
+            <AiAction
+              projectId={projectId}
+              label="Write a “what we fixed” Google post"
+              input={{
+                action: "business_post",
+                brief: `Business: ${brand}. AI answers repeat this complaint: ${negatives
+                  .map((a) => a.sentimentQuote || a.sentimentReason)
+                  .filter(Boolean)
+                  .slice(0, 5)
+                  .join(
+                    " | ",
+                  )}. Write about what changed only as [VERIFY] placeholders.`,
+              }}
+            />
           </div>
-          {classify.isError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {getStandardErrorMessage(classify.error)}
-            </p>
-          ) : null}
-          {classify.data?.remaining ? (
-            <p className="text-sm text-muted-foreground">
-              {classify.data.remaining} answers left; click again to continue.
-            </p>
-          ) : null}
-          {negatives.length ? (
-            <div className="flex flex-col gap-3 border-t pt-4">
-              <span className="font-mono text-xs text-muted-foreground">
-                FIX THE COMPLAINT
-              </span>
-              <AiAction
-                projectId={projectId}
-                label="Write a “what we fixed” Google post"
-                input={{
-                  action: "business_post",
-                  brief: `Business: ${brand}. AI answers repeat this complaint: ${negatives
-                    .map((a) => a.sentimentQuote || a.sentimentReason)
-                    .filter(Boolean)
-                    .slice(0, 5)
-                    .join(
-                      " | ",
-                    )}. Write about what changed only as [VERIFY] placeholders.`,
-                }}
-              />
-            </div>
-          ) : null}
-        </InsightCard>
-      )}
+        ) : null}
+      </InsightCard>
 
       {s.total ? (
         <>
@@ -251,6 +247,6 @@ export function AiSentimentPage({ projectId }: { projectId: string }) {
           </ol>
         </>
       ) : null}
-    </div>
+    </section>
   );
 }

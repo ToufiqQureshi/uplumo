@@ -38,16 +38,24 @@ function citedDomains(a: TrackingAnswer): string[] {
   });
 }
 
-/** Businesses AI named in an answer: tracked rivals it mentioned and its picks. */
+/**
+ * Businesses AI named in an answer: tracked rivals it mentioned and its picks,
+ * each once (a tracked rival is often in the picks too).
+ */
 function namedRivals(a: TrackingAnswer): string[] {
-  const own = a.brands[0]?.name.toLowerCase();
+  const seen = new Set([a.brands[0]?.name.toLowerCase()]);
   return [
     ...a.brands
       .slice(1)
       .filter((b) => b.mentioned)
       .map((b) => b.name),
     ...a.recommended.map((r) => r.name),
-  ].filter((n) => n.toLowerCase() !== own);
+  ].filter((n) => {
+    const id = n.toLowerCase();
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
 }
 
 export function visibilityAlerts(

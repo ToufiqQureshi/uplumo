@@ -20,6 +20,7 @@ const ENGINES = [
   ["chat_gpt", "ChatGPT"],
   ["gemini", "Gemini"],
   ["google_ai_overview", "Google AI Overviews"],
+  ["google_ai_mode", "Google AI Mode"],
   ["claude", "Claude (model API)"],
   ["perplexity", "Perplexity (model API)"],
 ] as const;

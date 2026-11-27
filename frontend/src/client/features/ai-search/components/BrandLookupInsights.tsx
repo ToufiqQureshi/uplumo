@@ -65,7 +65,7 @@ export function BrandLookupInsights({ result, projectId }: Props) {
         <Panel
           title="Sites AI reads about you"
           lead="AI quotes these sites in its answers about you."
-          tip="Make sure your listing, photos, prices and reviews on these sites are complete and current: AI repeats what they say."
+          tip="AI repeats what these sites say about you, so keep it accurate."
         >
           {sites.map((site) => (
             <Row
@@ -180,24 +180,6 @@ export function NoMentionsAdvice({
       <h3 className="text-sm font-medium">
         AI answers in {countryLabel} don't mention {target} yet
       </h3>
-      <p className="mt-1 text-xs text-muted-foreground">
-        Here is how businesses start appearing in AI answers:
-      </p>
-      <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm">
-        <li>
-          Complete your Google Business Profile and get recent reviews: AI
-          answers about local businesses lean on them.
-        </li>
-        <li>
-          Get listed on the sites people in your industry compare on (review
-          sites, directories, marketplaces) with the same name, address and
-          details everywhere.
-        </li>
-        <li>
-          Publish pages that answer your customers' questions directly, in the
-          first lines, so AI can quote them.
-        </li>
-      </ol>
       <Link
         to="/p/$projectId/ai-visibility/setup"
         params={{ projectId }}

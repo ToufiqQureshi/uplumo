@@ -1,4 +1,5 @@
 import { sortBy } from "remeda";
+import { citedSite } from "@/client/features/ai-search/aiVisibilityMetrics";
 import type { TrackingAnswer } from "@/client/features/ai-search/trackingApi";
 
 type PromptGap = {
@@ -78,7 +79,8 @@ export function promptGaps(
     row.engines.add(a.engine);
     for (const r of a.recommended)
       row.rivals.set(r.name, (row.rivals.get(r.name) ?? 0) + 1);
-    for (const c of a.citations) if (c.domain) row.sources.add(bare(c.domain));
+    for (const c of a.citations)
+      if (c.domain) row.sources.add(citedSite(c.domain));
     if (!row.excerpt) {
       row.excerpt = excerptAround(a.answer, a.recommended[0]?.name ?? "");
     }

@@ -32,6 +32,14 @@ function answer(over: Partial<TrackingAnswer> & { cites?: string[] }) {
     sentiment: "",
     sentimentQuote: "",
     sentimentReason: "",
+    details: {
+      searchQueries: [],
+      searchResults: [],
+      ads: [],
+      businesses: [],
+      products: [],
+      googleResults: [],
+    },
     ...rest,
   } satisfies TrackingAnswer;
 }
@@ -39,20 +47,18 @@ function answer(over: Partial<TrackingAnswer> & { cites?: string[] }) {
 const own = "theshalimarhotel.com";
 
 describe("whyNotCited", () => {
-  it("tells a local business which listing sites and pages AI used instead", () => {
+  it("lists the pages AI cited and the businesses it named instead", () => {
     const result = whyNotCited(
       [
         answer({
           cites: [
             "https://www.booking.com/hotel/a",
-            "https://www.tripadvisor.in/b",
-            "https://www.justdial.com/c",
             "https://hotelkempscorner.com/rooms",
           ],
           recommended: [{ name: "Hotel Kemps Corner", position: 1 }],
         }),
         answer({
-          cites: ["https://in.hotels.com/x", "https://www.reddit.com/r/mumbai"],
+          cites: ["https://hotelkempscorner.com/rooms"],
           recommended: [{ name: "Hotel Kemps Corner", position: 1 }],
         }),
       ],
@@ -60,23 +66,31 @@ describe("whyNotCited", () => {
     );
     expect(result).toMatchObject({ answered: 2, cited: 0 });
     expect(result.gaps.map((g) => g.kind)).toEqual([
-      "listings",
+      "cited_pages",
       "not_named",
-      "competitor_pages",
-      "community",
     ]);
     expect(result.gaps[0]).toMatchObject({
       answers: 2,
-      action: { kind: "external" },
-    });
-    expect(result.gaps[0].evidence).toEqual(
-      expect.arrayContaining(["booking.com", "in.hotels.com", "justdial.com"]),
-    );
-    expect(result.gaps[2]).toMatchObject({
-      evidence: ["https://hotelkempscorner.com/rooms"],
+      evidence: [
+        "https://hotelkempscorner.com/rooms",
+        "https://www.booking.com/hotel/a",
+      ],
       action: { kind: "write", keyword: "hotel near kemps corner" },
     });
     expect(result.gaps[1].evidence).toEqual(["Hotel Kemps Corner"]);
+  });
+
+  it("treats every site the same, whatever its name or country", () => {
+    const sites = [
+      "https://www.justdial.com/a",
+      "https://www.reddit.com/r/x",
+      "https://www.google.com/maps/place/?q=1",
+      "https://uslugirozwojowe.parp.gov.pl/b",
+      "https://pizza-school.pl/",
+    ];
+    const result = whyNotCited([answer({ cites: sites })], own);
+    expect(result.gaps.map((g) => g.kind)).toEqual(["cited_pages"]);
+    expect(result.gaps[0].evidence).toHaveLength(5);
   });
 
   it("leaves out answers that already cite the site, including its subdomains", () => {
@@ -143,25 +157,19 @@ describe("whyNotCited", () => {
     expect(action.kind === "write" && action.keyword.length).toBe(200);
   });
 
-  it("treats a Google Maps place as the Google Business Profile listing", () => {
+  it("drops tracking parameters from cited pages", () => {
     const result = whyNotCited(
       [
         answer({
           cites: [
-            "https://www.google.com/maps/place/?q=place_id%3AChIJ&utm_source=chatgpt.com",
             "https://rival.example/about/?utm_source=chatgpt.com&lang=en#team",
           ],
         }),
       ],
       own,
     );
-    expect(result.gaps[0]).toMatchObject({
-      kind: "listings",
-      evidence: ["Google Business Profile"],
-      action: { href: "https://business.google.com/" },
-    });
-    expect(result.gaps[0]?.detail).toContain("In 1 answer AI linked");
-    expect(result.gaps[1]?.evidence).toEqual([
+    expect(result.gaps[0]?.detail).toContain("In 1 answer AI cited");
+    expect(result.gaps[0]?.evidence).toEqual([
       "https://rival.example/about/?lang=en",
     ]);
   });

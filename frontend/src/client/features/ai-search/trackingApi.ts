@@ -34,6 +34,8 @@ const run = z.object({
   answered: z.number(),
   mentioned: z.number(),
   cited: z.number(),
+  // Credits returned for answers charged but not delivered.
+  refundedCredits: z.number().int().nonnegative().default(0),
 });
 const visibilitySourceSchema = z.object({
   name: z.string(),
@@ -78,6 +80,55 @@ export const trackingEstimateSchema = z.object({
   monthlyCredits: z.number(),
   ceiling: z.boolean(),
 });
+const link = z.url().regex(/^https?:\/\//);
+const foundPage = z.object({
+  url: link,
+  domain: z.string(),
+  title: z.string(),
+  rank: z.number().int().optional(),
+});
+const answerDetailsSchema = z.object({
+  // The web searches the AI ran to write the answer.
+  searchQueries: z.array(z.string()).default([]),
+  // Pages the AI found while searching, cited or not.
+  searchResults: z.array(foundPage).default([]),
+  ads: z
+    .array(
+      z.object({
+        title: z.string(),
+        url: link,
+        domain: z.string(),
+        advertiser: z.string(),
+      }),
+    )
+    .default([]),
+  businesses: z
+    .array(
+      z.object({
+        name: z.string(),
+        url: z.string(),
+        domain: z.string(),
+        rating: z.number().nullable(),
+        reviews: z.number().int().nullable(),
+      }),
+    )
+    .default([]),
+  products: z
+    .array(
+      z.object({
+        title: z.string(),
+        price: z.number().nullable(),
+        currency: z.string(),
+        url: z.string(),
+        domain: z.string(),
+        merchant: z.string(),
+      }),
+    )
+    .default([]),
+  // Google's organic results next to an AI Overview, with their rank.
+  googleResults: z.array(foundPage).default([]),
+});
+export type AnswerDetails = z.infer<typeof answerDetailsSchema>;
 const trackingAnswersSchema = z.array(
   z.object({
     id: z.string(),
@@ -110,11 +161,26 @@ const trackingAnswersSchema = z.array(
           name: z.string(),
           category: z.string().optional(),
           position: z.number().int(),
+          // The business's own site, when the answer linked it.
+          url: z
+            .url()
+            .regex(/^https?:\/\//)
+            .optional(),
         }),
       )
       .default([]),
+    // Everything else the paid answer carried. Empty for answers saved
+    // before it was kept.
+    details: answerDetailsSchema.default({
+      searchQueries: [],
+      searchResults: [],
+      ads: [],
+      businesses: [],
+      products: [],
+      googleResults: [],
+    }),
     // How the answer speaks about the brand; "" until classified (paid,
-    // on request, from the AI Sentiment page).
+    // on request, from the sentiment section of the Answers tab).
     sentiment: z
       .enum(["", "positive", "neutral", "negative", "not_mentioned"])
       .default(""),

@@ -1,23 +1,28 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight } from "lucide-react";
+import { sortBy } from "remeda";
 import { VisibilityAlerts } from "./VisibilityAlerts";
 import { Button } from "@/client/components/ui/button";
 import { useLatestAnswers } from "@/client/features/insights/useLatestAnswers";
 import { trackingApi, trackingKey } from "./trackingApi";
 import {
+  checkFreshness,
   citedSources,
   engineBreakdown,
   shareOfVoice,
   visibilityVerdict,
 } from "./aiVisibilityMetrics";
 import { EngineName } from "./EngineName";
+import { QuestionCard } from "./components/QuestionCard";
+import { engineLabel } from "./platformLabels";
+import { questionInsights } from "./questionInsights";
 
 const pct = (n: number, d: number) => (d ? Math.round((100 * n) / d) : 0);
 
 /**
  * The first thing a customer sees: one sentence on how AI treats the brand,
- * the numbers behind it, and a link to the proof. Reads saved answers only.
+ * then what to fix, with the saved answer behind each item. Reads saved
+ * answers only; nothing here buys anything on load.
  */
 export function AiOverviewPage({ projectId }: { projectId: string }) {
   const ai = useLatestAnswers(projectId);
@@ -50,9 +55,12 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
   const engines = engineBreakdown(ai.answers);
   const sources = citedSources(ai.answers, ai.configuration.domain).slice(0, 6);
   const answered = engines.reduce((s, e) => s + e.answered, 0);
-  const mentioned = engines.reduce((s, e) => s + e.mentioned, 0);
-  const cited = engines.reduce((s, e) => s + e.cited, 0);
   const latest = ai.run;
+  const freshness = checkFreshness(
+    latest.createdAt,
+    ai.configuration,
+    new Date(),
+  );
   const previous = state.data?.runs.find(
     (r) =>
       r.id !== latest.id &&
@@ -65,58 +73,78 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
     ? pct(latest.mentioned, latest.answered) -
       pct(previous.mentioned, previous.answered)
     : null;
-  const ownShare = shares.find((s) => s.own);
-  const rank = ownShare ? shares.indexOf(ownShare) + 1 : null;
+  // Questions AI leaves the customer out of come first.
+  const questions = sortBy(
+    questionInsights(ai.answers, ai.configuration),
+    (q) => Number(q.won),
+  );
+  const won = questions.filter((q) => q.won).length;
+  const mentioned = engines.reduce((s, e) => s + e.mentioned, 0);
+  const engineNames = engines.map((e) => engineLabel(e.engine));
+  const engineText =
+    engineNames.length > 1
+      ? `${engineNames.slice(0, -1).join(", ")} and ${engineNames.at(-1)}`
+      : (engineNames[0] ?? "AI");
 
   return (
     <div className="flex flex-col gap-5">
       <section
         aria-label="Verdict"
-        className="flex flex-col gap-3 rounded-xl bg-foreground p-5 text-background sm:p-6"
+        className="flex flex-col gap-5 rounded-xl border bg-card p-5 sm:p-6"
       >
-        <span className="font-mono text-xs uppercase tracking-wider opacity-70">
-          Latest check · {new Date(latest.createdAt).toLocaleDateString()} ·{" "}
-          {answered} answers read
-        </span>
-        <p className="text-xl font-semibold leading-snug sm:text-2xl">
-          {verdict?.headline ?? "No answers could be read in the latest check."}
-          {verdict?.weakest
-            ? ` The weakest engine is ${verdict.weakest.label}: named in ${verdict.weakest.mentioned} of ${verdict.weakest.answered} answers.`
-            : ""}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {verdict && verdict.gaps > 0 ? (
-            <Button
-              variant="secondary"
-              nativeButton={false}
-              render={
-                <Link
-                  to="/p/$projectId/ai-visibility/prompts"
-                  params={{ projectId }}
-                  search={{ show: "gaps" }}
-                />
-              }
-            >
-              See the {verdict.gaps} question{verdict.gaps === 1 ? "" : "s"}{" "}
-              where AI leaves you out
-              <ArrowRight data-icon="inline-end" />
-            </Button>
-          ) : null}
-          <Button
-            variant="outline"
-            className="border-background/30 bg-transparent text-background hover:bg-background/10 hover:text-background"
-            nativeButton={false}
-            render={
-              <Link
-                to="/p/$projectId/ai-visibility/prompts"
-                params={{ projectId }}
-              />
-            }
-          >
-            Read the answers
-          </Button>
+        <div className="flex flex-col gap-2">
+          <p className="text-sm text-muted-foreground">
+            Latest check · {new Date(latest.createdAt).toLocaleDateString()}
+            {change === null || change === 0
+              ? ""
+              : ` · ${change > 0 ? "▲" : "▼"} ${Math.abs(change)} points vs previous check`}
+          </p>
+          <h2 className="text-2xl font-semibold leading-tight tracking-tight">
+            When your customers ask AI, it recommends you for {won} of{" "}
+            {questions.length} question{questions.length === 1 ? "" : "s"}.
+          </h2>
+          <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
+            We asked {engineText} the questions your customers ask and saved
+            every answer. {verdict?.headline ?? ""}
+            {verdict?.weakest
+              ? ` The weakest engine is ${verdict.weakest.label}: named in ${verdict.weakest.mentioned} of ${verdict.weakest.answered} answers.`
+              : ""}{" "}
+            Open a question below to see what AI said, which pages it used, and
+            what to change.
+          </p>
         </div>
+        <dl className="grid gap-3 sm:grid-cols-3">
+          <Tile label="answers read" value={answered} />
+          <Tile
+            label="recommend someone else"
+            value={answered - mentioned}
+            tone="bad"
+          />
+          <Tile label="name you" value={mentioned} tone="good" />
+        </dl>
       </section>
+
+      {freshness.stale ? (
+        <p
+          role="status"
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm"
+        >
+          <span>
+            These answers are {freshness.days} days old.{" "}
+            {ai.configuration.enabled
+              ? `A ${ai.configuration.interval} check should have run since then, so AI may say something different today.`
+              : "Automatic checks are off, so AI may say something different today."}
+          </span>
+          <Link
+            to="/p/$projectId/ai-visibility/setup"
+            params={{ projectId }}
+            hash="tracker-setup"
+            className="font-medium underline"
+          >
+            Review checks in Setup
+          </Link>
+        </p>
+      ) : null}
 
       {previous ? (
         <VisibilityAlerts
@@ -127,41 +155,35 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
         />
       ) : null}
 
-      <dl className="grid gap-3 sm:grid-cols-3">
-        <Stat
-          label="Answers that name you"
-          value={`${mentioned} of ${answered}`}
-          note={
-            change === null
-              ? "First comparable check"
-              : change === 0
-                ? "Same as the previous check"
-                : `${change > 0 ? "▲" : "▼"} ${Math.abs(change)} points vs previous check`
-          }
-          tone={
-            change === null || change === 0
-              ? "plain"
-              : change > 0
-                ? "up"
-                : "down"
-          }
-        />
-        <Stat
-          label="Share of voice"
-          // With no competitor tracked, "100%" says nothing.
-          value={ownShare && shares.length > 1 ? `${ownShare.share}%` : "—"}
-          note={
-            rank && shares.length > 1
-              ? `#${rank} of ${shares.length} tracked brands`
-              : "Add competitors in Setup to compare"
-          }
-        />
-        <Stat
-          label="Answers that link your site"
-          value={`${cited} of ${answered}`}
-          note={`${pct(cited, answered)}% cite ${ai.configuration.domain}`}
-        />
-      </dl>
+      <section
+        aria-labelledby="questions-title"
+        className="flex flex-col gap-3"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <h2 id="questions-title" className="text-lg font-semibold">
+            Your {questions.length} question
+            {questions.length === 1 ? "" : "s"}
+          </h2>
+          <Link
+            to="/p/$projectId/ai-visibility/prompts"
+            params={{ projectId }}
+            className="text-sm font-medium underline underline-offset-4"
+          >
+            See all answers side by side
+          </Link>
+        </div>
+        <ol className="flex flex-col gap-3">
+          {questions.map((q, i) => (
+            <li key={q.prompt}>
+              <QuestionCard
+                projectId={projectId}
+                insight={q}
+                defaultOpen={i === 0}
+              />
+            </li>
+          ))}
+        </ol>
+      </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
         {shares.length > 1 ? (
@@ -279,31 +301,26 @@ function FirstRun({
   );
 }
 
-function Stat({
+const TILE_TONE = {
+  plain: "",
+  bad: "text-destructive",
+  good: "text-success",
+} as const;
+
+function Tile({
   label,
   value,
-  note,
   tone = "plain",
 }: {
   label: string;
-  value: string;
-  note: string;
-  tone?: "plain" | "up" | "down";
+  value: number;
+  tone?: keyof typeof TILE_TONE;
 }) {
   return (
-    <div className="rounded-xl border bg-card p-4">
+    <div className="flex flex-col-reverse gap-1 rounded-lg bg-muted/60 px-4 py-3">
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="mt-1 text-3xl font-semibold tabular-nums">{value}</dd>
-      <dd
-        className={
-          tone === "up"
-            ? "mt-1 text-sm font-medium text-success"
-            : tone === "down"
-              ? "mt-1 text-sm font-medium text-destructive"
-              : "mt-1 text-sm text-muted-foreground"
-        }
-      >
-        {note}
+      <dd className={`text-3xl font-semibold tabular-nums ${TILE_TONE[tone]}`}>
+        {value}
       </dd>
     </div>
   );

@@ -31,6 +31,14 @@ function answer(
     sentiment: "",
     sentimentQuote: "",
     sentimentReason: "",
+    details: {
+      searchQueries: [],
+      searchResults: [],
+      ads: [],
+      businesses: [],
+      products: [],
+      googleResults: [],
+    },
     ...extra,
   };
 }
@@ -71,6 +79,35 @@ describe("visibilityAlerts", () => {
       ["won", "Gemini now names you for “cheap crm”"],
     ]);
     expect(alerts[0]?.detail).toBe("It now recommends Rival.");
+  });
+
+  it("names a business once when it is both tracked and recommended", () => {
+    const [lost] = visibilityAlerts(
+      [answer("best crm", "chat_gpt", true)],
+      [
+        answer("best crm", "chat_gpt", false, {
+          brands: [
+            {
+              name: "Ownco",
+              domain: "ownco.example",
+              mentioned: false,
+              cited: false,
+            },
+            {
+              name: "Rival",
+              domain: "rival.example",
+              mentioned: true,
+              cited: false,
+            },
+          ],
+          recommended: [
+            { name: "rival", position: 1 },
+            { name: "Żabka CRM", position: 2 },
+          ],
+        }),
+      ],
+    );
+    expect(lost?.detail).toBe("It now recommends Rival and Żabka CRM.");
   });
 
   it("never reads a failed or empty answer as a lost mention", () => {
