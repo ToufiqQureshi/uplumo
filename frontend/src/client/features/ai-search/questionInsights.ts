@@ -340,9 +340,15 @@ function nextSteps(q: Evidence, f: Facts): QuestionAction[] {
   }
   // A site AI cited that is neither yours, a tracked rival's, nor the
   // site of a business it recommended: a place to be mentioned.
-  const chosenSites = new Set(
-    q.chosen.flatMap((c) => (c.url ? [citedSite(hostOf(c.url))] : [])),
-  );
+  // A chosen business's site: linked by the answer, or a cited page whose
+  // title carries its name (older answers kept no brand sites).
+  const names = q.chosen.map((c) => c.name.toLowerCase());
+  const chosenSites = new Set([
+    ...q.chosen.flatMap((c) => (c.url ? [citedSite(hostOf(c.url))] : [])),
+    ...q.pages
+      .filter((p) => names.some((n) => p.title.toLowerCase().includes(n)))
+      .map((p) => citedSite(p.domain)),
+  ]);
   const third = q.pages.find(
     (p) =>
       p.cited &&

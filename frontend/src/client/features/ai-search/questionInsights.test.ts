@@ -124,6 +124,30 @@ describe("questionInsights", () => {
     ]);
   });
 
+  it("never suggests a recommended business's own site as a place to be mentioned", () => {
+    // Answers saved before brand sites were kept: the business is known
+    // only by name, which its own page title carries.
+    const [q] = questionInsights(
+      [
+        answer("chat_gpt", false, {
+          recommended: [{ name: "Italian Pizza School", position: 1 }],
+          citations: [
+            cite("https://pizza-school.pl/", "Italian Pizza School"),
+            cite("https://pizza-school.pl/kursy", "Kursy"),
+            cite(
+              "https://uslugirozwojowe.parp.gov.pl/k",
+              "Baza Usług Rozwojowych",
+            ),
+          ],
+        }),
+      ],
+      config,
+    );
+    expect(q.actions.find((a) => a.kind === "visit")).toMatchObject({
+      url: "https://uslugirozwojowe.parp.gov.pl/k",
+    });
+  });
+
   it("says when AI found the customer's page but did not use it", () => {
     const [q] = questionInsights(
       [
