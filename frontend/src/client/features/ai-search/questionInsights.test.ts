@@ -327,6 +327,31 @@ describe("questionInsights", () => {
     expect(visit?.detail).toContain("“8 Best AI Visibility Tools”");
   });
 
+  it("never suggests a cited home page, a business's own site, even when the provider misnamed it", () => {
+    // Live answer: the provider listed "AI search visibility analytics"
+    // where the answer named Profound, so no name points at its site.
+    const [q] = questionInsights(
+      [
+        answer("chat_gpt", false, {
+          recommended: [
+            { name: "Peec AI", position: 1 },
+            { name: "AI search visibility analytics", position: 2 },
+          ],
+          citations: [
+            cite("https://www.tryprofound.com/", "Visit Profound"),
+            cite("https://www.tryprofound.com/blog/x", "Profound blog"),
+            cite("https://markertion.com/best", "8 Best AI Visibility Tools"),
+          ],
+        }),
+      ],
+      config,
+    );
+    const visit = q.actions.find((a) => a.kind === "visit");
+    expect(visit?.kind === "visit" && visit.url).toBe(
+      "https://markertion.com/best",
+    );
+  });
+
   it("ignores failed and empty answers", () => {
     const [q] = questionInsights(
       [
