@@ -148,6 +148,9 @@ export function PromptTrackingPage({ projectId }: { projectId: string }) {
                     {r.errorCode
                       ? ` · ${r.errorCode.replaceAll("_", " ")}`
                       : ""}
+                    {r.refundedCredits
+                      ? ` · ${r.refundedCredits} credit${r.refundedCredits === 1 ? "" : "s"} refunded`
+                      : ""}
                   </td>
                   <td>{r.answered}</td>
                   <td>{pct(r.mentioned, r.answered)}</td>

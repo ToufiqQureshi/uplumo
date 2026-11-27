@@ -25,6 +25,13 @@
   real answer. A failed or recovered collection never shows as a change. A
   tracked competitor is never announced as a "new" business, and an answer
   is "newly negative" only if the earlier one was classified and was not.
+- **Pay only for answers delivered.** An answer DataForSEO accepted but
+  never returned is refunded when the run ends, once (the run row records
+  it), rounded down so it never exceeds the charge. Why: the customer paid
+  for an answer they never saw.
+- **AI Mode only in its languages.** Saving a tracker with Google AI Mode
+  and a language AI Mode lacks is refused, because DataForSEO bills a task
+  it rejects.
 - **Proof for every number.** Every cell opens the saved answer text,
   recommended businesses and citations, so an agency can show a client
   exactly what AI said.

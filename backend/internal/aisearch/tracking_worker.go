@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -17,15 +18,39 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/dataforseo"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/jobs"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/market"
+	"github.com/toufiqqureshi/uplumo/backend/internal/platform/pgdb"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/spend"
 )
 
 func trackingEndpoint(engine string) string {
-	if engine == "google_ai_overview" {
+	switch engine {
+	case "google_ai_overview":
 		return "/v3/serp/google/organic"
+	case "google_ai_mode":
+		return "/v3/serp/google/ai_mode"
 	}
 	return "/v3/ai_optimization/" + engine + "/llm_scraper"
 }
+
+// googleAnswer reports engines whose answer is an ai_overview block in a
+// Google SERP result, with its references.
+func googleAnswer(engine string) bool {
+	return engine == "google_ai_overview" || engine == "google_ai_mode"
+}
+
+// aiModeLanguages are the language codes Google AI Mode accepts
+// (DataForSEO /v3/serp/google/ai_mode/languages), keyed by our code.
+var aiModeLanguages = map[string]string{
+	"ar": "ar", "bn": "bn", "bg": "bg", "zh-CN": "zh-CN", "zh-TW": "zh-TW", "hr": "hr", "cs": "cs", "da": "da",
+	"nl": "nl", "en": "en", "fa": "fa", "fi": "fi", "fr": "fr", "de": "de", "el": "el", "he": "he", "iw": "he",
+	"hi": "hi", "hu": "hu", "id": "id", "it": "it", "ja": "ja", "kn": "kn", "ko": "ko", "lt": "lt", "ms": "ms",
+	"ml": "ml", "mr": "mr", "no": "no", "nb": "no", "pl": "pl", "pt": "pt-BR", "pt-BR": "pt-BR", "ro": "ro",
+	"ru": "ru", "sr": "sr", "sk": "sk", "es": "es", "sv": "sv", "ta": "ta", "te": "te", "th": "th", "tr": "tr",
+	"uk": "uk", "ur": "ur", "vi": "vi",
+}
+
+// aiModeLanguage is AI Mode's code for ours, or "" when it has none.
+func aiModeLanguage(code string) string { return aiModeLanguages[code] }
 
 // Execute resumes free task collection after a crash. An uncertain paid POST is
 // never replayed: submitting/pending observations on a retry become failed.
@@ -147,7 +172,39 @@ func (s *Tracking) Execute(ctx context.Context, job jobs.Job) error {
  WHEN NOT EXISTS(SELECT 1 FROM go_ai_tracking_answers WHERE run_id=r.id AND status='completed') THEN 'failed'
  WHEN EXISTS(SELECT 1 FROM go_ai_tracking_answers WHERE run_id=r.id AND status='failed') THEN 'partial' ELSE 'completed' END,finished_at=now()
  WHERE id=$1`, payload.RunID)
-	return err
+	if err != nil {
+		return err
+	}
+	return s.refundUndelivered(ctx, org, payload.RunID)
+}
+
+// refundUndelivered returns the credits of answers the provider accepted
+// (and billed) but never delivered: failed after a task id was saved. It
+// runs once per finished run; the run row marks it in the same commit, so a
+// retry or a second worker refunds nothing. Rounded down, so the refund
+// never exceeds what was charged.
+func (s *Tracking) refundUndelivered(ctx context.Context, org, runID string) error {
+	return pgdb.InTx(ctx, s.DB, func(tx pgx.Tx) error {
+		// Lock the run first: two workers finishing it at once refund once.
+		var open bool
+		err := tx.QueryRow(ctx, `SELECT refunded_credits IS NULL AND status IN ('completed','partial','failed') FROM go_ai_tracking_runs WHERE id=$1 AND organization_id=$2 FOR UPDATE`, runID, org).Scan(&open)
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !open) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		var failed int
+		if err = tx.QueryRow(ctx, `SELECT count(*) FROM go_ai_tracking_answers WHERE run_id=$1 AND status='failed' AND task_id<>''
+ AND engine IN ('chat_gpt','gemini','google_ai_overview','google_ai_mode')`, runID).Scan(&failed); err != nil {
+			return err
+		}
+		credits := int64(math.Floor(float64(failed) * queuedAnswerUSD * billing.CreditsPerProviderUSD))
+		if _, err = tx.Exec(ctx, `UPDATE go_ai_tracking_runs SET refunded_credits=$2 WHERE id=$1`, runID, credits); err != nil {
+			return err
+		}
+		return billing.RefundCreditsTx(ctx, tx, org, credits, fmt.Sprintf("AI visibility: %d answers not delivered", failed))
+	})
 }
 func (s *Tracking) failUnsubmitted(ctx context.Context, id, code string) error {
 	_, err := s.DB.Exec(ctx, `UPDATE go_ai_tracking_answers SET status='failed',error_code=$2 WHERE run_id=$1 AND status IN ('pending','submitting')`, id, code)
@@ -158,8 +215,12 @@ func (s *Tracking) failRun(ctx context.Context, id, code string) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.DB.Exec(ctx, `UPDATE go_ai_tracking_runs SET status=CASE WHEN EXISTS(SELECT 1 FROM go_ai_tracking_answers WHERE run_id=$1 AND status='completed') THEN 'partial' ELSE 'failed' END,error_code=$2,finished_at=now() WHERE id=$1`, id, code)
-	return err
+	var org string
+	err = s.DB.QueryRow(ctx, `UPDATE go_ai_tracking_runs SET status=CASE WHEN EXISTS(SELECT 1 FROM go_ai_tracking_answers WHERE run_id=$1 AND status='completed') THEN 'partial' ELSE 'failed' END,error_code=$2,finished_at=now() WHERE id=$1 RETURNING organization_id`, id, code).Scan(&org)
+	if err != nil {
+		return err
+	}
+	return s.refundUndelivered(ctx, org, id)
 }
 func (s *Tracking) submit(ctx context.Context, org, run string, c TrackingConfig, answers []TrackingAnswer, request dataforseo.DoBudgetedRequest) error {
 	for _, engine := range c.Engines {
@@ -198,7 +259,9 @@ func (s *Tracking) submit(ctx context.Context, org, run string, c TrackingConfig
 		}
 		tasks := make([]map[string]any, len(group))
 		lang := c.LanguageCode
-		if engine != "google_ai_overview" {
+		if engine == "google_ai_mode" {
+			lang = aiModeLanguage(lang)
+		} else if engine != "google_ai_overview" {
 			switch lang {
 			case "nb":
 				lang = "no"
@@ -358,7 +421,7 @@ func parseTrackingAnswer(raw []byte, engine string) (trackedAnswer, error) {
 	for _, i := range r.Items {
 		// An AI Overview result also lists organic results; only the
 		// overview's own brands were named by the AI.
-		if engine != "google_ai_overview" || i.Type == "ai_overview" {
+		if !googleAnswer(engine) || i.Type == "ai_overview" {
 			entities = append(entities, i.BrandEntities...)
 		}
 		if engine == "google_ai_overview" && i.Type == "organic" {
@@ -379,7 +442,7 @@ func parseTrackingAnswer(raw []byte, engine string) (trackedAnswer, error) {
 			}
 		}
 	}
-	if engine == "google_ai_overview" {
+	if googleAnswer(engine) {
 		text = ""
 		sources = nil
 		for _, i := range r.Items {

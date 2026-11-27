@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -19,6 +20,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/toufiqqureshi/uplumo/backend/internal/billing"
 	"github.com/toufiqqureshi/uplumo/backend/internal/database"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/dataforseo"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/jobs"
@@ -206,6 +208,38 @@ func TestTrackingUnreadableResultFailsInsteadOfPollingUntilTimeout(t *testing.T)
 	}
 	if runCode == "collection_timeout" {
 		t.Fatal("run kept polling finished answers until it timed out")
+	}
+	// Both answers were accepted (and charged) but never delivered: the
+	// customer gets those credits back, once, rounded down.
+	want := int64(math.Floor(2 * 0.0012 * billing.CreditsPerProviderUSD))
+	balance := func() int64 {
+		var b int64
+		if err := db.QueryRow(context.Background(), `SELECT COALESCE((SELECT balance_credits FROM go_billing_credits WHERE organization_id=$1),0)`, org).Scan(&b); err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	if got := balance(); got != want {
+		t.Fatalf("refunded %d credits, want %d", got, want)
+	}
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			if err := svc.refundUndelivered(context.Background(), org, id); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if err = svc.Execute(ctx, jobs.Job{Payload: raw, Attempts: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if got := balance(); got != want {
+		t.Fatalf("after retries the refund is %d credits, want it once: %d", got, want)
+	}
+	state, err := svc.State(context.Background(), org, project)
+	if err != nil || state.Runs[0].RefundedCredits != want {
+		t.Fatalf("run refundedCredits = %+v err=%v", state.Runs, err)
 	}
 }
 

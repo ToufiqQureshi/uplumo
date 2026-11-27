@@ -34,6 +34,8 @@ const run = z.object({
   answered: z.number(),
   mentioned: z.number(),
   cited: z.number(),
+  // Credits returned for answers charged but not delivered.
+  refundedCredits: z.number().int().nonnegative().default(0),
 });
 const visibilitySourceSchema = z.object({
   name: z.string(),

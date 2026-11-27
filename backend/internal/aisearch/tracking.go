@@ -69,6 +69,8 @@ type TrackingRun struct {
 	Answered      int            `json:"answered"`
 	Mentioned     int            `json:"mentioned"`
 	Cited         int            `json:"cited"`
+	// RefundedCredits were returned for answers charged but not delivered.
+	RefundedCredits int64 `json:"refundedCredits"`
 }
 
 // BrandObservation separates textual mentions from website citations.
@@ -192,8 +194,12 @@ func (c *TrackingConfig) validate() error {
 		return badRequest("Choose daily, weekly or monthly checks.")
 	}
 	for _, engine := range c.Engines {
-		if !slices.Contains([]string{"chat_gpt", "gemini", "google_ai_overview", "claude", "perplexity"}, engine) {
+		if !slices.Contains([]string{"chat_gpt", "gemini", "google_ai_overview", "google_ai_mode", "claude", "perplexity"}, engine) {
 			return badRequest("Unknown answer engine.")
+		}
+		// DataForSEO bills a task it rejects, so never send AI Mode a language it lacks.
+		if engine == "google_ai_mode" && aiModeLanguage(c.LanguageCode) == "" {
+			return badRequest("Google AI Mode does not support this language.")
 		}
 		if engine == "chat_gpt" && c.LocationCode == 2275 {
 			return badRequest("ChatGPT collection is unavailable in this market.")
@@ -222,6 +228,10 @@ func (c *TrackingConfig) validate() error {
 	return nil
 }
 
+// queuedAnswerUSD is one queued answer from the ChatGPT or Gemini scraper,
+// an AI Overview SERP or an AI Mode SERP (standard queue).
+const queuedAnswerUSD = 0.0012
+
 func (c TrackingConfig) estimate() TrackingEstimate {
 	n := 0
 	for _, p := range c.Prompts {
@@ -231,7 +241,7 @@ func (c TrackingConfig) estimate() TrackingEstimate {
 	}
 	usd := 0.0
 	for _, engine := range c.Engines {
-		cost := 0.0012
+		cost := queuedAnswerUSD
 		if engine == "claude" || engine == "perplexity" {
 			cost = dataforseo.AIResponseCeilingUSD
 		}

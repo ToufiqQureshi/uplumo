@@ -183,6 +183,8 @@ func engineName(engine string) string {
 		return "ChatGPT"
 	case "google_ai_overview":
 		return "Google AI Overviews"
+	case "google_ai_mode":
+		return "Google AI Mode"
 	case "gemini":
 		return "Gemini"
 	case "claude":

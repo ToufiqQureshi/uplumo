@@ -41,11 +41,17 @@ DataForSEO task per question per engine:
 | ------------------ | -------------------------------------------------- | ----------------------------- |
 | ChatGPT, Gemini    | `ai_optimization/{engine}/llm_scraper` (standard)  | $0.0012 per answer            |
 | Google AI Overview | `serp/google/organic` task (standard, AI Overview) | $0.0012 per answer            |
+| Google AI Mode     | `serp/google/ai_mode` task (standard)              | $0.0012 per answer            |
 | Claude, Perplexity | `ai_optimization/{engine}/llm_responses/live`      | hold $0.10, settled at actual |
 
 Example: 20 questions × ChatGPT + Gemini + AI Overview = 60 answers =
 $0.072 per check; weekly ≈ $0.31 a month. The hold settles to the real cost.
 A second click while a run is queued or running gets `409`.
+
+When the run ends (or times out), answers the provider accepted but never
+delivered (`failed` with a task id) are refunded once:
+`floor(n × $0.0012 × credits per $)` credits, in the same transaction that
+sets `go_ai_tracking_runs.refunded_credits`. Setup's history shows it.
 
 ## Test a question: 1 submit = 1 to 4 answers
 

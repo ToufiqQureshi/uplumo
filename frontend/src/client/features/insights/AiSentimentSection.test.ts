@@ -102,6 +102,7 @@ function latest(answers: TrackingAnswer[]) {
       answered: answers.length,
       mentioned: 0,
       cited: 0,
+      refundedCredits: 0,
     },
     answers,
   });

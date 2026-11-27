@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/toufiqqureshi/uplumo/backend/internal/billing"
 )
 
 // Everything below arrives in the one paid ChatGPT scraper answer. Dropping
@@ -118,5 +120,50 @@ func TestResponseDetailsKeepTheModelsSearches(t *testing.T) {
 	d := responseDetails(r)
 	if len(d.SearchQueries) != 1 || len(d.SearchResults) != 1 || d.SearchResults[0].Domain != "a.example" {
 		t.Fatalf("details = %+v", d)
+	}
+}
+
+func TestTrackingAcceptsAIModeOnlyInItsLanguages(t *testing.T) {
+	for _, tc := range []struct {
+		lang string
+		ok   bool
+		sent string
+	}{
+		{"en", true, "en"},
+		{"pl", true, "pl"},
+		{"pt", true, "pt-BR"},
+		{"nb", true, "no"},
+		{"pt-PT", false, ""},
+		{"sw", false, ""},
+	} {
+		c := validTracking()
+		c.Engines = []string{"google_ai_mode"}
+		c.LanguageCode = tc.lang
+		if err := c.validate(); (err == nil) != tc.ok {
+			t.Errorf("%s: validate err = %v, want ok=%v", tc.lang, err, tc.ok)
+		}
+		if got := aiModeLanguage(tc.lang); got != tc.sent {
+			t.Errorf("%s: sent as %q, want %q", tc.lang, got, tc.sent)
+		}
+	}
+	if got := trackingEndpoint("google_ai_mode"); got != "/v3/serp/google/ai_mode" {
+		t.Fatalf("endpoint = %q", got)
+	}
+}
+
+func TestTrackingReadsAnAIModeAnswer(t *testing.T) {
+	raw := `{"items":[{"type":"ai_overview","markdown":"Try **Acme**.","references":[{"url":"https://acme.example/a","domain":"acme.example","title":"Acme","source":"Acme"}],
+		"items":[{"type":"ai_overview_element","references":[{"url":"https://rival.example/b","domain":"rival.example","title":"Rival"}]}]}]}`
+	got, err := parseTrackingAnswer([]byte(raw), "google_ai_mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Text != "Try **Acme**." || len(got.Citations) != 2 {
+		t.Fatalf("AI Mode answer = %q citations %+v", got.Text, got.Citations)
+	}
+	c := validTracking()
+	c.Engines = []string{"google_ai_mode"}
+	if c.estimate().Credits != billing.CreditsForUSD(queuedAnswerUSD) {
+		t.Fatal("AI Mode is not estimated at the queued answer price")
 	}
 }

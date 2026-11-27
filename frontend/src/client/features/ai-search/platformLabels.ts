@@ -38,6 +38,7 @@ const ENGINE_LABELS: Record<string, string> = {
   chat_gpt: "ChatGPT",
   gemini: "Gemini",
   google_ai_overview: "Google AI Overviews",
+  google_ai_mode: "Google AI Mode",
   claude: "Claude",
   perplexity: "Perplexity",
 };

@@ -56,6 +56,7 @@ const ENGINE_BRANDS: Partial<Record<string, Brand>> = {
   perplexity: "perplexity",
   google: "google",
   google_ai_overview: "google",
+  google_ai_mode: "google",
 };
 
 /** The logo of an API engine id (chat_gpt, gemini, ...), or nothing. */

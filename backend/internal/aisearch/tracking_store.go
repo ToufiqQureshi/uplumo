@@ -69,7 +69,7 @@ func (s *Tracking) State(ctx context.Context, org, project string) (TrackingStat
 		return out, err
 	}
 	out.Configuration = &c
-	rows, err := s.DB.Query(ctx, `SELECT r.id,r.configuration,r.scope_key,r.trigger,r.status,r.error_code,r.created_at,r.finished_at,
+	rows, err := s.DB.Query(ctx, `SELECT r.id,r.configuration,r.scope_key,r.trigger,r.status,r.error_code,r.created_at,r.finished_at,COALESCE(r.refunded_credits,0),
  count(a.id) FILTER(WHERE a.status='completed'),count(a.id) FILTER(WHERE a.status='failed'),
  count(a.id) FILTER(WHERE a.status='completed' AND a.answer<>''),
  count(a.id) FILTER(WHERE a.status='completed' AND a.answer<>'' AND a.brands->0->>'mentioned'='true'),
@@ -83,7 +83,7 @@ func (s *Tracking) State(ctx context.Context, org, project string) (TrackingStat
 	for rows.Next() {
 		var run TrackingRun
 		var cfg []byte
-		if err = rows.Scan(&run.ID, &cfg, &run.ScopeKey, &run.Trigger, &run.Status, &run.ErrorCode, &run.CreatedAt, &run.FinishedAt, &run.Completed, &run.Failed, &run.Answered, &run.Mentioned, &run.Cited); err != nil {
+		if err = rows.Scan(&run.ID, &cfg, &run.ScopeKey, &run.Trigger, &run.Status, &run.ErrorCode, &run.CreatedAt, &run.FinishedAt, &run.RefundedCredits, &run.Completed, &run.Failed, &run.Answered, &run.Mentioned, &run.Cited); err != nil {
 			return out, err
 		}
 		if err = json.Unmarshal(cfg, &run.Configuration); err != nil {
