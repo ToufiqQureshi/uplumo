@@ -261,6 +261,72 @@ describe("questionInsights", () => {
     expect(q.google?.ownRank).toBe(2);
   });
 
+  it("starts an excerpt at who AI chose, never at an image caption", () => {
+    const [q] = questionInsights(
+      [
+        answer("chat_gpt", false, {
+          answer: [
+            "Image: Arte Bianca LAB raises money",
+            "![x](https://a.example/i.png)",
+            "Top picks:",
+            "1. **Arte Bianca LAB** – courses for pizzerias.",
+          ].join("\n"),
+        }),
+        // Gemini lists no businesses; its excerpt still finds the chosen one.
+        answer("gemini", false, {
+          recommended: [],
+          answer: [
+            "Training in Poland is offered by several schools.",
+            "",
+            "Arte Bianca LAB runs a course.",
+          ].join("\n"),
+        }),
+      ],
+      config,
+    );
+    const [chatGpt, gemini] = q.engines;
+    expect(chatGpt.excerpt).toMatch(/^1\. \*\*Arte Bianca LAB/u);
+    expect(chatGpt.excerpt).not.toContain("Image:");
+    expect(gemini.excerpt).toMatch(/^Arte Bianca LAB runs a course/u);
+  });
+
+  it("counts one page reached through two hosts of a site once", () => {
+    const [q] = questionInsights(
+      [
+        answer("chat_gpt", false, {
+          citations: [
+            cite("https://uslugirozwojowe.parp.gov.pl/k", "Kurs pizzy"),
+            cite("https://gr-prod-bur-proxy.parp.gov.pl/k", "Kurs pizzy"),
+          ],
+        }),
+      ],
+      config,
+    );
+    expect(q.pages).toHaveLength(1);
+  });
+
+  it("never suggests any recommended business's site, not only the top three", () => {
+    const [q] = questionInsights(
+      [
+        answer("chat_gpt", false, {
+          recommended: ["Semrush", "Ahrefs", "Peec AI", "Profound"].map(
+            (name, i) => ({ name, position: i + 1 }),
+          ),
+          citations: [
+            cite("https://tryprofound.com/", "Visit Profound"),
+            cite("https://markertion.com/best", "8 Best AI Visibility Tools"),
+          ],
+        }),
+      ],
+      config,
+    );
+    const visit = q.actions.find((a) => a.kind === "visit");
+    expect(visit?.kind === "visit" && visit.url).toBe(
+      "https://markertion.com/best",
+    );
+    expect(visit?.detail).toContain("“8 Best AI Visibility Tools”");
+  });
+
   it("ignores failed and empty answers", () => {
     const [q] = questionInsights(
       [

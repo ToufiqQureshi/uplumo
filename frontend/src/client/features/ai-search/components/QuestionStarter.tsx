@@ -25,14 +25,14 @@ export function QuestionStarter({
       <div className="grid gap-2 md:grid-cols-[2fr_2fr_auto]">
         <Input
           aria-label="What you sell"
-          placeholder="What you sell, e.g. hotel, dental clinic, CA firm"
+          placeholder="What you sell"
           value={business}
           maxLength={80}
           onChange={(e) => setBusiness(e.target.value)}
         />
         <Input
           aria-label="City or area"
-          placeholder="City or area, e.g. Kemps Corner, Mumbai"
+          placeholder="City or area (optional)"
           value={city}
           maxLength={80}
           onChange={(e) => setCity(e.target.value)}

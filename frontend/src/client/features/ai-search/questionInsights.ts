@@ -99,6 +99,19 @@ const money = (price: number, currency: string) => {
   }
 };
 
+/**
+ * The part of an answer to show: from the first line naming one of names,
+ * skipping image captions, which say little about who AI chose.
+ */
+function answerExcerpt(answer: string, names: string[]): string {
+  const text = answer
+    .split("\n")
+    .filter((line) => !/^\s*(!\[|image:)/i.test(line))
+    .join("\n");
+  const name = names.find((n) => n && text.includes(n)) ?? "";
+  return excerptAround(text, name);
+}
+
 export function questionInsights(
   answers: TrackingAnswer[],
   config: Pick<TrackingConfig, "brand" | "domain" | "competitors">,
@@ -115,11 +128,11 @@ export function questionInsights(
       state,
       answer,
       excerpt: measured(answer)
-        ? excerptAround(
+        ? answerExcerpt(
             answer.answer,
             state === "named"
-              ? config.brand
-              : (answer.recommended[0]?.name ?? ""),
+              ? [config.brand]
+              : [...answer.recommended.map((r) => r.name), ...row.namedInstead],
           )
         : "",
     }));
@@ -136,7 +149,9 @@ export function questionInsights(
     ) => {
       const domain = hostOf(url).replace(/^www\./, "");
       if (!domain) return;
-      const page = pages.get(url) ?? {
+      // One page reached through two hosts of a site (a proxy, www.) is one row.
+      const key = title ? `${citedSite(domain)}|${title.toLowerCase()}` : url;
+      const page = pages.get(key) ?? {
         url,
         domain,
         title,
@@ -149,7 +164,7 @@ export function questionInsights(
       page.foundOnly = !page.cited;
       page.title ||= title;
       if (!page.engines.includes(engine)) page.engines.push(engine);
-      pages.set(url, page);
+      pages.set(key, page);
     };
     for (const e of answered) {
       for (const c of e.answer.citations)
@@ -213,6 +228,11 @@ export function questionInsights(
       google,
     };
     const facts: Facts = {
+      rivals: [
+        ...answered.flatMap((e) => e.answer.recommended.map((r) => r.name)),
+        ...row.namedInstead,
+        ...config.competitors.map((c) => c.name),
+      ].map((n) => n.toLowerCase()),
       brand: config.brand,
       domain: config.domain,
       tracked,
@@ -230,6 +250,8 @@ export function questionInsights(
 }
 
 type Facts = {
+  /** Every business AI named and every tracked competitor, lower case. */
+  rivals: string[];
   brand: string;
   domain: string;
   /** The customer's and tracked competitors' sites. */
@@ -342,11 +364,10 @@ function nextSteps(q: Evidence, f: Facts): QuestionAction[] {
   // site of a business it recommended: a place to be mentioned.
   // A chosen business's site: linked by the answer, or a cited page whose
   // title carries its name (older answers kept no brand sites).
-  const names = q.chosen.map((c) => c.name.toLowerCase());
   const chosenSites = new Set([
     ...q.chosen.flatMap((c) => (c.url ? [citedSite(hostOf(c.url))] : [])),
     ...q.pages
-      .filter((p) => names.some((n) => p.title.toLowerCase().includes(n)))
+      .filter((p) => f.rivals.some((n) => p.title.toLowerCase().includes(n)))
       .map((p) => citedSite(p.domain)),
   ]);
   const third = q.pages.find(
@@ -360,7 +381,7 @@ function nextSteps(q: Evidence, f: Facts): QuestionAction[] {
     actions.push({
       kind: "visit",
       title: `Get your business mentioned on ${third.domain}`,
-      detail: `AI cited this site for this question${third.engines.length > 1 ? ` on ${engineList(third.engines)}` : ""}.`,
+      detail: `AI cited ${third.title ? `“${third.title}”` : "a page"} on this site for this question${third.engines.length > 1 ? ` on ${engineList(third.engines)}` : ""}. Being named there gives AI a source that mentions you.`,
       url: third.url,
     });
   }

@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { cn } from "cn";
 import { trackingApi, trackingKey, type TrackingAnswer } from "./trackingApi";
 import { visibilityAlerts, type VisibilityAlert } from "./alertRules";
+import { checkDay } from "./aiVisibilityMetrics";
 import { EngineLogo } from "@/client/components/BrandLogo";
 
 const KIND: Record<
@@ -52,7 +53,7 @@ export function VisibilityAlerts({
     >
       <div>
         <h2 className="text-base font-semibold">
-          What changed since {new Date(previousDate).toLocaleDateString()}
+          What changed since {checkDay(previousDate)}
         </h2>
         <p className="text-sm text-muted-foreground">
           {alerts.length

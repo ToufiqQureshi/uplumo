@@ -101,7 +101,7 @@ func TestSentimentClassifiesOnceChargesOnceAndSkipsAnswersWithoutTheBrand(t *tes
 	})
 	cfg := `{"brand":"Sunrise Café","domain":"sunrisecafe.in"}`
 	for _, q := range []string{
-		`INSERT INTO projects(id,organization_id,name) VALUES($1,$2,'S')`,
+		`INSERT INTO projects(id,organization_id,name,domain) VALUES($1,$2,'S','acme.com')`,
 		`INSERT INTO go_ai_trackers(project_id,organization_id,configuration) VALUES($1,$2,'` + cfg + `')`,
 	} {
 		if _, err := db.Exec(ctx, q, project, org); err != nil {

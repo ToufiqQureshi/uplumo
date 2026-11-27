@@ -33,6 +33,8 @@ type TrackingFormProps = {
   providerConfigured: boolean;
   /** How many questions the server lets one project track. */
   maxPrompts: number;
+  /** A check is queued or collecting; another would be refused. */
+  checkRunning?: boolean;
 };
 
 export function TrackingForm({
@@ -40,6 +42,7 @@ export function TrackingForm({
   saved,
   providerConfigured,
   maxPrompts,
+  checkRunning = false,
 }: TrackingFormProps) {
   const queryClient = useQueryClient();
   const [config, setConfig] = useState<TrackingConfig>(
@@ -174,12 +177,7 @@ export function TrackingForm({
           </label>
         ))}
       </fieldset>
-      <p className="text-xs text-muted-foreground">
-        ChatGPT, Gemini and AI Overviews collect consumer-site results through
-        the provider queue. Claude and Perplexity use model APIs, can differ
-        from their apps, and require a higher credit hold. Questions are your
-        chosen sample of AI answers.
-      </p>
+      <EngineNote />
       <QuestionStarter
         maxPrompts={maxPrompts}
         config={config}
@@ -313,6 +311,7 @@ export function TrackingForm({
         </label>
       </div>
       <CostNote
+        scheduled={config.enabled}
         estimate={reviewed ? review?.estimate : undefined}
         approvedCredits={approvedCredits}
       />
@@ -341,11 +340,12 @@ export function TrackingForm({
             approvedCredits <= 0 ||
             !unchanged ||
             !providerConfigured ||
-            run.isPending
+            run.isPending ||
+            checkRunning
           }
           onClick={() => run.mutate()}
         >
-          Run approved check
+          {checkRunning ? "Check running…" : "Run approved check"}
         </Button>
       </div>
       {!providerConfigured ? (
@@ -362,19 +362,23 @@ export function TrackingForm({
 function CostNote({
   estimate,
   approvedCredits,
+  scheduled,
 }: {
   estimate: TrackingEstimate | undefined;
   approvedCredits: number;
+  scheduled: boolean;
 }) {
   if (estimate) {
     return (
       <p className="rounded-lg bg-muted p-3 text-sm">
         Up to{" "}
         <strong>{estimate.credits.toLocaleString()} credits per check</strong>{" "}
-        for {estimate.answers} answers. Estimated scheduled ceiling:{" "}
-        {estimate.monthlyCredits.toLocaleString()} credits/month. Actual usage
-        settles after collection and is shown after each check. All tools share
-        the workspace balance.
+        for {estimate.answers} answers.
+        {scheduled
+          ? ` With automatic checks: up to ${estimate.monthlyCredits.toLocaleString()} credits/month.`
+          : " Automatic checks are off, so nothing runs on its own."}{" "}
+        Actual usage settles after collection and is shown after each check. All
+        tools share the workspace balance.
       </p>
     );
   }
@@ -383,6 +387,18 @@ function CostNote({
     <p className="rounded-lg bg-muted p-3 text-sm">
       Approved: up to{" "}
       <strong>{approvedCredits.toLocaleString()} credits per check</strong>.
+    </p>
+  );
+}
+
+/** How each engine's answers are collected, and why some hold more credits. */
+function EngineNote() {
+  return (
+    <p className="text-xs text-muted-foreground">
+      ChatGPT, Gemini, AI Overviews and AI Mode collect consumer-site results
+      through the provider queue. Claude and Perplexity use model APIs, can
+      differ from their apps, and require a higher credit hold. Questions are
+      your chosen sample of AI answers.
     </p>
   );
 }

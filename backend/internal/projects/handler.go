@@ -105,7 +105,8 @@ func (d Deps) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	org, _ := auth.ProjectOrganizationFromContext(r.Context())
-	result, err := d.Service.Update(r.Context(), org, r.PathValue("projectId"), in)
+	u, _ := auth.UserFromContext(r.Context())
+	result, err := d.Service.Update(r.Context(), org, u.ID, r.PathValue("projectId"), in)
 	d.respond(w, r, result, err)
 }
 func (d Deps) archive(w http.ResponseWriter, r *http.Request) {

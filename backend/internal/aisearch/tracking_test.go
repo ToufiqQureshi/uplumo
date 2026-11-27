@@ -150,7 +150,7 @@ func TestTrackingUnreadableResultFailsInsteadOfPollingUntilTimeout(t *testing.T)
 			t.Error(err)
 		}
 	})
-	if _, err := db.Exec(ctx, `INSERT INTO projects(id,organization_id,name) VALUES($1,$2,'Tracking')`, project, org); err != nil {
+	if _, err := db.Exec(ctx, `INSERT INTO projects(id,organization_id,name,domain) VALUES($1,$2,'Tracking','acme.com')`, project, org); err != nil {
 		t.Fatal(err)
 	}
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -255,7 +255,7 @@ func TestTrackingDurableCollectionAndTenantIsolation(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	if _, err := db.Exec(ctx, `INSERT INTO projects(id,organization_id,name) VALUES($1,$2,'Tracking')`, project, org); err != nil {
+	if _, err := db.Exec(ctx, `INSERT INTO projects(id,organization_id,name,domain) VALUES($1,$2,'Tracking','acme.com')`, project, org); err != nil {
 		t.Fatal(err)
 	}
 	var posts atomic.Int32
@@ -290,6 +290,16 @@ func TestTrackingDurableCollectionAndTenantIsolation(t *testing.T) {
 	}
 	svc := &Tracking{DB: db, Plans: trackingPaidPlans{}, Search: NewService(client, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))}
 	c := validTracking()
+	other := c
+	other.Domain = "caliwmace.pl"
+	if err = svc.Save(ctx, org, project, other); err == nil {
+		t.Fatal("saved a tracker for another website in this project")
+	}
+	sub := c
+	sub.Domain = "www.acme.com"
+	if err = svc.Save(ctx, org, project, sub); err != nil {
+		t.Fatalf("the project's own www host refused: %v", err)
+	}
 	if err = svc.Save(ctx, org, project, c); err != nil {
 		t.Fatal(err)
 	}
@@ -412,7 +422,7 @@ func TestTrackingScheduleConcurrentClaim(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	if _, err := db.Exec(ctx, `INSERT INTO projects(id,organization_id,name) VALUES($1,$2,'Schedule')`, project, org); err != nil {
+	if _, err := db.Exec(ctx, `INSERT INTO projects(id,organization_id,name,domain) VALUES($1,$2,'Schedule','acme.com')`, project, org); err != nil {
 		t.Fatal(err)
 	}
 	svc := &Tracking{DB: db, Plans: trackingPaidPlans{}, Search: &Service{}}

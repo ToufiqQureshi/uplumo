@@ -18,7 +18,7 @@ func TestTrackingMarksOnlyTheCustomersOwnCitations(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = db.Exec(context.Background(), `DELETE FROM organization WHERE id=$1`, org) })
-	if _, err := db.Exec(ctx, `INSERT INTO projects(id,organization_id,name) VALUES($1,$2,'Tracking')`, project, org); err != nil {
+	if _, err := db.Exec(ctx, `INSERT INTO projects(id,organization_id,name,domain) VALUES($1,$2,'Tracking','acme.com')`, project, org); err != nil {
 		t.Fatal(err)
 	}
 	svc := &Tracking{DB: db}

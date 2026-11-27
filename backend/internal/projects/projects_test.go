@@ -35,7 +35,7 @@ func (f *fakeStore) CreateLimited(ctx context.Context, org string, in Input, lim
 	}
 	return f.Create(ctx, org, in)
 }
-func (f *fakeStore) Update(_ context.Context, _, id string, in Input) (Project, error) {
+func (f *fakeStore) Update(_ context.Context, _, id string, in Input, _ int) (Project, error) {
 	f.updated = in
 	return Project{ID: id, Name: in.Name, Domain: in.Domain}, nil
 }

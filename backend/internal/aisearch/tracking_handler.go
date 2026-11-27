@@ -118,21 +118,32 @@ func trackingHandler(d Deps, action string) http.HandlerFunc {
 			id, err = d.Tracking.Start(r.Context(), org, project, key, false, in.MaxCredits)
 			out = map[string]string{"runId": id}
 		}
-		var invalid badRequest
-		switch {
-		case err == nil:
+		if err == nil {
 			httpx.WriteJSON(w, 200, out)
-		case errors.As(err, &invalid):
-			httpx.WriteError(w, 400, "invalid_request", invalid.Error())
-		case errors.Is(err, errTrackingPlan):
-			httpx.WriteError(w, 402, "payment_required", err.Error())
-		case errors.Is(err, errTrackingBusy):
-			httpx.WriteError(w, 409, "check_running", err.Error())
-		case errors.Is(err, errTrackingMissing):
-			httpx.WriteError(w, 404, "not_found", "Save tracking first.")
-		default:
-			d.Logger.ErrorContext(r.Context(), "AI tracking request failed", "err", err)
-			httpx.WriteError(w, 500, "internal", "Could not load AI tracking. Try again.")
+			return
 		}
+		status, code, message := trackingFailure(err)
+		if status == 500 {
+			d.Logger.ErrorContext(r.Context(), "AI tracking request failed", "err", err)
+		}
+		httpx.WriteError(w, status, code, message)
+	}
+}
+
+// trackingFailure is the response for a tracking error. The text is fixed per
+// kind: err may carry storage wrappers the customer must never see.
+func trackingFailure(err error) (status int, code, message string) {
+	var invalid badRequest
+	switch {
+	case errors.As(err, &invalid):
+		return 400, "invalid_request", invalid.Error()
+	case errors.Is(err, errTrackingPlan):
+		return 402, "payment_required", "Your plan does not include AI Visibility. Upgrade from Billing."
+	case errors.Is(err, errTrackingBusy):
+		return 409, "check_running", "A check is already running. Its answers usually arrive within 45 minutes."
+	case errors.Is(err, errTrackingMissing):
+		return 404, "not_found", "Save tracking first."
+	default:
+		return 500, "internal", "Could not load AI tracking. Try again."
 	}
 }

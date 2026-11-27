@@ -280,3 +280,74 @@ func TestDefaultPlaceholderBecomesFirstSiteAndIsNotCounted(t *testing.T) {
 		t.Fatalf("third site error = %v, want LIMIT_REACHED", err)
 	}
 }
+
+// A Default project that already holds work is not renamed into another
+// website: the work stays where it was saved and the new site is its own.
+func TestDefaultWithSavedWorkIsNotTakenOverByANewSite(t *testing.T) {
+	ctx := t.Context()
+	pool := projectTestPool(ctx, t)
+	org, user := seedProjectOwner(ctx, t, pool)
+	svc := Service{Store: Repository{DB: pool}, Plans: fixedSiteLimit(3)}
+	rows, err := svc.List(ctx, org, false, true)
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("List() = %+v, %v", rows, err)
+	}
+	placeholder := rows[0].ID
+	if _, err := pool.Exec(ctx, `INSERT INTO go_ai_trackers(project_id,organization_id,configuration) VALUES($1,$2,'{"brand":"Café Łódź","domain":"cafe-lodz.example"}')`, placeholder, org); err != nil {
+		t.Fatal(err)
+	}
+	domain := "uplumo-test.com"
+	created, err := svc.Create(ctx, org, user, Input{Name: "Uplumo", Domain: &domain})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.ID == placeholder {
+		t.Fatal("the Default project with saved work was renamed into the new site")
+	}
+	var name string
+	if err := pool.QueryRow(ctx, `SELECT name FROM projects WHERE id=$1`, placeholder).Scan(&name); err != nil || name != "Default" {
+		t.Fatalf("placeholder name = %q, %v; want it left as Default", name, err)
+	}
+}
+
+// One project is one website: its domain can move between hosts of that site
+// but never to another site, and a domain-less project gains one only within
+// the plan's allowance. Only admins change it.
+func TestProjectDomainStaysOneWebsite(t *testing.T) {
+	ctx := t.Context()
+	pool := projectTestPool(ctx, t)
+	org, user := seedProjectOwner(ctx, t, pool)
+	svc := Service{Store: Repository{DB: pool}, Plans: fixedSiteLimit(1)}
+	d := func(s string) *string { return &s }
+	site, err := svc.Create(ctx, org, user, Input{Name: "Shop", Domain: d("shop-one-test.com")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Update(ctx, org, user, site.ID, Input{Name: "Shop", Domain: d("www.shop-one-test.com")}); err != nil {
+		t.Fatalf("moving to the www host of the same site: %v", err)
+	}
+	_, err = svc.Update(ctx, org, user, site.ID, Input{Name: "Shop", Domain: d("another-site-test.com")})
+	var typed *Error
+	if !errors.As(err, &typed) || typed.Code != "CONFLICT" {
+		t.Fatalf("switching to another website: err = %v, want CONFLICT", err)
+	}
+	// A Default placeholder beside a real site cannot become a second site
+	// past the allowance of one.
+	if _, err := pool.Exec(ctx, `INSERT INTO projects(id,organization_id,name) VALUES($1,$2,'Default')`, "default-"+org, org); err != nil {
+		t.Fatal(err)
+	}
+	_, err = svc.Update(ctx, org, user, "default-"+org, Input{Name: "Blog", Domain: d("blog-two-test.com")})
+	if !errors.As(err, &typed) || typed.Code != "LIMIT_REACHED" {
+		t.Fatalf("giving the placeholder a second website: err = %v, want LIMIT_REACHED", err)
+	}
+	member := "projects-test-viewer-" + org
+	if _, err := pool.Exec(ctx, `INSERT INTO "user"(id,name,email) VALUES($1,'Viewer',$2)`, member, member+"@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO member(id,organization_id,user_id,role,created_at) VALUES($1,$2,$3,'member',now())`, "m-"+member, org, member); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Update(ctx, org, member, site.ID, Input{Name: "Renamed", Domain: d("shop-one-test.com")}); err == nil {
+		t.Fatal("a non-admin member changed the project")
+	}
+}

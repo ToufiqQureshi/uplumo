@@ -11,6 +11,7 @@ import (
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/ids"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/market"
+	"github.com/toufiqqureshi/uplumo/backend/internal/platform/websites"
 )
 
 // Repository is the storage the service needs; Store implements it.
@@ -209,6 +210,32 @@ type UpdateInput struct {
 	IsActive         *bool
 }
 
+// projectSites reads a project's website; stores without it skip the check.
+type projectSites interface {
+	ProjectDomain(ctx context.Context, projectID string) (*string, bool, error)
+}
+
+// checkProjectSite keeps rank tracking on the project's own website (any of
+// its hosts), so one project cannot stand in for several websites and a
+// plan's website allowance holds.
+func (s *Service) checkProjectSite(ctx context.Context, projectID, domain string) error {
+	sites, ok := s.Repo.(projectSites)
+	if !ok {
+		return nil
+	}
+	site, found, err := sites.ProjectDomain(ctx, projectID)
+	if err != nil || !found {
+		return err
+	}
+	if site == nil {
+		return ValidationError("Add your website's domain to this project first")
+	}
+	if !websites.SameSite(*site, domain) {
+		return ValidationError(fmt.Sprintf("This project is for %s. Track %s from its own project", *site, domain))
+	}
+	return nil
+}
+
 // ListConfigs returns the project's active configs.
 func (s *Service) ListConfigs(ctx context.Context, projectID string) ([]Config, error) {
 	return s.Repo.ListActiveConfigs(ctx, projectID)
@@ -238,6 +265,9 @@ func (s *Service) CreateConfig(ctx context.Context, in CreateInput) (Config, err
 		return Config{}, ValidationError("Devices or SERP depth is not valid")
 	}
 	if err := s.checkPlanDepth(ctx, in.ProjectID, in.SerpDepth); err != nil {
+		return Config{}, err
+	}
+	if err := s.checkProjectSite(ctx, in.ProjectID, domain); err != nil {
 		return Config{}, err
 	}
 	pair := market.Resolve(market.Pair{LocationCode: in.LocationCode, LanguageCode: in.LanguageCode}, in.ProjectMarket)
@@ -328,6 +358,9 @@ func (s *Service) UpdateConfig(ctx context.Context, projectID, configID string, 
 		d, err := ParseDomain(*in.Domain)
 		if err != nil {
 			return Config{}, ValidationError("Enter a valid domain like example.com")
+		}
+		if err := s.checkProjectSite(ctx, projectID, d); err != nil {
+			return Config{}, err
 		}
 		u.Domain = &d
 	}

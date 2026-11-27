@@ -11,6 +11,8 @@ import {
   promptMatrix,
   type CellState,
   type PromptRow,
+  checkDay,
+  checkTime,
 } from "./aiVisibilityMetrics";
 import type { TrackingAnswer } from "./trackingApi";
 import { EngineName } from "./EngineName";
@@ -133,8 +135,8 @@ export function AiPromptsPage({
           );
         })}
         <span className="ml-auto text-xs text-muted-foreground">
-          Check of {new Date(ai.run.createdAt).toLocaleDateString()} · click a
-          cell to read the answer
+          Check of {checkDay(ai.run.createdAt)} · click a cell to read the
+          answer
         </span>
       </div>
 
@@ -266,9 +268,7 @@ function AnswerProof({
           <p className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
             <EngineLogo engine={answer.engine} size={14} /> What{" "}
             {engineLabel(answer.engine)} answered
-            {answer.collectedAt
-              ? ` · ${new Date(answer.collectedAt).toLocaleString()}`
-              : ""}
+            {answer.collectedAt ? ` · ${checkTime(answer.collectedAt)}` : ""}
           </p>
           <h2 className="mt-1 text-lg font-semibold">“{answer.prompt}”</h2>
         </div>
@@ -307,7 +307,7 @@ function AnswerProof({
                   .join(", ")
               : rivals.length
                 ? rivals.map((r) => r.name).join(", ")
-                : "No business named"}
+                : "None detected"}
           </dd>
         </div>
         <div className="rounded-lg bg-muted px-3 py-2">

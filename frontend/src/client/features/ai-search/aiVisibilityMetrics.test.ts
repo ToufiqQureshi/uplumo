@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  checkDay,
   checkFreshness,
   citedSources,
   engineBreakdown,
@@ -289,5 +290,12 @@ describe("checkFreshness", () => {
       stale: false,
       days: 0,
     });
+  });
+});
+
+describe("checkDay", () => {
+  it("spells out the month so 10 Nov never reads as 11 Oct", () => {
+    expect(checkDay("2026-11-10T12:00:00Z")).toMatch(/Nov/u);
+    expect(checkDay("2026-11-10T12:00:00Z")).not.toMatch(/^\d+\/\d+\//u);
   });
 });
