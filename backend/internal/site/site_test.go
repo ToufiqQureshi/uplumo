@@ -536,7 +536,6 @@ func TestPricingPageShowsWhatThePlanCatalogEnforces(t *testing.T) {
 		"<th scope=\"row\">Websites</th><td>1</td><td>1</td><td>3</td><td>10</td>",
 		"<th scope=\"row\">Team members</th><td>1</td><td>1</td><td>3</td><td>5</td>",
 		"<th scope=\"row\">Monthly credits</th><td>0</td><td>4,000</td><td>10,000</td><td>15,000</td>",
-		"<th scope=\"row\">SAM SEO assistant</th><td>—</td><td>Included</td><td>Included</td><td>Included</td>",
 		"<th scope=\"row\">Rank tracking</th><td>—</td><td>100 keywords, weekly checks</td><td>500 keywords, weekly checks</td><td>1,000 keywords, weekly checks</td>",
 		"<th scope=\"row\">Rank check depth</th><td>—</td><td>Top 30</td><td>Top 40</td><td>Top 40</td>",
 		"<th scope=\"row\">Keyword research and SERP analysis</th><td>—</td><td>Included</td><td>Included</td><td>Included</td>",
@@ -557,7 +556,7 @@ func TestPricingPageShowsWhatThePlanCatalogEnforces(t *testing.T) {
 		plan string
 		want []string
 	}{
-		{"Basic", []string{"4,000 credits / month", "1 website", "1 team member", "100 tracked keywords, checked weekly", "Rank checks cover the top 30 results", "Uplumo Analytics with AI traffic detection", "SAM SEO assistant", "Keyword research and SERP analysis", "Publish articles to WordPress"}},
+		{"Basic", []string{"4,000 credits / month", "1 website", "1 team member", "100 tracked keywords, checked weekly", "Rank checks cover the top 30 results", "Uplumo Analytics with AI traffic detection", "Keyword research and SERP analysis", "Publish articles to WordPress"}},
 		{"Pro", []string{"10,000 credits / month", "3 websites", "Add more websites for ₹999 a month each", "3 team members", "500 tracked keywords, checked weekly", "Rank checks cover the top 40 results", "Publish articles to WordPress", "Backlink research", "AI Visibility"}},
 		{"Business", []string{"15,000 credits / month", "10 websites", "5 team members", "1,000 tracked keywords, checked weekly", "AI Visibility", "Backlink research", "White-label reports", "Add more websites for ₹999 a month each"}},
 	} {
@@ -842,4 +841,13 @@ func mustSub(t *testing.T) fs.FS {
 		t.Fatal(err)
 	}
 	return files
+}
+
+func TestPricingPageDoesNotSellTheRemovedAssistant(t *testing.T) {
+	s := newSite(t, &url.URL{Scheme: "https", Host: "uplumo.com"})
+	rec := httptest.NewRecorder()
+	s.ServePricing(rec, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/pricing", nil))
+	if strings.Contains(rec.Body.String(), "SAM") {
+		t.Fatal("the pricing page still lists the SAM assistant, which no longer exists")
+	}
 }

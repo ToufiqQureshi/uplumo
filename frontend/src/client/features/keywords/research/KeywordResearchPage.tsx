@@ -1,19 +1,16 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Bot, Search } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { ErrorState } from "@/client/components/ErrorState";
 import { LocationSelect } from "@/client/components/LocationSelect";
 import { PageHeader } from "@/client/components/PageHeader";
 import { SearchCard, SearchInput } from "@/client/components/SearchCard";
-import { SegmentedToggle } from "@/client/components/SegmentedToggle";
 import { SkeletonCard } from "@/client/components/SkeletonPresets";
 import { Button } from "@/client/components/ui/button";
 import { Card, CardContent } from "@/client/components/ui/card";
 import { billingStatusQueryOptions } from "@/client/features/billing/plan/planApi";
 import { CreditCostHint } from "@/client/features/billing/credits/CreditCostHint";
-import { KeywordAgentPage } from "@/client/features/keywords/agent/KeywordAgentPage";
 import {
   researchKeywords,
   saveKeywords,
@@ -27,7 +24,6 @@ import { KeywordMetrics } from "./KeywordMetrics";
 import { findSeedRow } from "./researchModel";
 import { TopResults } from "./TopResults";
 
-type Mode = "research" | "agent";
 type Request = { keyword: string; locationCode: number };
 
 // Same keyword and country within a day reuses the answer: the server caches
@@ -48,7 +44,6 @@ export function KeywordResearchPage({
 }) {
   const market = useProjectMarket(projectId);
   const status = useQuery(billingStatusQueryOptions);
-  const [mode, setMode] = useState<Mode>("research");
   const [keyword, setKeyword] = useState(initialKeyword ?? "");
   const [pickedLocation, setPickedLocation] = useState<number | null>(null);
   const [request, setRequest] = useState<Request | null>(null);
@@ -147,27 +142,6 @@ export function KeywordResearchPage({
       <PageHeader
         title="Keyword Research"
         description="Type a keyword and pick a country. You get every number we have on it, the ideas around it, and who ranks now."
-        actions={
-          isFree ? null : (
-            <SegmentedToggle<Mode>
-              showLabels
-              value={mode}
-              onChange={setMode}
-              items={[
-                {
-                  value: "research",
-                  label: "Research",
-                  icon: <Search aria-hidden />,
-                },
-                {
-                  value: "agent",
-                  label: "Ask the AI planner",
-                  icon: <Bot aria-hidden />,
-                },
-              ]}
-            />
-          )
-        }
       />
 
       {isFree ? (
@@ -183,8 +157,6 @@ export function KeywordResearchPage({
             <Button render={<Link to="/billing/plan" />}>See plans</Button>
           </CardContent>
         </Card>
-      ) : mode === "agent" ? (
-        <KeywordAgentPage projectId={projectId} />
       ) : (
         <>
           <SearchCard

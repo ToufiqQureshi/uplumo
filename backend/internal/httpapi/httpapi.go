@@ -3,7 +3,6 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -48,7 +47,6 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/projects"
 	"github.com/toufiqqureshi/uplumo/backend/internal/ranktracking"
 	"github.com/toufiqqureshi/uplumo/backend/internal/reports"
-	"github.com/toufiqqureshi/uplumo/backend/internal/sam"
 	"github.com/toufiqqureshi/uplumo/backend/internal/site"
 	"github.com/toufiqqureshi/uplumo/backend/internal/sitepublish"
 	"github.com/toufiqqureshi/uplumo/backend/internal/sitereport"
@@ -153,15 +151,11 @@ type Deps struct {
 	LinkSuggest *linksuggest.Service
 	// LocalVisibility is nil without a DataForSEO key; its routes answer 503.
 	LocalVisibility *localvisibility.Service
-	// SAMSessions serves the project chat-session registry.
-	SAMSessions *sam.Service
 	// EmailAuth serves sign-up, sign-in, verification and password reset; nil
 	// leaves those routes with the legacy app.
 	EmailAuth *emailauth.Service
 	// APIKeys manages MCP API keys; nil leaves those routes with the legacy app.
 	APIKeys *apikeys.Service
-	// SAMChat serves SAM conversations; nil answers 503 (no OpenRouter key).
-	SAMChat *sam.Chat
 	// Customers lists users and onboarding answers for verified staff.
 	Customers *customers.Service
 	// Staff serves the staff console; Logger and WithSession are filled here.
@@ -179,7 +173,6 @@ type Deps struct {
 	// ReportLayouts keeps the workspace's saved report designs.
 	ReportLayouts           sitereport.LayoutRepository
 	PublicURL               *url.URL
-	OpenRouterConfigured    bool
 	ContentWriterConfigured bool
 	Credits                 *billing.CreditLedgerService
 	// MCP serves API-key and Go-issued OAuth requests through the Go dispatcher.
@@ -299,25 +292,6 @@ func NewHandler(d Deps) http.Handler {
 			"message":             message,
 			"maxCreditsPerAction": contenteditor.MaxWriterCreditsPerAction,
 		})
-	})))
-	withSAMProjectAccess := func(next http.Handler) http.Handler {
-		return withSession(requireProjectAccess(d.Logger, d.Auth, next))
-	}
-	mux.Handle("POST /api/v1/projects/{projectId}/sam/access-setup-status", withSAMProjectAccess(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var body struct{}
-		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10))
-		dec.DisallowUnknownFields()
-		if dec.Decode(&body) != nil || dec.Decode(new(any)) != io.EOF {
-			httpx.WriteError(w, http.StatusBadRequest, "invalid_request", "Choose a valid SAM setup request.")
-			return
-		}
-		enabled := d.OpenRouterConfigured
-		var message *string
-		if !enabled {
-			text := "SAM is temporarily unavailable. Please try again in a few minutes."
-			message = &text
-		}
-		httpx.WriteJSON(w, http.StatusOK, map[string]any{"enabled": enabled, "errorMessage": message})
 	})))
 	analytics.Mount(mux, analytics.Deps{
 		Logger:            d.Logger,
@@ -455,10 +429,6 @@ func NewHandler(d Deps) http.Handler {
 	})
 	indexnow.Mount(mux, indexnow.Deps{
 		Logger: d.Logger, Service: d.IndexNow, WithSession: withSession,
-		WithProjectAccess: func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) },
-	})
-	sam.Mount(mux, sam.Deps{
-		Logger: d.Logger, Service: d.SAMSessions, WithSession: withSession, Chat: d.SAMChat,
 		WithProjectAccess: func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) },
 	})
 	customers.Mount(mux, customers.Deps{Logger: d.Logger, Service: d.Customers, WithSession: withSession})

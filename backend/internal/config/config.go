@@ -48,7 +48,7 @@ type Config struct {
 	// PageSpeed Insights still embeds. It may be the same key as
 	// PageSpeedAPIKey if both APIs are enabled on it.
 	CrUXAPIKey string
-	// OpenRouterAPIKey is Uplumo's own model key for SAM.
+	// OpenRouterAPIKey is Uplumo's own model key for AI writing and other AI features.
 	OpenRouterAPIKey string
 	// StaffEmails are the people whose own workspaces are never limited by a
 	// plan, lower case.
@@ -56,8 +56,6 @@ type Config struct {
 	// ProviderDailyLimitUSD stops every paid DataForSEO and AI request, for
 	// all workspaces, once today's (UTC) provider spend reaches it.
 	ProviderDailyLimitUSD float64
-	// OpenRouterModel overrides the SAM chat model (OPENROUTER_MODEL).
-	OpenRouterModel string
 	// Loops configures hosted teammate invitation email.
 	LoopsAPIKey                  string
 	LoopsInvitationTemplateID    string
@@ -233,7 +231,6 @@ func Load(getenv func(string) string) (Config, error) {
 		PageSpeedAPIKey:              strings.TrimSpace(getenv("PAGESPEED_API_KEY")),
 		CrUXAPIKey:                   strings.TrimSpace(getenv("CRUX_API_KEY")),
 		OpenRouterAPIKey:             openRouterKey,
-		OpenRouterModel:              strings.TrimSpace(getenv("OPENROUTER_MODEL")),
 		LoopsAPIKey:                  strings.TrimSpace(getenv("LOOPS_API_KEY")),
 		LoopsSupportReportTemplateID: strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_SUPPORT_REPORT_ID")),
 		LoopsInvitationTemplateID:    strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_INVITATION_ID")),

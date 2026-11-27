@@ -19,7 +19,7 @@ type fixedPlanAccess struct {
 	err  error
 }
 
-func TestRunnerContainsInternalFailures(t *testing.T) {
+func TestCallToolContainsInternalFailures(t *testing.T) {
 	for name, handle := range map[string]func(context.Context, json.RawMessage, *callEnv) (*callResult, error){
 		"panic": func(context.Context, json.RawMessage, *callEnv) (*callResult, error) {
 			panic("private provider details")
@@ -31,10 +31,13 @@ func TestRunnerContainsInternalFailures(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newHandler(Deps{Logger: slog.New(slog.DiscardHandler)})
-			runner := &Runner{h: h, index: map[string]*tool{"test": {Name: "test", Handler: handle}}}
-			result, ok := runner.Call(t.Context(), Auth{}, "test", json.RawMessage(`{}`))
-			if !ok || !result.IsError || result.Text == "" || strings.Contains(result.Text, "private provider details") {
-				t.Fatalf("internal failure was not safely contained: %+v, ok=%v", result, ok)
+			result := h.callTool(t.Context(), &tool{Name: "test", Handler: handle}, json.RawMessage(`{}`), Auth{})
+			text := ""
+			for _, block := range result.Content {
+				text += block.Text
+			}
+			if !result.IsError || text == "" || strings.Contains(text, "private provider details") {
+				t.Fatalf("internal failure was not safely contained: %+v", result)
 			}
 		})
 	}

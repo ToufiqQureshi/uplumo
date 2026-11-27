@@ -675,9 +675,6 @@ func includedTools(plan planCatalog.Definition) []string {
 	} else {
 		tools = append(tools, "Starter site audit")
 	}
-	if plan.MonthlyCredits > 0 {
-		tools = append(tools, "SAM SEO assistant")
-	}
 	for _, item := range []struct {
 		feature planCatalog.Feature
 		label   string
@@ -740,12 +737,6 @@ func comparison(currency string) []CompareRow {
 		row("Team members", func(plan planCatalog.Definition) string { return strconv.Itoa(plan.Members) }),
 		row("Monthly credits", func(plan planCatalog.Definition) string { return formatNumber(plan.MonthlyCredits) }),
 		row("Uplumo Analytics with AI traffic detection", func(planCatalog.Definition) string { return "Included" }),
-		row("SAM SEO assistant", func(plan planCatalog.Definition) string {
-			if plan.MonthlyCredits > 0 {
-				return "Included"
-			}
-			return "—"
-		}),
 		row("Site audit", func(plan planCatalog.Definition) string {
 			if plan.Allows(planCatalog.FullAudit) {
 				return "Full"

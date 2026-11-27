@@ -64,7 +64,6 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/ranktracking"
 	"github.com/toufiqqureshi/uplumo/backend/internal/razorpay"
 	"github.com/toufiqqureshi/uplumo/backend/internal/reports"
-	"github.com/toufiqqureshi/uplumo/backend/internal/sam"
 	"github.com/toufiqqureshi/uplumo/backend/internal/site"
 	"github.com/toufiqqureshi/uplumo/backend/internal/sitepublish"
 	"github.com/toufiqqureshi/uplumo/backend/internal/sitereport"
@@ -436,11 +435,6 @@ func run(logger *slog.Logger) (err error) {
 		RankTracking: rankTrackingService, RankChecks: rankChecks,
 	}
 	emailAuthSvc := buildEmailAuth(cfg, logger, db, rdb, authService)
-	samModel := strings.TrimSpace(cfg.OpenRouterModel)
-	if samModel == "" {
-		samModel = openrouter.DefaultModel
-	}
-	samChat := buildSAMChat(cfg, logger, db, projectContextSvc, mcpDeps, spendGuard.AIMeter(spend.AIAssistant, "openrouter/"+samModel))
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: httpapi.NewHandler(httpapi.Deps{
@@ -486,10 +480,8 @@ func run(logger *slog.Logger) (err error) {
 			ProjectsRepo:        projects.Repository{DB: db},
 			ContentImages:       contentImages,
 			ContentImageLimiter: contenteditor.RedisImageUploadLimiter{Client: rdb},
-			SAMSessions:         &sam.Service{Store: sam.Repository{DB: db}},
 			EmailAuth:           emailAuthSvc,
 			APIKeys:             &apikeys.Service{DB: db, Auth: authService, Logger: logger},
-			SAMChat:             samChat,
 			Onboarding:          &onboarding.Service{Store: onboarding.Repository{DB: db}},
 			Team:                &team.Service{Limits: billingRoutes, DB: db, Redis: rdb, LoopsAPIKey: cfg.LoopsAPIKey, InvitationTemplateID: cfg.LoopsInvitationTemplateID, BaseURL: cfg.BetterAuthURL},
 			CrawlerAccess:       crawlerAccessSvc,
@@ -506,7 +498,6 @@ func run(logger *slog.Logger) (err error) {
 				Billing: billingSvc,
 			},
 			PublicURL:               cfg.PublicURL,
-			OpenRouterConfigured:    strings.TrimSpace(cfg.OpenRouterAPIKey) != "",
 			ContentWriterConfigured: strings.TrimSpace(cfg.OpenRouterAPIKey) != "",
 			Credits:                 credits,
 			MCP:                     mcpDeps,
@@ -688,33 +679,6 @@ func buildEmailAuth(cfg config.Config, logger *slog.Logger, db *pgxpool.Pool, rd
 		svc.Captcha = emailauth.Turnstile{Secret: cfg.TurnstileSecretKey}
 	}
 	return emailauth.New(svc)
-}
-
-// buildSAMChat wires the SAM agent. The model key is Uplumo's own, never the
-// customer's: it returns nil without OPENROUTER_API_KEY and the chat routes
-// then answer 503. Every turn is gated on and charged to the organization's
-// credits.
-func buildSAMChat(cfg config.Config, logger *slog.Logger, db *pgxpool.Pool, memory *projectcontext.Service, mcpDeps *mcp.Deps, meter sam.Meter) *sam.Chat {
-	if cfg.OpenRouterAPIKey == "" {
-		return nil
-	}
-	model := cfg.OpenRouterModel
-	if model == "" {
-		model = openrouter.DefaultModel
-	}
-	agent := &sam.Agent{
-		LLM:     &openrouter.Client{APIKey: cfg.OpenRouterAPIKey},
-		Model:   model,
-		Store:   sam.MessageRepository{DB: db},
-		Titles:  sam.Repository{DB: db},
-		Memory:  sam.ProjectMemory{Service: memory},
-		Runner:  mcp.NewRunner(*mcpDeps),
-		Guard:   audit.NewGuard(),
-		BaseURL: cfg.PublicURL.String(),
-		Logger:  logger,
-	}
-	agent.Meter = meter
-	return sam.NewChat(agent, sam.ContextLoader{DB: db}, sam.MessageRepository{DB: db})
 }
 
 func buildGSCService(db *pgxpool.Pool, api *google.APIClient) *gsc.Service {
