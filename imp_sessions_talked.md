@@ -1,3 +1,13 @@
+## 26–27 Nov 2026 — AI Visibility rebuilt, SAM removed, Railway auto-deploy, QA fixes
+
+- Owner: AI visibility UI "bekkar/complex", users must see what happened, why not cited, who was cited, how to get cited. Decided: 4 tabs (Overview, Answers, Research, Setup), question cards, nothing hard-coded, SAM "poora delete".
+- Owner: use everything DataForSEO returns plus new DFS features; correct credits, no unnecessary deductions. Agent chose from DFS docs/blogs: ChatGPT search results, fan-out queries, ads, local businesses, products saved per answer; Google AI Mode added as an engine; undelivered answers refunded once per run. LLM Mentions not migrated (same price).
+- Shipped: #337 (SAM removed), #338 (AI visibility rebuild + AI Mode + refunds), #339 (no "get mentioned on a rival's own site"), #340 (railway.json → `.railway/railway.ts`; Railway now deploys `main` after CI passes).
+- Live QA: credits charged = estimate (14), double click → 409 with no extra charge, no paid call on load, AI Mode 9/9 answers.
+- Owner asked: does a plan's website limit hold (Pro = 3, can someone add 10)? Answer: creating/restoring projects was limited, but editing a project's domain, rank tracking and the AI tracker accepted any website. #341 locks each project to one website (registrable domain), checks the limit when a blank Default project gets its first site, and shows clean error texts. Existing mismatched trackers keep running; the rule applies on save.
+- #341 merged 27 Nov. Not done: editor context from an answer (#5), price reason from answer text (#7); hidden cost hint (#16) affects staff accounts only.
+- Live: project e0af4ab7 is now Uplumo / uplumo.com; old Poland runs stay in history.
+
 ## 23 Nov 2026 — Client report builder: redesign and QA
 
 - Owner approved the report redesign mock (https://claude.ai/artifact/2JfuWiirovifJ29hsJTiCZ) and asked to build and ship it; shipped in PRs #330, #333, #334, polish in #335.
