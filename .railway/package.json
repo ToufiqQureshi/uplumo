@@ -1,0 +1,9 @@
+{
+  "name": "uplumo-railway-iac",
+  "private": true,
+  "description": "Railway Infrastructure as Code for production (railway.ts). Not part of the app build.",
+  "type": "module",
+  "devDependencies": {
+    "railway": "3.19.0"
+  }
+}
