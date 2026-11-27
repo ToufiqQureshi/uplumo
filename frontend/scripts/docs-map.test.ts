@@ -15,8 +15,6 @@ const generalDocs = new Set([
 ]);
 const content = [
   /^\.agents\/skills\//,
-  /^backend\/internal\/sam\/skills\/[^/]+\.md$/,
-  /^backend\/internal\/sam\/product_fact_sheet\.md$/,
   /^backend\/internal\/site\/blog\/[^/]+\.md$/,
   /^backend\/internal\/analytics\/geo\/ATTRIBUTION\.md$/,
   /^frontend\/src\/client\/features\/ai-mcp\/agentSetupPrompt\.md$/,

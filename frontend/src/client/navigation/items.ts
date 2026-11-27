@@ -13,7 +13,6 @@ import {
   Globe,
   LayoutDashboard,
   Link2,
-  MessagesSquare,
   PenLine,
   Search,
   Sparkles,
@@ -49,12 +48,6 @@ const projectNavItems = [
     label: "Next Actions",
     icon: ListChecks,
     badge: "New",
-  },
-  {
-    to: "/p/$projectId/sam" as const,
-    label: "SAM assistant",
-    icon: MessagesSquare,
-    badge: "Beta",
   },
   {
     to: "/p/$projectId/local-visibility" as const,
@@ -224,7 +217,7 @@ export function getProjectNavGroups(projectId: string): NavGroup[] {
   return [
     {
       label: "Home",
-      items: [item("/p/$projectId"), item("/p/$projectId/sam")],
+      items: [item("/p/$projectId")],
     },
     {
       label: "Customers & traffic",

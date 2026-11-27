@@ -12,7 +12,6 @@ import { importPageDraft } from "./contentEditorApi";
 export function EditPageButton({
   projectId,
   url,
-  growth = false,
   keyword,
   size = "sm",
   variant = "outline",
@@ -21,8 +20,6 @@ export function EditPageButton({
 }: {
   projectId: string;
   url: string;
-  /** Opens the editor with the Search Growth context panel. */
-  growth?: boolean;
   /** The target keyword the editor's research starts from. */
   keyword?: string;
   size?: "sm" | "default";
@@ -40,7 +37,6 @@ export function EditPageButton({
         params: { projectId },
         search: {
           draft: draft.id,
-          ...(growth ? { growth: "1" as const } : {}),
           ...(keyword ? { keyword } : {}),
         },
       }),

@@ -18,7 +18,7 @@ import { Badge } from "@/client/components/ui/badge";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
 import { Label } from "@/client/components/ui/label";
-import { Sparkline } from "@/client/features/keywords/agent/KeywordCharts";
+import { Sparkline } from "./Sparkline";
 import { IntentBadge } from "@/client/features/keywords/components/IntentBadge";
 import type { KeywordIntent, KeywordResearchRow } from "@/types/keywords";
 import {

@@ -61,7 +61,7 @@ Needed before real users sign up:
 | The `RAZORPAY_*` variables (three credentials and a plan id per plan) | No paid plan: the Billing page shows the plan but offers no checkout, and checkout, cancel and the webhook answer `503`.                                                                                                                        |
 | `STAFF_EMAILS`                                                        | The owner and the team are held to the Free plan like any customer.                                                                                                                                                                             |
 | `DATAFORSEO_API_KEY`                                                  | No keywords, rank tracking, backlinks or AI visibility (`503`).                                                                                                                                                                                 |
-| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`                              | No AI assistant or AI writing.                                                                                                                                                                                                                  |
+| `OPENROUTER_API_KEY`                                                  | No AI writing.                                                                                                                                                                                                                                  |
 | `PAGESPEED_API_KEY`                                                   | Site audits skip the page speed (Lighthouse) test. A free Google Cloud API key with the PageSpeed Insights API enabled; restrict the key to that API.                                                                                           |
 | `CRUX_API_KEY`                                                        | Real-visitor (Core Web Vitals) data on audits comes only from what PageSpeed Insights still embeds. A free key with the Chrome UX Report API enabled; it may be the same key as `PAGESPEED_API_KEY` if both APIs are enabled and allowed on it. |
 
@@ -178,7 +178,7 @@ region Singapore, 1 replica. Never write values here.
   `RAZORPAY_PLAN_ID_BASIC`, `_PRO`, `_BUSINESS`, `RAZORPAY_PLAN_ID_BASIC_USD`,
   `_PRO_USD`, `_BUSINESS_USD`, `LOOPS_API_KEY` + 3 `LOOPS_TRANSACTIONAL_*_ID`,
   `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_CONTENT_IMAGE_BUCKET`,
-  `DATAFORSEO_API_KEY`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`,
+  `DATAFORSEO_API_KEY`, `OPENROUTER_API_KEY`,
   `PAGESPEED_API_KEY`, `CRUX_API_KEY`, `SENTRY_DSN`, `STAFF_EMAILS`, `PORT`,
   `PROVIDER_DAILY_LIMIT_USD` (keep until the owner removes it).
 - Not set: `TURNSTILE_SECRET_KEY`, `GOOGLE_TOKEN_ENCRYPTION_KEY`.
