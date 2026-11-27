@@ -32,6 +32,7 @@ func MountPerformance(mux *http.ServeMux, d PerformanceDeps) {
 	mux.Handle(base+"sitemaps", protect(performanceHandler(d, runSitemaps)))
 	mux.Handle(base+"report", protect(performanceHandler(d, runPerformanceReport)))
 	mux.Handle(base+"table", protect(performanceHandler(d, runPerformanceTable)))
+	mux.Handle(base+"breakdown", protect(performanceHandler(d, runPerformanceBreakdown)))
 	mux.Handle(base+"export", protect(performanceHandler(d, runPerformanceExport)))
 	mux.Handle(base+"insights", protect(performanceHandler(d, runInsights)))
 }
@@ -122,6 +123,16 @@ func runPerformanceTable(s *Service, w http.ResponseWriter, r *http.Request, org
 	}
 	return s.GetTable(r.Context(), orgID, projectID, input)
 }
+func runPerformanceBreakdown(s *Service, w http.ResponseWriter, r *http.Request, orgID, projectID string) (any, error) {
+	var input BreakdownInput
+	if err := decodePerformance(w, r, &input); err != nil {
+		return nil, err
+	}
+	if err := validatePerformanceInput(&input.PerformanceInput); err != nil {
+		return nil, err
+	}
+	return s.GetBreakdown(r.Context(), orgID, projectID, input)
+}
 func runPerformanceExport(s *Service, w http.ResponseWriter, r *http.Request, orgID, projectID string) (any, error) {
 	var input ExportInput
 	if err := decodePerformance(w, r, &input); err != nil {
@@ -148,8 +159,11 @@ func validatePerformanceInput(input *PerformanceInput) error {
 	if input.DateRange != "" && input.DateRange != last7Days && input.DateRange != last28Days && input.DateRange != last3Months && input.DateRange != last6Months && input.DateRange != last12Months && input.DateRange != last16Months {
 		return validationError("dateRange must be a supported Search Console range.")
 	}
-	if input.SearchType != "" && input.SearchType != "web" && input.SearchType != "image" && input.SearchType != "video" && input.SearchType != "news" {
-		return validationError("searchType must be web, image, video, or news.")
+	if input.SearchType != "" && !ValidSearchType(input.SearchType) {
+		return validationError("searchType must be one of: " + strings.Join(SearchTypes, ", ") + ".")
+	}
+	if input.QueryFilter != nil && input.SearchType != "" && !SearchTypeHasQueries(input.SearchType) {
+		return validationError("This search type has no keyword data, so a keyword filter cannot be used.")
 	}
 	if input.Device != "" && input.Device != "DESKTOP" && input.Device != "MOBILE" && input.Device != "TABLET" {
 		return validationError("device must be DESKTOP, MOBILE, or TABLET.")

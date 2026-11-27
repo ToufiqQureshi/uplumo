@@ -36,11 +36,14 @@ export type TextFilters = Pick<
 export function SearchPerformanceTextFilters({
   value,
   activeFilterCount,
+  showQuery,
   onApply,
   onReset,
 }: {
   value: TextFilters;
   activeFilterCount: number;
+  /** False for Discover and Google News: Google has no keywords there. */
+  showQuery: boolean;
   onApply: (filters: TextFilters) => void;
   onReset: () => void;
 }) {
@@ -154,43 +157,45 @@ export function SearchPerformanceTextFilters({
             />
           </div>
         </div>
-        <div className="space-y-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            Query
-          </span>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Select
-              items={MATCH_ITEMS}
-              value={queryOperator}
-              onValueChange={(operator) =>
-                setQueryOperator(toOperator(operator))
-              }
-            >
-              <SelectTrigger
-                size="sm"
-                className="w-full sm:w-44 sm:shrink-0"
-                aria-label="Query match"
+        {showQuery ? (
+          <div className="space-y-1.5">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Query
+            </span>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Select
+                items={MATCH_ITEMS}
+                value={queryOperator}
+                onValueChange={(operator) =>
+                  setQueryOperator(toOperator(operator))
+                }
               >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {MATCH_ITEMS.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Input
-              className="h-7 w-full min-w-0 sm:flex-1"
-              aria-label="Query filter"
-              value={query}
-              maxLength={4096}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search term"
-            />
+                <SelectTrigger
+                  size="sm"
+                  className="w-full sm:w-44 sm:shrink-0"
+                  aria-label="Query match"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {MATCH_ITEMS.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Input
+                className="h-7 w-full min-w-0 sm:flex-1"
+                aria-label="Query filter"
+                value={query}
+                maxLength={4096}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search term"
+              />
+            </div>
           </div>
-        </div>
+        ) : null}
       </div>
       <p className="text-xs text-muted-foreground">
         All filters must match. Contains ignores case and matches text anywhere,

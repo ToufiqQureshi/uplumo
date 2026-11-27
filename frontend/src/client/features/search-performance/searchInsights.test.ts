@@ -104,6 +104,30 @@ describe("buildSearchInsights", () => {
     });
   });
 
+  it("never talks about position or quick wins for Discover and Google News", () => {
+    report.strikingDistance = [
+      {
+        query: "a",
+        page: "https://example.test/",
+        clicks: 1,
+        impressions: 9,
+        position: 7,
+      },
+    ];
+    report.pageChanges = [
+      {
+        ...loss({ prevClicks: 30, clicks: 10, reason: "rank_fell" }),
+        page: "https://example.test/news",
+      },
+    ];
+    const lines = buildSearchInsights(report, {
+      countryFiltered: false,
+      hasPosition: false,
+    }).map((line) => line.text);
+    expect(lines).toEqual(["/news lost 20 clicks (30 → 10)."]);
+    expect(lines.join(" ")).not.toMatch(/position|rank/i);
+  });
+
   it("drops every period comparison when Google has no previous period", () => {
     report.range.comparisonAvailable = false;
     report.queryGains = [{ ...metrics, query: "a", prevClicks: 1, clicks: 9 }];

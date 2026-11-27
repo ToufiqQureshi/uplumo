@@ -45,6 +45,8 @@ export function buildDimensionColumns(
   keyLabel: string,
   /** An extra last column per row, such as "Edit" on a page. */
   rowAction?: (key: string) => ReactNode,
+  /** False for Discover and Google News, which have no position. */
+  showPosition = true,
 ): ColumnDef<DimensionRow>[] {
   return [
     dimensionHelper.accessor("key", {
@@ -77,13 +79,17 @@ export function buildDimensionColumns(
       cell: ({ getValue }) => formatCtr(getValue()),
       meta: rightAligned,
     }),
-    dimensionHelper.accessor("position", {
-      header: ({ column }) => (
-        <SortableHeader column={column} label="Position" align="right" />
-      ),
-      cell: ({ getValue }) => formatPosition(getValue()),
-      meta: rightAligned,
-    }),
+    ...(showPosition
+      ? [
+          dimensionHelper.accessor("position", {
+            header: ({ column }) => (
+              <SortableHeader column={column} label="Position" align="right" />
+            ),
+            cell: ({ getValue }) => formatPosition(getValue()),
+            meta: rightAligned,
+          }),
+        ]
+      : []),
     ...(rowAction
       ? [
           dimensionHelper.display({

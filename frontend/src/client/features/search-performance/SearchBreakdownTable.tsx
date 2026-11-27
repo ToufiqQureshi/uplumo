@@ -35,11 +35,13 @@ export function SearchBreakdownTable({
   breakdown,
   rows,
   totalClicks,
+  showPosition,
   onSelect,
 }: {
   breakdown: Breakdown;
   rows: BreakdownRow[];
   totalClicks: number;
+  showPosition: boolean;
   onSelect: (key: string) => void;
 }) {
   if (rows.length === 0) {
@@ -62,7 +64,9 @@ export function SearchBreakdownTable({
             <TableHead className="text-right">Share of clicks</TableHead>
             <TableHead className="text-right">Impressions</TableHead>
             <TableHead className="text-right">CTR</TableHead>
-            <TableHead className="text-right">Position</TableHead>
+            {showPosition ? (
+              <TableHead className="text-right">Position</TableHead>
+            ) : null}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -92,9 +96,11 @@ export function SearchBreakdownTable({
               <TableCell className="text-right tabular-nums">
                 {formatCtr(row.ctr)}
               </TableCell>
-              <TableCell className="text-right tabular-nums">
-                {formatPosition(row.position)}
-              </TableCell>
+              {showPosition ? (
+                <TableCell className="text-right tabular-nums">
+                  {formatPosition(row.position)}
+                </TableCell>
+              ) : null}
             </TableRow>
           ))}
         </TableBody>

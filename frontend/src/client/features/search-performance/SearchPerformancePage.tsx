@@ -8,16 +8,10 @@ import { SectionHeader } from "@/client/components/PageHeader";
 import { Badge } from "@/client/components/ui/badge";
 import { Button } from "@/client/components/ui/button";
 import { Spinner } from "@/client/components/ui/spinner";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/client/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/client/components/ui/tabs";
 import { Ga4View } from "@/client/features/ga4-analytics/Ga4View";
 import { IndexNowCard } from "@/client/features/indexnow/IndexNowCard";
 import { GoogleConnectionCard } from "@/client/features/integrations/GoogleConnectionCard";
-import { SearchBreakdownTable } from "@/client/features/search-performance/SearchBreakdownTable";
 import { SearchPerformanceLoadingState } from "@/client/features/search-performance/SearchPerformanceLoadingState";
 import {
   exportDimensionRows,
@@ -30,7 +24,7 @@ import {
 } from "@/client/features/search-performance/SearchPerformanceTextFilters";
 import { SearchPerformanceTotals } from "@/client/features/search-performance/SearchPerformanceTotals";
 import { SearchPerformanceTrend } from "@/client/features/search-performance/SearchPerformanceTrend";
-import { SearchRowsTable } from "@/client/features/search-performance/SearchRowsTable";
+import { SearchPerformanceTabs } from "@/client/features/search-performance/SearchPerformanceTabs";
 import {
   exportSearchPerformanceTable,
   getSearchPerformanceReport,
@@ -40,11 +34,14 @@ import {
   type FilterInput,
 } from "@/client/features/search-performance/searchPerformanceQueries";
 import { buildSearchInsights } from "@/client/features/search-performance/searchInsights";
+import {
+  resolveTab,
+  searchTypeHasPosition,
+  searchTypeHasQueries,
+} from "@/client/features/search-performance/searchTypeRules";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import {
-  GSC_DEVICES,
   SEARCH_PERFORMANCE_DEFAULT_PAGE_SIZE,
-  SEARCH_PERFORMANCE_TABS,
   type SearchPerformanceSearch,
 } from "@/types/schemas/search-performance";
 
@@ -84,6 +81,9 @@ export function SearchPerformancePage({
   search: SearchPerformanceSearch;
   onSearchChange: (update: Partial<SearchPerformanceSearch>) => void;
 }) {
+  const searchType = search.searchType ?? "web";
+  const hasQueries = searchTypeHasQueries(searchType);
+  const hasPosition = searchTypeHasPosition(searchType);
   const textFilters = useMemo<TextFilters>(
     () => ({
       pageFilter: search.pageText
@@ -92,19 +92,28 @@ export function SearchPerformancePage({
             expression: search.pageText,
           }
         : undefined,
-      queryFilter: search.queryText
-        ? {
-            operator: search.queryMatch ?? "contains",
-            expression: search.queryText,
-          }
-        : undefined,
+      // Discover and Google News have no keywords, so Google would refuse
+      // a keyword filter: it is left out (the URL keeps it for other types).
+      queryFilter:
+        hasQueries && search.queryText
+          ? {
+              operator: search.queryMatch ?? "contains",
+              expression: search.queryText,
+            }
+          : undefined,
     }),
-    [search.pageText, search.pageMatch, search.queryText, search.queryMatch],
+    [
+      search.pageText,
+      search.pageMatch,
+      search.queryText,
+      search.queryMatch,
+      hasQueries,
+    ],
   );
   const [showFilters, setShowFilters] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const filterCount = activeFilterCount(search, textFilters);
-  const tab = search.tab ?? "queries";
+  const tab = resolveTab(search.tab, searchType);
   const view = search.view ?? "gsc";
   const page = search.page ?? 1;
   const pageSize = search.size ?? SEARCH_PERFORMANCE_DEFAULT_PAGE_SIZE;
@@ -142,7 +151,13 @@ export function SearchPerformancePage({
       const data = await exportSearchPerformanceTable({
         data: { projectId, dimension, ...filterInput },
       });
-      await exportDimensionRows(dimension, data.rows, report.range, target);
+      await exportDimensionRows(
+        dimension,
+        data.rows,
+        report.range,
+        target,
+        hasPosition,
+      );
     } catch (error) {
       toast.error(getStandardErrorMessage(error, "Export failed"));
     } finally {
@@ -180,6 +195,7 @@ export function SearchPerformancePage({
       key={JSON.stringify(textFilters)}
       value={textFilters}
       activeFilterCount={filterCount}
+      showQuery={hasQueries}
       onApply={(filters) => {
         onSearchChange({
           page: undefined,
@@ -201,7 +217,10 @@ export function SearchPerformancePage({
   );
 
   const insights = report?.connected
-    ? buildSearchInsights(report, { countryFiltered: Boolean(search.country) })
+    ? buildSearchInsights(report, {
+        countryFiltered: Boolean(search.country),
+        hasPosition,
+      })
     : [];
 
   return (
@@ -300,7 +319,10 @@ export function SearchPerformancePage({
               <SearchPerformanceLoadingState />
             ) : (
               <>
-                <SearchPerformanceTotals report={report} />
+                <SearchPerformanceTotals
+                  report={report}
+                  hasPosition={hasPosition}
+                />
                 <SearchPerformanceTrend report={report} />
 
                 {insights.length > 0 ? (
@@ -327,81 +349,23 @@ export function SearchPerformancePage({
                   </section>
                 ) : null}
 
-                <Tabs
-                  value={tab}
-                  onValueChange={(value) => {
-                    const next = SEARCH_PERFORMANCE_TABS.find(
-                      (item) => item === value,
-                    );
-                    if (next) onSearchChange({ tab: next, page: undefined });
-                  }}
-                  className="space-y-3"
-                >
-                  <TabsList>
-                    <TabsTrigger value="queries">Keywords</TabsTrigger>
-                    <TabsTrigger value="pages">Pages</TabsTrigger>
-                    <TabsTrigger value="countries">Countries</TabsTrigger>
-                    <TabsTrigger value="devices">Devices</TabsTrigger>
-                    <TabsTrigger value="indexnow">IndexNow</TabsTrigger>
-                  </TabsList>
-                  {tab === "queries" || tab === "pages" ? (
-                    <TabsContent value={tab}>
-                      <SearchRowsTable
-                        projectId={projectId}
-                        dimension={dimension}
-                        tableQuery={tableQuery}
-                        page={page}
-                        pageSize={pageSize}
-                        isFiltered={filterCount > 0}
-                        isExporting={isExporting}
-                        onPageChange={(next) => onSearchChange({ page: next })}
-                        onPageSizeChange={(size) =>
-                          onSearchChange({ page: undefined, size })
-                        }
-                        onClearFilters={resetFilters}
-                        onExport={(target) => void handleExport(target)}
-                      />
-                    </TabsContent>
-                  ) : null}
-                  <TabsContent value="countries">
-                    <SearchBreakdownTable
-                      breakdown="country"
-                      rows={report.countries}
-                      // Country rows ignore the country filter; the totals
-                      // follow it, so a chosen country shares of its rows.
-                      totalClicks={
-                        search.country
-                          ? report.countries.reduce(
-                              (sum, r) => sum + r.clicks,
-                              0,
-                            )
-                          : report.totals.clicks
-                      }
-                      onSelect={(country) =>
-                        onSearchChange({ page: undefined, country })
-                      }
-                    />
-                  </TabsContent>
-                  <TabsContent value="devices">
-                    <SearchBreakdownTable
-                      breakdown="device"
-                      rows={report.devices}
-                      totalClicks={report.devices.reduce(
-                        (sum, r) => sum + r.clicks,
-                        0,
-                      )}
-                      onSelect={(key) => {
-                        const device = GSC_DEVICES.find(
-                          (item) => item === key.toUpperCase(),
-                        );
-                        if (device) onSearchChange({ page: undefined, device });
-                      }}
-                    />
-                  </TabsContent>
-                  <TabsContent value="indexnow" className="max-w-2xl">
-                    {indexNow}
-                  </TabsContent>
-                </Tabs>
+                <SearchPerformanceTabs
+                  projectId={projectId}
+                  tab={tab}
+                  searchType={searchType}
+                  search={search}
+                  report={report}
+                  filterInput={filterInput}
+                  tableQuery={tableQuery}
+                  page={page}
+                  pageSize={pageSize}
+                  isFiltered={filterCount > 0}
+                  isExporting={isExporting}
+                  indexNow={indexNow}
+                  onSearchChange={onSearchChange}
+                  onClearFilters={resetFilters}
+                  onExport={(target) => void handleExport(target)}
+                />
               </>
             )}
           </>

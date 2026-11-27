@@ -21,13 +21,28 @@
    - **Keywords** and **Pages**: every search or page with clicks,
      impressions, CTR and position, page by page, with export to CSV or
      Google Sheets.
+   - **Brand**: how many clicks come from people searching for your brand
+     and how many from everyone else, with the change against the period
+     before. Google decides what counts as your brand. Google gives it only
+     for domain properties with enough searches and only from 21 Feb 2026,
+     and not together with a keyword filter; the tab says so instead of
+     guessing.
+   - **Search appearance**: clicks from rich results, video, FAQ, AMP and
+     other special results, in Google's own words made readable. Empty when
+     Google recorded none.
    - **Countries** and **Devices**: where and on what your visitors search,
      with each one's share of your clicks. Choose a country or device to see
      the whole page for it.
 6. **IndexNow.** The IndexNow tab asks Bing and other IndexNow engines to
    re-crawl your pages after a change. It works without Search Console, so
    it also shows before Google is connected.
-7. **Narrow down.** Filters for search type, device, country, and page or
+7. **Other search types.** Besides Web, Images, Videos and News the type
+   list has Discover, Google News and Google Lens. Discover and Google News
+   have no keywords and no ranking position at Google, so the Keywords and
+   Brand tabs, the keyword filter and every position number are hidden
+   there. Google Lens searches are images, so Lens has positions but no
+   keywords: Keywords, Brand and the keyword filter are hidden.
+8. **Narrow down.** Filters for search type, device, country, and page or
    keyword text (contains, equals, or a regular expression) apply to every
    number and table on the page.
 

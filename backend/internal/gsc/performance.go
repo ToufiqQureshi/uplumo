@@ -284,10 +284,8 @@ func (s *Service) performance(ctx context.Context, organizationID, projectID str
 	if err != nil {
 		return nil, err
 	}
-	queryPages, err := BuildSearchAnalyticsRequest(currentInput, []string{"query", "page"}, strikingDistanceLimit, 0, now)
-	if err != nil {
-		return nil, err
-	}
+	// Discover and Google News have no query data: those reads are never sent.
+	hasQueries := SearchTypeHasQueries(input.SearchType)
 	countryRequest, err := BuildSearchAnalyticsRequest(nonCountry, []string{"country"}, countryRowLimit, 0, now)
 	if err != nil {
 		return nil, err
@@ -312,24 +310,38 @@ func (s *Service) performance(ctx context.Context, organizationID, projectID str
 		if buildErr != nil {
 			return nil, buildErr
 		}
-		currentQueries, buildErr := BuildSearchAnalyticsRequest(currentInput, []string{"query"}, pageRowLimit, 0, now)
-		if buildErr != nil {
-			return nil, buildErr
+		requests = append(requests, currentPages, previousPages)
+		if hasQueries {
+			currentQueries, buildErr := BuildSearchAnalyticsRequest(currentInput, []string{"query"}, pageRowLimit, 0, now)
+			if buildErr != nil {
+				return nil, buildErr
+			}
+			previousQueries, buildErr := BuildSearchAnalyticsRequest(previousInput, []string{"query"}, pageRowLimit, 0, now)
+			if buildErr != nil {
+				return nil, buildErr
+			}
+			requests = append(requests, currentQueries, previousQueries)
 		}
-		previousQueries, buildErr := BuildSearchAnalyticsRequest(previousInput, []string{"query"}, pageRowLimit, 0, now)
-		if buildErr != nil {
-			return nil, buildErr
-		}
-		requests = append(requests, currentPages, previousPages, currentQueries, previousQueries)
 	}
-	queryPagesIndex := len(requests)
-	requests = append(requests, queryPages, countryRequest)
+	queryPagesIndex := -1
+	if hasQueries {
+		queryPages, buildErr := BuildSearchAnalyticsRequest(currentInput, []string{"query", "page"}, strikingDistanceLimit, 0, now)
+		if buildErr != nil {
+			return nil, buildErr
+		}
+		queryPagesIndex = len(requests)
+		requests = append(requests, queryPages)
+	}
+	countryIndex := len(requests)
+	requests = append(requests, countryRequest)
+	deviceIndex := -1
 	if withDevices {
 		// The device read drops the device filter so every device is listed.
 		deviceRequest, buildErr := BuildSearchAnalyticsRequest(withoutDevice(currentInput), []string{"device"}, deviceRowLimit, 0, now)
 		if buildErr != nil {
 			return nil, buildErr
 		}
+		deviceIndex = len(requests)
 		requests = append(requests, deviceRequest)
 	}
 	rowsByRequest, err := s.fetchSearchAnalyticsRows(ctx, client, connection.SiteURL, requests...)
@@ -347,14 +359,20 @@ func (s *Service) performance(ctx context.Context, organizationID, projectID str
 		previousRows = rowsByRequest[1]
 		sitePrevClicks := sumSearchTotals(previousRows).Clicks
 		pageChanges = buildPageChanges(rowsByRequest[2], rowsByRequest[3], sitePrevClicks, pageChangeLimit)
-		queryLosses, queryGains = buildQueryChanges(rowsByRequest[4], rowsByRequest[5], sitePrevClicks)
+		if hasQueries {
+			queryLosses, queryGains = buildQueryChanges(rowsByRequest[4], rowsByRequest[5], sitePrevClicks)
+		}
 	} else {
 		previous = dateWindow{}
 	}
-	queryRows, countryRows := rowsByRequest[queryPagesIndex], rowsByRequest[queryPagesIndex+1]
+	var queryRows []SearchRow
+	if queryPagesIndex >= 0 {
+		queryRows = rowsByRequest[queryPagesIndex]
+	}
+	countryRows := rowsByRequest[countryIndex]
 	report := map[string]any{"connected": true, "range": map[string]any{"startDate": window.StartDate, "endDate": window.EndDate, "prevStartDate": previous.StartDate, "prevEndDate": previous.EndDate, "comparisonAvailable": comparisonAvailable}, "totals": sumSearchTotals(currentRows), "prevTotals": sumSearchTotals(previousRows), "daily": toDailyRows(currentRows), "strikingDistance": buildStrikingDistanceRows(queryRows, strikingDistanceLimit), "countries": toDimensionRows(countryRows), "pageChanges": pageChanges, "queryLosses": queryLosses, "queryGains": queryGains}
 	if withDevices {
-		report["devices"] = toDimensionRows(rowsByRequest[queryPagesIndex+2])
+		report["devices"] = toDimensionRows(rowsByRequest[deviceIndex])
 	}
 	return report, nil
 }
@@ -546,10 +564,20 @@ func (s *Service) fetchSearchAnalyticsRows(ctx context.Context, client SearchCli
 	return results, nil
 }
 
+func validateTableDimension(dimension, searchType string) error {
+	if dimension != "query" && dimension != "page" {
+		return validationError("dimension must be query or page.")
+	}
+	if dimension == "query" && !SearchTypeHasQueries(searchType) {
+		return validationError("This search type has no keyword data; use pages.")
+	}
+	return nil
+}
+
 // GetTable returns one page of query or page performance rows.
 func (s *Service) GetTable(ctx context.Context, organizationID, projectID string, input TableInput) (map[string]any, error) {
-	if input.Dimension != "query" && input.Dimension != "page" {
-		return nil, validationError("dimension must be query or page.")
+	if err := validateTableDimension(input.Dimension, input.SearchType); err != nil {
+		return nil, err
 	}
 	page := 1
 	if input.Page.Present {
@@ -602,8 +630,8 @@ func (s *Service) GetTable(ctx context.Context, organizationID, projectID string
 
 // ExportTable returns at most 25,000 query or page rows.
 func (s *Service) ExportTable(ctx context.Context, organizationID, projectID string, input ExportInput) (map[string]any, error) {
-	if input.Dimension != "query" && input.Dimension != "page" {
-		return nil, validationError("dimension must be query or page.")
+	if err := validateTableDimension(input.Dimension, input.SearchType); err != nil {
+		return nil, err
 	}
 	connection, client, err := s.client(ctx, organizationID, projectID)
 	if err != nil {

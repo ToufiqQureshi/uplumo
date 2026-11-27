@@ -96,6 +96,9 @@ func (s *Service) GetInsights(ctx context.Context, organizationID, projectID str
 	if err := validateBrandTerms(input.BrandTerms); err != nil {
 		return nil, err
 	}
+	if !SearchTypeHasQueries(input.SearchType) {
+		return nil, validationError("This search type has no keyword data to analyse.")
+	}
 	connection, client, err := s.client(ctx, organizationID, projectID)
 	if err != nil {
 		if errors.Is(err, ErrConnectionNotFound) {

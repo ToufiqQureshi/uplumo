@@ -1,3 +1,11 @@
+## 27 Nov 2026 — Google Search page: everything Search Console gives
+
+- Owner: "jo jo gsc pe milta ha vo sab chahiye ... extra value denge user ko, user ka kaam kam". Sonnet codes, Claude reviews and instructs.
+- Agent walked the live GSC UI (uplumo.com) and the Search Console API docs (fetched 27 Nov 2026). The API has only Search Analytics, Sitemaps, Sites and URL Inspection. Page indexing report, Removals, Core Web Vitals, Links, Manual actions, Security issues and the Generative AI report (beta, June 2026) are UI-only.
+- PR 1 (this): Discover, Google News and Google Lens search types (the handler wrongly refused Discover/News); Brand tab (Google's `brandedClassification`, no word lists); Search appearance tab. New `breakdown` route, 2 free reads, only while the tab is open. 0 paid calls.
+- Owner approved asking for the `webmasters` (write) scope so users can submit sitemaps ("user ko value mila to vo permission dega"). Agent's plan: submit/resubmit only, never delete; old read-only grants keep working with a "Reconnect" prompt.
+- Next: PR 2 Indexing tab (sitemap URLs vs pages Google shows, inspect on click, grouped reasons with a fix), Sitemaps tab with submit, 24-hour hourly view, deep links to Removals / Manual actions / Security / Gen AI report. PR 3: Core Web Vitals from the free PageSpeed API.
+
 ## 26–27 Nov 2026 — AI Visibility rebuilt, SAM removed, Railway auto-deploy, QA fixes
 
 - Owner: AI visibility UI "bekkar/complex", users must see what happened, why not cited, who was cited, how to get cited. Decided: 4 tabs (Overview, Answers, Research, Setup), question cards, nothing hard-coded, SAM "poora delete".

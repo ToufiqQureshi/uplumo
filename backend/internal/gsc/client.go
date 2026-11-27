@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -110,9 +111,33 @@ func validDate(value string) bool {
 	return err == nil && parsed.Format("2006-01-02") == value
 }
 
+// BrandedClassification is Google's own brand split dimension (BRANDED or
+// NON_BRANDED). Google decides what a brand is; Uplumo never guesses.
+const BrandedClassification = "brandedClassification"
+
+// SearchTypes lists every Search Console `type` Uplumo may send, in the order
+// the screen offers them. Handlers and the client both check against it.
+var SearchTypes = []string{"web", "image", "video", "news", "discover", "googleNews", "webMultimodal"}
+
+// ValidSearchType reports whether value is a Search Console search type.
+func ValidSearchType(value string) bool { return slices.Contains(SearchTypes, value) }
+
+// SearchTypeHasQueries is false for Discover, Google News and Google Lens
+// (webMultimodal): Google has no query dimension there (Lens searches are
+// images), so a request that uses it is not sent.
+func SearchTypeHasQueries(searchType string) bool {
+	return SearchTypeHasPosition(searchType) && searchType != "webMultimodal"
+}
+
+// SearchTypeHasPosition is false for Discover and Google News, which are
+// feeds with no ranking position.
+func SearchTypeHasPosition(searchType string) bool {
+	return searchType != "discover" && searchType != "googleNews"
+}
+
 func validDimension(value string) bool {
 	switch value {
-	case "query", "page", "country", "device", "date", "searchAppearance":
+	case "query", "page", "country", "device", "date", "searchAppearance", BrandedClassification:
 		return true
 	default:
 		return false
@@ -158,16 +183,41 @@ func ValidateSearchRequest(request SearchRequest) error {
 			}
 		}
 	}
-	switch request.Type {
-	case "web", "image", "video", "news", "googleNews", "discover":
-	default:
+	if !ValidSearchType(request.Type) {
 		return errors.New("invalid search type")
+	}
+	if err := validateTypeRules(request); err != nil {
+		return err
 	}
 	if request.DataState != "all" && request.DataState != "final" {
 		return errors.New("invalid data state")
 	}
 	if request.AggregationType != "" && request.AggregationType != "auto" && request.AggregationType != "byPage" && request.AggregationType != "byProperty" {
 		return errors.New("invalid aggregation type")
+	}
+	return nil
+}
+
+// validateTypeRules refuses combinations Google rejects (failed reads waste
+// quota): queries on Discover and Google News, and the brand split together
+// with a query filter.
+func validateTypeRules(request SearchRequest) error {
+	hasQueryFilter := false
+	for _, group := range request.DimensionFilterGroups {
+		for _, filter := range group.Filters {
+			if filter.Dimension == "query" {
+				hasQueryFilter = true
+			}
+			if filter.Dimension == BrandedClassification && filter.Operator != "equals" {
+				return errors.New("brand split filters accept only equals")
+			}
+		}
+	}
+	if !SearchTypeHasQueries(request.Type) && (slices.Contains(request.Dimensions, "query") || hasQueryFilter) {
+		return errors.New("this search type has no query data")
+	}
+	if slices.Contains(request.Dimensions, BrandedClassification) && hasQueryFilter {
+		return errors.New("brand split cannot be combined with a query filter")
 	}
 	return nil
 }

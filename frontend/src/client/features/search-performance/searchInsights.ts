@@ -19,7 +19,10 @@ function clicks(count: number): string {
   return `${count} ${count === 1 ? "click" : "clicks"}`;
 }
 
-function lossReason(loss: Loss): string {
+/** Why clicks fell, or null when it cannot be said: Discover and Google News
+ *  have no position, so "rank fell" would be invented. */
+function lossReason(loss: Loss, hasPosition: boolean): string | null {
+  if (!hasPosition) return null;
   switch (loss.reason) {
     case "rank_fell":
       return `its Google position dropped from ${loss.prevPosition.toFixed(1)} to ${loss.position.toFixed(1)}`;
@@ -30,6 +33,10 @@ function lossReason(loss: Loss): string {
     case "mixed":
       return "its position and searches both changed";
   }
+}
+
+function withReason(reason: string | null): string {
+  return reason ? `: ${reason}` : "";
 }
 
 function pagePath(url: string): string {
@@ -46,7 +53,10 @@ function pagePath(url: string): string {
  *  behind it is missing, so an empty list means "nothing worth saying". */
 export function buildSearchInsights(
   report: Report,
-  { countryFiltered }: { countryFiltered: boolean },
+  {
+    countryFiltered,
+    hasPosition = true,
+  }: { countryFiltered: boolean; hasPosition?: boolean },
 ): SearchInsight[] {
   const insights: SearchInsight[] = [];
   const compare = report.range.comparisonAvailable;
@@ -62,7 +72,7 @@ export function buildSearchInsights(
   const loss = compare ? report.queryLosses[0] : undefined;
   if (loss && loss.prevClicks > loss.clicks) {
     insights.push({
-      text: `"${loss.query}" lost ${clicks(loss.prevClicks - loss.clicks)} (${loss.prevClicks} → ${loss.clicks}): ${lossReason(loss)}.`,
+      text: `"${loss.query}" lost ${clicks(loss.prevClicks - loss.clicks)} (${loss.prevClicks} → ${loss.clicks})${withReason(lossReason(loss, hasPosition))}.`,
       open: { tab: "queries", queryText: loss.query, queryMatch: "equals" },
     });
   }
@@ -70,7 +80,7 @@ export function buildSearchInsights(
   const page = compare ? report.pageChanges[0] : undefined;
   if (page && page.prevClicks > page.clicks) {
     insights.push({
-      text: `${pagePath(page.page)} lost ${clicks(page.prevClicks - page.clicks)} (${page.prevClicks} → ${page.clicks}): ${lossReason(page)}.`,
+      text: `${pagePath(page.page)} lost ${clicks(page.prevClicks - page.clicks)} (${page.prevClicks} → ${page.clicks})${withReason(lossReason(page, hasPosition))}.`,
       open: { tab: "pages", pageText: page.page, pageMatch: "equals" },
     });
   }
@@ -91,7 +101,7 @@ export function buildSearchInsights(
     });
   }
 
-  const quickWins = report.strikingDistance.length;
+  const quickWins = hasPosition ? report.strikingDistance.length : 0;
   if (quickWins > 0) {
     insights.push({
       text: `${quickWins} ${quickWins === 1 ? "search ranks" : "searches rank"} on positions 5–20: small improvements there bring the most new clicks.`,

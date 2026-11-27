@@ -75,6 +75,24 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "502": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /projects/{projectId}/gsc/search-performance/breakdown:
+    post:
+      operationId: gsc_search_performance_breakdown
+      summary: Split clicks by brandedClassification or searchAppearance (2 free reads)
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BreakdownInput" }
+      responses:
+        "200": { $ref: "#/components/responses/Json" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /projects/{projectId}/gsc/search-performance/export:
     post:
       operationId: gsc_search_performance_export
@@ -129,7 +147,7 @@ components:
             enum: [last_7_days, last_28_days, last_3_months, last_6_months, last_12_months, last_16_months],
             default: last_28_days,
           }
-        searchType: { type: string, enum: [web, image, video, news], default: web }
+        searchType: { type: string, enum: [web, image, video, news, discover, googleNews, webMultimodal], default: web }
         startDate: { type: string, format: date }
         endDate: { type: string, format: date }
         device: { type: string, enum: [DESKTOP, MOBILE, TABLET] }
@@ -160,6 +178,14 @@ components:
           required: [dimension]
           properties:
             dimension: { type: string, enum: [query, page] }
+      unevaluatedProperties: false
+    BreakdownInput:
+      allOf:
+        - $ref: "#/components/schemas/PerformanceInput"
+        - type: object
+          required: [dimension]
+          properties:
+            dimension: { type: string, enum: [brandedClassification, searchAppearance] }
       unevaluatedProperties: false
   responses:
     Json:
