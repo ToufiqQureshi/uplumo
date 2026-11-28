@@ -41,9 +41,16 @@ func (s *Service) NotifyPending(ctx context.Context) (int, error) {
 			_ = tx.Rollback(ctx)
 			return sent, err
 		}
-		vars := map[string]string{"ticketId": id, "kind": kind, "description": description, "pagePath": page, "appVersion": version, "requestId": request, "reporterEmail": reporter, "organizationId": org, "screenshotUrl": ""}
+		screenshotURL := "none"
 		if hasScreenshot {
-			vars["screenshotUrl"] = strings.TrimRight(s.PublicURL, "/") + "/api/v1/support/reports/" + id + "/screenshot"
+			screenshotURL = strings.TrimRight(s.PublicURL, "/") + "/api/v1/support/reports/" + id + "/screenshot"
+		}
+		vars := map[string]string{"ticketId": id, "kind": kind, "description": description, "pagePath": page, "appVersion": version, "requestId": request, "reporterEmail": reporter, "organizationId": org, "screenshotUrl": screenshotURL}
+		// Loops rejects the whole send when any template variable is empty.
+		for k, v := range vars {
+			if strings.TrimSpace(v) == "" {
+				vars[k] = "none"
+			}
 		}
 		sendErr := s.Mailer.SendTransactional(ctx, "support@uplumo.com", s.TemplateID, vars)
 		if sendErr == nil {

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -64,6 +65,14 @@ func (c LoopsClient) SendTransactional(ctx context.Context, email, templateID st
 		}
 	}()
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		// Keep only Loops' own validation message; the raw body may echo recipient data.
+		var body struct {
+			Message string `json:"message"`
+		}
+		_ = json.NewDecoder(io.LimitReader(resp.Body, 4<<10)).Decode(&body)
+		if msg := []rune(strings.TrimSpace(body.Message)); len(msg) > 0 {
+			return fmt.Errorf("loops transactional email returned %s (%s): %w", resp.Status, string(msg[:min(len(msg), 200)]), ErrLoopsUnavailable)
+		}
 		return fmt.Errorf("loops transactional email returned %s: %w", resp.Status, ErrLoopsUnavailable)
 	}
 	return nil
