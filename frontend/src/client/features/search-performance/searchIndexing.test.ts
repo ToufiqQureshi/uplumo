@@ -140,6 +140,7 @@ describe("searchConsoleLinks", () => {
       "Links",
       "Generative AI report",
     ]);
+    expect(links[4]?.section).toBe("core-web-vitals");
     expect(links[0]?.href).toBe(
       "https://search.google.com/search-console/index?resource_id=sc-domain%3Aexample.com",
     );

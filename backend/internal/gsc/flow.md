@@ -66,7 +66,7 @@ Cached inspection results are added on every call.
 per page: cache, else one flight per project+page -> daily counter +1
 (refused above 1,800 and given back) -> `InspectURL` (never retried) ->
 cached 24 hours. An open Google circuit breaker answers 503 `gsc_busy` and
-gives the counter back. Tests: `TestInspectIndexing*`, `TestGetIndexing*`.
+gives the counter back. The MCP `inspect_urls` tool calls the same `InspectIndexing` (0 extra paid calls; a cached page makes 0 Google calls). Tests: `TestInspectIndexing*`, `TestGetIndexing*`, `TestMCPInspectUsesTheDailyCounterAndTheCache`, `TestUnlimitedURLInspectionRouteIsGone`.
 
 `submit`: validate the address -> write-scope check on the saved grant ->
 10 per project per hour -> one PUT -> clear the cached indexing answer.

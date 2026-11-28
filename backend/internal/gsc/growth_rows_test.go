@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"testing"
 
@@ -72,8 +73,12 @@ func TestSubmittedSitemapsAndExactQueryReadsUseRealClientValidation(t *testing.T
 		t.Fatalf("sitemaps=%v calls=%d", result, calls)
 	}
 	invalidCount = true
-	if _, err := service.GetSitemaps(t.Context(), "org", "project"); err == nil {
-		t.Fatal("negative sitemap errors accepted")
+	skipped, err := service.GetSitemaps(t.Context(), "org", "project")
+	if err != nil || len(skipped["sitemaps"].([]SitemapStatus)) != 0 {
+		t.Fatalf("negative sitemap errors: want the entry skipped without failing the read, got %v err=%v", skipped, err)
+	}
+	if _, hasText := skipped["message"]; hasText {
+		t.Fatal("sitemap answer still carries a fixed explanation no screen uses")
 	}
 	queries, err := service.GetPageQueryRows(t.Context(), "org", "project", "2026-09-01", "2026-09-28", "https://example.test/page")
 	if err != nil || len(queries) != 1 || queries[0].Clicks != 10 {
@@ -81,5 +86,34 @@ func TestSubmittedSitemapsAndExactQueryReadsUseRealClientValidation(t *testing.T
 	}
 	if calls != 3 {
 		t.Fatalf("unexpected provider calls=%d", calls)
+	}
+}
+
+func TestOneMalformedSitemapEntryDoesNotHideTheRest(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		entries := []any{
+			map[string]any{"path": "https://example.test/one.xml"},
+			map[string]any{"path": "ftp://example.test/not-http.xml"},
+			map[string]any{"path": (&url.URL{Scheme: "https", User: url.User("someone"), Host: "example.test", Path: "/credentials.xml"}).String()},
+			map[string]any{"path": "https://example.test/negative.xml", "errors": "-1"},
+			map[string]any{"path": "https://example.test/huge.xml", "contents": []any{map[string]any{"type": "web", "submitted": "9007199254740991"}, map[string]any{"type": "image", "submitted": "5"}}},
+			map[string]any{"path": "https://example.test/two.xml", "errors": "3"},
+		}
+		if err := json.NewEncoder(w).Encode(map[string]any{"sitemap": entries}); err != nil {
+			t.Error(err)
+		}
+	}))
+	defer server.Close()
+	client := &Client{API: &google.APIClient{Tokens: staticToken{}, Client: server.Client()}, BaseURL: server.URL, UserID: "user"}
+	rows, truncated, err := client.ListSitemaps(t.Context(), "https://example.test/")
+	if err != nil || truncated {
+		t.Fatalf("err=%v truncated=%v", err, truncated)
+	}
+	var paths []string
+	for _, row := range rows {
+		paths = append(paths, row.Path)
+	}
+	if !slices.Equal(paths, []string{"https://example.test/one.xml", "https://example.test/two.xml"}) || rows[1].Errors != 3 {
+		t.Fatalf("kept sitemaps = %v", paths)
 	}
 }

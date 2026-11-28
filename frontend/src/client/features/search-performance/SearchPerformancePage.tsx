@@ -12,6 +12,11 @@ import { Tabs, TabsList, TabsTrigger } from "@/client/components/ui/tabs";
 import { Ga4View } from "@/client/features/ga4-analytics/Ga4View";
 import { IndexNowCard } from "@/client/features/indexnow/IndexNowCard";
 import { GoogleConnectionCard } from "@/client/features/integrations/GoogleConnectionCard";
+import {
+  ChangePropertyButton,
+  isPropertyAccessError,
+  NoDataForTypeCard,
+} from "@/client/features/search-performance/SearchPerformanceNotices";
 import { SearchPerformanceLoadingState } from "@/client/features/search-performance/SearchPerformanceLoadingState";
 import {
   exportDimensionRows,
@@ -35,6 +40,7 @@ import {
 } from "@/client/features/search-performance/searchPerformanceQueries";
 import { buildSearchInsights } from "@/client/features/search-performance/searchInsights";
 import {
+  hasNoDataForSearchType,
   resolveTab,
   searchTypeHasDevices,
   searchTypeHasPosition,
@@ -221,6 +227,19 @@ export function SearchPerformancePage({
     </section>
   );
 
+  const noDataForType =
+    report?.connected === true &&
+    hasNoDataForSearchType(
+      searchType,
+      report.totals.impressions,
+      Boolean(
+        textFilters.pageFilter ||
+        textFilters.queryFilter ||
+        search.country ||
+        filterInput.device,
+      ),
+    );
+
   const insights = report?.connected
     ? buildSearchInsights(report, {
         countryFiltered: Boolean(search.country),
@@ -278,7 +297,12 @@ export function SearchPerformancePage({
         ) : reportQuery.isPending ? (
           <SearchPerformanceLoadingState />
         ) : !report ? (
-          reportError
+          <div className="space-y-3">
+            {reportError}
+            {isPropertyAccessError(reportQuery.error) ? (
+              <ChangePropertyButton projectId={projectId} />
+            ) : null}
+          </div>
         ) : !report.connected ? (
           // IndexNow needs no Search Console connection, so it stays
           // reachable before Google is connected.
@@ -322,6 +346,13 @@ export function SearchPerformancePage({
 
             {reportQuery.isPlaceholderData ? (
               <SearchPerformanceLoadingState />
+            ) : noDataForType ? (
+              <NoDataForTypeCard
+                searchType={searchType}
+                onBackToWeb={() =>
+                  onSearchChange({ page: undefined, searchType: undefined })
+                }
+              />
             ) : (
               <>
                 <SearchPerformanceTotals

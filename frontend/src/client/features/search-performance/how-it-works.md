@@ -43,6 +43,9 @@
    there. Google Lens searches are images, so Lens has positions but no
    keywords: Keywords, Brand and the keyword filter are hidden. Discover also
    has no device data, so the Devices tab and device filter are hidden.
+   When Google has no data at all of the chosen type for the period (and no
+   other filter is set), the page shows one line saying so with a Back to Web
+   button, instead of empty tiles and tabs.
 8. **Narrow down.** Filters for search type, device, country, and page or
    keyword text (contains, equals, or a regular expression) apply to every
    number and table on the page.
@@ -58,4 +61,7 @@ costs no credits.
    if Google has not yet allowed submitting, it asks for that permission first.
    A card at the bottom links to the reports Google keeps to itself (Page
    indexing, Removals, Manual actions, Security issues, Core Web Vitals,
-   Links, Generative AI).
+   Links, Generative AI). Search Console shows no Core Web Vitals for a small
+   site, so that row also links to Site Audit, which measures speed itself.
+   If Google says your account no longer has access to the property, the page
+   says so and offers Change property (not Reconnect).

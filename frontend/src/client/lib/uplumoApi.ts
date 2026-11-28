@@ -73,6 +73,12 @@ const CUSTOMER_FACING_CODES = new Set([
   "gsc_write_scope_owner",
   "gsc_submit_forbidden",
   "gsc_sitemap_rejected",
+  // A Google connection that expired or was revoked, or an account that lost
+  // access to the chosen property: the server says which and what to do.
+  "gsc_reconnect_required",
+  "gsc_property_access",
+  "ga4_reconnect_required",
+  "ga4_property_inaccessible",
 ]);
 
 // Statuses whose server message is not meant for the user, or that need the

@@ -40,3 +40,31 @@ export function resolveTab(
   if (tab && visibleTabs(searchType).includes(tab)) return tab;
   return searchTypeHasQueries(searchType) ? "queries" : "pages";
 }
+
+export const SEARCH_TYPE_LABELS: Record<GscSearchType, string> = {
+  web: "Web",
+  image: "Images",
+  video: "Videos",
+  news: "News",
+  discover: "Discover",
+  googleNews: "Google News",
+  webMultimodal: "Google Lens",
+};
+
+/**
+ * True when Google has nothing of this search type for the site in the period:
+ * a type other than Web, zero impressions, and no page, keyword, country or
+ * device filter that could be the reason. Then the totals, the chart and the
+ * tabs would all be empty, so the page says so once instead.
+ */
+export function hasNoDataForSearchType(
+  searchType: GscSearchType,
+  impressions: number,
+  narrowedByFilters: boolean,
+): boolean {
+  return searchType !== "web" && impressions === 0 && !narrowedByFilters;
+}
+
+export function noDataForSearchTypeMessage(searchType: GscSearchType): string {
+  return `Google has no ${SEARCH_TYPE_LABELS[searchType]} data for this site in this period.`;
+}

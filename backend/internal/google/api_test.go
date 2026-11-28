@@ -83,6 +83,8 @@ func TestAPIErrorExposesOnlyKnownReasonAndRetryDelay(t *testing.T) {
 		{name: "disabled service", body: `{"error":{"errors":[{"reason":"SERVICE_DISABLED"}]}}`, status: http.StatusForbidden, wantReason: "SERVICE_DISABLED"},
 		{name: "disabled service in details", body: `{"error":{"code":403,"status":"PERMISSION_DENIED","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"SERVICE_DISABLED"}]}}`, status: http.StatusForbidden, wantReason: "SERVICE_DISABLED"},
 		{name: "missing scope", body: `{"error":{"code":403,"status":"PERMISSION_DENIED","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"ACCESS_TOKEN_SCOPE_INSUFFICIENT"}]}}`, status: http.StatusForbidden, wantReason: "ACCESS_TOKEN_SCOPE_INSUFFICIENT"},
+		{name: "rate limit sent as 403", body: `{"error":{"errors":[{"reason":"userRateLimitExceeded"}]}}`, status: http.StatusForbidden, wantReason: ReasonRateLimited},
+		{name: "quota sent as 403 in details", body: `{"error":{"details":[{"reason":"RATE_LIMIT_EXCEEDED"}]}}`, status: http.StatusForbidden, wantReason: ReasonRateLimited},
 		{name: "other reason stays hidden", body: `{"error":{"details":[{"reason":"SOMETHING_ELSE"}]}}`, status: http.StatusForbidden, wantReason: ""},
 		{name: "quota retry", body: `{"error":{"message":"private provider text"}}`, retryAfter: "60", status: http.StatusTooManyRequests, wantRetry: 60},
 	} {

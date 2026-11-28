@@ -232,21 +232,6 @@ export async function installGrowthFixtures(page: Page) {
           },
         ],
       };
-    else if (path.endsWith("/gsc/url-inspection/inspect"))
-      body = {
-        siteUrl: report.siteUrl,
-        results: [
-          {
-            url: pageEvidence.page,
-            result: {
-              indexStatusResult: {
-                verdict: "PASS",
-                coverageState: "Submitted and indexed",
-              },
-            },
-          },
-        ],
-      };
     else if (path.endsWith("/ga4/growth/tracking"))
       body = {
         range,

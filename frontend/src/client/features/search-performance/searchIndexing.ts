@@ -142,6 +142,7 @@ const CONSOLE_ONLY_REPORTS = [
 export function searchConsoleLinks(property: string) {
   const resource = encodeURIComponent(property);
   return CONSOLE_ONLY_REPORTS.map((report) => ({
+    section: report.section,
     label: report.label,
     purpose: report.purpose,
     href: `https://search.google.com/search-console/${report.section}?resource_id=${resource}`,

@@ -103,7 +103,7 @@ export function SearchIndexingTab({
             Open the Sitemaps tab
           </Button>
         </p>
-        <SearchConsoleOnlyCard siteUrl={report.siteUrl} />
+        <SearchConsoleOnlyCard siteUrl={report.siteUrl} projectId={projectId} />
       </div>
     );
   }
@@ -251,7 +251,7 @@ export function SearchIndexingTab({
         </section>
       ))}
 
-      <SearchConsoleOnlyCard siteUrl={report.siteUrl} />
+      <SearchConsoleOnlyCard siteUrl={report.siteUrl} projectId={projectId} />
     </div>
   );
 }

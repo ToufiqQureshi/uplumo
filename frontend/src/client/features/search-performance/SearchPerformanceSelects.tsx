@@ -15,7 +15,10 @@ import {
 } from "@/client/components/ui/select";
 import { DateRangePicker } from "@/client/components/DateRangePicker";
 import { countryName } from "@/client/lib/countryNames";
-import { searchTypeHasDevices } from "@/client/features/search-performance/searchTypeRules";
+import {
+  SEARCH_TYPE_LABELS,
+  searchTypeHasDevices,
+} from "@/client/features/search-performance/searchTypeRules";
 
 const DEVICE_LABELS: Record<SearchPerformanceDevice, string> = {
   DESKTOP: "Desktop",
@@ -26,15 +29,6 @@ const DEVICE_OPTIONS = GSC_DEVICES.map((value) => ({
   value,
   label: DEVICE_LABELS[value],
 }));
-const SEARCH_TYPE_LABELS: Record<GscSearchType, string> = {
-  web: "Web",
-  image: "Images",
-  video: "Videos",
-  news: "News",
-  discover: "Discover",
-  googleNews: "Google News",
-  webMultimodal: "Google Lens",
-};
 const SEARCH_TYPE_OPTIONS = GSC_SEARCH_TYPES.map((value) => ({
   value,
   label: SEARCH_TYPE_LABELS[value],
