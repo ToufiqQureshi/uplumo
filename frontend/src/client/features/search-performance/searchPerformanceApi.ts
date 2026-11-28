@@ -175,3 +175,133 @@ export async function getSearchPerformanceBreakdown({
     input,
   );
 }
+
+// Google's own words (coverage state, verdicts) are kept as strings.
+const inspectionSchema = z.object({
+  verdict: z.string(),
+  coverageState: z.string(),
+  lastCrawlTime: z.string(),
+  googleCanonical: z.string(),
+  userCanonical: z.string(),
+  robotsTxtState: z.string(),
+  indexingState: z.string(),
+  pageFetchState: z.string(),
+  mobileUsability: z.string(),
+  richResults: z.string(),
+  inspectionResultLink: z.string(),
+  inspectedAt: z.string(),
+});
+export type PageInspection = z.infer<typeof inspectionSchema>;
+
+const indexingSchema = z.object({
+  siteUrl: z.string(),
+  startDate: z.string(),
+  endDate: z.string(),
+  sitemapsSubmitted: z.number(),
+  sitemaps: z.array(
+    z.object({
+      path: z.string(),
+      urlCount: z.number(),
+      error: z.string().optional(),
+    }),
+  ),
+  counts: z.object({
+    inSitemap: z.number(),
+    seen: z.number(),
+    notSeen: z.number(),
+  }),
+  urls: z.array(
+    z.object({
+      url: z.string(),
+      seenInGoogle: z.boolean(),
+      impressions: z.number(),
+      clicks: z.number(),
+      inspection: inspectionSchema.optional(),
+    }),
+  ),
+  sitemapsTruncated: z.boolean(),
+  urlsTruncated: z.boolean(),
+  analyticsTruncated: z.boolean(),
+  inspectionsLimit: z.number(),
+  inspectionsRemaining: z.number(),
+});
+export type IndexingReport = z.infer<typeof indexingSchema>;
+export type IndexingPage = IndexingReport["urls"][number];
+
+/** Sitemap files read from the customer's site and compared with the pages
+ *  Google showed: 1 free sitemap list, 1 free Search Analytics read. */
+export async function getSearchIndexing(projectId: string) {
+  return apiRequest(
+    reportPath(projectId, "indexing"),
+    indexingSchema,
+    "POST",
+    {},
+  );
+}
+
+const inspectSchema = z.object({
+  siteUrl: z.string(),
+  results: z.array(
+    z.object({
+      url: z.string(),
+      cached: z.boolean(),
+      inspection: inspectionSchema.optional(),
+      error: z.string().optional(),
+    }),
+  ),
+  inspectionsLimit: z.number(),
+  inspectionsRemaining: z.number(),
+});
+
+/** "Check with Google": one free URL Inspection call per page not checked in
+ *  the last 24 hours. Only ever called from a click. */
+export async function inspectSearchPages(projectId: string, urls: string[]) {
+  return apiRequest(reportPath(projectId, "inspect"), inspectSchema, "POST", {
+    urls,
+  });
+}
+
+const sitemapsSchema = z.object({
+  siteUrl: z.string(),
+  truncated: z.boolean(),
+  sitemaps: z.array(
+    z.object({
+      path: z.string(),
+      lastSubmitted: z.string(),
+      lastDownloaded: z.string(),
+      pending: z.boolean(),
+      isIndex: z.boolean(),
+      errors: z.number(),
+      warnings: z.number(),
+      submitted: z.number(),
+      contents: z.array(z.object({ type: z.string(), submitted: z.number() })),
+    }),
+  ),
+});
+
+export async function getSearchSitemaps(projectId: string) {
+  return apiRequest(
+    reportPath(projectId, "sitemaps"),
+    sitemapsSchema,
+    "POST",
+    {},
+  );
+}
+
+/** Submit or resubmit one sitemap address to Google (1 free write). There is
+ *  no way to remove a sitemap from here. */
+export async function submitSearchSitemap(
+  projectId: string,
+  sitemapUrl: string,
+) {
+  return apiRequest(
+    reportPath(projectId, "sitemaps/submit"),
+    z.object({
+      siteUrl: z.string(),
+      sitemapUrl: z.string(),
+      submitted: z.boolean(),
+    }),
+    "POST",
+    { sitemapUrl },
+  );
+}

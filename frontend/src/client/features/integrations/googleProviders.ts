@@ -137,6 +137,8 @@ export const googleProviders: Record<GoogleProvider, ProviderConfig> = {
       ["gscGrantStatus"],
       ["searchPerformance", projectId],
       ["searchPerformanceTable", projectId],
+      ["searchIndexing", projectId],
+      ["searchSitemaps", projectId],
       ["dashboardActivation", projectId],
       ["dashboardGscReport", projectId],
     ],

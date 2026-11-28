@@ -39,6 +39,8 @@ describe("search type rules", () => {
       "devices",
       "brand",
       "appearance",
+      "indexing",
+      "sitemaps",
       "indexnow",
     ]);
   });
@@ -51,6 +53,8 @@ describe("search type rules", () => {
         "countries",
         "devices",
         "appearance",
+        "indexing",
+        "sitemaps",
         "indexnow",
       ]);
     },
@@ -63,6 +67,8 @@ describe("search type rules", () => {
       "pages",
       "countries",
       "appearance",
+      "indexing",
+      "sitemaps",
       "indexnow",
     ]);
     expect(resolveTab("devices", "discover")).toBe("pages");

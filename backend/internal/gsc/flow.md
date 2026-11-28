@@ -3,12 +3,16 @@
 Every call below is a **free** Search Console read. No provider that charges
 money is called anywhere in this package, so nothing here is spend-guarded.
 
-| Screen                           | Route       | Search Console reads                                                                                                                                                                                                                                                                                                                                                                 |
-| -------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Search Console Page              | `report`    | up to 9 in parallel (daily, previous daily, pages and queries for both periods, query+page, countries, devices); 5 when the previous period is outside Google's 16 months. Google News and Google Lens have no queries: 6 (3 when out of range). Discover has no queries and no devices: 5 (2 when out of range). White-label reports call `GetPerformance` without devices: up to 8 |
-| Tables                           | `table`     | 1 per page turn                                                                                                                                                                                                                                                                                                                                                                      |
-| Brand and Search appearance tabs | `breakdown` | 2 in parallel (this period and the one before); 1 when the previous period is outside Google's 16 months. Only while that tab is open                                                                                                                                                                                                                                                |
-| Export                           | `export`    | 1                                                                                                                                                                                                                                                                                                                                                                                    |
+| Screen | Route | Search Console reads |
+| --- | --- | --- |
+| Search Console Page | `report` | up to 9 in parallel (daily, previous daily, pages and queries for both periods, query+page, countries, devices); 5 when the previous period is outside Google's 16 months. Google News and Google Lens have no queries: 6 (3 when out of range). Discover has no queries and no devices: 5 (2 when out of range). White-label reports call `GetPerformance` without devices: up to 8 |
+| Tables | `table` | 1 per page turn |
+| Brand and Search appearance tabs | `breakdown` | 2 in parallel (this period and the one before); 1 when the previous period is outside Google's 16 months. Only while that tab is open |
+| Export | `export` | 1 |
+| Indexing tab | `indexing` | sitemap list 1 + the customer's own sitemap files (max 20 files, 5,000 addresses, no Google call) + 1 Search Analytics read (none without a sitemap). Cached 1 hour per project; a cache hit makes 0 calls |
+| Indexing tab, "Check with Google" | `inspect` | 1 URL Inspection call per page not checked in the last 24 hours (max 10 pages); cached pages and a refused (over 1,800 a day) click make 0 |
+| Sitemaps tab | `sitemaps` | 1 (list) |
+| Submit or Resubmit | `sitemaps/submit` | 1 PUT; 0 for a read-only grant or an address off the property |
 
 ## Report flow
 
@@ -43,6 +47,29 @@ Position is null for Discover and Google News.
 ## Paid calls per user action
 
 0. Every read above is a free Search Console read.
-   `TestGetPerformanceIncludesDevicesBuildRequestWithoutDeviceFilter` (9 reads)
-   and `TestGetPerformanceBuildsLegacyReportAndOmitsCountryFilterForCountryRows`
-   (8 reads, no devices) assert the counts; `sitereport` caps a report at 10.
+`TestGetPerformanceIncludesDevicesBuildRequestWithoutDeviceFilter` (9 reads)
+and `TestGetPerformanceBuildsLegacyReportAndOmitsCountryFilterForCountryRows`
+(8 reads, no devices) assert the counts; `sitereport` caps a report at 10.
+
+## Indexing flow
+
+Indexing tab -> `POST .../indexing` -> `Service.GetIndexing` -> Redis hit, or
+(one flight per project) `ListSitemaps` -> `sitemapFetcher` (the customer's
+own server through the guarded client; only the property's host; max 20
+files, 5,000 addresses, 10 MiB a file, 10 s a file) -> one `page` Search
+Analytics read over the last 3 months (3, not the page's range: a quiet page
+in a short window is not "unseen"; up to 25,000 rows, flagged when full) ->
+join on host + path (scheme, slash and case ignored) -> cached 1 hour.
+Cached inspection results are added on every call.
+
+`inspect`: validate (1-10 pages, all on the property) before any call ->
+per page: cache, else one flight per project+page -> daily counter +1
+(refused above 1,800 and given back) -> `InspectURL` (never retried) ->
+cached 24 hours. An open Google circuit breaker answers 503 `gsc_busy` and
+gives the counter back. Tests: `TestInspectIndexing*`, `TestGetIndexing*`.
+
+`submit`: validate the address -> write-scope check on the saved grant ->
+10 per project per hour -> one PUT -> clear the cached indexing answer.
+Tests: `TestSubmitSitemap*`, `TestThereIsNoSitemapDeleteRoute`.
+
+Paid calls per user action: 0. Everything above is free Search Console use.

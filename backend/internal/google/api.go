@@ -137,8 +137,11 @@ func (c *APIClient) recordSuccess(userID string) {
 // DoJSON performs a bounded API call, refreshes once after 401, and retries
 // idempotent calls after quota or transient failures with capped jitter.
 func (c *APIClient) DoJSON(ctx context.Context, input APIRequest) error {
-	if c == nil || c.Tokens == nil || input.UserID == "" || input.URL == "" || input.Response == nil ||
-		(input.Method != http.MethodGet && input.Method != http.MethodPost) ||
+	// PUT is for calls with an empty answer (Search Console sitemap submit), so
+	// it takes no Response; every other method must say where the answer goes.
+	if c == nil || c.Tokens == nil || input.UserID == "" || input.URL == "" ||
+		(input.Method != http.MethodGet && input.Method != http.MethodPost && input.Method != http.MethodPut) ||
+		(input.Method != http.MethodPut && input.Response == nil) ||
 		(input.Method == http.MethodPost && input.Body == nil) {
 		return errors.New("invalid google api request")
 	}
@@ -235,8 +238,10 @@ func (c *APIClient) DoJSON(ctx context.Context, input APIRequest) error {
 		if readErr != nil || int64(len(data)) > maxBytes {
 			return errors.New("google api response unavailable")
 		}
-		if err := json.Unmarshal(data, input.Response); err != nil {
-			return fmt.Errorf("%w: %w", ErrInvalidAPIResponse, err)
+		if input.Response != nil {
+			if err := json.Unmarshal(data, input.Response); err != nil {
+				return fmt.Errorf("%w: %w", ErrInvalidAPIResponse, err)
+			}
 		}
 		c.recordSuccess(input.UserID)
 		return nil

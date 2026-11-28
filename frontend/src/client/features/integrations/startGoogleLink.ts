@@ -41,12 +41,15 @@ export function useGoogleLinkPending() {
 export async function startGoogleLink(
   provider: GoogleLinkProvider,
   callbackURL: string,
+  writeAccess = false,
 ): Promise<boolean> {
   if (linkRedirectPending) return false;
   setLinkPending(true);
   let redirecting = false;
   try {
-    const { url } = await startGoogleOAuth(provider, callbackURL);
+    const { url } = await (writeAccess
+      ? startGoogleOAuth(provider, callbackURL, true)
+      : startGoogleOAuth(provider, callbackURL));
     redirecting = true;
     window.location.href = url;
     // The page is about to unload, so the guard normally never needs to

@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/sync/singleflight"
+
 	"github.com/toufiqqureshi/uplumo/backend/internal/google"
 )
 
@@ -114,6 +116,19 @@ type Service struct {
 	Now         func() time.Time
 	// Rules overrides the free analysis cut-offs; nil uses DefaultInsightRules.
 	Rules *InsightRules
+
+	// Indexing tab. Cache holds the hourly indexing answer, the 24 hour
+	// inspection results and the day's counters; without it inspection is off.
+	Cache Cache
+	// SitemapHTTP fetches the customer's own sitemap files, so it must refuse
+	// private addresses (audit.Guard's client) and not follow redirects.
+	SitemapHTTP *http.Client
+	// Scopes reads the OAuth scope a grant was saved with; nil skips the check
+	// and lets Google answer.
+	Scopes ScopeReader
+
+	indexingFlights singleflight.Group
+	inspectFlights  singleflight.Group
 }
 
 type dateWindow struct {
