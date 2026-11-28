@@ -232,6 +232,7 @@ export function SearchPerformancePage({
     hasNoDataForSearchType(
       searchType,
       report.totals.impressions,
+      report.prevTotals.impressions,
       Boolean(
         textFilters.pageFilter ||
         textFilters.queryFilter ||

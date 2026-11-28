@@ -52,17 +52,24 @@ export const SEARCH_TYPE_LABELS: Record<GscSearchType, string> = {
 };
 
 /**
- * True when Google has nothing of this search type for the site in the period:
- * a type other than Web, zero impressions, and no page, keyword, country or
- * device filter that could be the reason. Then the totals, the chart and the
+ * True when Google has nothing of this search type for the site: a type other
+ * than Web, zero impressions in this period and the one before (a drop to
+ * zero is news and keeps the normal screen), and no page, keyword, country
+ * or device filter that could be the reason. Then the totals, the chart and the
  * tabs would all be empty, so the page says so once instead.
  */
 export function hasNoDataForSearchType(
   searchType: GscSearchType,
   impressions: number,
+  previousImpressions: number,
   narrowedByFilters: boolean,
 ): boolean {
-  return searchType !== "web" && impressions === 0 && !narrowedByFilters;
+  return (
+    searchType !== "web" &&
+    impressions === 0 &&
+    previousImpressions === 0 &&
+    !narrowedByFilters
+  );
 }
 
 export function noDataForSearchTypeMessage(searchType: GscSearchType): string {

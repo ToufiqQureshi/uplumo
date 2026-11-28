@@ -93,17 +93,21 @@ describe("search types with no data", () => {
   it.each(GSC_SEARCH_TYPES.filter((type) => type !== "web"))(
     "%s with zero impressions is an empty type, not a broken page",
     (type) => {
-      expect(hasNoDataForSearchType(type, 0, false)).toBe(true);
-      expect(hasNoDataForSearchType(type, 1, false)).toBe(false);
+      expect(hasNoDataForSearchType(type, 0, 0, false)).toBe(true);
+      expect(hasNoDataForSearchType(type, 1, 0, false)).toBe(false);
     },
   );
 
   it("never hides Web, which says 'no data yet' on its own", () => {
-    expect(hasNoDataForSearchType("web", 0, false)).toBe(false);
+    expect(hasNoDataForSearchType("web", 0, 0, false)).toBe(false);
+  });
+
+  it("keeps the normal screen when traffic dropped to zero, so the drop shows", () => {
+    expect(hasNoDataForSearchType("discover", 0, 40, false)).toBe(false);
   });
 
   it("keeps the normal screen when a filter may be why the data is empty", () => {
-    expect(hasNoDataForSearchType("discover", 0, true)).toBe(false);
+    expect(hasNoDataForSearchType("discover", 0, 0, true)).toBe(false);
   });
 
   it("names the type with the same label as the type filter", () => {
