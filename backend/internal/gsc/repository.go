@@ -3,6 +3,7 @@ package gsc
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -45,4 +46,26 @@ func (r ConnectionRepository) GetByProjectID(ctx context.Context, organizationID
 		return Connection{}, err
 	}
 	return c, nil
+}
+
+// GrantScope returns the OAuth scope saved with the user's Search Console grant
+// (the one the connection uses), or "" when none is saved. It selects the same
+// row the token service uses.
+func (r ConnectionRepository) GrantScope(ctx context.Context, userID, accountID string) (string, error) {
+	query := `SELECT COALESCE(scope, '') FROM account WHERE user_id=$1 AND provider_id='google-search-console'`
+	args := []any{userID}
+	if accountID != "" {
+		query += ` AND account_id=$2`
+		args = append(args, accountID)
+	}
+	query += ` ORDER BY id LIMIT 1`
+	var scope string
+	err := r.DB.QueryRow(ctx, query, args...).Scan(&scope)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("read search console grant scope: %w", err)
+	}
+	return scope, nil
 }

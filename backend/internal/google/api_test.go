@@ -249,3 +249,32 @@ func TestCircuitBreakerIsPerUser(t *testing.T) {
 		t.Errorf("Expected no additional server call for blocked user A, but requestCount changed from %d to %d", callsAfterBlock, finalRequestCount)
 	}
 }
+
+func TestAPIClientPutHasNoBodyAndNoAnswerAndIsNotRetried(t *testing.T) {
+	calls := 0
+	status := http.StatusNoContent
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if r.Method != http.MethodPut || r.ContentLength > 0 {
+			t.Errorf("method=%s length=%d", r.Method, r.ContentLength)
+		}
+		w.WriteHeader(status)
+	}))
+	defer server.Close()
+	client := &APIClient{Tokens: &fakeTokenSource{}, Client: server.Client()}
+	if err := client.DoJSON(t.Context(), APIRequest{UserID: "user", Provider: "gsc", Method: http.MethodPut, URL: server.URL}); err != nil || calls != 1 {
+		t.Fatalf("err=%v calls=%d", err, calls)
+	}
+	status, calls = http.StatusServiceUnavailable, 0
+	err := client.DoJSON(t.Context(), APIRequest{UserID: "user", Provider: "gsc", Method: http.MethodPut, URL: server.URL})
+	if _, ok := errors.AsType[APIError](err); !ok || calls != 1 {
+		t.Fatalf("err=%v calls=%d, a PUT must not be retried", err, calls)
+	}
+	// Every other method still has to say where the answer goes.
+	if err := client.DoJSON(t.Context(), APIRequest{UserID: "user", Provider: "gsc", Method: http.MethodGet, URL: server.URL}); err == nil {
+		t.Fatal("GET without a Response was accepted")
+	}
+	if err := client.DoJSON(t.Context(), APIRequest{UserID: "user", Provider: "gsc", Method: http.MethodDelete, URL: server.URL}); err == nil {
+		t.Fatal("DELETE was accepted")
+	}
+}

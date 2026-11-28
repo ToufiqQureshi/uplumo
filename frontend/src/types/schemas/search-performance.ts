@@ -130,6 +130,8 @@ export const SEARCH_PERFORMANCE_TABS = [
   "devices",
   "brand",
   "appearance",
+  "indexing",
+  "sitemaps",
   "indexnow",
 ] as const;
 

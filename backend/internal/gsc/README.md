@@ -1,8 +1,8 @@
 # Search Console (gsc)
 
 Reads a project's Google Search Console data with the owner's own Google
-grant, and turns it into the Google Search page. Read-only: the grant is
-`webmasters.readonly`, so Uplumo can never change anything in Search Console.
+grant, and turns it into the Google Search page. The default grant is
+`webmasters.readonly`. Only when the user presses Submit sitemap is the `webmasters` scope asked for (incremental authorization). Uplumo never deletes a sitemap.
 
 ## Code map
 
@@ -42,3 +42,19 @@ is refused before Google is called.
 
 `gsc_connections` (the chosen property per project; no `go_` prefix, an older table). No analysis result is
 stored: it is computed from Google's data on every read.
+
+## Indexing and Sitemaps tabs
+
+Search Console's API has no Page indexing report, so the Indexing tab builds
+the useful part from what the API allows: the sitemap pages compared with the
+pages Google showed in the last 3 months, plus Google's own answer for pages
+the user chooses to check.
+
+| Route | What |
+| --- | --- |
+| `.../indexing` | Sitemap addresses (files read from the customer's site) joined with one Search Analytics `page` read; cached inspection results added. Files: `indexing.go`, `sitemap_fetch.go`, `property.go` |
+| `.../inspect` | "Check with Google": up to 10 pages, URL Inspection. Files: `inspect.go` |
+| `.../sitemaps/submit` | Submit or resubmit a sitemap (PUT). Files: `submit.go`. There is no delete route |
+
+Redis (`cache.go`) holds the hourly indexing answer, 24 hour inspection
+results, the daily inspection counter and the hourly submit counter.

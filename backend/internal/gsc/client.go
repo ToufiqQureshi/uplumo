@@ -283,7 +283,7 @@ func (c *Client) InspectURL(ctx context.Context, siteURL, inspectionURL, languag
 	var response struct {
 		InspectionResult map[string]any `json:"inspectionResult"`
 	}
-	if err := c.API.DoJSON(ctx, google.APIRequest{UserID: c.UserID, Provider: google.ProviderGSC, AccountID: c.AccountID, Method: http.MethodPost, URL: c.inspectionURL(), Body: body, Response: &response, Retryable: true}); err != nil {
+	if err := c.API.DoJSON(ctx, google.APIRequest{UserID: c.UserID, Provider: google.ProviderGSC, AccountID: c.AccountID, Method: http.MethodPost, URL: c.inspectionURL(), Body: body, Response: &response}); err != nil {
 		return nil, err
 	}
 	return response.InspectionResult, nil

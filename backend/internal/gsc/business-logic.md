@@ -1,7 +1,6 @@
 # Search Console: rules that protect trust
 
-- **Read-only grant.** Only `webmasters.readonly` is requested. Google's
-  "Request indexing" button has no API, and Uplumo does not imitate it.
+- **Read by default, write only on request.** The default connection asks for `webmasters.readonly` (the `webmasters` scope is sensitive and the app is not verified for it, so asking at connect would show every new user a Google warning). Only when the user presses Submit or Resubmit without the write scope, the answer is `gsc_write_scope_required` (no call to Google) and the screen offers "Allow Uplumo to submit sitemaps", which asks Google for `webmasters` on top of the existing grant (`include_granted_scopes`). Read features never depend on it. Uplumo has no call that deletes a sitemap; a mis-click must never drop one from Google. Google's "Request indexing" button has no API, and Uplumo does not imitate it.
 - **No money on this path.** The analysis uses free reads only. A paid call
   added here must go through the spend guard and be asserted in a test.
 - **No guessed brand.** Branded and non-branded exist only when the owner gave
@@ -30,3 +29,14 @@
   `brandedClassification`; Uplumo keeps no brand word list. It is never asked
   together with a keyword filter or for Discover and Google News, because
   Google would refuse the read.
+- **Checks happen only on a click.** "Check with Google" is a URL Inspection
+  call per page. Google allows 2,000 a day per property; Uplumo stops at 1,800
+  per property per UTC day, counts once per page even when two tabs click
+  together, caches a page for 24 hours per project, and never retries.
+- **Never fetch what is not the customer's.** Sitemap files are read only on
+  the property's host (any subdomain for a domain property), through the
+  address-guarded client, with caps on files, addresses, size and time.
+- **Not seen is not the same as not indexed.** "Never appeared" means no
+  impressions in 3 months; the screen says so and shows Google's own reason
+  only for pages the user checked.
+- **No loops.** At most 10 sitemap submits per project per hour.

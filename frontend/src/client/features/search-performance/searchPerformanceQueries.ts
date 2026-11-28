@@ -1,8 +1,10 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { z } from "zod";
 import {
+  getSearchIndexing,
   getSearchPerformanceBreakdown,
   getSearchPerformanceTable,
+  getSearchSitemaps,
 } from "@/client/features/search-performance/searchPerformanceApi";
 import type {
   searchPerformanceInputSchema,
@@ -53,5 +55,27 @@ export function breakdownQueryOptions(
         data: { projectId, dimension, ...filterInput },
       }),
     retry: false,
+  });
+}
+
+/** The Indexing tab's read: free, cached an hour on the server, run only
+ *  while the tab is open, never retried or refetched on focus. */
+export function indexingQueryOptions(projectId: string) {
+  return queryOptions({
+    queryKey: ["searchIndexing", projectId],
+    queryFn: () => getSearchIndexing(projectId),
+    retry: false,
+    refetchOnWindowFocus: false,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Submitted sitemaps (1 free read), only while the Sitemaps tab is open. */
+export function sitemapsQueryOptions(projectId: string) {
+  return queryOptions({
+    queryKey: ["searchSitemaps", projectId],
+    queryFn: () => getSearchSitemaps(projectId),
+    retry: false,
+    refetchOnWindowFocus: false,
   });
 }

@@ -376,7 +376,7 @@ func run(logger *slog.Logger) (err error) {
 
 	authService := auth.NewService(db, cfg.BetterAuthSecret)
 	savedKeywordsSvc := &keywords.SavedService{Store: keywords.SavedRepository{DB: db}}
-	gscService := buildGSCService(db, googleAPIClient)
+	gscService := buildGSCService(db, rdb, googleAPIClient)
 	if ga4Svc != nil && gscService != nil {
 		go func() {
 			timer := time.NewTicker(time.Minute)
@@ -681,16 +681,25 @@ func buildEmailAuth(cfg config.Config, logger *slog.Logger, db *pgxpool.Pool, rd
 	return emailauth.New(svc)
 }
 
-func buildGSCService(db *pgxpool.Pool, api *google.APIClient) *gsc.Service {
+func buildGSCService(db *pgxpool.Pool, rdb *redis.Client, api *google.APIClient) *gsc.Service {
 	if api == nil {
 		return nil
 	}
-	return &gsc.Service{
-		Connections: gsc.ConnectionRepository{DB: db},
+	repository := gsc.ConnectionRepository{DB: db}
+	service := &gsc.Service{
+		Connections: repository,
+		Scopes:      repository,
+		// Sitemap files live on the customer's server: the guarded client
+		// refuses private addresses and never follows redirects by itself.
+		SitemapHTTP: audit.NewGuard().NewClient(15 * time.Second),
 		NewClient: func(userID, accountID string) gsc.SearchClient {
 			return &gsc.Client{API: api, UserID: userID, AccountID: accountID}
 		},
 	}
+	if rdb != nil {
+		service.Cache = gsc.RedisCache{Client: rdb}
+	}
+	return service
 }
 
 func buildGSCConnectionOperations(db *pgxpool.Pool, api *google.APIClient, oauthConfigured bool) *gsc.ConnectionOperations {

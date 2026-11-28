@@ -63,3 +63,15 @@ describe("Google authorization loading", () => {
     expect(useGoogleLinkPending()).toBe(true);
   });
 });
+
+describe("sitemap write access", () => {
+  it("asks for the extra scope only when told to, and the default call is unchanged", async () => {
+    startLink.mockClear();
+    startLink.mockResolvedValue({ url: "https://accounts.google.com/a" });
+    await startGoogleLink("gsc", "/p/1");
+    expect(startLink).toHaveBeenLastCalledWith("gsc", "/p/1");
+    await vi.advanceTimersByTimeAsync(20_000);
+    await startGoogleLink("gsc", "/p/1", true);
+    expect(startLink).toHaveBeenLastCalledWith("gsc", "/p/1", true);
+  });
+});

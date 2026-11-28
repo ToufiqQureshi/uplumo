@@ -49,3 +49,13 @@
 
 Everything on this page is a free read of your Search Console data; it
 costs no credits.
+
+9. **Indexing and Sitemaps.** Indexing lists the sitemap pages Google never
+   showed in 3 months. Tick up to 10 and press Check with Google: you get
+   Google's own reason for each, grouped, with what to do. It is free but
+   Google allows about 2,000 checks a day, so the screen shows how many are
+   left. Sitemaps lists what Google has and lets you submit or resubmit one;
+   if Google has not yet allowed submitting, it asks for that permission first.
+   A card at the bottom links to the reports Google keeps to itself (Page
+   indexing, Removals, Manual actions, Security issues, Core Web Vitals,
+   Links, Generative AI).

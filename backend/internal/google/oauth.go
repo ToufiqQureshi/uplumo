@@ -43,8 +43,27 @@ func (s *OAuthService) authorizationURL() string {
 	return "https://accounts.google.com/o/oauth2/v2/auth"
 }
 
+// GSCWriteScope lets Uplumo submit a sitemap. It is never part of the default
+// Search Console connection (that stays read-only, so new users do not meet
+// Google's unverified-app warning); a user who clicks Submit sitemap is asked
+// for it once, on top of what they already granted.
+const GSCWriteScope = "https://www.googleapis.com/auth/webmasters"
+
 // Start returns the Google authorization URL for one signed-in user.
 func (s *OAuthService) Start(ctx context.Context, userID, provider, callbackURL string) (string, error) {
+	return s.start(ctx, userID, provider, callbackURL, false)
+}
+
+// StartWriteAccess is Start for Search Console with the sitemap-submit scope
+// added to the grant the user already has (incremental authorization).
+func (s *OAuthService) StartWriteAccess(ctx context.Context, userID, provider, callbackURL string) (string, error) {
+	if provider != "gsc" {
+		return "", errors.New("write access is only for search console")
+	}
+	return s.start(ctx, userID, provider, callbackURL, true)
+}
+
+func (s *OAuthService) start(ctx context.Context, userID, provider, callbackURL string, writeAccess bool) (string, error) {
 	if s == nil || s.Tokens == nil || s.Tokens.ClientID == "" || s.Tokens.ClientSecret == "" || userID == "" || callbackURL == "" {
 		return "", errors.New("google oauth unavailable")
 	}
@@ -68,7 +87,13 @@ func (s *OAuthService) Start(ctx context.Context, userID, provider, callbackURL 
 	values.Set("client_id", s.Tokens.ClientID)
 	values.Set("redirect_uri", s.PublicOrigin+integration.callbackPath)
 	values.Set("response_type", "code")
-	values.Set("scope", strings.Join(integration.scopes, " "))
+	scopes := integration.scopes
+	if writeAccess {
+		// webmasters includes everything webmasters.readonly allows.
+		scopes = []string{"openid", "email", "profile", GSCWriteScope}
+		values.Set("include_granted_scopes", "true")
+	}
+	values.Set("scope", strings.Join(scopes, " "))
 	values.Set("access_type", "offline")
 	values.Set("prompt", "select_account consent")
 	values.Set("state", state)

@@ -65,6 +65,13 @@ const CUSTOMER_FACING_CODES = new Set([
   // never the provider's raw error.
   "provider_error",
   "duplicate_request",
+  // Search Console checks and sitemap submits: the server states the limit.
+  "gsc_busy",
+  "gsc_inspection_quota",
+  "gsc_submit_rate_limited",
+  "gsc_write_scope_required",
+  "gsc_submit_forbidden",
+  "gsc_sitemap_rejected",
 ]);
 
 // Statuses whose server message is not meant for the user, or that need the

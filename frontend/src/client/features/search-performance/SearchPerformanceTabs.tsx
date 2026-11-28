@@ -9,6 +9,8 @@ import {
 import { SearchAppearanceTab } from "@/client/features/search-performance/SearchAppearanceTab";
 import { SearchBrandTab } from "@/client/features/search-performance/SearchBrandTab";
 import { SearchBreakdownTable } from "@/client/features/search-performance/SearchBreakdownTable";
+import { SearchIndexingTab } from "@/client/features/search-performance/SearchIndexingTab";
+import { SearchSitemapsTab } from "@/client/features/search-performance/SearchSitemapsTab";
 import type { Report } from "@/client/features/search-performance/SearchPerformanceColumns";
 import type { ExportTarget } from "@/client/features/search-performance/SearchPerformanceParts";
 import { SearchRowsTable } from "@/client/features/search-performance/SearchRowsTable";
@@ -33,6 +35,8 @@ const TAB_LABELS: Record<SearchPerformanceTab, string> = {
   devices: "Devices",
   brand: "Brand",
   appearance: "Search appearance",
+  indexing: "Indexing",
+  sitemaps: "Sitemaps",
   indexnow: "IndexNow",
 };
 
@@ -151,6 +155,22 @@ export function SearchPerformanceTabs({
             filterInput={filterInput}
             showPosition={showPosition}
           />
+        </TabsContent>
+      ) : null}
+      {/* Both read only while their tab is open (see searchPerformanceQueries). */}
+      {tab === "indexing" ? (
+        <TabsContent value="indexing">
+          <SearchIndexingTab
+            projectId={projectId}
+            onOpenSitemaps={() =>
+              onSearchChange({ tab: "sitemaps", page: undefined })
+            }
+          />
+        </TabsContent>
+      ) : null}
+      {tab === "sitemaps" ? (
+        <TabsContent value="sitemaps">
+          <SearchSitemapsTab projectId={projectId} />
         </TabsContent>
       ) : null}
       <TabsContent value="indexnow" className="max-w-2xl">

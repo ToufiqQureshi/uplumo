@@ -35,6 +35,10 @@ func MountPerformance(mux *http.ServeMux, d PerformanceDeps) {
 	mux.Handle(base+"breakdown", protect(performanceHandler(d, runPerformanceBreakdown)))
 	mux.Handle(base+"export", protect(performanceHandler(d, runPerformanceExport)))
 	mux.Handle(base+"insights", protect(performanceHandler(d, runInsights)))
+	mux.Handle(base+"indexing", protect(performanceHandler(d, runIndexing)))
+	mux.Handle(base+"inspect", protect(performanceHandler(d, runInspect)))
+	// Submit and resubmit only. There is deliberately no sitemap delete route.
+	mux.Handle(base+"sitemaps/submit", protect(performanceHandler(d, runSubmitSitemap)))
 }
 
 func performanceHandler(d PerformanceDeps, call func(*Service, http.ResponseWriter, *http.Request, string, string) (any, error)) http.Handler {
@@ -262,4 +266,32 @@ func runSitemaps(s *Service, w http.ResponseWriter, r *http.Request, org, projec
 		return nil, err
 	}
 	return s.GetSitemaps(r.Context(), org, project)
+}
+
+func runIndexing(s *Service, w http.ResponseWriter, r *http.Request, org, project string) (any, error) {
+	var in struct{}
+	if err := decodePerformance(w, r, &in); err != nil {
+		return nil, err
+	}
+	return s.GetIndexing(r.Context(), org, project)
+}
+
+func runInspect(s *Service, w http.ResponseWriter, r *http.Request, org, project string) (any, error) {
+	var in struct {
+		URLs []string `json:"urls"`
+	}
+	if err := decodePerformance(w, r, &in); err != nil {
+		return nil, err
+	}
+	return s.InspectIndexing(r.Context(), org, project, in.URLs)
+}
+
+func runSubmitSitemap(s *Service, w http.ResponseWriter, r *http.Request, org, project string) (any, error) {
+	var in struct {
+		SitemapURL string `json:"sitemapUrl"`
+	}
+	if err := decodePerformance(w, r, &in); err != nil {
+		return nil, err
+	}
+	return s.SubmitSitemap(r.Context(), org, project, in.SitemapURL)
 }

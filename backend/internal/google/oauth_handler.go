@@ -32,6 +32,9 @@ type PaidPlans interface {
 
 type startRequest struct {
 	CallbackURL string `json:"callbackURL"`
+	// WriteAccess asks Search Console for the sitemap-submit scope on top of
+	// the existing grant. Only valid for "gsc".
+	WriteAccess bool `json:"writeAccess,omitempty"`
 }
 
 // MountOAuth registers consent-start and Google callback routes.
@@ -50,6 +53,10 @@ func MountOAuth(mux *http.ServeMux, deps OAuthDeps) {
 		}
 		if err := decoder.Decode(new(any)); !errors.Is(err, io.EOF) {
 			httpx.WriteError(w, http.StatusBadRequest, "invalid_request", "Choose a valid return page.")
+			return
+		}
+		if input.WriteAccess && r.PathValue("provider") != "gsc" {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid_request", "Write access is only for Search Console.")
 			return
 		}
 		user, _ := auth.UserFromContext(r.Context())
@@ -71,7 +78,11 @@ func MountOAuth(mux *http.ServeMux, deps OAuthDeps) {
 			httpx.WriteError(w, http.StatusServiceUnavailable, "unavailable", "Google connection is not configured.")
 			return
 		}
-		authorizationURL, err := deps.Service.Start(r.Context(), user.ID, r.PathValue("provider"), input.CallbackURL)
+		start := deps.Service.Start
+		if input.WriteAccess {
+			start = deps.Service.StartWriteAccess
+		}
+		authorizationURL, err := start(r.Context(), user.ID, r.PathValue("provider"), input.CallbackURL)
 		if err != nil {
 			deps.Logger.ErrorContext(r.Context(), "start google oauth", "provider", r.PathValue("provider"), "err", err)
 			httpx.WriteError(w, http.StatusServiceUnavailable, "unavailable", "Could not start Google connection.")
