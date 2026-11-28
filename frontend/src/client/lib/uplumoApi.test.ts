@@ -201,6 +201,47 @@ describe("apiRequest", () => {
       message: "Your session has ended. Sign in again.",
     },
     {
+      name: "a 401 Search Console reconnect keeps the server's message",
+      status: 401,
+      body: errorBody(
+        "gsc_reconnect_required",
+        "The Search Console connection has expired or was revoked.",
+      ),
+      code: "gsc_reconnect_required",
+      message: "The Search Console connection has expired or was revoked.",
+    },
+    {
+      name: "a 401 Analytics reconnect keeps the server's message",
+      status: 401,
+      body: errorBody(
+        "ga4_reconnect_required",
+        "The Google Analytics connection has expired or was revoked.",
+      ),
+      code: "ga4_reconnect_required",
+      message: "The Google Analytics connection has expired or was revoked.",
+    },
+    {
+      name: "a 502 Analytics reconnect is not hidden as a server fault",
+      status: 502,
+      body: errorBody(
+        "ga4_reconnect_required",
+        "The Google Analytics connection has expired or was revoked.",
+      ),
+      code: "ga4_reconnect_required",
+      message: "The Google Analytics connection has expired or was revoked.",
+    },
+    {
+      name: "a 403 lost property access keeps the server's message",
+      status: 403,
+      body: errorBody(
+        "gsc_property_access",
+        "Your Google account no longer has access to this Search Console property.",
+      ),
+      code: "gsc_property_access",
+      message:
+        "Your Google account no longer has access to this Search Console property.",
+    },
+    {
       name: "a 429 asks the user to wait",
       status: 429,
       body: errorBody("rate_limited", "slow down"),

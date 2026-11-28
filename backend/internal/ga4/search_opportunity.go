@@ -206,11 +206,13 @@ func mapOpportunityGSCErr(err error) error {
 	}
 	var apiErr google.APIError
 	if errors.As(err, &apiErr) {
-		switch apiErr.Status {
-		case 401, 403:
-			return reportErr("gsc_reconnect_required", "The Search Console connection has expired or was revoked.")
-		case 429:
+		switch {
+		case apiErr.Status == 429, apiErr.Status == 403 && apiErr.Reason == google.ReasonRateLimited:
 			return reportErr("gsc_rate_limited", "Search Console rate limit reached. Retry shortly.")
+		case apiErr.Status == 401, apiErr.Status == 403 && apiErr.Reason == google.ReasonScopeInsufficient:
+			return reportErr("gsc_reconnect_required", "The Search Console connection has expired or was revoked.")
+		case apiErr.Status == 403 && apiErr.Reason != google.ReasonServiceDisabled:
+			return reportErr("gsc_property_access", "Your Google account no longer has access to this Search Console property. Pick another property or ask the owner to add you.")
 		default:
 			return reportErr("gsc_upstream_unavailable", "Search Console is temporarily unavailable.")
 		}

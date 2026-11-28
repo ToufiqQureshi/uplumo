@@ -46,7 +46,7 @@ func (s *OAuthService) authorizationURL() string {
 // GSCWriteScope lets Uplumo submit a sitemap. It is never part of the default
 // Search Console connection (that stays read-only, so new users do not meet
 // Google's unverified-app warning); a user who clicks Submit sitemap is asked
-// for it once, on top of what they already granted.
+// for it once, on its own (see start).
 const GSCWriteScope = "https://www.googleapis.com/auth/webmasters"
 
 // Start returns the Google authorization URL for one signed-in user.
@@ -55,7 +55,7 @@ func (s *OAuthService) Start(ctx context.Context, userID, provider, callbackURL 
 }
 
 // StartWriteAccess is Start for Search Console with the sitemap-submit scope
-// added to the grant the user already has (incremental authorization).
+// added. It asks for webmasters only (it covers reading too) and never for earlier grants.
 func (s *OAuthService) StartWriteAccess(ctx context.Context, userID, provider, callbackURL string) (string, error) {
 	if provider != "gsc" {
 		return "", errors.New("write access is only for search console")
@@ -89,9 +89,10 @@ func (s *OAuthService) start(ctx context.Context, userID, provider, callbackURL 
 	values.Set("response_type", "code")
 	scopes := integration.scopes
 	if writeAccess {
-		// webmasters includes everything webmasters.readonly allows.
+		// webmasters covers reading too. Never set include_granted_scopes here:
+		// it pulls an earlier Analytics grant (a sensitive scope) into this
+		// consent and Google then shows its unverified-app warning.
 		scopes = []string{"openid", "email", "profile", GSCWriteScope}
-		values.Set("include_granted_scopes", "true")
 	}
 	values.Set("scope", strings.Join(scopes, " "))
 	values.Set("access_type", "offline")

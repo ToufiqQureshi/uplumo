@@ -226,7 +226,13 @@ func writeError(logger *slog.Logger, w http.ResponseWriter, r *http.Request, err
 			status = http.StatusNotFound
 		case "gsc_rate_limited":
 			status = http.StatusTooManyRequests
-		case "ga4_reconnect_required", "ga4_property_inaccessible", "ga4_report_incompatible", "ga4_malformed_response", "ga4_quota_exhausted", "ga4_upstream_unavailable", "gsc_reconnect_required", "gsc_upstream_unavailable":
+		// Not 502: the edge proxy replaces 502 bodies, and the screen needs
+		// these codes to offer Reconnect or another property.
+		case "ga4_reconnect_required", "gsc_reconnect_required":
+			status = http.StatusUnauthorized
+		case "ga4_property_inaccessible", "gsc_property_access":
+			status = http.StatusForbidden
+		case "ga4_report_incompatible", "ga4_malformed_response", "ga4_quota_exhausted", "ga4_upstream_unavailable", "gsc_upstream_unavailable":
 			status = http.StatusBadGateway
 		}
 		if status == http.StatusBadGateway {

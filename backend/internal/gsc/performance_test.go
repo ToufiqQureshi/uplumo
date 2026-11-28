@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/toufiqqureshi/uplumo/backend/internal/google"
 )
 
 type performanceConnectionStub struct{ connection Connection }
@@ -457,5 +459,58 @@ func TestGetMCPPerformanceKeepsRowsWhenTotalsFail(t *testing.T) {
 	}
 	if result["totals"] != nil || result["totalsNote"] == nil || result["rowCount"] != 1 {
 		t.Fatalf("result = %#v; want rows, no totals and a warning", result)
+	}
+}
+
+func TestConnectionErrorsSeparateExpiredGrantFromNoPropertyAccess(t *testing.T) {
+	tests := []struct {
+		err        error
+		wantStatus int
+		wantCode   string
+	}{
+		{google.APIError{Status: 403, Reason: google.ReasonScopeInsufficient}, 401, "gsc_reconnect_required"},
+		{google.APIError{Status: 403, Reason: google.ReasonRateLimited}, 429, "gsc_rate_limited"},
+		{google.APIError{Status: 403}, 403, "gsc_property_access"},
+		{google.APIError{Status: 403, Reason: google.ReasonServiceDisabled}, 502, "gsc_upstream_unavailable"},
+		{google.APIError{Status: 500}, 502, "gsc_upstream_unavailable"},
+	}
+	for _, test := range tests {
+		var got ConnectionProviderError
+		if !errors.As(mapConnectionProviderError(test.err), &got) || got.Status != test.wantStatus || got.Code != test.wantCode {
+			t.Errorf("%#v -> %#v, want %d %s", test.err, got, test.wantStatus, test.wantCode)
+		}
+	}
+}
+
+func TestProviderErrorsSeparateExpiredGrantFromNoPropertyAccess(t *testing.T) {
+	tests := []struct {
+		name       string
+		err        error
+		wantStatus int
+		wantCode   string
+		reconnect  bool
+	}{
+		{name: "401 is an expired grant", err: google.APIError{Status: 401}, wantStatus: 401, wantCode: "gsc_reconnect_required", reconnect: true},
+		{name: "revoked grant", err: google.ErrGrantUnavailable, wantStatus: 401, wantCode: "gsc_reconnect_required", reconnect: true},
+		{name: "403 for a missing scope needs a reconnect", err: google.APIError{Status: 403, Reason: google.ReasonScopeInsufficient}, wantStatus: 401, wantCode: "gsc_reconnect_required", reconnect: true},
+		{name: "403 on the property is not a reconnect", err: google.APIError{Status: 403}, wantStatus: 403, wantCode: "gsc_property_access"},
+		{name: "403 for another reason is not a reconnect", err: google.APIError{Status: 403, Reason: "forbidden"}, wantStatus: 403, wantCode: "gsc_property_access"},
+		{name: "403 for a rate limit is a rate limit", err: google.APIError{Status: 403, Reason: google.ReasonRateLimited}, wantStatus: 429, wantCode: "gsc_rate_limited"},
+		{name: "API turned off is Google's fault, not the user's", err: google.APIError{Status: 403, Reason: google.ReasonServiceDisabled}, wantStatus: 502, wantCode: "gsc_upstream_unavailable"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			mapped := mapProviderError(test.err)
+			var got reportError
+			if !errors.As(mapped, &got) || got.status != test.wantStatus || got.code != test.wantCode {
+				t.Fatalf("mapped = %#v, want status %d code %s", mapped, test.wantStatus, test.wantCode)
+			}
+			if expectedGrantFailure(mapped) != test.reconnect {
+				t.Fatalf("expectedGrantFailure = %v, want %v", !test.reconnect, test.reconnect)
+			}
+		})
+	}
+	if message := mapProviderError(google.APIError{Status: 403}).Error(); message != "Your Google account no longer has access to this Search Console property. Pick another property or ask the owner to add you." {
+		t.Fatalf("message = %q", message)
 	}
 }

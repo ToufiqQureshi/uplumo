@@ -776,15 +776,22 @@ func mapProviderError(err error) error {
 		return nil
 	}
 	if errors.Is(err, google.ErrGrantUnavailable) {
-		return reportError{status: http.StatusUnauthorized, code: "gsc_reconnect_required", message: "The Search Console connection has expired or was revoked."}
+		return errReconnect
 	}
 	if errors.Is(err, google.ErrTemporarilyUnavailable) {
 		return reportError{status: http.StatusServiceUnavailable, code: "gsc_busy", message: "Google Search Console is not answering right now. Try again in a minute."}
 	}
 	var apiError google.APIError
 	if errors.As(err, &apiError) {
-		if apiError.Status == http.StatusUnauthorized || apiError.Status == http.StatusForbidden {
-			return reportError{status: http.StatusUnauthorized, code: "gsc_reconnect_required", message: "The Search Console connection has expired or was revoked."}
+		switch {
+		case apiError.Status == http.StatusUnauthorized, apiError.Status == http.StatusForbidden && apiError.Reason == google.ReasonScopeInsufficient:
+			return errReconnect
+		case apiError.Status == http.StatusForbidden && apiError.Reason == google.ReasonRateLimited:
+			return reportError{status: http.StatusTooManyRequests, code: "gsc_rate_limited", message: "Search Console rate limit reached. Retry shortly."}
+		case apiError.Status == http.StatusForbidden && apiError.Reason != google.ReasonServiceDisabled:
+			// Google answered 403 for a valid grant: this account has no
+			// permission on the property, so reconnecting would not help.
+			return errPropertyAccess
 		}
 		if apiError.Status == http.StatusTooManyRequests {
 			return reportError{status: http.StatusTooManyRequests, code: "gsc_rate_limited", message: "Search Console rate limit reached. Retry shortly."}
@@ -808,3 +815,10 @@ type reportError struct {
 }
 
 func (e reportError) Error() string { return e.message }
+
+// errPropertyAccess is Google's 403 on a working grant: the signed-in Google
+// account has no permission on the chosen property (access removed, or the
+// property was handed to someone else).
+var errPropertyAccess = reportError{status: http.StatusForbidden, code: "gsc_property_access", message: "Your Google account no longer has access to this Search Console property. Pick another property or ask the owner to add you."}
+
+var errReconnect = reportError{status: http.StatusUnauthorized, code: "gsc_reconnect_required", message: "The Search Console connection has expired or was revoked."}

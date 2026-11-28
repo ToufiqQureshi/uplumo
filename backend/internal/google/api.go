@@ -282,6 +282,11 @@ func readAPIError(resp *http.Response) APIError {
 			result.Reason = reason
 			break
 		}
+		// Some Google APIs answer a rate or quota limit with 403, not 429.
+		switch reason {
+		case "rateLimitExceeded", "userRateLimitExceeded", "quotaExceeded", "dailyLimitExceeded", "RATE_LIMIT_EXCEEDED":
+			result.Reason = ReasonRateLimited
+		}
 	}
 	return result
 }
@@ -291,6 +296,9 @@ func readAPIError(resp *http.Response) APIError {
 const (
 	// ReasonServiceDisabled: the API is turned off in the Google Cloud project.
 	ReasonServiceDisabled = "SERVICE_DISABLED"
+	// ReasonRateLimited: Google refused the call for a rate or quota limit,
+	// whatever reason name that API uses.
+	ReasonRateLimited = "RATE_LIMITED"
 	// ReasonScopeInsufficient: the user did not grant the scope the call needs
 	// (for example they unticked Analytics on Google's consent screen).
 	ReasonScopeInsufficient = "ACCESS_TOKEN_SCOPE_INSUFFICIENT"

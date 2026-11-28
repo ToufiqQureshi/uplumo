@@ -1,10 +1,19 @@
+import { Link } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
 import { SectionHeader } from "@/client/components/PageHeader";
 import { searchConsoleLinks } from "@/client/features/search-performance/searchIndexing";
 
 /** Search Console reports that have no API, so Uplumo cannot show them. Each
- *  link opens Google's own screen for the connected property. */
-export function SearchConsoleOnlyCard({ siteUrl }: { siteUrl: string }) {
+ *  link opens Google's own screen for the connected property. Search Console
+ *  shows no Core Web Vitals for a small site, so that row also points to Site
+ *  Audit, which measures speed itself. */
+export function SearchConsoleOnlyCard({
+  siteUrl,
+  projectId,
+}: {
+  siteUrl: string;
+  projectId: string;
+}) {
   return (
     <section className="space-y-2 rounded-xl border bg-card p-4">
       <SectionHeader
@@ -26,6 +35,16 @@ export function SearchConsoleOnlyCard({ siteUrl }: { siteUrl: string }) {
               </span>
               <span className="text-muted-foreground">{link.purpose}</span>
             </a>
+            {link.section === "core-web-vitals" ? (
+              <Link
+                to="/p/$projectId/audit"
+                params={{ projectId }}
+                search={{ tab: "issues" }}
+                className="mb-2 inline-block text-sm font-medium underline-offset-4 hover:underline"
+              >
+                Check speed in Site Audit
+              </Link>
+            ) : null}
           </li>
         ))}
       </ul>

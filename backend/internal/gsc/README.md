@@ -2,13 +2,13 @@
 
 Reads a project's Google Search Console data with the owner's own Google
 grant, and turns it into the Google Search page. The default grant is
-`webmasters.readonly`. Only when the user presses Submit sitemap is the `webmasters` scope asked for (incremental authorization). Uplumo never deletes a sitemap.
+`webmasters.readonly`. Only when the user presses Submit sitemap is the `webmasters` scope asked for, alone (no `include_granted_scopes`, so an earlier Analytics grant never joins that consent). Uplumo never deletes a sitemap.
 
 ## Code map
 
 | Part                                                                   | File                                                                  |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Search Console client (sites, search analytics, URL inspection)        | `client.go`, `inspection.go`                                          |
+| Search Console client (sites, search analytics, URL inspection)        | `client.go`                                                           |
 | Property connection per project                                        | `connections.go`, `connection_handler.go`, `connection_repository.go` |
 | Report, tables, export                                                 | `performance.go`, `performance_handler.go`                            |
 | Brand and Search appearance split                                      | `breakdown.go`                                                        |
@@ -53,7 +53,7 @@ the user chooses to check.
 | Route | What |
 | --- | --- |
 | `.../indexing` | Sitemap addresses (files read from the customer's site) joined with one Search Analytics `page` read; cached inspection results added. Files: `indexing.go`, `sitemap_fetch.go`, `property.go` |
-| `.../inspect` | "Check with Google": up to 10 pages, URL Inspection. Files: `inspect.go` |
+| `.../inspect` | "Check with Google": up to 10 pages, URL Inspection. Files: `inspect.go`. The MCP `inspect_urls` tool calls the same `InspectIndexing`, so it shares the counter and cache. There is no other inspection route |
 | `.../sitemaps/submit` | Submit or resubmit a sitemap (PUT). Files: `submit.go`. There is no delete route |
 
 Redis (`cache.go`) holds the hourly indexing answer, 24 hour inspection

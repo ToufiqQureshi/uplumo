@@ -3,7 +3,9 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"strings"
 
@@ -13,17 +15,16 @@ import (
 func inspectURLsTool() *tool {
 	return &tool{
 		Name: "inspect_urls", Title: "Inspect URLs in Google Search Console",
-		Description:  "Read Google Search Console's existing index status for up to 10 URLs of the connected property. Per-URL errors are reported inline. Read-only; uses no credits.",
-		InputSchema:  json.RawMessage(`{"type":"object","properties":{"projectId":{"type":"string","minLength":1},"urls":{"type":"array","items":{"type":"string","format":"uri"},"minItems":1,"maxItems":10},"languageCode":{"type":"string"}},"required":["projectId","urls"],"additionalProperties":false}`),
+		Description:  "Read Google Search Console's index status for up to 10 URLs of the connected property. Results are kept 24 hours; each new URL counts as one of 1,800 free Google checks a day per property. Per-URL errors are reported inline; uses no credits.",
+		InputSchema:  json.RawMessage(`{"type":"object","properties":{"projectId":{"type":"string","minLength":1},"urls":{"type":"array","items":{"type":"string","format":"uri"},"minItems":1,"maxItems":10}},"required":["projectId","urls"],"additionalProperties":false}`),
 		OutputSchema: json.RawMessage(`{"type":"object","properties":{"ok":{"type":"boolean"},"reason":{"type":"string"},"connectUrl":{"type":"string"},"siteUrl":{"type":"string"},"results":{"type":"array","items":{"type":"object"}}},"required":["ok"],"additionalProperties":true}`),
 		Annotations:  readOnlyAnnotations(), Handler: handleInspectURLs,
 	}
 }
 func handleInspectURLs(ctx context.Context, raw json.RawMessage, env *callEnv) (*callResult, error) {
 	var a struct {
-		ProjectID    string   `json:"projectId"`
-		URLs         []string `json:"urls"`
-		LanguageCode string   `json:"languageCode"`
+		ProjectID string   `json:"projectId"`
+		URLs      []string `json:"urls"`
 	}
 	if e := json.Unmarshal(raw, &a); e != nil || strings.TrimSpace(a.ProjectID) == "" {
 		return nil, newAppErrorf("VALIDATION_ERROR", "projectId and urls are required")
@@ -46,37 +47,51 @@ func handleInspectURLs(ctx context.Context, raw json.RawMessage, env *callEnv) (
 	if env.deps.GSC == nil {
 		return nil, newAppErrorf("SERVICE_UNAVAILABLE", "Search Console is not available on this server.")
 	}
-	site, results, e := env.deps.GSC.InspectURLs(ctx, access.Project.OrganizationID, access.Project.ID, gsc.MCPInspectionInput{URLs: a.URLs, LanguageCode: a.LanguageCode})
+	return inspectIndexing(ctx, env.deps.Logger, env.deps.GSC, access.Project.OrganizationID, access.Project.ID, a.URLs, connect, meta)
+}
+
+// indexInspector is the Search Console service call MCP uses: the same one the
+// Indexing tab uses, so the 1,800 a day counter, the 24 hour cache and the
+// shared in-flight calls apply here too.
+type indexInspector interface {
+	InspectIndexing(ctx context.Context, org, project string, urls []string) (gsc.InspectOutput, error)
+}
+
+func inspectIndexing(ctx context.Context, logger *slog.Logger, service indexInspector, org, project string, urls []string, connect string, meta metaFields) (*callResult, error) {
+	out, e := service.InspectIndexing(ctx, org, project, urls)
 	if e != nil {
+		if errors.Is(e, gsc.ErrConnectionNotFound) {
+			return mcpResponse("Search Console is not connected for this project. Connect it at "+connect, map[string]any{"ok": false, "reason": "gsc_not_connected", "connectUrl": connect}, meta), nil
+		}
 		if gsc.IsValidationError(e) {
 			return nil, newAppErrorf("INVALID_REQUEST", e.Error())
 		}
 		if code, msg, ok := gsc.PublicError(e); ok {
-			return mcpResponse(msg+" (reconnect at "+connect+")", map[string]any{"ok": false, "reason": code, "connectUrl": connect}, meta), nil
+			if code == "gsc_reconnect_required" {
+				msg += " (reconnect at " + connect + ")"
+			}
+			return mcpResponse(msg, map[string]any{"ok": false, "reason": code, "connectUrl": connect}, meta), nil
 		}
-		env.deps.Logger.ErrorContext(ctx, "MCP GSC URL inspection", "project_id", access.Project.ID, "err", e)
-		return mcpResponse("Search Console URL inspection is temporarily unavailable. (reconnect at "+connect+")", map[string]any{"ok": false, "reason": "api_error", "connectUrl": connect}, meta), nil
+		logger.ErrorContext(ctx, "MCP GSC URL inspection", "project_id", project, "err", e)
+		return mcpResponse("Search Console URL inspection is temporarily unavailable.", map[string]any{"ok": false, "reason": "api_error", "connectUrl": connect}, meta), nil
 	}
-	lines := []string{fmt.Sprintf("%s · inspected %d URLs", site, len(results))}
-	for _, r := range results {
-		if r.Error != "" {
+	lines := []string{fmt.Sprintf("%s · inspected %d URLs · %d of %d Google checks left today", out.SiteURL, len(out.Results), out.InspectionsRemaining, out.InspectionsLimit)}
+	for _, r := range out.Results {
+		if r.Error != "" || r.Inspection == nil {
 			lines = append(lines, "  "+r.URL+" — error: "+r.Error)
 			continue
 		}
-		status, _ := r.Result["indexStatusResult"].(map[string]any)
-		verdict, _ := status["verdict"].(string)
+		verdict, coverage := r.Inspection.Verdict, r.Inspection.CoverageState
 		if verdict == "" {
 			verdict = "UNKNOWN"
 		}
-		coverage, _ := status["coverageState"].(string)
 		if coverage == "" {
 			coverage = "—"
 		}
-		canonical, _ := status["googleCanonical"].(string)
-		if canonical != "" {
+		if canonical := r.Inspection.GoogleCanonical; canonical != "" {
 			coverage += ", google-canonical " + canonical
 		}
 		lines = append(lines, "  "+r.URL+" — "+verdict+": "+coverage)
 	}
-	return mcpResponse(strings.Join(lines, "\n"), map[string]any{"ok": true, "siteUrl": site, "results": results}, meta), nil
+	return mcpResponse(strings.Join(lines, "\n"), map[string]any{"ok": true, "siteUrl": out.SiteURL, "results": out.Results, "inspectionsRemaining": out.InspectionsRemaining}, meta), nil
 }

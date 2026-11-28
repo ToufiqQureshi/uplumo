@@ -233,39 +233,6 @@ func (s *ConnectionOperations) Disconnect(ctx context.Context, userID, organizat
 	return s.Manager.Delete(ctx, organizationID, projectID)
 }
 
-// InspectURLs runs bounded URL inspections for the project's selected property.
-// Individual URL failures are returned inline; revoked grants fail the batch.
-func (s *ConnectionOperations) InspectURLs(ctx context.Context, organizationID, projectID string, urls []string, languageCode string) (map[string]any, error) {
-	if s == nil || s.Connections == nil || s.NewClient == nil || len(urls) == 0 || len(urls) > 10 || len(languageCode) > 35 {
-		return nil, validationError("Send 1 to 10 URLs and a valid language code.")
-	}
-	connection, err := s.Connections.GetByProjectID(ctx, organizationID, projectID)
-	if err != nil {
-		return nil, err
-	}
-	accountID := ""
-	if connection.GSCAccountID != nil {
-		accountID = *connection.GSCAccountID
-	}
-	client, ok := s.NewClient(connection.ConnectedByUserID, accountID).(urlInspector)
-	if !ok {
-		return nil, ErrGoogleUnavailable
-	}
-	results := make([]map[string]any, 0, len(urls))
-	for _, target := range urls {
-		result, inspectErr := client.InspectURL(ctx, connection.SiteURL, target, languageCode)
-		if inspectErr != nil {
-			if isGrantFailure(inspectErr) {
-				return nil, mapConnectionProviderError(inspectErr)
-			}
-			results = append(results, map[string]any{"url": target, "result": nil, "error": "Inspection failed"})
-			continue
-		}
-		results = append(results, map[string]any{"url": target, "result": result})
-	}
-	return map[string]any{"siteUrl": connection.SiteURL, "connectedBy": connection.ConnectedAccountEmail, "results": results}, nil
-}
-
 func (s *ConnectionOperations) canManage(ctx context.Context, userID, organizationID, projectID string) error {
 	if s == nil || s.Manager == nil {
 		return ErrGoogleUnavailable
@@ -284,8 +251,11 @@ func isGrantFailure(err error) bool {
 	if errors.Is(err, google.ErrGrantUnavailable) {
 		return true
 	}
+	// A 403 is a grant problem only for a missing scope; any other 403 is a
+	// rate limit, a disabled API or no access to one property.
 	var apiErr google.APIError
-	return errors.As(err, &apiErr) && (apiErr.Status == http.StatusUnauthorized || apiErr.Status == http.StatusForbidden)
+	return errors.As(err, &apiErr) && (apiErr.Status == http.StatusUnauthorized ||
+		apiErr.Status == http.StatusForbidden && apiErr.Reason == google.ReasonScopeInsufficient)
 }
 
 func mapConnectionProviderError(err error) error {
@@ -293,8 +263,15 @@ func mapConnectionProviderError(err error) error {
 		return ConnectionProviderError{Status: http.StatusUnauthorized, Code: "gsc_reconnect_required", Message: "The Search Console connection has expired or was revoked."}
 	}
 	var apiErr google.APIError
-	if errors.As(err, &apiErr) && apiErr.Status == http.StatusTooManyRequests {
-		return ConnectionProviderError{Status: http.StatusTooManyRequests, Code: "gsc_rate_limited", Message: "Search Console rate limit reached. Retry shortly."}
+	if errors.As(err, &apiErr) {
+		switch {
+		case apiErr.Status == http.StatusTooManyRequests, apiErr.Status == http.StatusForbidden && apiErr.Reason == google.ReasonRateLimited:
+			return ConnectionProviderError{Status: http.StatusTooManyRequests, Code: "gsc_rate_limited", Message: "Search Console rate limit reached. Retry shortly."}
+		case apiErr.Status == http.StatusForbidden && apiErr.Reason == google.ReasonScopeInsufficient:
+			return ConnectionProviderError{Status: http.StatusUnauthorized, Code: "gsc_reconnect_required", Message: "The Search Console connection has expired or was revoked."}
+		case apiErr.Status == http.StatusForbidden && apiErr.Reason != google.ReasonServiceDisabled:
+			return ConnectionProviderError{Status: http.StatusForbidden, Code: "gsc_property_access", Message: errPropertyAccess.message}
+		}
 	}
 	return ConnectionProviderError{Status: http.StatusBadGateway, Code: "gsc_upstream_unavailable", Message: "Search Console is temporarily unavailable."}
 }
