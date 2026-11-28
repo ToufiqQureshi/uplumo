@@ -36,6 +36,7 @@ import {
 import { buildSearchInsights } from "@/client/features/search-performance/searchInsights";
 import {
   resolveTab,
+  searchTypeHasDevices,
   searchTypeHasPosition,
   searchTypeHasQueries,
 } from "@/client/features/search-performance/searchTypeRules";
@@ -61,13 +62,17 @@ function activeFilterCount(
 }
 
 function buildFilterInput(search: SearchPerformanceSearch): FilterInput {
+  const searchType = search.searchType ?? "web";
   return {
     dateRange: search.range ?? "last_28_days",
-    searchType: search.searchType ?? "web",
+    searchType,
     ...(search.startDate && search.endDate
       ? { startDate: search.startDate, endDate: search.endDate }
       : {}),
-    ...(search.device ? { device: search.device } : {}),
+    // Discover has no device data: a device left in the URL is not sent.
+    ...(search.device && searchTypeHasDevices(searchType)
+      ? { device: search.device }
+      : {}),
     ...(search.country ? { country: search.country } : {}),
   };
 }

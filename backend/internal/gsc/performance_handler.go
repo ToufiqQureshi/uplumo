@@ -168,6 +168,9 @@ func validatePerformanceInput(input *PerformanceInput) error {
 	if input.Device != "" && input.Device != "DESKTOP" && input.Device != "MOBILE" && input.Device != "TABLET" {
 		return validationError("device must be DESKTOP, MOBILE, or TABLET.")
 	}
+	if input.Device != "" && !SearchTypeHasDevices(input.SearchType) {
+		return validationError("Discover has no device data, so a device filter cannot be used.")
+	}
 	if input.Country != "" {
 		if len(input.Country) != 3 {
 			return validationError("country must be a three-letter country code.")
@@ -215,6 +218,9 @@ func writePerformanceError(logger *slog.Logger, w http.ResponseWriter, r *http.R
 	}
 	var provider reportError
 	if errors.As(err, &provider) {
+		if provider.providerStatus != 0 {
+			logger.WarnContext(r.Context(), "GSC read rejected by Google", "status", provider.providerStatus, "reason", provider.providerReason)
+		}
 		httpx.WriteError(w, provider.status, provider.code, provider.message)
 		return
 	}

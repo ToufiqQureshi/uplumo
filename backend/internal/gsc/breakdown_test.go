@@ -2,11 +2,15 @@ package gsc
 
 import (
 	"encoding/json"
+	"fmt"
+	"log/slog"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/toufiqqureshi/uplumo/backend/internal/google"
 )
 
 func breakdownService(client *performanceClientStub) *Service {
@@ -157,7 +161,9 @@ func TestSearchTypesAreOneSourceOfTruth(t *testing.T) {
 }
 
 func TestReportWithoutKeywordsNeverReadsQueries(t *testing.T) {
-	for _, searchType := range []string{"discover", "googleNews", "webMultimodal"} {
+	// date x2, page x2, country, device; the 3 query reads are skipped.
+	// Discover has no device data either, so its device read is skipped too.
+	for searchType, wantReads := range map[string]int{"discover": 5, "googleNews": 6, "webMultimodal": 6} {
 		t.Run(searchType, func(t *testing.T) {
 			client := &performanceClientStub{rows: []SearchRow{{Keys: []string{"https://example.test/"}, Clicks: 2, Impressions: 10}}}
 			request := httptest.NewRequestWithContext(t.Context(), "POST", "/report", strings.NewReader(`{"dateRange":"last_7_days","searchType":"`+searchType+`"}`))
@@ -166,9 +172,8 @@ func TestReportWithoutKeywordsNeverReadsQueries(t *testing.T) {
 				t.Fatal(err)
 			}
 			requests := client.requestSnapshot()
-			// date x2, page x2, country, device. The 3 query reads are skipped.
-			if len(requests) != 6 {
-				t.Fatalf("reads = %d, want 6", len(requests))
+			if len(requests) != wantReads {
+				t.Fatalf("reads = %d, want %d", len(requests), wantReads)
 			}
 			for _, read := range requests {
 				if slices.Contains(read.Dimensions, "query") {
@@ -182,7 +187,34 @@ func TestReportWithoutKeywordsNeverReadsQueries(t *testing.T) {
 			if !ok || report["connected"] != true {
 				t.Fatalf("report = %#v", got)
 			}
+			if devices, ok := report["devices"].([]DimensionRow); !ok || (searchType == "discover" && len(devices) != 0) {
+				t.Fatalf("devices = %#v", report["devices"])
+			}
 		})
+	}
+}
+
+func TestDiscoverRefusesDeviceFilterAndDeviceReads(t *testing.T) {
+	input := PerformanceInput{SearchType: "discover", Device: "MOBILE"}
+	if err := validatePerformanceInput(&input); !IsValidationError(err) {
+		t.Fatalf("device filter on discover: err = %v", err)
+	}
+	read := SearchRequest{StartDate: "2026-05-01", EndDate: "2026-05-02", Dimensions: []string{"device"}, RowLimit: 10, Type: "discover", DataState: "all"}
+	if err := ValidateSearchRequest(read); err == nil {
+		t.Fatal("client accepted a device read for discover")
+	}
+	read.Type = "googleNews"
+	if err := ValidateSearchRequest(read); err != nil {
+		t.Fatalf("google news device read refused: %v", err)
+	}
+}
+
+func TestOpenGoogleBreakerIsABusyAnswerNotAnInternalError(t *testing.T) {
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequestWithContext(t.Context(), "POST", "/report", nil)
+	writePerformanceError(slog.New(slog.DiscardHandler), recorder, request, mapProviderError(fmt.Errorf("read: %w", google.ErrTemporarilyUnavailable)))
+	if recorder.Code != 503 || !strings.Contains(recorder.Body.String(), "gsc_busy") {
+		t.Fatalf("got %d %s", recorder.Code, recorder.Body.String())
 	}
 }
 

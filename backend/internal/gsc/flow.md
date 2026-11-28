@@ -3,12 +3,12 @@
 Every call below is a **free** Search Console read. No provider that charges
 money is called anywhere in this package, so nothing here is spend-guarded.
 
-| Screen | Route | Search Console reads |
-| --- | --- | --- |
-| Search Console Page | `report` | up to 9 in parallel (daily, previous daily, pages and queries for both periods, query+page, countries, devices); 5 when the previous period is outside Google's 16 months. Discover and Google News have no queries: 6 (3 when out of range). White-label reports call `GetPerformance` without devices: up to 8 |
-| Tables | `table` | 1 per page turn |
-| Brand and Search appearance tabs | `breakdown` | 2 in parallel (this period and the one before); 1 when the previous period is outside Google's 16 months. Only while that tab is open |
-| Export | `export` | 1 |
+| Screen                           | Route       | Search Console reads                                                                                                                                                                                                                                                                                                                                                                 |
+| -------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Search Console Page              | `report`    | up to 9 in parallel (daily, previous daily, pages and queries for both periods, query+page, countries, devices); 5 when the previous period is outside Google's 16 months. Google News and Google Lens have no queries: 6 (3 when out of range). Discover has no queries and no devices: 5 (2 when out of range). White-label reports call `GetPerformance` without devices: up to 8 |
+| Tables                           | `table`     | 1 per page turn                                                                                                                                                                                                                                                                                                                                                                      |
+| Brand and Search appearance tabs | `breakdown` | 2 in parallel (this period and the one before); 1 when the previous period is outside Google's 16 months. Only while that tab is open                                                                                                                                                                                                                                                |
+| Export                           | `export`    | 1                                                                                                                                                                                                                                                                                                                                                                                    |
 
 ## Report flow
 
@@ -43,6 +43,6 @@ Position is null for Discover and Google News.
 ## Paid calls per user action
 
 0. Every read above is a free Search Console read.
-`TestGetPerformanceIncludesDevicesBuildRequestWithoutDeviceFilter` (9 reads)
-and `TestGetPerformanceBuildsLegacyReportAndOmitsCountryFilterForCountryRows`
-(8 reads, no devices) assert the counts; `sitereport` caps a report at 10.
+   `TestGetPerformanceIncludesDevicesBuildRequestWithoutDeviceFilter` (9 reads)
+   and `TestGetPerformanceBuildsLegacyReportAndOmitsCountryFilterForCountryRows`
+   (8 reads, no devices) assert the counts; `sitereport` caps a report at 10.

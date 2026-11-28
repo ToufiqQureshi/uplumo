@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   resolveTab,
+  searchTypeHasDevices,
   searchTypeHasPosition,
   searchTypeHasQueries,
   visibleTabs,
@@ -42,7 +43,7 @@ describe("search type rules", () => {
     ]);
   });
 
-  it.each(["discover", "googleNews", "webMultimodal"] as const)(
+  it.each(["googleNews", "webMultimodal"] as const)(
     "hides Keywords and Brand for %s",
     (type) => {
       expect(visibleTabs(type)).toEqual([
@@ -54,6 +55,18 @@ describe("search type rules", () => {
       ]);
     },
   );
+
+  it("hides Keywords, Brand and Devices for Discover (no device data)", () => {
+    expect(searchTypeHasDevices("discover")).toBe(false);
+    expect(searchTypeHasDevices("googleNews")).toBe(true);
+    expect(visibleTabs("discover")).toEqual([
+      "pages",
+      "countries",
+      "appearance",
+      "indexnow",
+    ]);
+    expect(resolveTab("devices", "discover")).toBe("pages");
+  });
 
   it("defaults to Keywords, or Pages when there are no keywords", () => {
     expect(resolveTab(undefined, "web")).toBe("queries");
