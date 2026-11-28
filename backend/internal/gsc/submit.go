@@ -20,6 +20,17 @@ const (
 
 var errWriteScopeRequired = reportError{status: http.StatusForbidden, code: "gsc_write_scope_required", message: "Reconnect Google to allow sitemap submission."}
 
+// errWriteScopeOwnerOnly: submission runs on the grant of whoever connected
+// Search Console, so another teammate's consent would not help.
+var errWriteScopeOwnerOnly = reportError{status: http.StatusForbidden, code: "gsc_write_scope_owner", message: "Only the teammate who connected Search Console to this project can allow sitemap submission."}
+
+func writeScopeError(userID string, connection Connection) error {
+	if userID != connection.ConnectedByUserID {
+		return errWriteScopeOwnerOnly
+	}
+	return errWriteScopeRequired
+}
+
 // ScopeReader reads the scope a Google grant was saved with.
 type ScopeReader interface {
 	GrantScope(ctx context.Context, userID, accountID string) (string, error)
@@ -61,7 +72,7 @@ type SubmitResult struct {
 // SubmitSitemap sends one sitemap address to Google: 1 free Search Console
 // write, at most 10 per project per hour, only on the property's own website,
 // and never without the write scope.
-func (s *Service) SubmitSitemap(ctx context.Context, org, project, sitemapURL string) (SubmitResult, error) {
+func (s *Service) SubmitSitemap(ctx context.Context, org, project, userID, sitemapURL string) (SubmitResult, error) {
 	if _, ok := parseHTTP(sitemapURL); !ok {
 		return SubmitResult{}, validationError("Enter the full sitemap address, starting with https://.")
 	}
@@ -87,7 +98,7 @@ func (s *Service) SubmitSitemap(ctx context.Context, org, project, sitemapURL st
 			return SubmitResult{}, err
 		}
 		if !hasWriteScope(saved) {
-			return SubmitResult{}, errWriteScopeRequired
+			return SubmitResult{}, writeScopeError(userID, connection)
 		}
 	}
 	used, err := s.Cache.Incr(ctx, "gsc:submit-rate:v1:"+project+":"+s.now().UTC().Format("2006-01-02T15"), 1, 2*time.Hour)
@@ -100,6 +111,9 @@ func (s *Service) SubmitSitemap(ctx context.Context, org, project, sitemapURL st
 	work, cancel := context.WithTimeout(ctx, submitCallLimit)
 	defer cancel()
 	if err := submitter.SubmitSitemap(work, connection.SiteURL, sitemapURL); err != nil {
+		if errors.Is(mapSubmitError(err), errWriteScopeRequired) {
+			return SubmitResult{}, writeScopeError(userID, connection)
+		}
 		return SubmitResult{}, mapSubmitError(err)
 	}
 	// The sitemap list changed, so the cached indexing answer is stale.

@@ -293,5 +293,6 @@ func runSubmitSitemap(s *Service, w http.ResponseWriter, r *http.Request, org, p
 	if err := decodePerformance(w, r, &in); err != nil {
 		return nil, err
 	}
-	return s.SubmitSitemap(r.Context(), org, project, in.SitemapURL)
+	user, _ := auth.UserFromContext(r.Context())
+	return s.SubmitSitemap(r.Context(), org, project, user.ID, in.SitemapURL)
 }

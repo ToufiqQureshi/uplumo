@@ -75,11 +75,19 @@ func (f sitemapFetcher) fetch(ctx context.Context, roots []string) fetchedSitema
 			break
 		}
 		read := SitemapRead{Path: path}
-		kind, locs, err := f.get(ctx, path, maxIndexURLs+1)
+		kind, locs, cut, err := f.get(ctx, path, maxIndexURLs+1)
 		if err != nil {
 			read.Error = sitemapReadReason(err)
 			out.Read = append(out.Read, read)
 			continue
+		}
+		// The file had more entries than we read: pages may be missing.
+		if cut {
+			if kind == "sitemapindex" {
+				out.SitemapsTruncated = true
+			} else {
+				out.URLsTruncated = true
+			}
 		}
 		for _, loc := range locs {
 			if kind == "sitemapindex" {
@@ -130,46 +138,47 @@ type statusError int
 func (e statusError) Error() string { return fmt.Sprintf("sitemap answered %d", int(e)) }
 
 // get downloads one sitemap file and returns its kind ("urlset" or
-// "sitemapindex") and its <loc> values, at most limit of them.
-func (f sitemapFetcher) get(ctx context.Context, raw string, limit int) (string, []string, error) {
+// "sitemapindex"), its <loc> values (at most limit of them) and whether the
+// file had more.
+func (f sitemapFetcher) get(ctx context.Context, raw string, limit int) (string, []string, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, sitemapFetchTimeout)
 	defer cancel()
 	current := raw
 	for hop := 0; ; hop++ {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, current, nil)
 		if err != nil {
-			return "", nil, fmt.Errorf("build sitemap request: %w", err)
+			return "", nil, false, fmt.Errorf("build sitemap request: %w", err)
 		}
 		req.Header.Set("Accept", "application/xml, text/xml, */*;q=0.5")
 		req.Header.Set("User-Agent", "Uplumo-Sitemap-Check/1.0")
 		resp, err := f.http.Do(req)
 		if err != nil {
-			return "", nil, fmt.Errorf("fetch sitemap: %w", err)
+			return "", nil, false, fmt.Errorf("fetch sitemap: %w", err)
 		}
 		if resp.StatusCode >= 300 && resp.StatusCode < 400 {
 			location := resp.Header.Get("Location")
 			_ = resp.Body.Close()
 			if hop >= maxSitemapRedirects {
-				return "", nil, statusError(resp.StatusCode)
+				return "", nil, false, statusError(resp.StatusCode)
 			}
 			next, err := url.Parse(current)
 			if err != nil {
-				return "", nil, fmt.Errorf("parse sitemap url: %w", err)
+				return "", nil, false, fmt.Errorf("parse sitemap url: %w", err)
 			}
 			target, err := next.Parse(location)
 			if err != nil || !f.match.OnHost(target.String()) {
-				return "", nil, statusError(resp.StatusCode)
+				return "", nil, false, statusError(resp.StatusCode)
 			}
 			current = target.String()
 			continue
 		}
 		if resp.StatusCode != http.StatusOK {
 			_ = resp.Body.Close()
-			return "", nil, statusError(resp.StatusCode)
+			return "", nil, false, statusError(resp.StatusCode)
 		}
-		kind, locs, err := parseSitemap(resp.Body, limit)
+		kind, locs, cut, err := parseSitemap(resp.Body, limit)
 		_ = resp.Body.Close()
-		return kind, locs, err
+		return kind, locs, cut, err
 	}
 }
 
@@ -194,13 +203,13 @@ func (c *capReader) Read(p []byte) (int, error) {
 // parseSitemap reads a sitemap or sitemap index, gzip or plain, at most
 // maxSitemapBytes after decompression. Only <loc> directly under <url> or
 // <sitemap> counts, so image and video extensions are not mistaken for pages.
-func parseSitemap(body io.Reader, limit int) (string, []string, error) {
+func parseSitemap(body io.Reader, limit int) (string, []string, bool, error) {
 	buffered := bufio.NewReader(&capReader{r: body, n: maxSitemapBytes + 1})
 	var reader io.Reader = buffered
 	if magic, err := buffered.Peek(2); err == nil && magic[0] == 0x1f && magic[1] == 0x8b {
 		zipped, err := gzip.NewReader(buffered)
 		if err != nil {
-			return "", nil, fmt.Errorf("open gzip sitemap: %w", err)
+			return "", nil, false, fmt.Errorf("open gzip sitemap: %w", err)
 		}
 		defer func() { _ = zipped.Close() }()
 		reader = &capReader{r: zipped, n: maxSitemapBytes + 1}
@@ -208,6 +217,7 @@ func parseSitemap(body io.Reader, limit int) (string, []string, error) {
 	decoder := xml.NewDecoder(reader)
 	kind := ""
 	locs := []string{}
+	cut := false
 	var stack []string
 	for {
 		token, err := decoder.Token()
@@ -216,26 +226,30 @@ func parseSitemap(body io.Reader, limit int) (string, []string, error) {
 		}
 		if err != nil {
 			if errors.Is(err, errSitemapTooLarge) {
-				return "", nil, errSitemapTooLarge
+				return "", nil, false, errSitemapTooLarge
 			}
-			return "", nil, fmt.Errorf("read sitemap xml: %w", err)
+			return "", nil, false, fmt.Errorf("read sitemap xml: %w", err)
 		}
 		switch element := token.(type) {
 		case xml.StartElement:
 			name := element.Name.Local
 			if kind == "" {
 				if name != "urlset" && name != "sitemapindex" {
-					return "", nil, errors.New("not a sitemap")
+					return "", nil, false, errors.New("not a sitemap")
 				}
 				kind = name
 			}
 			if name == "loc" && len(stack) > 0 && (stack[len(stack)-1] == "url" || stack[len(stack)-1] == "sitemap") {
 				var value string
 				if err := decoder.DecodeElement(&value, &element); err != nil {
-					return "", nil, fmt.Errorf("read sitemap loc: %w", err)
+					return "", nil, false, fmt.Errorf("read sitemap loc: %w", err)
 				}
-				if value = strings.TrimSpace(value); value != "" && len(locs) < limit {
-					locs = append(locs, value)
+				if value = strings.TrimSpace(value); value != "" {
+					if len(locs) < limit {
+						locs = append(locs, value)
+					} else {
+						cut = true
+					}
 				}
 				continue
 			}
@@ -247,7 +261,7 @@ func parseSitemap(body io.Reader, limit int) (string, []string, error) {
 		}
 	}
 	if kind == "" {
-		return "", nil, errors.New("not a sitemap")
+		return "", nil, false, errors.New("not a sitemap")
 	}
-	return kind, locs, nil
+	return kind, locs, cut, nil
 }

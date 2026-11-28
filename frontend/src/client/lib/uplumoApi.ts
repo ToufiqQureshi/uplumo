@@ -70,6 +70,7 @@ const CUSTOMER_FACING_CODES = new Set([
   "gsc_inspection_quota",
   "gsc_submit_rate_limited",
   "gsc_write_scope_required",
+  "gsc_write_scope_owner",
   "gsc_submit_forbidden",
   "gsc_sitemap_rejected",
 ]);

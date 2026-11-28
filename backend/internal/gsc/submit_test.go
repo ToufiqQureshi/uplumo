@@ -39,7 +39,7 @@ func TestSubmitSitemapRefusesBeforeGoogle(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if _, err := service.SubmitSitemap(t.Context(), "org-1", "project-1", test.address); !IsValidationError(err) {
+			if _, err := service.SubmitSitemap(t.Context(), "org-1", "project-1", "user-1", test.address); !IsValidationError(err) {
 				t.Fatalf("err = %v, want a validation error (HTTP 400)", err)
 			}
 		})
@@ -62,7 +62,7 @@ func TestSubmitSitemapNeedsWriteScope(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			service, fake, _, site := submitFixture(t, test.scope)
-			_, err := service.SubmitSitemap(t.Context(), "org-1", "project-1", site.URL+"/sitemap.xml")
+			_, err := service.SubmitSitemap(t.Context(), "org-1", "project-1", "user-1", site.URL+"/sitemap.xml")
 			_, _, _, submit := fake.counts()
 			if test.wantErr {
 				var need reportError
@@ -88,7 +88,7 @@ func TestSubmitSitemapSendsOnceAndClearsIndexingCache(t *testing.T) {
 	if len(cache.values) == 0 {
 		t.Fatal("indexing answer was not cached")
 	}
-	result, err := service.SubmitSitemap(t.Context(), "org-1", "project-1", site.URL+"/sitemap.xml")
+	result, err := service.SubmitSitemap(t.Context(), "org-1", "project-1", "user-1", site.URL+"/sitemap.xml")
 	if err != nil || !result.Submitted {
 		t.Fatalf("result=%+v err=%v", result, err)
 	}
@@ -103,11 +103,11 @@ func TestSubmitSitemapSendsOnceAndClearsIndexingCache(t *testing.T) {
 func TestSubmitSitemapRateLimit(t *testing.T) {
 	service, fake, _, site := submitFixture(t, google.GSCWriteScope)
 	for i := range 10 {
-		if _, err := service.SubmitSitemap(t.Context(), "org-1", "project-1", site.URL+"/sitemap.xml"); err != nil {
+		if _, err := service.SubmitSitemap(t.Context(), "org-1", "project-1", "user-1", site.URL+"/sitemap.xml"); err != nil {
 			t.Fatalf("submit %d: %v", i+1, err)
 		}
 	}
-	_, err := service.SubmitSitemap(t.Context(), "org-1", "project-1", site.URL+"/sitemap.xml")
+	_, err := service.SubmitSitemap(t.Context(), "org-1", "project-1", "user-1", site.URL+"/sitemap.xml")
 	var limited reportError
 	if !errors.As(err, &limited) || limited.code != "gsc_submit_rate_limited" || limited.status != http.StatusTooManyRequests {
 		t.Fatalf("11th submit err = %v", err)
@@ -116,11 +116,11 @@ func TestSubmitSitemapRateLimit(t *testing.T) {
 		t.Fatalf("Google got %d submits, want 10", submit)
 	}
 	// Another project and the next hour are separate allowances.
-	if _, err := service.SubmitSitemap(t.Context(), "org-1", "project-2", site.URL+"/sitemap.xml"); err != nil {
+	if _, err := service.SubmitSitemap(t.Context(), "org-1", "project-2", "user-1", site.URL+"/sitemap.xml"); err != nil {
 		t.Fatalf("other project: %v", err)
 	}
 	service.Now = func() time.Time { return time.Date(2026, time.November, 27, 13, 0, 0, 0, time.UTC) }
-	if _, err := service.SubmitSitemap(t.Context(), "org-1", "project-1", site.URL+"/sitemap.xml"); err != nil {
+	if _, err := service.SubmitSitemap(t.Context(), "org-1", "project-1", "user-1", site.URL+"/sitemap.xml"); err != nil {
 		t.Fatalf("next hour: %v", err)
 	}
 }
@@ -179,7 +179,7 @@ func TestSubmitSitemapMapsGoogleRefusals(t *testing.T) {
 			site := newSiteServer(t, nil)
 			service := newIndexingService(site, &fakeGoogle{}, newMemoryCache())
 			service.NewClient = func(string, string) SearchClient { return client }
-			_, err := service.SubmitSitemap(t.Context(), "org-1", "project-1", site.URL+"/sitemap.xml")
+			_, err := service.SubmitSitemap(t.Context(), "org-1", "project-1", "user-1", site.URL+"/sitemap.xml")
 			var mapped reportError
 			if !errors.As(err, &mapped) || mapped.code != test.wantCode {
 				t.Fatalf("err = %v, want %s", err, test.wantCode)
@@ -188,6 +188,18 @@ func TestSubmitSitemapMapsGoogleRefusals(t *testing.T) {
 				t.Fatalf("Google was called %d times; a submit is never retried", calls.Load())
 			}
 		})
+	}
+}
+
+func TestSubmitSitemapTellsATeammateOnlyTheConnectorCanAllowIt(t *testing.T) {
+	service, fake, _, site := submitFixture(t, "openid,email,https://www.googleapis.com/auth/webmasters.readonly")
+	_, err := service.SubmitSitemap(t.Context(), "org-1", "project-1", "teammate", site.URL+"/sitemap.xml")
+	var mapped reportError
+	if !errors.As(err, &mapped) || mapped.code != "gsc_write_scope_owner" {
+		t.Fatalf("err = %v, want gsc_write_scope_owner", err)
+	}
+	if _, _, _, submit := fake.counts(); submit != 0 {
+		t.Fatalf("google calls = %d", submit)
 	}
 }
 

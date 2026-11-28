@@ -228,6 +228,23 @@ func TestGetIndexingCaps(t *testing.T) {
 			t.Fatalf("urls=%d counts=%+v truncated=%v", len(report.URLs), report.Counts, report.URLsTruncated)
 		}
 	})
+	t.Run("a file cut before its own pages still says it was cut", func(t *testing.T) {
+		site := newSiteServer(t, nil)
+		locs := make([]string, 5001)
+		for i := range locs {
+			locs[i] = fmt.Sprintf("https://elsewhere.example/p/%d", i)
+		}
+		locs = append(locs, site.URL+"/mine")
+		site.files = map[string]string{"/s.xml": urlset(locs...)}
+		google := &fakeGoogle{sitemaps: []SitemapStatus{{Path: site.URL + "/s.xml"}}}
+		report, err := newIndexingService(site, google, nil).GetIndexing(t.Context(), "org-1", "project-1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(report.URLs) != 0 || !report.URLsTruncated {
+			t.Fatalf("urls=%d truncated=%v", len(report.URLs), report.URLsTruncated)
+		}
+	})
 	t.Run("sitemap files stop at 20", func(t *testing.T) {
 		site := newSiteServer(t, nil)
 		children := make([]string, 25)
@@ -336,7 +353,7 @@ func TestParseSitemap(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			kind, locs, err := parseSitemap(strings.NewReader(test.body), 100)
+			kind, locs, _, err := parseSitemap(strings.NewReader(test.body), 100)
 			if (err != nil) != test.wantErr {
 				t.Fatalf("err = %v", err)
 			}
