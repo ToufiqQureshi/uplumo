@@ -1,3 +1,9 @@
+## 28 Nov 2026 — Support emails never arrived
+
+- Owner: "support mail nai aaraa ... check karlena acche se and sab fix kar and kuch support pe aaya hoga to dikha muje".
+- Cause: Loops rejected every report without a screenshot (`Missing required data variable(s): screenshotUrl.`); both saved reports hit 10 failed attempts. Only 2 reports ever, both the owner's own tests (11 Nov, 27 Nov), so no customer mail was lost.
+- Fix #348: empty template variables are sent as `none`; Loops' error message is logged. After deploy the 2 stuck reports were reset to prove delivery.
+
 ## 27 Nov 2026 — Google Search page: everything Search Console gives
 
 - Owner: "jo jo gsc pe milta ha vo sab chahiye ... extra value denge user ko, user ka kaam kam". Sonnet codes, Claude reviews and instructs.

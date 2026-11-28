@@ -255,6 +255,27 @@ func TestNotificationFailureRetainsSavedReportAndRetries(t *testing.T) {
 		t.Fatalf("resent completed notification: %d %v", m.calls, err)
 	}
 }
+
+// Loops rejects a send when any template variable is empty, so a report
+// without a screenshot or request ID must still fill every variable.
+func TestNotificationFillsEveryTemplateVariable(t *testing.T) {
+	db := pool(t)
+	ctx := t.Context()
+	user := seed(t, db)
+	m := &fakeMailer{}
+	s := Service{DB: db, PublicURL: "https://uplumo.com", Mailer: m, TemplateID: "template"}
+	if _, err := s.Create(ctx, user, input(t)); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.NotifyPending(ctx); err != nil || n != 1 {
+		t.Fatalf("notify: %d %v", n, err)
+	}
+	for _, key := range []string{"ticketId", "kind", "description", "pagePath", "appVersion", "requestId", "reporterEmail", "organizationId", "screenshotUrl"} {
+		if strings.TrimSpace(m.vars[key]) == "" {
+			t.Errorf("template variable %s is empty", key)
+		}
+	}
+}
 func TestHTTPRequiresSessionAndBoundsJSON(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	for _, test := range []struct {

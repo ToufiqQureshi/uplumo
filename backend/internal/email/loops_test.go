@@ -87,6 +87,24 @@ func TestSendTransactionalReturnsUnavailableForMissingConfigOrProviderFailure(t 
 	}
 }
 
+func TestSendTransactionalReportsLoopsValidationMessage(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"success":false,"path":"dataVariables","message":"Missing required data variable(s): screenshotUrl.","email":"person@example.com"}`))
+	}))
+	defer server.Close()
+	client := &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		forwarded := req.Clone(req.Context())
+		forwarded.URL = mustParseURL(t, server.URL+req.URL.Path)
+		return http.DefaultTransport.RoundTrip(forwarded)
+	})}
+	err := (LoopsClient{APIKey: "key", HTTP: client}).SendTransactional(context.Background(), "person@example.com", "template", nil)
+	if !errors.Is(err, ErrLoopsUnavailable) || !strings.Contains(err.Error(), "Missing required data variable(s): screenshotUrl.") || strings.Contains(err.Error(), "person@example.com") {
+		t.Fatalf("provider error = %v, want Loops message only", err)
+	}
+}
+
 func TestSendTransactionalHonorsCanceledContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
