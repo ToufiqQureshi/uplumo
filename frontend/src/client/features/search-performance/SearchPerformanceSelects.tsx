@@ -15,6 +15,7 @@ import {
 } from "@/client/components/ui/select";
 import { DateRangePicker } from "@/client/components/DateRangePicker";
 import { countryName } from "@/client/lib/countryNames";
+import { searchTypeHasDevices } from "@/client/features/search-performance/searchTypeRules";
 
 const DEVICE_LABELS: Record<SearchPerformanceDevice, string> = {
   DESKTOP: "Desktop",
@@ -244,7 +245,11 @@ export function SearchPerformanceSelects({
         value={searchType}
         onValueChange={(value) => {
           if (value != null && isSearchType(value)) {
-            onSearchChange({ page: undefined, searchType: value });
+            onSearchChange({
+              page: undefined,
+              searchType: value,
+              ...(searchTypeHasDevices(value) ? {} : { device: undefined }),
+            });
           }
         }}
       >
@@ -259,28 +264,30 @@ export function SearchPerformanceSelects({
           ))}
         </SelectContent>
       </Select>
-      <Select
-        items={DEVICE_ITEMS}
-        value={device}
-        onValueChange={(value) => {
-          if (value == null) return;
-          onSearchChange({
-            page: undefined,
-            device: isDevice(value) ? value : undefined,
-          });
-        }}
-      >
-        <SelectTrigger size="sm" className="w-36" aria-label="Device filter">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {DEVICE_ITEMS.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {searchTypeHasDevices(searchType) ? (
+        <Select
+          items={DEVICE_ITEMS}
+          value={device}
+          onValueChange={(value) => {
+            if (value == null) return;
+            onSearchChange({
+              page: undefined,
+              device: isDevice(value) ? value : undefined,
+            });
+          }}
+        >
+          <SelectTrigger size="sm" className="w-36" aria-label="Device filter">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {DEVICE_ITEMS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : null}
       <Select
         items={countryItems}
         value={country}

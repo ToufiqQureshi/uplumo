@@ -135,6 +135,10 @@ func SearchTypeHasPosition(searchType string) bool {
 	return searchType != "discover" && searchType != "googleNews"
 }
 
+// SearchTypeHasDevices is false for Discover: Google groups and filters
+// Discover only by page, country, appearance and date.
+func SearchTypeHasDevices(searchType string) bool { return searchType != "discover" }
+
 func validDimension(value string) bool {
 	switch value {
 	case "query", "page", "country", "device", "date", "searchAppearance", BrandedClassification:
@@ -202,11 +206,14 @@ func ValidateSearchRequest(request SearchRequest) error {
 // quota): queries on Discover and Google News, and the brand split together
 // with a query filter.
 func validateTypeRules(request SearchRequest) error {
-	hasQueryFilter := false
+	hasQueryFilter, hasDeviceFilter := false, false
 	for _, group := range request.DimensionFilterGroups {
 		for _, filter := range group.Filters {
 			if filter.Dimension == "query" {
 				hasQueryFilter = true
+			}
+			if filter.Dimension == "device" {
+				hasDeviceFilter = true
 			}
 			if filter.Dimension == BrandedClassification && filter.Operator != "equals" {
 				return errors.New("brand split filters accept only equals")
@@ -215,6 +222,9 @@ func validateTypeRules(request SearchRequest) error {
 	}
 	if !SearchTypeHasQueries(request.Type) && (slices.Contains(request.Dimensions, "query") || hasQueryFilter) {
 		return errors.New("this search type has no query data")
+	}
+	if !SearchTypeHasDevices(request.Type) && (slices.Contains(request.Dimensions, "device") || hasDeviceFilter) {
+		return errors.New("this search type has no device data")
 	}
 	if slices.Contains(request.Dimensions, BrandedClassification) && hasQueryFilter {
 		return errors.New("brand split cannot be combined with a query filter")

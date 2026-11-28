@@ -335,7 +335,8 @@ func (s *Service) performance(ctx context.Context, organizationID, projectID str
 	countryIndex := len(requests)
 	requests = append(requests, countryRequest)
 	deviceIndex := -1
-	if withDevices {
+	// Discover has no device dimension: Google fails the read.
+	if withDevices && SearchTypeHasDevices(input.SearchType) {
 		// The device read drops the device filter so every device is listed.
 		deviceRequest, buildErr := BuildSearchAnalyticsRequest(withoutDevice(currentInput), []string{"device"}, deviceRowLimit, 0, now)
 		if buildErr != nil {
@@ -371,8 +372,10 @@ func (s *Service) performance(ctx context.Context, organizationID, projectID str
 	}
 	countryRows := rowsByRequest[countryIndex]
 	report := map[string]any{"connected": true, "range": map[string]any{"startDate": window.StartDate, "endDate": window.EndDate, "prevStartDate": previous.StartDate, "prevEndDate": previous.EndDate, "comparisonAvailable": comparisonAvailable}, "totals": sumSearchTotals(currentRows), "prevTotals": sumSearchTotals(previousRows), "daily": toDailyRows(currentRows), "strikingDistance": buildStrikingDistanceRows(queryRows, strikingDistanceLimit), "countries": toDimensionRows(countryRows), "pageChanges": pageChanges, "queryLosses": queryLosses, "queryGains": queryGains}
-	if withDevices {
+	if deviceIndex >= 0 {
 		report["devices"] = toDimensionRows(rowsByRequest[deviceIndex])
+	} else if withDevices {
+		report["devices"] = []DimensionRow{}
 	}
 	return report, nil
 }
@@ -760,6 +763,9 @@ func mapProviderError(err error) error {
 	if errors.Is(err, google.ErrGrantUnavailable) {
 		return reportError{status: http.StatusUnauthorized, code: "gsc_reconnect_required", message: "The Search Console connection has expired or was revoked."}
 	}
+	if errors.Is(err, google.ErrTemporarilyUnavailable) {
+		return reportError{status: http.StatusServiceUnavailable, code: "gsc_busy", message: "Google Search Console is not answering right now. Try again in a minute."}
+	}
 	var apiError google.APIError
 	if errors.As(err, &apiError) {
 		if apiError.Status == http.StatusUnauthorized || apiError.Status == http.StatusForbidden {
@@ -768,7 +774,7 @@ func mapProviderError(err error) error {
 		if apiError.Status == http.StatusTooManyRequests {
 			return reportError{status: http.StatusTooManyRequests, code: "gsc_rate_limited", message: "Search Console rate limit reached. Retry shortly."}
 		}
-		return reportError{status: http.StatusBadGateway, code: "gsc_upstream_unavailable", message: "Search Console reporting is temporarily unavailable."}
+		return reportError{status: http.StatusBadGateway, code: "gsc_upstream_unavailable", message: "Search Console reporting is temporarily unavailable.", providerStatus: apiError.Status, providerReason: apiError.Reason}
 	}
 	return err
 }
@@ -780,6 +786,10 @@ func expectedGrantFailure(err error) bool {
 type reportError struct {
 	status        int
 	code, message string
+	// Google's status and reason, logged (never shown) so a rejected read
+	// can be diagnosed.
+	providerStatus int
+	providerReason string
 }
 
 func (e reportError) Error() string { return e.message }

@@ -34,6 +34,10 @@ type APIError struct {
 // Error implements error without including provider data or credentials.
 func (e APIError) Error() string { return "google api request failed" }
 
+// ErrTemporarilyUnavailable means the user's Google circuit breaker is open
+// after repeated Google failures, or Google could not be reached.
+var ErrTemporarilyUnavailable = errors.New("google api temporarily unavailable")
+
 // breakerState tracks circuit breaker state for a single user.
 type breakerState struct {
 	failures  int
@@ -139,7 +143,7 @@ func (c *APIClient) DoJSON(ctx context.Context, input APIRequest) error {
 		return errors.New("invalid google api request")
 	}
 	if !c.available(input.UserID, time.Now()) {
-		return errors.New("google api temporarily unavailable")
+		return ErrTemporarilyUnavailable
 	}
 	token, err := c.Tokens.AccessToken(ctx, input.UserID, input.Provider, input.AccountID, "")
 	if err != nil {
@@ -179,7 +183,7 @@ func (c *APIClient) DoJSON(ctx context.Context, input APIRequest) error {
 			cancel()
 			c.recordFailure(input.UserID, time.Now())
 			if !input.Retryable || attempt == maxAPIAttempts-1 {
-				return fmt.Errorf("google api temporarily unavailable: %w", err)
+				return fmt.Errorf("%w: %w", ErrTemporarilyUnavailable, err)
 			}
 			if err := apiBackoff(ctx, attempt, 0); err != nil {
 				return err

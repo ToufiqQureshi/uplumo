@@ -16,11 +16,19 @@ export function searchTypeHasQueries(searchType: GscSearchType): boolean {
   return searchTypeHasPosition(searchType) && searchType !== "webMultimodal";
 }
 
+/** Google gives Discover no device data. */
+export function searchTypeHasDevices(searchType: GscSearchType): boolean {
+  return searchType !== "discover";
+}
+
 /** The tabs a search type can show. Keywords and Brand need keywords. */
 export function visibleTabs(searchType: GscSearchType): SearchPerformanceTab[] {
   const hasQueries = searchTypeHasQueries(searchType);
+  const hasDevices = searchTypeHasDevices(searchType);
   return SEARCH_PERFORMANCE_TABS.filter(
-    (tab) => hasQueries || (tab !== "queries" && tab !== "brand"),
+    (tab) =>
+      (hasQueries || (tab !== "queries" && tab !== "brand")) &&
+      (hasDevices || tab !== "devices"),
   );
 }
 
