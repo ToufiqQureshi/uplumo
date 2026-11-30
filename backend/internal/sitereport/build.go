@@ -1,0 +1,173 @@
+package sitereport
+
+import (
+	"cmp"
+	"fmt"
+)
+
+// buildWidget turns one widget and the snapshot into a view. It returns a
+// reason when the widget's source has no data.
+func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
+	v := widgetView{ID: w.ID, Width: w.Width, Title: cmp.Or(w.Title, defaultTitles[w.Type])}
+	section := widgetSources[w.Type]
+	v.Source = sectionSources[section]
+	if section != "" && !hasSection(snap, section) {
+		v.Kind = "empty"
+		v.Empty = cmp.Or(snap.Reasons[section], v.Source+" has no data for this report yet.")
+		return v
+	}
+	o := w.Options
+	changes := theme.ShowChanges
+	switch w.Type {
+	case WidgetHeading:
+		v.Kind, v.Title = "heading", o.Text
+	case WidgetText:
+		v.Kind, v.Paragraphs = "text", paragraphs(o.Text)
+	case WidgetSummary:
+		set := Insights(snap)
+		if snap.WinsShown {
+			set.Improved = nil // the wins block lists them
+		}
+		v.Kind, v.Groups = "lines", set.groups()
+		if len(v.Groups) == 0 {
+			v.Kind, v.Empty = "empty", "Connect a data source to see what happened in this period."
+		}
+	case WidgetWins:
+		// Wins come from the numbers only; with none, the block is left out.
+		v.Kind, v.Groups = "lines", winGroups(snap)
+		if len(v.Groups) == 0 {
+			v.Kind = "hidden"
+		}
+	case WidgetGSCKPIs:
+		v.Kind, v.KPIs = "kpis", searchKPIs(snap.Search, o.Metrics, changes)
+	case WidgetGSCTrend:
+		v.Kind = "charts"
+		v.Charts, v.Legend = searchTrendCharts(w.ID, snap.Search, snap.Period, o.Metrics, changes)
+	case WidgetGSCQueries:
+		v.setRows(searchRows(snap.Search.TopQueries, "Search", o, false, snap.Period, changes && snap.Search.HasPrevious), o)
+	case WidgetGSCPages:
+		v.setRows(searchRows(snap.Search.TopPages, "Page", o, true, snap.Period, changes && snap.Search.HasPrevious), o)
+	case WidgetGSCCountries:
+		v.setRows(searchRows(snap.Search.Countries, "Country", o, false, snap.Period, changes && snap.Search.HasPrevious), o)
+	case WidgetGSCChosenPages:
+		v.setRows(chosenSearchPages(snap.SearchPages, o, snap.Period, changes), o)
+	case WidgetGSCOpportunities:
+		v.Kind, v.Table = "table", opportunityTable(snap.Search.Opportunities, o.Limit)
+		v.Note = "Searches where the site already shows on page one or two: moving up a few places brings the most new clicks."
+	case WidgetGSCMovers:
+		v.Kind, v.Table = "table", moverTable(snap.Search, o.Limit)
+	case WidgetGA4KPIs:
+		v.Kind, v.KPIs = "kpis", siteKPIs(snap.Site, o.Metrics, changes)
+	case WidgetGA4SourcesTrend:
+		v.Kind, v.Stack = "stack", channelStack(snap.Site, snap.Period, changes)
+	case WidgetGA4Channels:
+		if o.View == "donut" {
+			v.Kind, v.Donut = "donut", channelDonut(snap.Site, changes)
+		} else {
+			v.setRows(channelRows(snap.Site, snap.Period, changes), o)
+		}
+	case WidgetGA4Landing:
+		v.setRows(landingRows(snap.Site, o, snap.Period, changes), o)
+	case WidgetGA4ChosenPages:
+		v.setRows(chosenSitePages(snap.SitePages, o, snap.Period, changes), o)
+	case WidgetGA4Audience:
+		v.setRows(audienceRows(snap.Site, snap.Period, changes), WidgetOptions{View: "table"})
+		v.Split = audienceSplit(snap.Site, changes)
+	case WidgetAISummary:
+		v.Kind, v.KPIs = "kpis", aiKPIs(snap.AI, changes)
+		v.Note = fmt.Sprintf("Latest saved check on %s.", snap.AI.CheckedAt.Format("2 Jan 2006"))
+		if p := snap.AI.Previous; changes && p != nil {
+			v.Note += fmt.Sprintf(" Change compares with the previous check on %s, not with the report's comparison period.", p.CheckedAt.Format("2 Jan 2006"))
+		}
+	case WidgetAIRivals:
+		v.setRows(aiRivals(snap.AI, o.Limit), o)
+	case WidgetAIPrompts:
+		v.Kind, v.Table = "table", aiPrompts(snap.AI, o)
+	case WidgetAIEngines:
+		v.Kind, v.Table = "table", aiEngines(snap.AI)
+	case WidgetRankCompetitors:
+		v.Kind, v.Table = "table", rankCompetitors(snap.Competitors, o)
+		v.Note = rankNote(snap.Competitors)
+	case WidgetRankKeywords:
+		v.Kind, v.Table = "table", rankKeywords(snap.Rankings, o)
+		v.Note = rankNote(snap.Rankings)
+	case WidgetRankGroups:
+		v.setRows(rankGroups(snap.Rankings), o)
+	case WidgetRankMovers:
+		v.Kind, v.Table = "table", rankMovers(snap.Rankings, o.Limit)
+		v.Note = rankNote(snap.Rankings)
+	case WidgetSiteAnalytics:
+		v.Kind, v.Analytics = "analytics", analyticsFor(snap.Analytics, changes)
+	case WidgetLocal:
+		v.Kind, v.Local = "local", snap.Local
+	case WidgetAudit:
+		v.Kind, v.Audit = "audit", auditFor(snap.Audit, changes)
+	case WidgetBacklinks:
+		v.Kind, v.Backlinks = "backlinks", backlinksFor(snap.Backlinks, changes)
+	}
+	if (v.Kind == "table" && (v.Table == nil || len(v.Table.Rows) == 0)) ||
+		(v.Kind == "bars" && (v.Bars == nil || len(v.Bars.Rows) == 0)) ||
+		(v.Kind == "kpis" && len(v.KPIs) == 0) || (v.Kind == "charts" && len(v.Charts) == 0) ||
+		(v.Kind == "stack" && v.Stack == nil) || (v.Kind == "donut" && v.Donut == nil) {
+		v.Kind, v.Empty = "empty", emptyText(w)
+		return v
+	}
+	if s := snap.Search; s != nil && s.CompareUnavailable && changes && section == SectionSearch {
+		v.Note = joinNotes(v.Note, "Search Console keeps 16 months of data, so "+snap.Period.baseText()+" is not available to compare with.")
+	}
+	return v
+}
+
+func joinNotes(a, b string) string {
+	if a == "" {
+		return b
+	}
+	return a + " " + b
+}
+
+func emptyText(w Widget) string {
+	if (w.Type == WidgetGSCChosenPages || w.Type == WidgetGA4ChosenPages) && len(w.Options.Items) == 0 {
+		return "Choose the pages this widget should show."
+	}
+	if len(w.Options.Items) > 0 {
+		return "None of the chosen items has data in this period."
+	}
+	switch w.Type {
+	case WidgetGSCMovers:
+		return "No search rose or fell enough to compare, or the previous period had no data."
+	case WidgetGSCTrend:
+		return "Google Search sent no clicks or impressions on any day of this period."
+	case WidgetGA4SourcesTrend:
+		return "Google Analytics recorded no visits on any day of this period."
+	}
+	return "No rows for this period."
+}
+
+// The evidence blocks show comparison values when they carry them, so with
+// change badges off the earlier window is taken away before drawing.
+func analyticsFor(a *AnalyticsSnapshot, changes bool) *AnalyticsSnapshot {
+	if changes {
+		return a
+	}
+	c := *a
+	c.PreviousVisitors, c.PreviousPageviews, c.PreviousLeadVisitors = 0, 0, 0
+	return &c
+}
+
+func auditFor(a *Audit, changes bool) *Audit {
+	if changes {
+		return a
+	}
+	c := *a
+	c.Previous = nil
+	return &c
+}
+
+func backlinksFor(b *Backlinks, changes bool) *Backlinks {
+	if changes {
+		return b
+	}
+	c := *b
+	c.Previous = nil
+	return &c
+}

@@ -86,6 +86,8 @@ type Summary struct {
 	// PreviousVisitors is the visitor-days of the same-length period just
 	// before the range.
 	PreviousVisitors int64 `json:"previousVisitors"`
+	// PreviousPageviews is the pageviews of that same earlier window.
+	PreviousPageviews int64 `json:"previousPageviews"`
 	// Leads are the custom events the owner chose as leads (LeadEvents).
 	Leads LeadSummary `json:"leads"`
 	// SourceLeads and AILandings tie visits to leads by visit; their lead
@@ -366,10 +368,27 @@ var ErrInvalidRange = fmt.Errorf("the date range must run forward and span at mo
 func (s *Service) Summarize(ctx context.Context, projectID string, from, to time.Time) (Summary, error) {
 	start := time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, time.UTC)
 	end := time.Date(to.Year(), to.Month(), to.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, 1)
+	// The same-length window just before.
+	return s.summarize(ctx, projectID, start, end, start.Add(-end.Sub(start)), start)
+}
+
+// SummarizeAgainst is Summarize with the earlier window chosen by the
+// caller (whole days, both ends included), for reports that compare with
+// the previous month or the same dates last year.
+func (s *Service) SummarizeAgainst(ctx context.Context, projectID string, from, to, baseFrom, baseTo time.Time) (Summary, error) {
+	day := func(t time.Time) time.Time { return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC) }
+	baseStart, baseEnd := day(baseFrom), day(baseTo).AddDate(0, 0, 1)
+	if !baseEnd.After(baseStart) || baseEnd.Sub(baseStart) > maxRangeDays*24*time.Hour {
+		return Summary{}, ErrInvalidRange
+	}
+	return s.summarize(ctx, projectID, day(from), day(to).AddDate(0, 0, 1), baseStart, baseEnd)
+}
+
+func (s *Service) summarize(ctx context.Context, projectID string, start, end, baseStart, baseEnd time.Time) (Summary, error) {
 	if !end.After(start) || end.Sub(start) > maxRangeDays*24*time.Hour {
 		return Summary{}, ErrInvalidRange
 	}
-	sum, err := s.repo.summary(ctx, projectID, start, end)
+	sum, err := s.repo.summary(ctx, projectID, start, end, baseStart, baseEnd)
 	if err != nil {
 		return Summary{}, fmt.Errorf("summarize project %s: %w", projectID, err)
 	}

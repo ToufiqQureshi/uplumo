@@ -15,9 +15,18 @@
   pages, 60 widgets, 50 rows and 20 chosen items per widget, notes of 4,000
   characters, 50 saved templates per workspace. The server checks every
   value; the builder only offers valid ones.
-- **Empty widgets say why.** A widget whose source is not connected, has no
-  saved check or failed to load shows that reason in the report and in the
-  builder's list, instead of disappearing or showing zero.
+- **The client sees only what the data supports.** The builder preview shows
+  every widget, and an empty one says why (not connected, nothing saved yet,
+  failed to load) so the author can fix it. The saved report leaves out
+  widgets with no data, and a page left with none, so one full layout fits
+  every client; the author still gets the list of what was left out. A
+  source that failed to load stays visible with its reason, so a missing
+  read is never hidden.
+- **Full detail by default.** A new report starts with every widget each
+  source offers (except chosen pages and headings, which need the author's
+  input) and tables list 25 rows, the most the server keeps per table.
+- **Each improvement is listed once.** When the layout has a wins block with
+  lines, "What happened" leaves out its Improved group.
 - **Data that changed.** Rank tracking counts any saved check, not only a
   newest run that finished, so a failed or running newer run never hides
   earlier results. A site audit that failed after crawling pages still shows
@@ -25,7 +34,30 @@
   matches the crawled host.
 - **Comparisons need a real base.** A change badge needs at least 20 in the
   previous period (visits for rates and averages, the count itself for
-  counts). "+4300%" from 1 visit is not shown. Rates move in points.
+  counts). "+4300%" from 1 visit is not shown. Rates move in points. The
+  earlier value is always shown ("was 12", an earlier-value column) when the
+  comparison window had data; under 20 the change is the plain difference.
+- **One comparison window, decided once.** previous, month or year is turned
+  into exact dates in `period.go` and sent to every source, so a table, a
+  chart and a headline number always compare with the same days. Month on
+  month needs a range up to one month (or whole months); a longer range is
+  refused because it would overlap itself. Search Console keeps 16 months: when
+  the window is older, Search says so and shows no comparison.
+- **Saved checks follow the report's dates.** Rank positions, the audit and
+  the backlink snapshot are the newest check taken by the period's end (a
+  past month never shows a check run after it; a period that runs to the
+  latest day with search data uses the newest check). Their "before" is the
+  newest check by the end of the comparison window. A keyword not checked by
+  then has no earlier position instead of borrowing a later first check, so
+  "before" is never newer than the window it claims. AI visibility keeps its
+  previous saved check and says so.
+- **Search Console comparison dates are bounded.** A caller-supplied base may
+  be at most three days longer than the period (calendar months differ by
+  that much), so the public Search Console route cannot be used to read a
+  far bigger window.
+- **Next steps and wins come from numbers.** Every line names a page, search,
+  channel or issue and its before and after; with nothing to point at there is
+  no line. The wins block and a page takeaway are left out when empty.
 - **Highlights come from numbers.** "What happened" lines are computed from
   the data: changes, visits that grew while each visit got much shorter (bots
   or the wrong audience), a day with 3× the usual visits and the channel

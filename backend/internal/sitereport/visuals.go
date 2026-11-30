@@ -9,27 +9,6 @@ import (
 	"strings"
 )
 
-// sparkline draws a small trend under a headline number. It needs two
-// days and one non-zero day, or it says nothing.
-func sparkline(values []float64) template.HTML {
-	if len(values) < 2 || slices.Max(values) <= 0 {
-		return ""
-	}
-	const w, h = 160.0, 40.0
-	top := slices.Max(values)
-	var line strings.Builder
-	for i, v := range values {
-		cmd := "L"
-		if i == 0 {
-			cmd = "M"
-		}
-		fmt.Fprintf(&line, "%s%.1f %.1f ", cmd, float64(i)*w/float64(len(values)-1), h-2-(h-4)*v/top)
-	}
-	// #nosec G203 -- built from numbers only.
-	return template.HTML(fmt.Sprintf(`<svg class="spark" viewBox="0 0 %.0f %.0f" preserveAspectRatio="none" aria-hidden="true"><path class="area" d="%sL%.0f %.0f L0 %.0f Z"/><path class="line" d="%s"/></svg>`,
-		w, h, line.String(), w, h, h, line.String()))
-}
-
 // shareRing draws "n of total" as a ring with the percent in the middle.
 func shareRing(n, total int) template.HTML {
 	if total <= 0 {
@@ -58,29 +37,36 @@ func positionTone(position float64) string {
 }
 
 type donutView struct {
-	Total  string
-	Slices []donutSlice
+	Total, Was string
+	Badge      Delta
+	Slices     []donutSlice
 }
 
 type donutSlice struct {
-	Label, Value, Share, Class string
-	Dash, Offset               float64
+	Label, Value, Share, Class, Was string
+	Badge                           Delta
+	Dash, Offset                    float64
 }
 
 // donutCircumference is 2πr for the donut's r=60 ring.
 const donutCircumference = 2 * math.Pi * 60
 
-// channelDonut splits visits by channel: the five biggest and Other.
-func channelDonut(t *SiteTraffic) *donutView {
+func channelDonut(t *SiteTraffic, changes bool) *donutView {
 	type part struct {
-		name   string
-		visits float64
+		name           string
+		visits, before float64
+	}
+	before := channelSessions(t.PrevChannels)
+	prevTotal := 0.0
+	for _, v := range before {
+		prevTotal += v
 	}
 	var parts []part
 	total := 0.0
 	for _, row := range t.Channels {
 		if v := deref(rowNumber(row, "sessions")); v > 0 {
-			parts = append(parts, part{rowText(row, "sessionDefaultChannelGroup"), v})
+			name := rowText(row, "sessionDefaultChannelGroup")
+			parts = append(parts, part{name, v, before[name]})
 			total += v
 		}
 	}
@@ -92,50 +78,66 @@ func channelDonut(t *SiteTraffic) *donutView {
 		other := part{name: "Other"}
 		for _, p := range parts[5:] {
 			other.visits += p.visits
+			other.before += p.before
 		}
 		parts = append(parts[:5], other)
 	}
+	comparing := changes && prevTotal > 0
 	out := &donutView{Total: Number(total)}
+	if comparing {
+		out.Was, out.Badge = "was "+Number(prevTotal), countChange(total, prevTotal)
+	}
 	offset := 0.0
 	for i, p := range parts {
 		dash := donutCircumference * p.visits / total
-		out.Slices = append(out.Slices, donutSlice{Label: p.name, Value: Number(p.visits), Share: Percent(p.visits / total * 100),
-			Class: fmt.Sprintf("d%d", i), Dash: dash, Offset: -offset})
+		s := donutSlice{Label: p.name, Value: Number(p.visits), Share: Percent(p.visits / total * 100), Class: fmt.Sprintf("d%d", i), Dash: dash, Offset: -offset}
+		if comparing {
+			s.Was, s.Badge = Number(p.before), countChange(p.visits, p.before)
+		}
+		out.Slices = append(out.Slices, s)
 		offset += dash
 	}
 	return out
 }
 
 type splitView struct {
-	Label, Share, Class string
-	Width               float64
+	Label, Share, Class, Was string
+	Width                    float64
 }
 
-// audienceSplit is the new vs returning share as one bar.
-func audienceSplit(t *SiteTraffic) []splitView {
-	users := map[string]float64{}
-	for _, row := range t.Audience {
-		users[rowText(row, "newVsReturning")] += deref(rowNumber(row, "activeUsers"))
+func audienceSplit(t *SiteTraffic, changes bool) []splitView {
+	share := func(rows []map[string]any) (newShare, returningShare float64, ok bool) {
+		users := map[string]float64{}
+		for _, row := range rows {
+			users[rowText(row, "newVsReturning")] += deref(rowNumber(row, "activeUsers"))
+		}
+		total := users["new"] + users["returning"]
+		if total == 0 {
+			return 0, 0, false
+		}
+		return users["new"] / total * 100, users["returning"] / total * 100, true
 	}
-	total := users["new"] + users["returning"]
-	if total == 0 {
+	newNow, returningNow, ok := share(t.Audience)
+	if !ok {
 		return nil
 	}
-	return []splitView{
-		{Label: "New", Share: Percent(users["new"] / total * 100), Class: "d0", Width: users["new"] / total * 100},
-		{Label: "Returning", Share: Percent(users["returning"] / total * 100), Class: "d3", Width: users["returning"] / total * 100},
+	out := []splitView{
+		{Label: "New", Share: Percent(newNow), Class: "d0", Width: newNow},
+		{Label: "Returning", Share: Percent(returningNow), Class: "d3", Width: returningNow},
 	}
+	if newBefore, returningBefore, ok := share(t.PrevAudience); changes && ok {
+		out[0].Was, out[1].Was = Percent(newBefore), Percent(returningBefore)
+	}
+	return out
 }
 
-// siteDailyVisits is visits per day over the report's dates, for the
-// headline trend.
-func siteDailyVisits(t *SiteTraffic) []float64 {
+func siteDailyVisits(rows []map[string]any, start, end string) []float64 {
 	byDay := map[string]float64{}
-	for _, row := range t.ChannelTrend {
+	for _, row := range rows {
 		byDay[rowText(row, "date")] += deref(rowNumber(row, "sessions"))
 	}
 	var out []float64
-	for d, err := parseDay(t.Range.Current.StartDate); err == nil && d.Format(day) <= t.Range.Current.EndDate; d = d.AddDate(0, 0, 1) {
+	for d, err := parseDay(start); err == nil && d.Format(day) <= end; d = d.AddDate(0, 0, 1) {
 		out = append(out, byDay[d.Format("20060102")])
 	}
 	return out

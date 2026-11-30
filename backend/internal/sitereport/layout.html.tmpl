@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}}</title>
 <style>
-:root{color-scheme:light;--accent:{{.AccentCSS}};--font:{{.FontCSS}};--accent-soft:color-mix(in srgb,var(--accent) 20%,#fff);--bg:#f4f4f7;--surface:#ffffff;--soft:#f6f6fa;--ink:#15151c;--muted:#5a5b6a;--line:#ececf2;--up:#0d6b36;--up-bg:#e2f4e9;--down:#a3261b;--down-bg:#fde8e6;--flat:#3f4050;--flat-bg:#eeeef4;--warn:#6b4300;--warn-bg:#fff0cc;--shadow:0 1px 2px rgb(20 20 40/.06)}
+:root{color-scheme:light;--accent:{{.AccentCSS}};--font:{{.FontCSS}};--accent-soft:color-mix(in srgb,var(--accent) 20%,#fff);--bg:#f4f4f7;--surface:#ffffff;--soft:#f6f6fa;--ink:#15151c;--muted:#5a5b6a;--line:#ececf2;--up:#0d6b36;--up-bg:#e2f4e9;--down:#a3261b;--down-bg:#fde8e6;--flat:#3f4050;--flat-bg:#eeeef4;--warn:#6b4300;--warn-bg:#fff0cc;--shadow:0 1px 2px rgb(20 20 40/.06);--accent2:color-mix(in srgb,var(--accent) 40%,#1b2a6b)}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--font);-webkit-font-smoothing:antialiased}
@@ -138,6 +138,44 @@ details li{margin:4px 0;overflow-wrap:anywhere}
 .rank-grid{display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));gap:4px;max-width:420px}
 .rank-grid span{display:grid;place-items:center;min-height:38px;background:var(--soft);border-radius:4px;text-align:center;font-size:.78rem;overflow-wrap:anywhere}
 .rank-grid .grid-top{background:var(--up-bg);color:var(--up)}.rank-grid .grid-missing{border:1px dashed currentColor;color:var(--muted)}
+.score{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:28px}
+.tile{display:flex;flex-direction:column;gap:4px;padding:16px 18px;border-radius:14px;background:var(--soft);border:1px solid var(--line);color:var(--ink)}
+.cover.color .tile{background:rgb(255 255 255/.16);border-color:rgb(255 255 255/.3);color:#fff}
+.tile .k{font-size:13px;font-weight:500;color:var(--muted)}.cover.color .tile .k,.cover.color .tile .p{color:#fff;opacity:.9}
+.tile .v{font-size:32px;font-weight:700;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.tile .p{font-size:13px;color:var(--muted)}
+.tile .badge{align-self:flex-start}
+.takeaway{margin:-8px 0 20px;max-width:760px;font-size:16px;color:var(--flat)}
+h4.group{margin:18px 0 10px;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}h4.group:first-child{margin-top:0}
+.lines+h4.group{margin-top:22px}
+.cfig{margin:0 0 22px}.cfig figcaption{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:8px}
+.cfig figcaption b{font-size:15px}.cfig .tot{font-size:26px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.cfig .was,.legend small,.bar-line small,.donut li small,.split-legend small,.donut-total{font-size:12.5px;font-weight:400;color:var(--muted)}
+.chart{--series:var(--accent)}.chart.alt{--series:var(--accent2)}
+.chart .s0{stop-color:var(--series);stop-opacity:.22}.chart .s1{stop-color:var(--series);stop-opacity:0}
+.chart .line{stroke:var(--series)}.chart .line.prev{stroke-width:1.75;stroke-dasharray:6 5;opacity:.55}
+.chart .pt circle{stroke:var(--series)}
+.legend i.now{background:var(--accent);height:3px;width:18px;border-radius:2px}
+.legend i.was{height:0;width:18px;border-radius:0;border-top:2px dashed var(--accent);background:none;opacity:.6}
+.legend i.dash{height:0;width:18px;border-radius:0;border-top:2px dashed var(--muted);background:none}
+.legend b{font-variant-numeric:tabular-nums}
+.stackwrap{display:flex;gap:8px;align-items:stretch}
+.yaxis{display:flex;flex-direction:column;justify-content:space-between;height:200px;font-size:11px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.plot{position:relative;flex:1;min-width:0}
+.plot .stack{background:repeating-linear-gradient(to top,transparent 0,transparent calc(25% - 1px),var(--line) calc(25% - 1px),var(--line) 25%)}
+.prevline{position:absolute;inset:6px 0 0 0;width:100%;height:calc(100% - 6px);pointer-events:none;overflow:visible}
+.prevline path{fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:6 5;opacity:.6;vector-effect:non-scaling-stroke}
+.measure{margin:0 0 10px;font-size:12.5px;color:var(--muted)}
+.bar-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.bar-line .bar-track{flex:1 1 120px;min-width:80px;padding:0;height:14px}
+.bar-line em{font-style:normal;font-weight:600;font-variant-numeric:tabular-nums}
+.bar-line .badge{margin-left:0}
+.donut li{flex-wrap:wrap}.donut li small{white-space:nowrap}
+.donut-total{flex-basis:100%;margin:0}
+.kpi .p{font-size:13px;color:var(--ink);opacity:.75}
+.spark .line.prev{stroke-dasharray:3 3;opacity:.5;stroke-width:1.5}
+.cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:0 0 14px}
+.cmp div{padding:12px 14px;border-radius:12px;background:var(--soft)}.cmp b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.cmp span{font-size:12.5px;color:var(--muted)}
 footer{margin-top:8px;font-size:12.5px;color:var(--muted);text-align:center}
 @media screen and (max-width:900px){.grid{grid-template-columns:1fr}.w.half{grid-column:1/-1}}
 @media (max-width:720px){.wrap{padding:0 16px}.cover{padding:32px 0 52px}.w{padding:18px}.sev{grid-template-columns:1fr}.page>h2{font-size:24px}}
@@ -149,7 +187,8 @@ footer{margin-top:8px;font-size:12.5px;color:var(--muted);text-align:center}
 <div class="wrap">
 <p class="eyebrow"><i></i>Report for {{.Where}}</p>
 <h1>{{.Title}}</h1>
-{{if .ShowPeriod}}<p class="period"><b>{{date .Period.Start}} – {{date .Period.End}}</b> · {{.Period.Days}} days, compared with {{date .Period.PrevStart}} – {{date .Period.PrevEnd}}</p>{{else}}<p class="period">Prepared <b>{{date .GeneratedAt}}</b></p>{{end}}
+{{if .ShowPeriod}}<p class="period"><b>{{date .Period.Start}} – {{date .Period.End}}</b> · {{.Period.Days}} days{{if .ShowCompare}}, {{.Period.CompareText}}{{end}}</p>{{else}}<p class="period">Prepared <b>{{date .GeneratedAt}}</b></p>{{end}}
+{{- with .Scorecard}}<div class="score" role="list" aria-label="Headline numbers">{{range .}}<div class="tile" role="listitem"><span class="k">{{.Label}}</span><span class="v">{{.Value}}</span>{{if .Was}}<span class="p">{{.Was}}</span>{{end}}{{template "badge" .Badge}}</div>{{end}}</div>{{end}}
 </div>
 </header>
 {{- if gt (len .Pages) 1}}
@@ -159,6 +198,7 @@ footer{margin-top:8px;font-size:12.5px;color:var(--muted);text-align:center}
 {{- range $i, $p := .Pages}}
 <section class="page" id="page-{{$p.ID}}">
 <h2><span>{{pageno $i}}</span>{{$p.Title}}</h2>
+{{- with $p.Takeaway}}<p class="takeaway">{{.}}</p>{{end}}
 <div class="grid">
 {{- range $p.Widgets}}{{template "widget" .}}{{end}}
 </div>
@@ -169,18 +209,19 @@ footer{margin-top:8px;font-size:12.5px;color:var(--muted);text-align:center}
 </body>
 </html>
 {{- define "widget"}}
-{{- if eq .Kind "heading"}}<div class="w heading" id="w-{{.ID}}"><h3>{{.Title}}</h3></div>
+{{- if eq .Kind "hidden"}}
+{{- else if eq .Kind "heading"}}<div class="w heading" id="w-{{.ID}}"><h3>{{.Title}}</h3></div>
 {{- else}}
 <section class="w{{if eq .Width "half"}} half{{end}}" id="w-{{.ID}}">
 <header><h3>{{.Title}}</h3>{{if .Source}}<p class="src">{{.Source}}</p>{{end}}</header>
 {{- if eq .Kind "empty"}}<p class="empty">{{.Empty}}</p>
 {{- else if eq .Kind "text"}}<div class="prose">{{range .Paragraphs}}<p>{{.}}</p>{{end}}</div>
-{{- else if eq .Kind "lines"}}<ul class="lines">{{range .Lines}}<li class="{{.Tone}}"><span class="dot">{{if eq .Tone "up"}}↑{{else if eq .Tone "down"}}↓{{else if eq .Tone "warn"}}!{{else}}•{{end}}</span><span><b>{{.Title}}</b>{{if .Detail}}<span class="d">{{.Detail}}</span>{{end}}</span></li>{{end}}</ul>
+{{- else if eq .Kind "lines"}}{{range .Groups}}{{with .Title}}<h4 class="group">{{.}}</h4>{{end}}<ul class="lines">{{range .Lines}}<li class="{{.Tone}}"><span class="dot">{{if eq .Tone "up"}}↑{{else if eq .Tone "down"}}↓{{else if eq .Tone "warn"}}!{{else}}•{{end}}</span><span><b>{{.Title}}</b>{{if .Detail}}<span class="d">{{.Detail}}</span>{{end}}</span></li>{{end}}</ul>{{end}}
 {{- else if eq .Kind "kpis"}}<div class="kpis">{{range .KPIs}}<div class="kpi"><span class="k">{{.Label}}</span><div class="row"><span class="v">{{.Value}}</span>{{template "badge" .Badge}}</div>{{if .Was}}<span class="p">{{.Was}}</span>{{end}}{{.Visual}}</div>{{end}}</div>
-{{- else if eq .Kind "charts"}}{{range .Charts}}{{.}}{{end}}
-{{- else if eq .Kind "table"}}{{with .Split}}<div class="split" role="img" aria-label="{{range .}}{{.Label}} {{.Share}} {{end}}">{{range .}}<span class="{{.Class}}" style="{{width .Width}}"></span>{{end}}</div><div class="split-legend">{{range .}}<span class="{{.Class}}"><i></i>{{.Label}} {{.Share}}</span>{{end}}</div>{{end}}{{template "table" .Table}}
+{{- else if eq .Kind "charts"}}{{template "legend" .Legend}}{{range .Charts}}<figure class="cfig"><figcaption><b>{{.Label}}</b><span class="tot">{{.Total}}</span>{{with .Was}}<span class="was">{{.}}</span>{{end}}{{template "badge" .Badge}}</figcaption>{{.SVG}}</figure>{{end}}
+{{- else if eq .Kind "table"}}{{with .Split}}<div class="split" role="img" aria-label="{{range .}}{{.Label}} {{.Share}} {{end}}">{{range .}}<span class="{{.Class}}" style="{{width .Width}}"></span>{{end}}</div><div class="split-legend">{{range .}}<span class="{{.Class}}"><i></i>{{.Label}} {{.Share}}{{with .Was}} <small>was {{.}}</small>{{end}}</span>{{end}}</div>{{end}}{{template "table" .Table}}
 {{- else if eq .Kind "donut"}}{{template "donut" .Donut}}
-{{- else if eq .Kind "bars"}}<div class="bars">{{range .Bars.Rows}}<div class="bar-row"><b>{{.Label}}</b><span class="bar-track"><i aria-hidden="true" style="{{width .Width}}"></i>{{.Value}}</span></div>{{end}}</div>
+{{- else if eq .Kind "bars"}}{{with .Bars.Measure}}<p class="measure">Bars show: {{.}}</p>{{end}}<div class="bars">{{range .Bars.Rows}}<div class="bar-row"><b>{{.Label}}</b><span class="bar-line"><span class="bar-track"><i aria-hidden="true" style="{{width .Width}}"></i></span><em>{{.Value}}</em>{{with .Was}}<small>was {{.}}</small>{{end}}{{template "badge" .Badge}}</span></div>{{end}}</div>
 {{- else if eq .Kind "stack"}}{{template "stack" .Stack}}
 {{- else if eq .Kind "analytics"}}{{template "uplumo-analytics" .Analytics}}
 {{- else if eq .Kind "local"}}{{template "local-evidence" .Local}}
@@ -201,15 +242,17 @@ footer{margin-top:8px;font-size:12.5px;color:var(--muted);text-align:center}
 </tbody></table></div>{{end}}
 {{- define "donut"}}
 <div class="donut"><svg viewBox="0 0 160 160" role="img" aria-label="{{.Total}} visits by channel"><g transform="rotate(-90 80 80)">{{range .Slices}}<circle class="{{.Class}}" cx="80" cy="80" r="60" stroke-dasharray="{{printf "%.2f" .Dash}} 400" stroke-dashoffset="{{printf "%.2f" .Offset}}"/>{{end}}</g><text class="t" x="80" y="82" text-anchor="middle">{{.Total}}</text><text class="u" x="80" y="102" text-anchor="middle">visits</text></svg>
-<ul>{{range .Slices}}<li class="{{.Class}}"><i></i><span>{{.Label}}</span><b>{{.Value}}</b><em>{{.Share}}</em></li>{{end}}</ul></div>
+<ul>{{range .Slices}}<li class="{{.Class}}"><i></i><span>{{.Label}}</span><b>{{.Value}}</b><em>{{.Share}}</em>{{with .Was}}<small>was {{.}}</small>{{end}}{{template "badge" .Badge}}</li>{{end}}</ul>{{with .Was}}<p class="donut-total">Total visits {{$.Total}}, {{.}} {{template "badge" $.Badge}}</p>{{end}}</div>
 {{- end}}
 {{- define "stack"}}
-<div class="stack" role="img" aria-label="Visits per day by source, highest day {{.Peak}} visits">
+{{template "legend" .Legend}}
+<div class="stackwrap"><div class="yaxis" aria-hidden="true">{{range .Ticks}}<span>{{.}}</span>{{end}}</div>
+<div class="plot"><div class="stack" role="img" aria-label="Visits per day by source, highest day {{.Peak}} visits">
 {{- range .Days}}<div class="day" title="{{.Title}}">{{range .Segments}}<span class="{{.Class}}" style="{{height .Height}}"></span>{{end}}</div>{{end}}
-</div>
-{{- with .Days}}<div class="axisrow"><span>{{(index . 0).Label}}</span><span>Highest day: {{$.Peak}} visits</span><span>{{(index . (sub (len .) 1)).Label}}</span></div>{{end}}
-<div class="legend">{{range $i, $name := .Legend}}<span><i class="c{{$i}}"></i>{{$name}}</span>{{end}}</div>
+</div>{{.PrevLine}}</div></div>
+{{- with .Days}}<div class="axisrow"><span>{{(index . 0).Label}}</span><span>Visits per day</span><span>{{(index . (sub (len .) 1)).Label}}</span></div>{{end}}
 {{- end}}
+{{- define "legend"}}{{if .}}<div class="legend">{{range .}}<span><i class="{{.Class}}{{if .Dashed}} dash{{end}}"></i>{{.Label}}{{with .Value}} <b>{{.}}</b>{{end}}{{with .Was}} <small>was {{.}}</small>{{end}}{{template "badge" .Badge}}</span>{{end}}</div>{{end}}{{end}}
 {{- define "audit"}}
 <p class="src" style="margin-bottom:12px">Audit of {{inum .PagesCrawled}} pages · {{date .CompletedAt}}</p>
 <div class="sev">
@@ -217,6 +260,14 @@ footer{margin-top:8px;font-size:12.5px;color:var(--muted);text-align:center}
 <div class="wn"><b>{{inum .Warning}}</b><span>pages with warnings</span></div>
 <div class="i"><b>{{inum .Info}}</b><span>pages with notices</span></div>
 </div>
+{{- with .Previous}}
+<div class="cmp" aria-label="Compared with the audit of {{date .CompletedAt}}">
+<div><b>{{inum .Critical}} → {{inum $.Critical}}</b><span>pages with critical issues</span></div>
+<div><b>{{inum .Warning}} → {{inum $.Warning}}</b><span>pages with warnings</span></div>
+<div><b>{{inum .PagesCrawled}} → {{inum $.PagesCrawled}}</b><span>pages crawled</span></div>
+</div>
+<p class="src">Compared with the audit of {{date .CompletedAt}}.{{with auditFixed $}} Fixed: {{range $i, $x := .}}{{if $i}}, {{end}}{{$x}}{{end}}.{{end}}{{with auditNew $}} New: {{range $i, $x := .}}{{if $i}}, {{end}}{{$x}}{{end}}.{{end}}</p>
+{{- end}}
 {{- with .Lighthouse}}
 <h3>Speed and quality scores · mobile, average of {{.Pages}} {{if eq .Pages 1}}page{{else}}pages{{end}}</h3>
 <div class="rings">
@@ -241,10 +292,10 @@ footer{margin-top:8px;font-size:12.5px;color:var(--muted);text-align:center}
 {{- define "backlinks"}}
 <p class="src" style="margin-bottom:12px">Snapshot of {{date .CapturedAt}}</p>
 <div class="kpis">
-{{with .ReferringDomains}}<div class="kpi"><span class="k">Linking websites</span><span class="v">{{num (float (deref64 .))}}</span></div>{{end}}
-{{with .Backlinks}}<div class="kpi"><span class="k">Total backlinks</span><span class="v">{{num (float (deref64 .))}}</span></div>{{end}}
+{{with .ReferringDomains}}<div class="kpi"><span class="k">Linking websites</span><div class="row"><span class="v">{{num (float (deref64 .))}}</span>{{with backlinkCompare $ "domains"}}{{template "badge" .Badge}}{{end}}</div>{{with backlinkCompare $ "domains"}}<span class="p">{{.Was}}</span>{{end}}</div>{{end}}
+{{with .Backlinks}}<div class="kpi"><span class="k">Total backlinks</span><div class="row"><span class="v">{{num (float (deref64 .))}}</span>{{with backlinkCompare $ "backlinks"}}{{template "badge" .Badge}}{{end}}</div>{{with backlinkCompare $ "backlinks"}}<span class="p">{{.Was}}</span>{{end}}</div>{{end}}
 {{with .NewReferringDomains}}<div class="kpi"><span class="k">New linking websites</span><span class="v" style="color:var(--up)">+{{num (float (deref64 .))}}</span></div>{{end}}
 {{with .LostReferringDomains}}<div class="kpi"><span class="k">Lost linking websites</span><span class="v" style="color:var(--down)">−{{num (float (deref64 .))}}</span></div>{{end}}
-{{with .Rank}}<div class="kpi"><span class="k">Domain rank</span><span class="v">{{num (float (deref64 .))}}</span></div>{{end}}
+{{with .Rank}}<div class="kpi"><span class="k">Domain rank</span><span class="v">{{num (float (deref64 .))}}</span>{{with backlinkCompare $ "rank"}}<span class="p">{{.Was}}</span>{{end}}</div>{{end}}
 </div>
 {{- end}}

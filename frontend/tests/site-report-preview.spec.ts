@@ -6,6 +6,7 @@ const bodySchema = z.object({
   periodDays: z.number().optional(),
   startDate: z.string().optional(),
   endDate: z.string().optional(),
+  compare: z.enum(["previous", "month", "year"]).optional(),
   share: z.boolean().optional(),
   layout: z.object({
     theme: z.object({ accent: z.string() }),
@@ -70,7 +71,21 @@ test("builder previews the real report, adds a chosen-pages widget and saves onc
   await page.route(`${path}/preview`, (route) => {
     const body = bodySchema.parse(route.request().postDataJSON());
     previews.push(body);
-    return route.fulfill({ json: { html: reportHtml(body), skipped: [] } });
+    // The server, not the builder, words the comparison window.
+    const period =
+      body.compare === "month"
+        ? {
+            label: "1 Oct 2026 – 31 Oct 2026",
+            compare: "compared with Sep 2026 (month on month)",
+          }
+        : {
+            label: "21 Oct 2026 – 17 Nov 2026",
+            compare:
+              "compared with 23 Sep 2026 – 20 Oct 2026 (previous period)",
+          };
+    return route.fulfill({
+      json: { html: reportHtml(body), skipped: [], period },
+    });
   });
   await page.route(`${path}/generate`, (route) => {
     generated.push(bodySchema.parse(route.request().postDataJSON()));
@@ -94,13 +109,28 @@ test("builder previews the real report, adds a chosen-pages widget and saves onc
     .click();
   await expect(page).toHaveURL(/\/reports\/new$/);
   const frame = page.frameLocator('iframe[title="Report preview"]');
-  await expect(frame.getByText("2 widgets on Summary")).toBeVisible();
-  expect(previews.at(-1)).toMatchObject({ periodDays: 28 });
-  expect(previews.at(-1)?.layout.pages).toHaveLength(5);
+  await expect(frame.getByText("3 widgets on Summary")).toBeVisible();
+  expect(previews.at(-1)).toMatchObject({
+    periodDays: 28,
+    compare: "previous",
+  });
+  expect(previews.at(-1)?.layout.pages).toHaveLength(8);
 
+  // A calendar month compares with the month before, and the bar says so.
   await page.getByRole("button", { name: "Last month", exact: true }).click();
   await expect.poll(() => previews.at(-1)?.startDate).toBe("2026-10-01");
-  expect(previews.at(-1)?.endDate).toBe("2026-10-31");
+  expect(previews.at(-1)).toMatchObject({
+    endDate: "2026-10-31",
+    compare: "month",
+  });
+  await expect(
+    page.getByText(
+      "1 Oct 2026 – 31 Oct 2026, compared with Sep 2026 (month on month)",
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Report title" })).toHaveValue(
+    "SEO report · 1 Oct – 31 Oct 2026 · month on month",
+  );
 
   await page.getByRole("button", { name: /Add widget/ }).click();
   const dialog = page.getByRole("dialog");
@@ -120,7 +150,7 @@ test("builder previews the real report, adds a chosen-pages widget and saves onc
       options: { items: ["/pricing"] },
     });
 
-  await page.getByRole("button", { name: "Back to report style" }).click();
+  await page.getByRole("button", { name: "Style", exact: true }).click();
   await page.getByRole("button", { name: "Use #0b6bcb" }).click();
   await expect.poll(() => previews.at(-1)?.layout.theme.accent).toBe("#0b6bcb");
 
@@ -147,7 +177,11 @@ test("builder previews the real report, adds a chosen-pages widget and saves onc
   await expect(saveDialog.getByText("Title already exists.")).toBeHidden();
   await confirmSave();
   await expect.poll(() => generated.length).toBe(2);
-  expect(generated[1]).toMatchObject({ share: false, startDate: "2026-10-01" });
+  expect(generated[1]).toMatchObject({
+    share: false,
+    startDate: "2026-10-01",
+    compare: "month",
+  });
   await expect(page).toHaveURL(/\/reports\/r1$/);
   expect(paid).toEqual([]);
 });

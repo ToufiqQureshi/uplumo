@@ -30,6 +30,8 @@ const (
 	WidgetHeading WidgetType = "heading"
 	WidgetText    WidgetType = "text"
 	WidgetSummary WidgetType = "summary"
+	// WidgetWins lists what improved, from the numbers; empty, it is left out.
+	WidgetWins WidgetType = "wins"
 
 	WidgetGSCKPIs          WidgetType = "gsc_kpis"
 	WidgetGSCTrend         WidgetType = "gsc_trend"
@@ -66,7 +68,7 @@ const (
 // widgetSources maps each widget to the stored or Google data it reads.
 // Content widgets read nothing.
 var widgetSources = map[WidgetType]Section{
-	WidgetHeading: "", WidgetText: "", WidgetSummary: "",
+	WidgetHeading: "", WidgetText: "", WidgetSummary: "", WidgetWins: "",
 
 	WidgetGSCKPIs: SectionSearch, WidgetGSCTrend: SectionSearch, WidgetGSCQueries: SectionSearch,
 	WidgetGSCPages: SectionSearch, WidgetGSCChosenPages: SectionSearch, WidgetGSCOpportunities: SectionSearch,
@@ -307,8 +309,8 @@ func layoutSections(l Layout) []Section {
 			if s := widgetSources[w.Type]; s != "" && !slices.Contains(out, s) {
 				out = append(out, s)
 			}
-			if w.Type == WidgetSummary {
-				for _, s := range []Section{SectionSearch, SectionTraffic, SectionAI, SectionRankings} {
+			if w.Type == WidgetSummary || w.Type == WidgetWins {
+				for _, s := range insightSections {
 					if !slices.Contains(out, s) {
 						out = append(out, s)
 					}
@@ -330,3 +332,7 @@ func layoutHas(l Layout, types ...WidgetType) bool {
 	}
 	return false
 }
+
+// insightSections are the sources the summary and the wins read: every
+// stored or free one that can say something improved or declined.
+var insightSections = []Section{SectionSearch, SectionTraffic, SectionAnalytics, SectionRankings, SectionAI, SectionAudit, SectionBacklinks}

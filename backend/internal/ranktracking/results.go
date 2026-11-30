@@ -37,12 +37,15 @@ type Snapshot struct {
 
 // DeviceResult is the latest position on one device and the one it is compared with.
 type DeviceResult struct {
-	Position         *int               `json:"position"`
-	PreviousPosition *int               `json:"previousPosition"`
-	RankingURL       *string            `json:"rankingUrl"`
-	SerpFeatures     []string           `json:"serpFeatures"`
-	Competitors      []CompetitorResult `json:"competitors"`
-	CheckedAt        *time.Time         `json:"-"`
+	Position         *int `json:"position"`
+	PreviousPosition *int `json:"previousPosition"`
+	// PreviousChecked tells "not in the top 100 at the earlier check"
+	// (nil position, true) from "no earlier check" (false).
+	PreviousChecked bool               `json:"-"`
+	RankingURL      *string            `json:"rankingUrl"`
+	SerpFeatures    []string           `json:"serpFeatures"`
+	Competitors     []CompetitorResult `json:"competitors"`
+	CheckedAt       *time.Time         `json:"-"`
 }
 
 // ResultRow is one tracked keyword with its latest positions.
@@ -146,6 +149,19 @@ func (s *Service) LatestResults(ctx context.Context, projectID, configID, period
 	if !ok {
 		return LatestResults{}, ValidationError("Compare period must be 1d, 7d, 30d or 90d.")
 	}
+	return s.results(ctx, projectID, configID, nil, s.Schedule.Now().AddDate(0, 0, -days), true)
+}
+
+// ResultsAt is the keyword table as it stood at asOf (the newest check when
+// asOf is nil), compared with the newest check at or before compareAt. A
+// keyword with no check that old has no previous position: unlike
+// LatestResults it is never compared with a later first check, so a client
+// report's "before" is always from its comparison window.
+func (s *Service) ResultsAt(ctx context.Context, projectID, configID string, asOf *time.Time, compareAt time.Time) (LatestResults, error) {
+	return s.results(ctx, projectID, configID, asOf, compareAt, false)
+}
+
+func (s *Service) results(ctx context.Context, projectID, configID string, asOf *time.Time, target time.Time, firstAsFallback bool) (LatestResults, error) {
 	if err := s.requireConfig(ctx, projectID, configID); err != nil {
 		return LatestResults{}, err
 	}
@@ -153,11 +169,10 @@ func (s *Service) LatestResults(ctx context.Context, projectID, configID, period
 	if err != nil {
 		return LatestResults{}, err
 	}
-	current, err := s.Results.Snapshots(ctx, SnapshotQuery{ConfigID: configID})
+	current, err := s.Results.Snapshots(ctx, SnapshotQuery{ConfigID: configID, AtOrBefore: asOf})
 	if err != nil {
 		return LatestResults{}, err
 	}
-	target := s.Schedule.Now().AddDate(0, 0, -days)
 	comparison, err := s.Results.Snapshots(ctx, SnapshotQuery{ConfigID: configID, AtOrBefore: &target})
 	if err != nil {
 		return LatestResults{}, err
@@ -175,7 +190,7 @@ func (s *Service) LatestResults(ctx context.Context, projectID, configID, period
 			missing = append(missing, snap.TrackingKeywordID)
 		}
 	}
-	if len(missing) > 0 {
+	if firstAsFallback && len(missing) > 0 {
 		earliest, err := s.Results.Snapshots(ctx, SnapshotQuery{ConfigID: configID, Earliest: true, KeywordIDs: missing})
 		if err != nil {
 			return LatestResults{}, err
@@ -188,6 +203,7 @@ func (s *Service) LatestResults(ctx context.Context, projectID, configID, period
 		}
 	}
 
+	checked := func(key string) bool { _, ok := previous[key]; return ok }
 	rows := make([]ResultRow, len(keywords))
 	index := make(map[string]int, len(keywords))
 	for i, k := range keywords {
@@ -206,7 +222,7 @@ func (s *Service) LatestResults(ctx context.Context, projectID, configID, period
 			continue // history of a removed keyword stays out of the table
 		}
 		result := DeviceResult{
-			Position: snap.Position, PreviousPosition: previous[snap.TrackingKeywordID+":"+snap.Device],
+			Position: snap.Position, PreviousPosition: previous[snap.TrackingKeywordID+":"+snap.Device], PreviousChecked: checked(snap.TrackingKeywordID + ":" + snap.Device),
 			RankingURL: snap.URL, SerpFeatures: snap.SerpFeatures, Competitors: snap.Competitors, CheckedAt: &snap.CheckedAt,
 		}
 		if result.SerpFeatures == nil {

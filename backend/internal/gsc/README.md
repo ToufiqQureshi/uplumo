@@ -58,3 +58,9 @@ the user chooses to check.
 
 Redis (`cache.go`) holds the hourly indexing answer, 24 hour inspection
 results, the daily inspection counter and the hourly submit counter.
+
+Client reports (`sitereport`) pass `compareStartDate` and `compareEndDate` in
+`PerformanceInput` to choose the earlier window exactly (both or neither; valid
+dates, start on or before end, not in the future). The report then also holds
+`prevDaily`, the earlier window's daily rows. `GetCountryRows` reads the top
+countries of one window (one free read).

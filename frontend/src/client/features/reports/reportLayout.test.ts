@@ -32,9 +32,21 @@ describe("report layout", () => {
       "Summary",
       "Google Search",
       "Website traffic",
+      "Uplumo Analytics",
       "AI visibility",
       "Rankings",
+      "Local visibility",
+      "Site health and links",
     ]);
+    // Full detail: every widget a source offers, except chosen items and
+    // free-form headings, which need the author's input.
+    const used = new Set(
+      layout.pages.flatMap((p) => p.widgets.map((w) => w.type)),
+    );
+    const missing = WIDGET_TYPES.filter((t) => !used.has(t));
+    expect(new Set(missing)).toEqual(
+      new Set(["ga4_chosen_pages", "gsc_chosen_pages", "heading"]),
+    );
     expect(widgetCount(layout)).toBeLessThanOrEqual(60);
     const ids = layout.pages.flatMap((p) => [
       p.id,

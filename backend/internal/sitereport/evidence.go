@@ -19,21 +19,23 @@ const evidenceRows = 12
 // AnalyticsSnapshot contains only aggregates already shown in Uplumo Analytics.
 type AnalyticsSnapshot struct {
 	Visitors, PreviousVisitors, Sessions, Pageviews int64
-	Series                                          []analytics.DayCount
-	Channels                                        []analytics.AcquisitionCount
-	Entries                                         []analytics.EntryExitCount
-	Referrers                                       []analytics.ReferrerCount
-	Events                                          []analytics.EventCount
-	LeadActions                                     []analytics.EventCount
-	AILandings                                      []analytics.AILanding
-	LeadsConfigured                                 bool
+	// PreviousPageviews and the lead visitors are from the comparison window.
+	PreviousPageviews, LeadVisitors, PreviousLeadVisitors int64
+	Series                                                []analytics.DayCount
+	Channels                                              []analytics.AcquisitionCount
+	Entries                                               []analytics.EntryExitCount
+	Referrers                                             []analytics.ReferrerCount
+	Events                                                []analytics.EventCount
+	LeadActions                                           []analytics.EventCount
+	AILandings                                            []analytics.AILanding
+	LeadsConfigured                                       bool
 }
 
 // UplumoAnalytics reads the same project aggregates as the Analytics screen.
 type UplumoAnalytics struct{ Service *analytics.Service }
 
 func (a UplumoAnalytics) Read(ctx context.Context, projectID string, p Period) (*AnalyticsSnapshot, error) {
-	data, err := a.Service.Summarize(ctx, projectID, p.Start, p.End)
+	data, err := a.Service.SummarizeAgainst(ctx, projectID, p.Start, p.End, p.PrevStart, p.PrevEnd)
 	if err != nil {
 		return nil, err
 	}
@@ -42,6 +44,7 @@ func (a UplumoAnalytics) Read(ctx context.Context, projectID string, p Period) (
 	}
 	out := &AnalyticsSnapshot{
 		Visitors: data.Visitors, PreviousVisitors: data.PreviousVisitors, Sessions: data.Sessions, Pageviews: data.Pageviews,
+		PreviousPageviews: data.PreviousPageviews, LeadVisitors: data.Leads.Visitors, PreviousLeadVisitors: data.Leads.PreviousVisitors,
 		Series: data.Series, Channels: firstN(data.AcquisitionChannels, evidenceRows),
 		Entries: firstN(data.Entries, evidenceRows), Referrers: firstN(data.Referrers, evidenceRows),
 		Events: firstN(data.Events, evidenceRows), LeadActions: firstN(data.Leads.Actions, evidenceRows),

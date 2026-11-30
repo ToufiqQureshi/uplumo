@@ -32,14 +32,20 @@ import {
   saveLayout,
 } from "./reportBuilderApi";
 import { defaultLayout, type Layout } from "./reportLayout";
-import { periodInput, type ReportPeriod } from "./SiteReportPeriod";
+import {
+  reportInput,
+  type ReportCompare,
+  type ReportPeriod,
+} from "./SiteReportPeriod";
 
-/** Templates (load, save for every client, delete) and Save report. */
+/** Templates (load, save for every client, delete) and Save report: the
+ *  only controls in the top bar next to the title. */
 export function BuilderActions({
   projectId,
   title,
   layout,
   period,
+  compare,
   disabled,
   onLoad,
 }: {
@@ -47,6 +53,7 @@ export function BuilderActions({
   title: string;
   layout: Layout;
   period: ReportPeriod;
+  compare: ReportCompare;
   disabled: boolean;
   onLoad: (layout: Layout) => void;
 }) {
@@ -88,7 +95,7 @@ export function BuilderActions({
     meta: { errorToast: false },
     mutationFn: () =>
       generateReport(projectId, {
-        ...periodInput(period),
+        ...reportInput(period, compare),
         title: title.trim(),
         layout,
         share,

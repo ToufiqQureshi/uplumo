@@ -260,3 +260,38 @@ func TestOneActiveRunPerConfig(t *testing.T) {
 		t.Errorf("ActiveRun() = %+v, %v; want the pending run", active, err)
 	}
 }
+
+func TestResultsAtUsesTheReportWindowsWithoutFallback(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	rows := func(asOf *time.Time, compareAt time.Time) map[string]ResultRow {
+		t.Helper()
+		got, err := f.s.ResultsAt(ctx, f.project, f.cfg.ID, asOf, compareAt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]ResultRow{}
+		for _, r := range got.Rows {
+			out[r.Keyword] = r
+		}
+		return out
+	}
+	// As of 6 Oct (before runs C and E's later checks), compared with 30 Sep.
+	asOf := day(10, 6, 0)
+	got := rows(&asOf, day(9, 30, 23))
+	if pos(got["k1"].Desktop.Position) != 8 || pos(got["k1"].Desktop.PreviousPosition) != 15 {
+		t.Errorf("k1 = %d (was %d), want 8 (was 15)", pos(got["k1"].Desktop.Position), pos(got["k1"].Desktop.PreviousPosition))
+	}
+	// k3 was first checked on 5 Oct: no check by 30 Sep, so no earlier
+	// position, never its own later first check.
+	if !got["k1"].Desktop.PreviousChecked || got["k3"].Desktop.PreviousChecked {
+		t.Errorf("checked before: k1 %v, k3 %v; want true, false", got["k1"].Desktop.PreviousChecked, got["k3"].Desktop.PreviousChecked)
+	}
+	if pos(got["k3"].Desktop.Position) != 40 || got["k3"].Desktop.PreviousPosition != nil {
+		t.Errorf("k3 = %d (was %d), want 40 with no earlier position", pos(got["k3"].Desktop.Position), pos(got["k3"].Desktop.PreviousPosition))
+	}
+	// No asOf: the newest checks.
+	if latest := rows(nil, day(9, 30, 23)); pos(latest["k1"].Desktop.Position) != 5 {
+		t.Errorf("newest k1 = %d, want 5", pos(latest["k1"].Desktop.Position))
+	}
+}

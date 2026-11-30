@@ -896,3 +896,40 @@ func TestAcquisitionCountsEverySession(t *testing.T) {
 		t.Errorf("acquisition sessions = %d, sessions = %d; every session needs one source", total, got.Sessions)
 	}
 }
+
+// A report compares October with the whole of September: the earlier
+// window is the one the caller names, not the same number of days.
+func TestSummarizeAgainstUsesTheCallersWindow(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(ctx, t)
+	s := f.addSite(ctx, t, "acme.com")
+	at := func(ts time.Time, ip string) {
+		t.Helper()
+		f.svc.now = func() time.Time { return ts }
+		if err := f.svc.Collect(ctx, hit(t, s.key, "https://acme.com/", "", ip, desktopUA)); err != nil {
+			t.Fatalf("Collect() error = %v", err)
+		}
+	}
+	oct := time.Date(2026, 10, 15, 10, 0, 0, 0, time.UTC)
+	at(oct, "10.0.0.1")
+	at(time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC), "10.0.0.2")  // first day of September
+	at(time.Date(2026, 9, 30, 23, 0, 0, 0, time.UTC), "10.0.0.3") // last day of September
+	at(time.Date(2026, 8, 31, 10, 0, 0, 0, time.UTC), "10.0.0.4") // inside the equal-length window only
+
+	first, last := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 10, 31, 0, 0, 0, 0, time.UTC)
+	got, err := f.svc.SummarizeAgainst(ctx, s.project, first, last, time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 9, 30, 0, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Visitors != 1 || got.PreviousVisitors != 2 || got.PreviousPageviews != 2 {
+		t.Fatalf("visitors %d, September visitors %d, September pageviews %d", got.Visitors, got.PreviousVisitors, got.PreviousPageviews)
+	}
+	// Summarize keeps its own rule: the same number of days just before.
+	equal, err := f.svc.Summarize(ctx, s.project, first, last)
+	if err != nil || equal.PreviousVisitors != 3 {
+		t.Fatalf("equal-length previous visitors = %d, %v", equal.PreviousVisitors, err)
+	}
+	if _, err := f.svc.SummarizeAgainst(ctx, s.project, first, last, last, first); !errors.Is(err, ErrInvalidRange) {
+		t.Fatalf("reversed base err = %v", err)
+	}
+}

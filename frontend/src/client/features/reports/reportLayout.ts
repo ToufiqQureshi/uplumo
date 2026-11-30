@@ -7,6 +7,7 @@ export const WIDGET_TYPES = [
   "heading",
   "text",
   "summary",
+  "wins",
   "gsc_kpis",
   "gsc_trend",
   "gsc_queries",
@@ -90,12 +91,15 @@ export function newId(prefix: string) {
 }
 
 /** A widget with the catalog's defaults: every metric on, first view. */
+/** Rows a new table widget lists: the most the server keeps per table. */
+const DEFAULT_TABLE_ROWS = 25;
+
 export function newWidget(type: WidgetType, text = ""): Widget {
   const entry = catalogEntry(type);
   const options: WidgetOptions = {};
   if (entry.metrics) options.metrics = entry.metrics.map((m) => m.value);
   if (entry.views) options.view = entry.views[0].value;
-  if (entry.limit) options.limit = 10;
+  if (entry.limit) options.limit = DEFAULT_TABLE_ROWS;
   if (entry.items) options.items = [];
   if (entry.text) options.text = text || entry.label;
   return { id: newId("w"), type, width: "full", options };
@@ -109,21 +113,26 @@ function half(widget: Widget): Widget {
   return { ...widget, width: "half" };
 }
 
-/** The starting report: what most agencies send every month. */
+/** The starting report: every source in full detail. Widgets whose source
+ *  has no data are left out of the client's copy, so one layout fits every
+ *  client. */
 export function defaultLayout(accent = SWATCHES[0]): Layout {
   return {
     theme: { accent, font: "sans", cover: "simple", showChanges: true },
     pages: [
       page("Summary", [
         newWidget("summary"),
+        newWidget("wins"),
         newWidget("text", "What we worked on this month, and what comes next."),
       ]),
       page("Google Search", [
         newWidget("gsc_kpis"),
         newWidget("gsc_trend"),
-        half(newWidget("gsc_queries")),
-        half(newWidget("gsc_pages")),
+        newWidget("gsc_queries"),
+        newWidget("gsc_pages"),
+        newWidget("gsc_movers"),
         newWidget("gsc_opportunities"),
+        newWidget("gsc_countries"),
       ]),
       page("Website traffic", [
         newWidget("ga4_kpis"),
@@ -132,6 +141,7 @@ export function defaultLayout(accent = SWATCHES[0]): Layout {
         half(newWidget("ga4_audience")),
         newWidget("ga4_landing_pages"),
       ]),
+      page("Uplumo Analytics", [newWidget("site_analytics")]),
       page("AI visibility", [
         newWidget("ai_summary"),
         half(newWidget("ai_rivals")),
@@ -139,9 +149,15 @@ export function defaultLayout(accent = SWATCHES[0]): Layout {
         newWidget("ai_prompts"),
       ]),
       page("Rankings", [
-        newWidget("rank_competitors"),
+        newWidget("rank_keywords"),
         half(newWidget("rank_groups")),
         half(newWidget("rank_movers")),
+        newWidget("rank_competitors"),
+      ]),
+      page("Local visibility", [newWidget("local")]),
+      page("Site health and links", [
+        newWidget("audit"),
+        newWidget("backlinks"),
       ]),
     ],
   };
