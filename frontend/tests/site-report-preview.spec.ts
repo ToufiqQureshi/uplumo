@@ -110,6 +110,7 @@ test("builder previews the real report, adds a chosen-pages widget and saves onc
   await expect(page).toHaveURL(/\/reports\/new$/);
   const frame = page.frameLocator('iframe[title="Report preview"]');
   await expect(frame.getByText("3 widgets on Summary")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Use #0b6bcb" })).toBeHidden();
   expect(previews.at(-1)).toMatchObject({
     periodDays: 28,
     compare: "previous",
@@ -150,6 +151,8 @@ test("builder previews the real report, adds a chosen-pages widget and saves onc
       options: { items: ["/pricing"] },
     });
 
+  // The side panel stays closed until a widget or Style is chosen, so the
+  // preview gets the full width.
   await page.getByRole("button", { name: "Style", exact: true }).click();
   await page.getByRole("button", { name: "Use #0b6bcb" }).click();
   await expect.poll(() => previews.at(-1)?.layout.theme.accent).toBe("#0b6bcb");

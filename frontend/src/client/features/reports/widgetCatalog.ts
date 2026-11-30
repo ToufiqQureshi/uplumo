@@ -322,8 +322,8 @@ export const SOURCES: {
   },
   {
     id: "content",
-    label: "Text and notes",
-    description: "Headings, notes, summary",
+    label: "Summary and notes",
+    description: "What happened, wins, your notes and headings",
     widgets: [
       {
         type: "summary",
