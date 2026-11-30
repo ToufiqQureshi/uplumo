@@ -237,13 +237,16 @@ type Rankings struct {
 
 // RankRow is one tracked keyword.
 type RankRow struct {
-	Keyword     string
-	Position    *int
-	Previous    *int
-	URL         string
-	Volume      *int
-	Competitors []CompetitorRank
-	CheckedAt   *time.Time
+	Keyword  string
+	Position *int
+	Previous *int
+	// PreviousChecked is false when the keyword had no check by the end of
+	// the comparison window: then nothing can be said about its movement.
+	PreviousChecked bool
+	URL             string
+	Volume          *int
+	Competitors     []CompetitorRank
+	CheckedAt       *time.Time
 }
 
 // CompetitorRank is one competing organic result from a saved keyword check.

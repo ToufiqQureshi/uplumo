@@ -285,3 +285,20 @@ func TestRankNoteWithoutAComparisonDate(t *testing.T) {
 		t.Errorf("note = %q", got)
 	}
 }
+
+func TestAKeywordWithoutAnEarlierCheckClaimsNoMovement(t *testing.T) {
+	r := &Rankings{ComparedWith: fixedNow, Rows: []RankRow{
+		{Keyword: "first tracked", Position: ptr(3)},
+		{Keyword: "climbed", Position: ptr(4), Previous: ptr(15), PreviousChecked: true},
+	}}
+	entered, _ := rankEntries(r)
+	if len(entered) != 1 || !strings.HasPrefix(entered[0], "climbed") {
+		t.Errorf("entered = %v", entered)
+	}
+	if got := rankMove(r.Rows[0]); got.Text == "New" {
+		t.Error("a keyword first checked after the comparison window is not new")
+	}
+	if got := rankMove(RankRow{Position: ptr(7), PreviousChecked: true}); got.Text != "New" {
+		t.Errorf("checked before and unranked then = %+v", got)
+	}
+}

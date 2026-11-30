@@ -284,6 +284,9 @@ func TestResultsAtUsesTheReportWindowsWithoutFallback(t *testing.T) {
 	}
 	// k3 was first checked on 5 Oct: no check by 30 Sep, so no earlier
 	// position, never its own later first check.
+	if !got["k1"].Desktop.PreviousChecked || got["k3"].Desktop.PreviousChecked {
+		t.Errorf("checked before: k1 %v, k3 %v; want true, false", got["k1"].Desktop.PreviousChecked, got["k3"].Desktop.PreviousChecked)
+	}
 	if pos(got["k3"].Desktop.Position) != 40 || got["k3"].Desktop.PreviousPosition != nil {
 		t.Errorf("k3 = %d (was %d), want 40 with no earlier position", pos(got["k3"].Desktop.Position), pos(got["k3"].Desktop.PreviousPosition))
 	}

@@ -37,12 +37,15 @@ type Snapshot struct {
 
 // DeviceResult is the latest position on one device and the one it is compared with.
 type DeviceResult struct {
-	Position         *int               `json:"position"`
-	PreviousPosition *int               `json:"previousPosition"`
-	RankingURL       *string            `json:"rankingUrl"`
-	SerpFeatures     []string           `json:"serpFeatures"`
-	Competitors      []CompetitorResult `json:"competitors"`
-	CheckedAt        *time.Time         `json:"-"`
+	Position         *int `json:"position"`
+	PreviousPosition *int `json:"previousPosition"`
+	// PreviousChecked tells "not in the top 100 at the earlier check"
+	// (nil position, true) from "no earlier check" (false).
+	PreviousChecked bool               `json:"-"`
+	RankingURL      *string            `json:"rankingUrl"`
+	SerpFeatures    []string           `json:"serpFeatures"`
+	Competitors     []CompetitorResult `json:"competitors"`
+	CheckedAt       *time.Time         `json:"-"`
 }
 
 // ResultRow is one tracked keyword with its latest positions.
@@ -200,6 +203,7 @@ func (s *Service) results(ctx context.Context, projectID, configID string, asOf 
 		}
 	}
 
+	checked := func(key string) bool { _, ok := previous[key]; return ok }
 	rows := make([]ResultRow, len(keywords))
 	index := make(map[string]int, len(keywords))
 	for i, k := range keywords {
@@ -218,7 +222,7 @@ func (s *Service) results(ctx context.Context, projectID, configID string, asOf 
 			continue // history of a removed keyword stays out of the table
 		}
 		result := DeviceResult{
-			Position: snap.Position, PreviousPosition: previous[snap.TrackingKeywordID+":"+snap.Device],
+			Position: snap.Position, PreviousPosition: previous[snap.TrackingKeywordID+":"+snap.Device], PreviousChecked: checked(snap.TrackingKeywordID + ":" + snap.Device),
 			RankingURL: snap.URL, SerpFeatures: snap.SerpFeatures, Competitors: snap.Competitors, CheckedAt: &snap.CheckedAt,
 		}
 		if result.SerpFeatures == nil {

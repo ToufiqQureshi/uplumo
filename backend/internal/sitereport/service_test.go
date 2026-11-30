@@ -81,10 +81,10 @@ func fullAI() *AIVisibility {
 
 func fullRankings() *Rankings {
 	r := &Rankings{Domain: "example.com", Location: "United States", Device: "desktop", CheckedAt: ptr(fixedNow.AddDate(0, 0, -1)), Rows: []RankRow{
-		{Keyword: "medical billing", Position: ptr(2), Previous: ptr(5), URL: "https://example.com/", Volume: ptr(12100), Competitors: []CompetitorRank{{Rank: 1, Domain: "rival.com"}, {Rank: 4, Domain: "www.other.org"}}},
-		{Keyword: "rcm services", Position: ptr(9), Previous: ptr(8), URL: "https://example.com/rcm", Volume: ptr(880), Competitors: []CompetitorRank{{Rank: 12, Domain: "rival.com"}}},
-		{Keyword: "billing audit", Position: ptr(15), Previous: nil},
-		{Keyword: "coding company", Position: nil, Previous: ptr(18)},
+		{Keyword: "medical billing", Position: ptr(2), Previous: ptr(5), PreviousChecked: true, URL: "https://example.com/", Volume: ptr(12100), Competitors: []CompetitorRank{{Rank: 1, Domain: "rival.com"}, {Rank: 4, Domain: "www.other.org"}}},
+		{Keyword: "rcm services", Position: ptr(9), Previous: ptr(8), PreviousChecked: true, URL: "https://example.com/rcm", Volume: ptr(880), Competitors: []CompetitorRank{{Rank: 12, Domain: "rival.com"}}},
+		{Keyword: "billing audit", Position: ptr(15), Previous: nil, PreviousChecked: true},
+		{Keyword: "coding company", Position: nil, Previous: ptr(18), PreviousChecked: true},
 	}}
 	summarizeRanks(r)
 	return r

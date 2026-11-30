@@ -69,9 +69,8 @@ func TestExplorerOverviewReadsEverythingInOneBatchCall(t *testing.T) {
 			{DimensionValues: vals("20261020", "Organic Search", "previous"), MetricValues: vals("250", "200", "4")},
 			{DimensionValues: vals("20261021", "Organic Search", "previous"), MetricValues: vals("150", "100", "2")},
 		}}
-		landing := ProviderResponse{DimensionHeaders: headers("landingPage", "dateRange"), MetricHeaders: headers("sessions", "bounceRate", "averageSessionDuration", "keyEvents"), Rows: []ProviderRow{
-			{DimensionValues: vals("/pricing", "current"), MetricValues: vals("300", "0.8", "20", "0")},
-			{DimensionValues: vals("/pricing", "previous"), MetricValues: vals("120", "0.6", "30", "1")}}}
+		landing := ProviderResponse{DimensionHeaders: headers("landingPage"), MetricHeaders: headers("sessions", "bounceRate", "averageSessionDuration", "keyEvents"), Rows: []ProviderRow{
+			{DimensionValues: vals("/pricing"), MetricValues: vals("300", "0.8", "20", "0")}}}
 		return batchRunResponse{Reports: []ProviderResponse{totals, trend, audience, channels, landing}}, nil
 	}}
 	got, err := explorerService(g).GetExplorerOverview(context.Background(), "project-1", ExplorerDates{})
@@ -113,10 +112,12 @@ func TestExplorerOverviewReadsEverythingInOneBatchCall(t *testing.T) {
 	if len(got.PrevChannelTrend) != 2 || len(got.PrevChannels) != 1 || got.PrevChannels[0]["sessions"] != 400.0 || got.PrevChannels[0]["sessionDefaultChannelGroup"] != "Organic Search" {
 		t.Fatalf("previous channels = %#v / %#v", got.PrevChannels, got.PrevChannelTrend)
 	}
-	if len(got.PrevLandingPages) != 1 || got.PrevLandingPages[0]["sessions"] != 120.0 || len(got.LandingPages) != 1 || got.LandingPages[0]["sessions"] != 300.0 {
-		t.Fatalf("landing pages = %#v / %#v", got.LandingPages, got.PrevLandingPages)
+	// Landing pages are this period only: sharing one row limit with the
+	// earlier period could push every current row out.
+	if len(got.LandingPages) != 1 || got.LandingPages[0]["sessions"] != 300.0 || got.PrevLandingPages != nil || len(batch.Requests[4].DateRanges) != 1 {
+		t.Fatalf("landing pages = %#v, request = %#v", got.LandingPages, batch.Requests[4])
 	}
-	for _, i := range []int{0, 2, 3, 4} {
+	for _, i := range []int{0, 2, 3} {
 		if ranges := batch.Requests[i].DateRanges; len(ranges) != 2 || ranges[0].Name != "current" || ranges[1].Name != "previous" {
 			t.Fatalf("request %d date ranges = %#v", i, ranges)
 		}
@@ -434,5 +435,34 @@ func TestExplorerUsesTheCallersComparisonDates(t *testing.T) {
 		if _, err := explorerService(g).GetExplorerOverview(context.Background(), "project-1", bad); err == nil || len(g.requests) != 0 {
 			t.Errorf("%s: err = %v, Google calls = %d", name, err, len(g.requests))
 		}
+	}
+}
+
+func TestLandingPagesInReadsExactlyTheListedPagesForOneRange(t *testing.T) {
+	g := &explorerGoogle{answer: func(google.APIRequest) (any, error) {
+		return batchRunResponse{Reports: []ProviderResponse{{DimensionHeaders: headers("landingPage"), MetricHeaders: headers(landingMetrics...), Rows: []ProviderRow{
+			{DimensionValues: vals("/pricing"), MetricValues: vals("120", "0.6", "30", "1")}}}}}, nil
+	}}
+	svc := explorerService(g)
+	rows, err := svc.LandingPagesIn(context.Background(), "project-1", ExplorerDates{StartDate: "2026-09-01", EndDate: "2026-09-30"}, []string{"/pricing", "/", "/pricing"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.requests) != 1 || len(rows) != 1 || rows[0]["sessions"] != 120.0 {
+		t.Fatalf("calls = %d, rows = %#v", len(g.requests), rows)
+	}
+	r := g.requests[0].Body.(batchRunRequest).Requests[0]
+	filter, _ := json.Marshal(r.DimensionFilter)
+	if len(r.DateRanges) != 1 || r.DateRanges[0].StartDate != "2026-09-01" || r.Limit != "2" || !strings.Contains(string(filter), `"values":["/","/pricing"]`) {
+		t.Fatalf("request = %#v, filter = %s", r, filter)
+	}
+	// Nothing to compare, a bad window or a future one never reaches Google.
+	for _, bad := range []ExplorerDates{{StartDate: "2026-09-30", EndDate: "2026-09-01"}, {StartDate: "2026-12-01", EndDate: "2026-12-31"}, {StartDate: "x", EndDate: "2026-09-30"}} {
+		if _, err := svc.LandingPagesIn(context.Background(), "project-1", bad, []string{"/"}); err == nil {
+			t.Errorf("accepted %+v", bad)
+		}
+	}
+	if rows, err := svc.LandingPagesIn(context.Background(), "project-1", ExplorerDates{StartDate: "2026-09-01", EndDate: "2026-09-30"}, nil); err != nil || rows != nil || len(g.requests) != 1 {
+		t.Errorf("no pages: %v %v, calls %d", rows, err, len(g.requests))
 	}
 }

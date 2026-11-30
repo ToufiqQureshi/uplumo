@@ -2,13 +2,16 @@ package sitereport
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/ga4"
+	"github.com/toufiqqureshi/uplumo/backend/internal/google"
 	"github.com/toufiqqureshi/uplumo/backend/internal/gsc"
 )
 
@@ -217,5 +220,104 @@ func TestGSCSourceHasNoComparisonWhenThePreviousPeriodIsEmpty(t *testing.T) {
 	}
 	if got.HasPrevious || got.Current.Clicks != 15 || len(got.Gains) != 0 {
 		t.Errorf("a previous period with no data must not show \"was 0\": %+v", got)
+	}
+}
+
+// ga4Fake answers Google Analytics batch calls: the overview first, then the
+// earlier landing pages.
+type ga4Fake struct {
+	mu    sync.Mutex
+	calls []map[string]any
+}
+
+type ga4Conn struct{}
+
+func (ga4Conn) GetByProjectID(context.Context, string) (ga4.Connection, error) {
+	return ga4.Connection{PropertyID: "properties/123", PropertyTimeZone: "UTC", ConnectedByUserID: "u"}, nil
+}
+
+func ga4Report(dims, metrics []string, rows ...[]string) ga4.ProviderResponse {
+	r := ga4.ProviderResponse{}
+	for _, d := range dims {
+		r.DimensionHeaders = append(r.DimensionHeaders, ga4.Name{Name: d})
+	}
+	for _, m := range metrics {
+		r.MetricHeaders = append(r.MetricHeaders, ga4.Name{Name: m})
+	}
+	for _, row := range rows {
+		var pr ga4.ProviderRow
+		for i, v := range row {
+			if i < len(dims) {
+				pr.DimensionValues = append(pr.DimensionValues, ga4.Value{Value: v})
+			} else {
+				pr.MetricValues = append(pr.MetricValues, ga4.Value{Value: v})
+			}
+		}
+		r.Rows = append(r.Rows, pr)
+	}
+	return r
+}
+
+func (g *ga4Fake) DoJSON(_ context.Context, r google.APIRequest) error {
+	raw, err := json.Marshal(r.Body)
+	if err != nil {
+		return err
+	}
+	var body map[string]any
+	if err := json.Unmarshal(raw, &body); err != nil {
+		return err
+	}
+	g.mu.Lock()
+	g.calls = append(g.calls, body)
+	n := len(g.calls)
+	g.mu.Unlock()
+	landing := []string{"sessions", "bounceRate", "averageSessionDuration", "keyEvents"}
+	var reports []ga4.ProviderResponse
+	if n == 1 {
+		totals := []string{"totalUsers", "newUsers", "activeUsers", "sessions", "engagedSessions", "bounceRate", "averageSessionDuration", "screenPageViews", "keyEvents", "totalRevenue"}
+		reports = []ga4.ProviderResponse{
+			ga4Report([]string{"dateRange"}, totals, []string{"current", "1", "1", "1", "60", "1", "0.5", "1", "1", "0", "0"}, []string{"previous", "1", "1", "1", "40", "1", "0.5", "1", "1", "0", "0"}),
+			ga4Report([]string{"date"}, []string{"activeUsers", "newUsers", "sessions"}),
+			ga4Report([]string{"newVsReturning", "dateRange"}, []string{"activeUsers", "sessions", "engagementRate", "keyEvents"}),
+			ga4Report([]string{"date", "sessionDefaultChannelGroup", "dateRange"}, []string{"sessions", "engagedSessions", "keyEvents"}),
+			ga4Report([]string{"landingPage"}, landing, []string{"/pricing", "50", "0.4", "30", "1"}, []string{"/new", "10", "0.4", "30", "0"}),
+		}
+	} else {
+		reports = []ga4.ProviderResponse{ga4Report([]string{"landingPage"}, landing, []string{"/pricing", "20", "0.5", "20", "0"})}
+	}
+	out, err := json.Marshal(map[string]any{"reports": reports})
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(out, r.Response)
+}
+
+func TestGA4SiteReadsEarlierLandingPagesForExactlyTheListedPages(t *testing.T) {
+	g := &ga4Fake{}
+	src := GA4{Service: &ga4.Service{Connections: ga4Conn{}, Google: g, Now: func() time.Time { return fixedNow }}}
+	p, err := resolvePeriod(Input{StartDate: "2026-10-01", EndDate: "2026-10-31", Compare: CompareMonth}, fixedNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	site, err := src.Site(t.Context(), "p", p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.calls) != 2 {
+		t.Fatalf("Google Analytics calls = %d, want 2 free reads", len(g.calls))
+	}
+	second, _ := json.Marshal(g.calls[1])
+	for _, want := range []string{`"startDate":"2026-09-01"`, `"endDate":"2026-09-30"`, `"values":["/new","/pricing"]`} {
+		if !strings.Contains(string(second), want) {
+			t.Errorf("earlier landing read is missing %s: %s", want, second)
+		}
+	}
+	if len(site.PrevLandingPages) != 1 || site.PrevLandingPages[0]["sessions"] != 20.0 {
+		t.Fatalf("earlier landing pages = %#v", site.PrevLandingPages)
+	}
+	// /new had no visits in September: no row, so it reads as a new page.
+	gain, _ := biggestMoves(site.LandingPages, site.PrevLandingPages, "landingPage", "sessions", true)
+	if gain.key != "/pricing" || gain.before != 20 || gain.after != 50 {
+		t.Errorf("biggest gain = %+v", gain)
 	}
 }

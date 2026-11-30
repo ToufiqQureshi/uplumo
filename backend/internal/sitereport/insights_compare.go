@@ -235,7 +235,9 @@ type move struct {
 }
 
 // biggestMoves returns the row whose number rose most and the one that fell
-// most between two windows. A row missing from one side counts as 0 there.
+// most between two windows. A row missing from one side counts as 0 there,
+// so both lists must be complete for the keys they share: channels are all
+// channels, and earlier landing pages are read for exactly the listed pages.
 func biggestMoves(now, before []map[string]any, keyField, metric string, skipUnknown bool) (gain, loss move) {
 	was := map[string]float64{}
 	for _, row := range before {
@@ -275,6 +277,9 @@ func rankEntries(r *Rankings) (entered, left []string) {
 		return fmt.Sprintf("#%d", *p)
 	}
 	for _, row := range r.Rows {
+		if !row.PreviousChecked {
+			continue // no earlier check: entering the top 10 is not known
+		}
 		wasTop := row.Previous != nil && *row.Previous <= 10
 		isTop := row.Position != nil && *row.Position <= 10
 		text := fmt.Sprintf("%s %s → %s", row.Keyword, pos(row.Previous), pos(row.Position))

@@ -277,6 +277,19 @@ func (g GA4) Site(ctx context.Context, projectID string, p Period) (*SiteTraffic
 	if err != nil {
 		return nil, err
 	}
+	// One more free read: the earlier numbers of exactly the pages this
+	// period lists, so no page is compared with a guessed zero.
+	pages := make([]string, 0, len(overview.LandingPages))
+	for _, row := range overview.LandingPages {
+		if page := rowText(row, "landingPage"); page != "" {
+			pages = append(pages, page)
+		}
+	}
+	before, err := g.Service.LandingPagesIn(ctx, projectID, ga4.ExplorerDates{StartDate: p.PrevStart.Format(day), EndDate: p.PrevEnd.Format(day)}, pages)
+	if err != nil {
+		return nil, fmt.Errorf("load earlier landing pages: %w", err)
+	}
+	overview.PrevLandingPages = before
 	return &SiteTraffic{ExplorerOverview: overview}, nil
 }
 
@@ -353,7 +366,7 @@ func (r RankTracking) Rankings(ctx context.Context, projectID, domain string, p 
 		if result.CheckedAt == nil {
 			continue
 		}
-		item := RankRow{Keyword: row.Keyword, Position: result.Position, Previous: result.PreviousPosition, Volume: row.SearchVolume, CheckedAt: result.CheckedAt}
+		item := RankRow{Keyword: row.Keyword, Position: result.Position, Previous: result.PreviousPosition, PreviousChecked: result.PreviousChecked, Volume: row.SearchVolume, CheckedAt: result.CheckedAt}
 		if result.RankingURL != nil {
 			item.URL = *result.RankingURL
 		}

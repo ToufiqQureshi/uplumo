@@ -239,6 +239,8 @@ func toned(change float64, magnitude string, lowerIsBetter bool) Delta {
 
 func rankMove(r RankRow) Delta {
 	switch {
+	case !r.PreviousChecked:
+		return Delta{Text: "—", Tone: "flat"} // no earlier check to compare with
 	case r.Position == nil && r.Previous != nil:
 		return Delta{Text: "Lost", Tone: "down"}
 	case r.Position != nil && r.Previous == nil:

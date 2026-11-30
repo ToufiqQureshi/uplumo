@@ -113,8 +113,9 @@ type ExplorerOverview struct {
 	Audience     []map[string]any    `json:"audience"`
 	Channels     []map[string]any    `json:"channels"`
 	ChannelTrend []map[string]any    `json:"channelTrend"`
-	// The comparison period of audience, channels, channel trend and
-	// landing pages, read in the same batch call.
+	// The comparison period of audience, channels and channel trend, read
+	// in the same batch call. PrevLandingPages is filled by the caller from
+	// LandingPagesIn, for exactly the listed landing pages.
 	PrevAudience     []map[string]any `json:"previousAudience"`
 	PrevChannels     []map[string]any `json:"previousChannels"`
 	PrevChannelTrend []map[string]any `json:"previousChannelTrend"`
@@ -246,7 +247,11 @@ func (s *Service) GetExplorerOverview(ctx context.Context, projectID string, dat
 		ranked("newVsReturning", []string{"activeUsers", "sessions", "engagementRate", "keyEvents"}, "activeUsers", 5),
 		{DateRanges: both, Dimensions: fieldNames([]string{"date", "sessionDefaultChannelGroup"}), Metrics: fieldNames([]string{"sessions", "engagedSessions", "keyEvents"}),
 			Offset: "0", Limit: strconv.Itoa(2 * explorerChannelDayLimit), OrderBys: []OrderBy{{Dimension: &DimensionOrder{DimensionName: "date"}}}},
-		ranked("landingPage", []string{"sessions", "bounceRate", "averageSessionDuration", "keyEvents"}, "sessions", explorerLandingLimit),
+		// Landing pages for this period only: two ranges would share one row
+		// limit, and a busy earlier period could push out every current row.
+		// LandingPagesIn reads the earlier numbers for exactly these pages.
+		{DateRanges: []DateRange{period.Current}, Dimensions: []Name{{Name: "landingPage"}}, Metrics: fieldNames(landingMetrics), Offset: "0", Limit: strconv.Itoa(explorerLandingLimit),
+			OrderBys: []OrderBy{{Metric: &MetricOrder{MetricName: "sessions"}, Desc: true}}, ReturnPropertyQuota: true},
 	}
 	reports, err := s.runBatch(ctx, connection, requests)
 	if err != nil {
@@ -270,7 +275,6 @@ func (s *Service) GetExplorerOverview(ctx context.Context, projectID string, dat
 	}{
 		{2, &out.Audience, &out.PrevAudience, 5},
 		{3, &out.ChannelTrend, &out.PrevChannelTrend, explorerChannelDayLimit},
-		{4, &out.LandingPages, &out.PrevLandingPages, explorerLandingLimit},
 	}
 	for _, r := range ranges {
 		now, before, err := normalizeRanged(reports[r.index], requests[r.index])
@@ -280,8 +284,51 @@ func (s *Service) GetExplorerOverview(ctx context.Context, projectID string, dat
 		*r.now, *r.before = firstRows(now.Rows, r.limit), firstRows(before.Rows, r.limit)
 		out.LimitedData = out.LimitedData || now.Metadata.HasLimitedData
 	}
+	landing, err := normalize(reports[4], requests[4])
+	if err != nil {
+		return ExplorerOverview{}, malformed
+	}
+	out.LandingPages, out.LimitedData = landing.Rows, out.LimitedData || landing.Metadata.HasLimitedData
 	out.Channels, out.PrevChannels = channelTotals(out.ChannelTrend), channelTotals(out.PrevChannelTrend)
 	return out, nil
+}
+
+// landingMetrics are the landing-page numbers the overview and a report show.
+var landingMetrics = []string{"sessions", "bounceRate", "averageSessionDuration", "keyEvents"}
+
+// LandingPagesIn reads the given landing pages for one exact date range in a
+// single free call: the earlier side of a report, so every page the current
+// period lists gets its own earlier number. A page with no row had no visits
+// in that range.
+func (s *Service) LandingPagesIn(ctx context.Context, projectID string, dates ExplorerDates, pages []string) ([]map[string]any, error) {
+	if len(pages) == 0 {
+		return nil, nil
+	}
+	pages = slices.Compact(slices.Sorted(slices.Values(pages)))
+	if len(pages) > explorerLandingLimit {
+		return nil, invalid("Too many landing pages to compare.")
+	}
+	start, ok1 := parseDate(dates.StartDate)
+	end, ok2 := parseDate(dates.EndDate)
+	if !ok1 || !ok2 || start.After(end) || end.After(s.now()) {
+		return nil, invalid("Invalid date range.")
+	}
+	connection, err := s.explorerConnection(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	request := APIRequest{DateRanges: []DateRange{{StartDate: dates.StartDate, EndDate: dates.EndDate}}, Dimensions: []Name{{Name: "landingPage"}}, Metrics: fieldNames(landingMetrics),
+		DimensionFilter: map[string]any{"filter": map[string]any{"fieldName": "landingPage", "inListFilter": map[string]any{"values": pages, "caseSensitive": true}}},
+		Offset:          "0", Limit: strconv.Itoa(len(pages)), ReturnPropertyQuota: true}
+	reports, err := s.runBatch(ctx, connection, []APIRequest{request})
+	if err != nil {
+		return nil, err
+	}
+	report, err := normalize(reports[0], request)
+	if err != nil {
+		return nil, reportErr("ga4_malformed_response", "Google Analytics returned an invalid report.")
+	}
+	return report.Rows, nil
 }
 
 func firstRows(rows []map[string]any, n int) []map[string]any {
