@@ -1,5 +1,6 @@
+// Marks (\p{M}) keep Devanagari, Thai and other vowel signs inside their word.
 export const words = (value: string) =>
-  value.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) ?? [];
+  value.match(/[\p{L}\p{M}\p{N}]+(?:['’-][\p{L}\p{M}\p{N}]+)*/gu) ?? [];
 export const normalizeText = (value: string) =>
   value.toLocaleLowerCase().normalize("NFKC");
 export const countWords = (value: string) => words(value).length;
@@ -19,9 +20,9 @@ export function phraseCount(text: string, phrase: string) {
   );
   if (!parts.length) return 0;
   const pattern = new RegExp(
-    "(^|[^\\p{L}\\p{N}])" +
+    "(^|[^\\p{L}\\p{M}\\p{N}])" +
       parts.join("[\\s\\p{P}]+") +
-      "(?=$|[^\\p{L}\\p{N}])",
+      "(?=$|[^\\p{L}\\p{M}\\p{N}])",
     "giu",
   );
   return [...normalizeText(text).matchAll(pattern)].length;
@@ -58,13 +59,3 @@ export const linkTargets = (body: string) =>
   [...body.matchAll(/(?<!!)\[[^\]]+\]\(([^)\s]+)[^)]*\)/gu)].map(
     (match) => match[1] ?? "",
   );
-export const paragraphs = (text: string) =>
-  text
-    .split(/\n\s*\n/u)
-    .map((part) => part.trim())
-    .filter(
-      (part) =>
-        part &&
-        !/^#{1,6}\s/u.test(part) &&
-        !/^\s*(?:[-*+] |\d+[.)] )/u.test(part),
-    );

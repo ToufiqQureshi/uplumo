@@ -5,6 +5,7 @@
 1. `ContentEditorPage` loads the project's draft list, project domain, and selected draft from `/api/v1/projects/{projectId}/content/drafts/...`.
 2. Typing updates the local draft. After three seconds without an edit, one save request writes the current version; **Save draft** sends it immediately. These database requests do not use provider credits.
 3. Preview, score tabs, outline, metadata controls, and formatting run locally. Opening the page or changing tabs does not call a paid provider.
+4. Scoring (SEO and AI-answer checks, language detection, phrase lists) runs entirely in the browser from the draft text: 0 network calls and 0 paid calls per keystroke. Score buttons only switch tabs, scroll or focus a field.
 
 ## Open a live page: 0 paid calls
 

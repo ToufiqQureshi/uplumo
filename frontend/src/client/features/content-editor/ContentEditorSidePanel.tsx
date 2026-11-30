@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { BriefPanel } from "./BriefPanel";
 import { briefForWriter } from "./brief-view";
+import { checkActionFor } from "./editor-actions";
+import { runCheckAction, scrollToHeading } from "./editor-dom";
 import { DraftsPanel } from "./EditorPanels";
 import { LinkSuggestionsCard, PublishTabPanel } from "./FreeSeoPublishCards";
 import { ScorePanel } from "./ScorePanel";
 import { PublishToSite } from "@/client/features/site-publishing/PublishToSite";
 import { WriterAssistant } from "./WriterAssistant";
+import { outlineOf } from "./outline";
 import { primaryTargetTopic } from "./target-topics";
 import type { ContentDraftSummary, SearchBrief } from "./contentEditorApi";
 import type { ContentDraftInput, EditorMode, ScoreCheck } from "./scoring";
@@ -81,10 +84,7 @@ export function ContentEditorSidePanel({
           (check) => check.id === writingTask.id && !check.passed,
         )
       : undefined;
-  const outline = draft.content.split("\n").flatMap((line) => {
-    const match = line.trim().match(/^(#{1,3})\s+(.+)$/u);
-    return match ? [{ level: match[1].length, text: match[2] }] : [];
-  });
+  const outline = outlineOf(draft.content);
   const tabs: Array<{ id: EditorTab; label: string }> = [
     { id: "score", label: "Score" },
     { id: "brief", label: "Brief" },
@@ -130,6 +130,11 @@ export function ContentEditorSidePanel({
             seo={seo}
             aeo={aeo}
             onChooseTask={(check) => {
+              const action = checkActionFor(check.id);
+              if (action.kind !== "write") {
+                runCheckAction(action.kind, () => onTabChange("publish"));
+                return;
+              }
               setWritingTask({ id: check.id, scope: taskScope, mode });
               onTabChange("ai");
             }}
@@ -151,15 +156,18 @@ export function ContentEditorSidePanel({
             {outline.length ? (
               <ol className="mt-3 space-y-2 text-sm">
                 {outline.map((item, index) => (
-                  <li
-                    key={`${item.level}-${item.text}-${index}`}
-                    className={
-                      item.level > 1
-                        ? "pl-4 text-muted-foreground"
-                        : "font-medium"
-                    }
-                  >
-                    {item.text}
+                  <li key={`${item.level}-${item.text}-${index}`}>
+                    <button
+                      type="button"
+                      onClick={() => scrollToHeading(index)}
+                      className={`w-full rounded-md px-1 py-0.5 text-left hover:bg-muted ${
+                        item.level > 1
+                          ? "pl-4 text-muted-foreground"
+                          : "font-medium"
+                      }`}
+                    >
+                      {item.text}
+                    </button>
                   </li>
                 ))}
               </ol>

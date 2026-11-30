@@ -104,7 +104,7 @@ describe("scoring rule mutation checks", () => {
       }),
     ],
     [
-      "sources-internal",
+      "links-sources",
       (value: ContentDraftInput) => ({
         ...value,
         content: value.content.replace(/\[[^\]]+\]\([^)]+\)/gu, "source"),
@@ -196,10 +196,14 @@ describe("scoring rule mutation checks", () => {
       }),
     ],
     [
+      // Three answered question headings also earn this, so the mutation turns
+      // them into labels as well as removing the FAQ block.
       "faq",
       (value: ContentDraftInput) => ({
         ...value,
-        content: value.content.replace(/^## FAQ\n[\s\S]*?(?=^Read the)/gmu, ""),
+        content: value.content
+          .replace(/^## FAQ\n[\s\S]*?(?=^Read the)/gmu, "")
+          .replace(/^## (?:What is|How do I) ([^\n?]*)\?/gmu, "## About $1"),
       }),
     ],
     [

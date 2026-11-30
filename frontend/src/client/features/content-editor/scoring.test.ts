@@ -4,6 +4,7 @@ import {
   type ContentBrief,
   type ContentDraftInput,
 } from "./scoring";
+import { SCORING_RULES } from "./scoring-config";
 
 const goodText = `# Technical SEO guide
 
@@ -111,8 +112,12 @@ describe("content scoring fixtures", () => {
         expect(seo.blocksPublish).toBe(true);
       }
       if (name === "copied") expect(seo.score).toBeLessThanOrEqual(30);
-      if (name === "Hinglish")
-        expect(seo.checks.find((c) => c.id === "readability")?.earned).toBe(7);
+      if (name === "Hinglish") {
+        // English wording rules do not apply: not counted, never failed.
+        const readability = seo.checks.find((c) => c.id === "readability");
+        expect(readability?.weight).toBe(0);
+        expect(readability?.detail).toContain("Not counted");
+      }
       if (name === "empty") expect(seo.score).toBe(0);
       if (name === "very long") expect(input.content.length).toBe(150_000);
     },
@@ -132,9 +137,9 @@ describe("content scoring fixtures", () => {
         35,
       );
     const result = scoreContent("seo", { ...draft, content: longHinglish });
-    expect(
-      result.checks.find((item) => item.id === "readability")?.earned,
-    ).toBe(7);
+    const readability = result.checks.find((item) => item.id === "readability");
+    expect(readability?.weight).toBe(0);
+    expect(readability?.earned).toBe(0);
   });
 
   it("caps a 400-word repeated-topic draft without a brief and blocks publishing", () => {
@@ -233,7 +238,11 @@ Updated in 2026.`;
       (total, item) => total + item.weight,
       0,
     );
-    expect(activeWeight).toBe(100);
+    expect(activeWeight).toBe(
+      result.checks
+        .filter((item) => item.id !== "alt-text")
+        .reduce((t, c) => t + c.weight, 0),
+    );
     expect(result.score).toBe(
       Math.round(
         (result.checks.reduce((total, item) => total + item.earned, 0) * 100) /
@@ -246,19 +255,24 @@ Updated in 2026.`;
     const result = scoreContent("aeo", draft, brief);
     expect(result.checks.map((c) => c.id)).toEqual([
       "direct-answer",
+      "question-sections",
       "definition",
-      "question-coverage",
-      "list-table",
+      "facts",
       "sources",
-      "faq",
       "entities",
+      "question-coverage",
       "author",
       "freshness",
+      "faq",
+      "list-table",
+      "filler",
     ]);
-    expect(result.checks.reduce((sum, c) => sum + c.weight, 0)).toBe(90);
+    expect(result.checks.reduce((sum, c) => sum + c.weight, 0)).toBe(
+      100 + SCORING_RULES.briefQuestions.weight,
+    );
     expect(
       result.checks.find((c) => c.id === "question-coverage")?.earned,
-    ).toBe(20);
+    ).toBe(SCORING_RULES.briefQuestions.weight);
   });
 
   it("separates same-site links from external sources", () => {
@@ -279,13 +293,11 @@ Updated in 2026.`;
       { ...brief, siteDomain: "uplumo.com" },
     );
     expect(
-      internalPath.checks.find((item) => item.id === "sources-internal")
-        ?.earned,
-    ).toBe(8);
+      internalPath.checks.find((item) => item.id === "links-own")?.earned,
+    ).toBe(SCORING_RULES.ownLinks.weight);
     expect(
-      internalPath.checks.find((item) => item.id === "sources-internal")
-        ?.detail,
-    ).toMatch(/^\d+ links? to other sites, 1 to your own pages/);
+      internalPath.checks.find((item) => item.id === "links-own")?.detail,
+    ).toContain("1 link to your own pages");
     expect(
       scoreContent(
         "seo",
@@ -294,17 +306,21 @@ Updated in 2026.`;
           content: draft.content + "\n\n[Source](https://example.org/a)",
         },
         brief,
-      ).checks.find((item) => item.id === "sources-internal")?.detail,
+      ).checks.find((item) => item.id === "links-sources")?.detail,
     ).not.toContain("(s)");
+    expect(ownHost.checks.find((item) => item.id === "links-own")?.earned).toBe(
+      SCORING_RULES.ownLinks.weight,
+    );
+    // A link to the project's own domain is never a source.
     expect(
-      ownHost.checks.find((item) => item.id === "sources-internal")?.earned,
-    ).toBe(8);
+      ownHost.checks.find((item) => item.id === "links-sources")?.detail,
+    ).toContain("1 link to other sites");
     expect(
       scoreContent("aeo", draft, {
         ...brief,
         siteDomain: "uplumo.com",
       }).checks.find((item) => item.id === "sources")?.earned,
-    ).toBe(15);
+    ).toBe(SCORING_RULES.sourceLinks.aeoWeight);
   });
 
   it("requires an exact H2 placement instead of counting the H1 twice", () => {
@@ -317,7 +333,9 @@ Updated in 2026.`;
       { ...draft, content: contentWithoutTopicH2 },
       brief,
     ).checks.find((item) => item.id === "topic-placement");
-    expect(placement?.earned).toBe(11.25);
+    expect(placement?.earned).toBe(
+      (SCORING_RULES.topicPlacement.weight * 3) / 4,
+    );
   });
 
   it("preserves Unicode phrase boundaries and does not score title or meta length", () => {

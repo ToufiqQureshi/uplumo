@@ -1,4 +1,5 @@
 import { type QueryClient, useMutation, useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -8,6 +9,7 @@ import { apiRequest } from "@/client/lib/uplumoApi";
 import { contentAuthorsQueryOptions } from "./authorsApi";
 import { fetchLinkSuggestions, applySuggestion } from "./linkSuggestions";
 import { BlogThemeCard, ExportCard } from "./ExportCards";
+import { PUBLISH_SECTION_ID } from "./editor-dom";
 import { useFreeSeoEditor } from "./FreeSeoEditorContext";
 import type { ContentDraftInput } from "./scoring";
 
@@ -39,7 +41,7 @@ import type { ContentDraftInput } from "./scoring";
   const [schema, setSchema] = useState({ article: true, faq: true });
   const preview = useSchemaPreview(projectId, draftId, schema);
   return (
-    <div className="space-y-3">
+    <div id={PUBLISH_SECTION_ID} className="space-y-3">
       <AuthorReviewCard
         projectId={projectId}
         draft={draft}
@@ -62,7 +64,7 @@ import type { ContentDraftInput } from "./scoring";
   );
 }
 
-function AuthorReviewCard({
+export function AuthorReviewCard({
   projectId,
   draft,
   isBusy,
@@ -81,7 +83,15 @@ function AuthorReviewCard({
         <p className="text-xs text-muted-foreground">Loading authors…</p>
       ) : list.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No author profiles yet. Add them on the Integrations settings page.
+          No author profiles yet. Add them on the{" "}
+          <Link
+            to="/p/$projectId/settings/integrations"
+            params={{ projectId }}
+            className="font-medium text-primary underline underline-offset-4"
+          >
+            Integrations settings page
+          </Link>
+          .
         </p>
       ) : (
         <select
