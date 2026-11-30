@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 type fakeTokenSource struct{ calls []string }
@@ -278,5 +279,45 @@ func TestAPIClientPutHasNoBodyAndNoAnswerAndIsNotRetried(t *testing.T) {
 	}
 	if err := client.DoJSON(t.Context(), APIRequest{UserID: "user", Provider: "gsc", Method: http.MethodDelete, URL: server.URL}); err == nil {
 		t.Fatal("DELETE was accepted")
+	}
+}
+
+// A caller that gives up (the builder moves on to a newer preview) is not a
+// Google failure: it must never open the user's breaker for every other read.
+func TestCanceledCallsDoNotOpenTheBreaker(t *testing.T) {
+	release := make(chan struct{})
+	arrived := make(chan struct{}, 16)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		arrived <- struct{}{}
+		select {
+		case <-release:
+		case <-r.Context().Done():
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]string{"ok": "yes"})
+	}))
+	defer server.Close()
+	defer close(release)
+	client := &APIClient{Tokens: &fakeTokenSource{}, Client: server.Client()}
+	call := func(ctx context.Context) error {
+		return client.DoJSON(ctx, APIRequest{UserID: "u", Provider: "test", Method: http.MethodPost, URL: server.URL, Body: map[string]any{}, Response: &map[string]any{}, Retryable: true})
+	}
+	for i := range 6 {
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan error, 1)
+		go func() { done <- call(ctx) }()
+		select {
+		case <-arrived: // the request is in flight at Google
+		case err := <-done:
+			cancel()
+			t.Fatalf("call %d never reached Google: %v", i+1, err)
+		}
+		cancel()
+		if err := <-done; !errors.Is(err, context.Canceled) || errors.Is(err, ErrTemporarilyUnavailable) {
+			t.Fatalf("canceled call err = %v, want context.Canceled", err)
+		}
+	}
+	if !client.available("u", time.Now()) {
+		t.Fatal("six canceled calls opened the breaker")
 	}
 }

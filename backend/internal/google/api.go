@@ -184,6 +184,12 @@ func (c *APIClient) DoJSON(ctx context.Context, input APIRequest) error {
 		resp, err := c.client().Do(req)
 		if err != nil {
 			cancel()
+			// The caller gave up (a newer request replaced it, or the user
+			// left): Google did nothing wrong, so the user's breaker stays
+			// closed for their other reads.
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return ctxErr
+			}
 			c.recordFailure(input.UserID, time.Now())
 			if !input.Retryable || attempt == maxAPIAttempts-1 {
 				return fmt.Errorf("%w: %w", ErrTemporarilyUnavailable, err)
