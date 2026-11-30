@@ -164,7 +164,7 @@ const visitLeads = `WITH in_range AS (
 // summary aggregates the project's events in [start, end), whole UTC days,
 // with every query sent in one round trip. Leads are the custom events the
 // owner chose (go_analytics_lead_events); nothing is guessed from names.
-func (r repository) summary(ctx context.Context, projectID string, start, end time.Time) (Summary, error) {
+func (r repository) summary(ctx context.Context, projectID string, start, end, previousStart, previousEnd time.Time) (Summary, error) {
 	s := Summary{Leads: LeadSummary{Actions: []EventCount{}, Pages: []LeadPage{}}}
 	args := []any{projectID, start, end}
 	leadNames, err := r.leadNames(ctx, projectID)
@@ -200,14 +200,13 @@ func (r repository) summary(ctx context.Context, projectID string, start, end ti
 	b.Queue(`SELECT count(DISTINCT visitor_hash), count(*)`+eventsInRange, args...).
 		QueryRow(func(row pgx.Row) error { return row.Scan(&s.Visitors, &s.Pageviews) })
 
-	// The same-length period just before, for a "compared with last period"
-	// line. Visitor ids rotate daily, so this is visitor-days too.
-	previousStart := start.Add(-end.Sub(start))
-	b.Queue(`SELECT count(DISTINCT visitor_hash)`+eventsInRange, projectID, previousStart, start).
-		QueryRow(func(row pgx.Row) error { return row.Scan(&s.PreviousVisitors) })
+	// The earlier window, for a "compared with" line. Visitor ids rotate
+	// daily, so this is visitor-days too.
+	b.Queue(`SELECT count(DISTINCT visitor_hash), count(*)`+eventsInRange, projectID, previousStart, previousEnd).
+		QueryRow(func(row pgx.Row) error { return row.Scan(&s.PreviousVisitors, &s.PreviousPageviews) })
 	if s.Leads.Configured {
 		b.Queue(`SELECT count(DISTINCT visitor_hash)`+customEventsInRange+`
-			AND name = ANY($4)`, projectID, previousStart, start, leadNames).
+			AND name = ANY($4)`, projectID, previousStart, previousEnd, leadNames).
 			QueryRow(func(row pgx.Row) error { return row.Scan(&s.Leads.PreviousVisitors) })
 	}
 

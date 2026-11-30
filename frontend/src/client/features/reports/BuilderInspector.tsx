@@ -28,17 +28,30 @@ function Section({
 function ThemePanel({
   theme,
   onChange,
+  onDone,
 }: {
   theme: Theme;
   onChange: (theme: Theme) => void;
+  onDone: () => void;
 }) {
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-sm font-semibold">Report style</h2>
-        <p className="text-xs text-muted-foreground">
-          Applies to every page. Select a widget to edit it.
-        </p>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-semibold">Report style</h2>
+          <p className="text-xs text-muted-foreground">
+            Applies to every page. Select a widget to edit it.
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Close report style"
+          onClick={onDone}
+        >
+          <X />
+        </Button>
       </div>
       <Section title="Brand colour">
         <div className="flex flex-wrap gap-2">
@@ -140,10 +153,11 @@ function ThemePanel({
       <label className="flex items-start justify-between gap-3 text-sm">
         <span>
           <span className="block font-medium">
-            Show change vs previous period
+            Show earlier values and changes
           </span>
           <span className="block text-xs text-muted-foreground">
-            Badges like ▲ 12%. Only where the earlier period had enough data.
+            Earlier values, columns and badges like ▲ 12%, from the "Compare
+            with" choice. A percent needs enough data in the earlier window.
           </span>
         </span>
         <Switch
@@ -161,19 +175,43 @@ export function BuilderInspector({
   widget,
   reason,
   options,
+  styleOpen,
   onTheme,
   onWidget,
   onClose,
+  onOpenStyle,
+  onCloseStyle,
 }: {
   theme: Theme;
   widget: Widget | null;
   reason: string | null;
   options: ReportOptions | undefined;
+  styleOpen: boolean;
   onTheme: (theme: Theme) => void;
   onWidget: (widget: Widget) => void;
   onClose: () => void;
+  onOpenStyle: () => void;
+  onCloseStyle: () => void;
 }) {
-  if (!widget) return <ThemePanel theme={theme} onChange={onTheme} />;
+  if (!widget && styleOpen) {
+    return (
+      <ThemePanel theme={theme} onChange={onTheme} onDone={onCloseStyle} />
+    );
+  }
+  if (!widget) {
+    return (
+      <div className="space-y-3">
+        <h2 className="text-sm font-semibold">Widget settings</h2>
+        <p className="text-xs text-muted-foreground">
+          Select a widget in the preview or the list on the left to change its
+          numbers, rows and size.
+        </p>
+        <Button type="button" variant="outline" size="sm" onClick={onOpenStyle}>
+          Open report style
+        </Button>
+      </div>
+    );
+  }
   const entry = catalogEntry(widget.type);
   return (
     <div className="space-y-5">
@@ -187,7 +225,7 @@ export function BuilderInspector({
           type="button"
           variant="ghost"
           size="icon-sm"
-          aria-label="Back to report style"
+          aria-label="Close widget settings"
           onClick={onClose}
         >
           <X />

@@ -3,10 +3,12 @@
 1. Open **Reports** and click **Create client report**. The builder opens
    with a standard monthly report: Summary, Google Search, Website traffic,
    AI visibility and Rankings.
-2. Pick the period at the top: 7, 28 or 90 days, Last month, or exact dates
+2. Pick the period at the top: This month, Last month, 7, 28 or 90 days, or exact dates
    from the calendar (up to 90 days, ending three days before today for the
-   Search Console delay). Numbers are compared with the same number of days
-   just before.
+   Search Console delay). Under the period, "Compare with" picks the earlier window: the previous
+   period (the same number of days just before), the previous month (whole
+   month for "Last month" and "This month") or the same dates last year. The
+   report title follows the period until you edit it yourself.
 3. **Pages** are on the left. Rename the open page, add pages, drag pages and
    widgets into any order (or use the keyboard: space, arrows, space),
    duplicate or remove widgets.

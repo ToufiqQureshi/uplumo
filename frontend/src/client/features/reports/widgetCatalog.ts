@@ -332,6 +332,13 @@ export const SOURCES: {
         shape: "Text",
       },
       {
+        type: "wins",
+        label: "Wins this period",
+        description:
+          "What improved, from the numbers: keywords in the top 10, new links, fixed issues, biggest click gains. Left out when there is none",
+        shape: "Text",
+      },
+      {
         type: "text",
         label: "Your note",
         description: "Work done, next steps, anything for the client",

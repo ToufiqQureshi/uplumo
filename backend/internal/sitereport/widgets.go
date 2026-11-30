@@ -22,13 +22,14 @@ const minCompareBase = 20
 type widgetView struct {
 	ID, Kind, Width, Title, Source, Empty string
 	KPIs                                  []kpiView
-	Charts                                []template.HTML
+	Charts                                []chartView
+	Legend                                []legendItem
 	Table                                 *tableView
 	Bars                                  *barsView
 	Stack                                 *stackView
 	Donut                                 *donutView
 	Split                                 []splitView
-	Lines                                 []Highlight
+	Groups                                []lineGroup
 	Paragraphs                            []string
 	Note                                  string
 	Analytics                             *AnalyticsSnapshot
@@ -52,6 +53,8 @@ type tableView struct {
 type colView struct {
 	Label string
 	Num   bool
+	// Role is "before" or "change" for the comparison columns.
+	Role string
 }
 
 type rowView struct {
@@ -68,27 +71,17 @@ type cellView struct {
 	Tone string
 }
 
-type barsView struct{ Rows []barView }
+// barsView draws the first number of a table as bars. Measure says what the
+// bars measure; each bar can carry the earlier value and the change.
+type barsView struct {
+	Measure string
+	Rows    []barView
+}
 
 type barView struct {
-	Label, Value string
-	Width        float64
-}
-
-type stackView struct {
-	Days   []stackDay
-	Legend []string
-	Peak   string
-}
-
-type stackDay struct {
-	Label, Title string
-	Segments     []stackSegment
-}
-
-type stackSegment struct {
-	Class  string
-	Height float64
+	Label, Value, Was string
+	Badge             Delta
+	Width             float64
 }
 
 var sectionSources = map[Section]string{
@@ -98,7 +91,7 @@ var sectionSources = map[Section]string{
 }
 
 var defaultTitles = map[WidgetType]string{
-	WidgetSummary: "What happened",
+	WidgetSummary: "What happened", WidgetWins: "Wins this period",
 	WidgetGSCKPIs: "Google Search at a glance", WidgetGSCTrend: "Search clicks and impressions per day",
 	WidgetGSCQueries: "Top searches", WidgetGSCPages: "Top pages in Google", WidgetGSCChosenPages: "Pages we track in Google",
 	WidgetGSCOpportunities: "Close to page one", WidgetGSCMovers: "Searches that rose and fell", WidgetGSCCountries: "Where searchers are",
@@ -109,120 +102,6 @@ var defaultTitles = map[WidgetType]string{
 	WidgetRankCompetitors: "Rankings vs competitors", WidgetRankKeywords: "Keyword rankings", WidgetRankGroups: "Where keywords rank",
 	WidgetRankMovers:    "Biggest ranking moves",
 	WidgetSiteAnalytics: "Website analytics", WidgetLocal: "Local visibility", WidgetAudit: "Site health", WidgetBacklinks: "Backlinks",
-}
-
-// buildWidget turns one widget and the snapshot into a view. It returns a
-// reason when the widget's source has no data.
-func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
-	v := widgetView{ID: w.ID, Width: w.Width, Title: cmp.Or(w.Title, defaultTitles[w.Type])}
-	section := widgetSources[w.Type]
-	v.Source = sectionSources[section]
-	if section != "" && !hasSection(snap, section) {
-		v.Kind = "empty"
-		v.Empty = cmp.Or(snap.Reasons[section], v.Source+" has no data for this report yet.")
-		return v
-	}
-	o := w.Options
-	changes := theme.ShowChanges
-	switch w.Type {
-	case WidgetHeading:
-		v.Kind, v.Title = "heading", o.Text
-	case WidgetText:
-		v.Kind, v.Paragraphs = "text", paragraphs(o.Text)
-	case WidgetSummary:
-		v.Kind, v.Lines = "lines", firstN(Highlights(snap), 8)
-		if len(v.Lines) == 0 {
-			v.Kind, v.Empty = "empty", "Connect a data source to see what happened in this period."
-		}
-	case WidgetGSCKPIs:
-		v.Kind, v.KPIs = "kpis", searchKPIs(snap.Search, o.Metrics, changes)
-	case WidgetGSCTrend:
-		v.Kind = "charts"
-		for _, metric := range o.Metrics {
-			impressions := metric == "impressions"
-			s := searchSeries(snap.Search.Daily, impressions)
-			if chart := lineChart(w.ID+"-"+metric, s.Values, s.Dates, metric); chart != "" {
-				v.Charts = append(v.Charts, chart)
-			}
-		}
-	case WidgetGSCQueries:
-		v.setRows(searchRows(snap.Search.TopQueries, "Search", o, false), o)
-	case WidgetGSCPages:
-		v.setRows(searchRows(snap.Search.TopPages, "Page", o, true), o)
-	case WidgetGSCCountries:
-		v.setRows(searchRows(snap.Search.Countries, "Country", o, false), o)
-	case WidgetGSCChosenPages:
-		v.setRows(chosenSearchPages(snap.SearchPages, o, changes), o)
-	case WidgetGSCOpportunities:
-		v.Kind, v.Table = "table", opportunityTable(snap.Search.Opportunities, o.Limit)
-		v.Note = "Searches where the site already shows on page one or two: moving up a few places brings the most new clicks."
-	case WidgetGSCMovers:
-		v.Kind, v.Table = "table", moverTable(snap.Search, o.Limit)
-	case WidgetGA4KPIs:
-		v.Kind, v.KPIs = "kpis", siteKPIs(snap.Site, o.Metrics, changes)
-	case WidgetGA4SourcesTrend:
-		v.Kind, v.Stack = "stack", channelStack(snap.Site)
-	case WidgetGA4Channels:
-		if o.View == "donut" {
-			v.Kind, v.Donut = "donut", channelDonut(snap.Site)
-		} else {
-			v.setRows(channelRows(snap.Site), o)
-		}
-	case WidgetGA4Landing:
-		v.setRows(landingRows(snap.Site, o), o)
-	case WidgetGA4ChosenPages:
-		v.setRows(chosenSitePages(snap.SitePages, o, changes), o)
-	case WidgetGA4Audience:
-		v.setRows(audienceRows(snap.Site), WidgetOptions{View: "table"})
-		v.Split = audienceSplit(snap.Site)
-	case WidgetAISummary:
-		v.Kind, v.KPIs = "kpis", aiKPIs(snap.AI, changes)
-		v.Note = fmt.Sprintf("Latest saved check on %s.", snap.AI.CheckedAt.Format("2 Jan 2006"))
-	case WidgetAIRivals:
-		v.setRows(aiRivals(snap.AI, o.Limit), o)
-	case WidgetAIPrompts:
-		v.Kind, v.Table = "table", aiPrompts(snap.AI, o)
-	case WidgetAIEngines:
-		v.Kind, v.Table = "table", aiEngines(snap.AI)
-	case WidgetRankCompetitors:
-		v.Kind, v.Table = "table", rankCompetitors(snap.Competitors, o)
-		v.Note = rankNote(snap.Competitors)
-	case WidgetRankKeywords:
-		v.Kind, v.Table = "table", rankKeywords(snap.Rankings, o)
-		v.Note = rankNote(snap.Rankings)
-	case WidgetRankGroups:
-		v.setRows(rankGroups(snap.Rankings), o)
-	case WidgetRankMovers:
-		v.Kind, v.Table = "table", rankMovers(snap.Rankings, o.Limit)
-	case WidgetSiteAnalytics:
-		v.Kind, v.Analytics = "analytics", snap.Analytics
-	case WidgetLocal:
-		v.Kind, v.Local = "local", snap.Local
-	case WidgetAudit:
-		v.Kind, v.Audit = "audit", snap.Audit
-	case WidgetBacklinks:
-		v.Kind, v.Backlinks = "backlinks", snap.Backlinks
-	}
-	if (v.Kind == "table" && (v.Table == nil || len(v.Table.Rows) == 0)) ||
-		(v.Kind == "bars" && (v.Bars == nil || len(v.Bars.Rows) == 0)) ||
-		(v.Kind == "kpis" && len(v.KPIs) == 0) || (v.Kind == "charts" && len(v.Charts) == 0) ||
-		(v.Kind == "stack" && v.Stack == nil) || (v.Kind == "donut" && v.Donut == nil) {
-		v.Kind, v.Empty = "empty", emptyText(w)
-	}
-	return v
-}
-
-func emptyText(w Widget) string {
-	if (w.Type == WidgetGSCChosenPages || w.Type == WidgetGA4ChosenPages) && len(w.Options.Items) == 0 {
-		return "Choose the pages this widget should show."
-	}
-	if len(w.Options.Items) > 0 {
-		return "None of the chosen items has data in this period."
-	}
-	if w.Type == WidgetGSCMovers {
-		return "No search rose or fell enough to compare, or the previous period had no data."
-	}
-	return "No rows for this period."
 }
 
 func hasSection(snap Snapshot, section Section) bool {
@@ -249,17 +128,18 @@ func hasSection(snap Snapshot, section Section) bool {
 	return false
 }
 
-// setRows draws a ranked table as a table or as bars of its first number.
 func (v *widgetView) setRows(t *tableView, o WidgetOptions) {
 	v.Kind, v.Table = "table", t
 	if o.View != "bars" || t == nil {
 		return
 	}
-	col := slices.IndexFunc(t.Head, func(c colView) bool { return c.Num })
+	col := slices.IndexFunc(t.Head, func(c colView) bool { return c.Num && c.Role == "" })
 	if col < 0 {
 		return
 	}
-	bars := &barsView{}
+	before := slices.IndexFunc(t.Head, func(c colView) bool { return c.Role == roleBefore })
+	change := slices.IndexFunc(t.Head, func(c colView) bool { return c.Role == roleChange })
+	bars := &barsView{Measure: t.Head[col].Label}
 	peak := 0.0
 	values := make([]float64, len(t.Rows))
 	for i, row := range t.Rows {
@@ -271,7 +151,11 @@ func (v *widgetView) setRows(t *tableView, o WidgetOptions) {
 		if peak > 0 {
 			width = values[i] / peak * 100
 		}
-		bars.Rows = append(bars.Rows, barView{Label: row.Cells[0].Text, Value: row.Cells[col].Text, Width: width})
+		bar := barView{Label: row.Cells[0].Text, Value: row.Cells[col].Text, Width: width}
+		if before >= 0 && change >= 0 {
+			bar.Was, bar.Badge = row.Cells[before].Text, row.Cells[change].Badge
+		}
+		bars.Rows = append(bars.Rows, bar)
 	}
 	v.Kind, v.Bars, v.Table = "bars", bars, nil
 }
@@ -330,21 +214,31 @@ func searchKPIs(s *Search, metrics []string, changes bool) []kpiView {
 	for _, m := range metrics {
 		k := kpiView{Label: labels[m], Value: searchValue(now, m)}
 		if m == "clicks" || m == "impressions" {
-			k.Visual = sparkline(searchSeries(s.Daily, m == "impressions").Values)
+			var prev []float64
+			if changes && s.HasPrevious {
+				prev = searchSeries(s.PrevDaily, m == "impressions").Values
+			}
+			k.Visual = sparkline(searchSeries(s.Daily, m == "impressions").Values, prev)
 		}
-		if changes && s.HasPrevious && s.Previous.Impressions >= minCompareBase {
-			k.Badge, k.Was = searchChange(now, before, m), "was "+searchValue(before, m)
+		if changes && s.HasPrevious {
+			// The earlier value is always shown; a percent only with a base
+			// big enough to mean something.
+			k.Was = "was " + searchValue(before, m)
+			if s.Previous.Impressions >= minCompareBase {
+				k.Badge = searchChange(now, before, m)
+			}
 		}
 		out = append(out, k)
 	}
 	return out
 }
 
-func searchRows(rows []Row, head string, o WidgetOptions, link bool) *tableView {
+func searchRows(rows []Row, head string, o WidgetOptions, link bool, p Period, compare bool) *tableView {
 	t := &tableView{Head: []colView{{Label: head}}}
 	for _, m := range o.Metrics {
 		t.Head = append(t.Head, colView{Label: searchMetricLabels[m], Num: true})
 	}
+	var before []beforeCell
 	for _, r := range firstN(rows, o.Limit) {
 		row := rowView{Cells: []cellView{keyCell(r.Key, link)}}
 		for _, m := range o.Metrics {
@@ -355,6 +249,12 @@ func searchRows(rows []Row, head string, o WidgetOptions, link bool) *tableView 
 			row.Cells = append(row.Cells, cell)
 		}
 		t.Rows = append(t.Rows, row)
+		if compare && len(o.Metrics) > 0 {
+			before = append(before, searchBefore(r, o.Metrics[0]))
+		}
+	}
+	if compare && len(o.Metrics) > 0 {
+		t.addBefore(p, searchMetricLabels[o.Metrics[0]], before)
 	}
 	return t
 }
@@ -419,17 +319,19 @@ func findRow(rows []Row, item string) (Row, bool) {
 	return Row{}, false
 }
 
-func chosenSearchPages(p *PageRows, o WidgetOptions, changes bool) *tableView {
-	if p == nil || len(o.Items) == 0 {
+func chosenSearchPages(pr *PageRows, o WidgetOptions, p Period, changes bool) *tableView {
+	if pr == nil || len(o.Items) == 0 {
 		return nil
 	}
 	t := &tableView{Head: []colView{{Label: "Page"}}}
 	for _, m := range o.Metrics {
 		t.Head = append(t.Head, colView{Label: searchMetricLabels[m], Num: true})
 	}
+	compare := changes && len(pr.Previous) > 0 && len(o.Metrics) > 0
+	var before []beforeCell
 	for _, item := range uniquePages(o.Items) {
-		now, found := findRow(p.Current, item)
-		before, had := findRow(p.Previous, item)
+		now, found := findRow(pr.Current, item)
+		was, had := findRow(pr.Previous, item)
 		row := rowView{Cells: []cellView{keyCell(cmp.Or(now.Key, item), true)}}
 		for _, m := range o.Metrics {
 			if !found {
@@ -437,8 +339,8 @@ func chosenSearchPages(p *PageRows, o WidgetOptions, changes bool) *tableView {
 				continue
 			}
 			cell := cellView{Text: searchValue(now, m), Num: true}
-			if changes && had && before.Impressions >= minCompareBase {
-				cell.Badge = searchChange(now, before, m)
+			if changes && had && was.Impressions >= minCompareBase {
+				cell.Badge = searchChange(now, was, m)
 			}
 			row.Cells = append(row.Cells, cell)
 		}
@@ -446,6 +348,22 @@ func chosenSearchPages(p *PageRows, o WidgetOptions, changes bool) *tableView {
 			row.Cells[0].Sub = "No Google impressions in this period"
 		}
 		t.Rows = append(t.Rows, row)
+		if compare {
+			switch {
+			case !found && !had:
+				before = append(before, beforeCell{Text: "—"})
+			case !had:
+				before = append(before, newRow)
+			case !found:
+				before = append(before, beforeCell{Text: searchValue(was, o.Metrics[0]), Change: searchDelta(o.Metrics[0], Row{}, was)})
+			default:
+				now.Prev = &was
+				before = append(before, searchBefore(now, o.Metrics[0]))
+			}
+		}
+	}
+	if compare {
+		t.addBefore(p, searchMetricLabels[o.Metrics[0]], before)
 	}
 	return t
 }
@@ -550,12 +468,17 @@ func siteKPIs(t *SiteTraffic, metrics []string, changes bool) []kpiView {
 	for _, m := range metrics {
 		k := kpiView{Label: siteMetricLabels[m], Value: siteValue(m, t.Totals[m])}
 		if m == "sessions" {
-			k.Visual = sparkline(siteDailyVisits(t))
-		}
-		if changes {
-			if k.Badge = siteChange(m, t.Totals[m], t.PrevTotals[m], prevVisits); k.Badge.Text != "" {
-				k.Was = "was " + siteValue(m, t.PrevTotals[m])
+			var prev []float64
+			if changes && prevVisits > 0 {
+				prev = siteDailyVisits(t.PrevChannelTrend, t.Range.Previous.StartDate, t.Range.Previous.EndDate)
 			}
+			k.Visual = sparkline(siteDailyVisits(t.ChannelTrend, t.Range.Current.StartDate, t.Range.Current.EndDate), prev)
+		}
+		if changes && prevVisits > 0 && t.PrevTotals[m] != nil {
+			// The earlier value is always shown; a percent only with a base
+			// big enough to mean something.
+			k.Was = "was " + siteValue(m, t.PrevTotals[m])
+			k.Badge = siteChange(m, t.Totals[m], t.PrevTotals[m], prevVisits)
 		}
 		out = append(out, k)
 	}
@@ -579,9 +502,11 @@ func unknownValue(v string) bool {
 	return v == "" || v == "(not set)" || v == "(other)" || v == "(not provided)"
 }
 
-func channelRows(t *SiteTraffic) *tableView {
+func channelRows(t *SiteTraffic, p Period, changes bool) *tableView {
 	total := deref(t.Totals["sessions"])
 	out := &tableView{Head: []colView{{Label: "Channel"}, {Label: "Visits", Num: true}, {Label: "Share", Num: true}, {Label: "Bounce rate", Num: true}}}
+	before := byKey(t.PrevChannels, "sessionDefaultChannelGroup")
+	var cells []beforeCell
 	for _, row := range t.Channels {
 		visits := deref(rowNumber(row, "sessions"))
 		if visits <= 0 {
@@ -593,15 +518,21 @@ func channelRows(t *SiteTraffic) *tableView {
 		}
 		out.Rows = append(out.Rows, rowView{Cells: []cellView{{Text: rowText(row, "sessionDefaultChannelGroup")}, {Text: Number(visits), Num: true},
 			{Text: share, Num: true}, {Text: siteValue("bounceRate", rowNumber(row, "bounceRate")), Num: true}}})
+		cells = append(cells, siteBefore("sessions", row, before[rowText(row, "sessionDefaultChannelGroup")]))
+	}
+	if changes && len(t.PrevChannels) > 0 {
+		out.addBefore(p, "Visits", cells)
 	}
 	return out
 }
 
-func landingRows(t *SiteTraffic, o WidgetOptions) *tableView {
+func landingRows(t *SiteTraffic, o WidgetOptions, p Period, changes bool) *tableView {
 	out := &tableView{Head: []colView{{Label: "Landing page"}}}
 	for _, m := range o.Metrics {
 		out.Head = append(out.Head, colView{Label: siteMetricLabels[m], Num: true})
 	}
+	before := byKey(t.PrevLandingPages, "landingPage")
+	var cells []beforeCell
 	for _, row := range t.LandingPages {
 		page := rowText(row, "landingPage")
 		if unknownValue(page) {
@@ -612,14 +543,20 @@ func landingRows(t *SiteTraffic, o WidgetOptions) *tableView {
 			r.Cells = append(r.Cells, cellView{Text: siteValue(m, rowNumber(row, m)), Num: true})
 		}
 		out.Rows = append(out.Rows, r)
+		if len(o.Metrics) > 0 {
+			cells = append(cells, siteBefore(o.Metrics[0], row, before[page]))
+		}
 		if len(out.Rows) == o.Limit {
 			break
 		}
 	}
+	if changes && len(t.PrevLandingPages) > 0 && len(o.Metrics) > 0 {
+		out.addBefore(p, siteMetricLabels[o.Metrics[0]], cells)
+	}
 	return out
 }
 
-func chosenSitePages(report *ga4.ExplorerReport, o WidgetOptions, changes bool) *tableView {
+func chosenSitePages(report *ga4.ExplorerReport, o WidgetOptions, p Period, changes bool) *tableView {
 	if report == nil || len(o.Items) == 0 {
 		return nil
 	}
@@ -627,6 +564,8 @@ func chosenSitePages(report *ga4.ExplorerReport, o WidgetOptions, changes bool) 
 	for _, m := range o.Metrics {
 		out.Head = append(out.Head, colView{Label: siteMetricLabels[m], Num: true})
 	}
+	compare := changes && len(o.Metrics) > 0 && slices.ContainsFunc(report.Rows, func(r ga4.ExplorerRow) bool { return r.Previous != nil })
+	var cells []beforeCell
 	for _, item := range uniquePages(o.Items) {
 		idx := slices.IndexFunc(report.Rows, func(r ga4.ExplorerRow) bool { return samePage(item, r.Dimensions["landingPage"]) })
 		r := rowView{Cells: []cellView{{Text: item}}}
@@ -642,17 +581,37 @@ func chosenSitePages(report *ga4.ExplorerReport, o WidgetOptions, changes bool) 
 			}
 			r.Cells = append(r.Cells, cell)
 		}
-		if idx < 0 {
+		switch {
+		case idx < 0:
 			r.Cells[0].Sub = "No visits started on this page in this period"
-		} else {
-			r.Cells[0].Text = report.Rows[idx].Dimensions["landingPage"]
+			cells = append(cells, beforeCell{Text: "—"})
+		default:
+			row := report.Rows[idx]
+			r.Cells[0].Text = row.Dimensions["landingPage"]
+			if row.Previous == nil {
+				cells = append(cells, newRow)
+			} else {
+				m := o.Metrics[0]
+				cells = append(cells, siteBefore(m, map[string]any{m: derefAny(row.Current[m])}, map[string]any{m: derefAny(row.Previous[m])}))
+			}
 		}
 		out.Rows = append(out.Rows, r)
+	}
+	if compare {
+		out.addBefore(p, siteMetricLabels[o.Metrics[0]], cells)
 	}
 	return out
 }
 
-func audienceRows(t *SiteTraffic) *tableView {
+// derefAny turns a metric pointer into a row value (nil stays nil).
+func derefAny(v *float64) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+
+func audienceRows(t *SiteTraffic, p Period, changes bool) *tableView {
 	var total float64
 	for _, row := range t.Audience {
 		if v := rowText(row, "newVsReturning"); v == "new" || v == "returning" {
@@ -660,6 +619,8 @@ func audienceRows(t *SiteTraffic) *tableView {
 		}
 	}
 	out := &tableView{Head: []colView{{Label: "Visitors"}, {Label: "People", Num: true}, {Label: "Share", Num: true}, {Label: "Engagement rate", Num: true}, {Label: "Key events", Num: true}}}
+	before := byKey(t.PrevAudience, "newVsReturning")
+	var cells []beforeCell
 	for _, row := range t.Audience {
 		kind := rowText(row, "newVsReturning")
 		if (kind != "new" && kind != "returning") || total == 0 {
@@ -672,88 +633,10 @@ func audienceRows(t *SiteTraffic) *tableView {
 		}
 		out.Rows = append(out.Rows, rowView{Cells: []cellView{{Text: label}, {Text: Number(users), Num: true}, {Text: Percent(users / total * 100), Num: true},
 			{Text: siteValue("engagementRate", rowNumber(row, "engagementRate")), Num: true}, {Text: siteValue("keyEvents", rowNumber(row, "keyEvents")), Num: true}}})
+		cells = append(cells, siteBefore("activeUsers", row, before[kind]))
 	}
-	return out
-}
-
-// channelStack draws visits per day stacked by channel: the four biggest
-// channels and Other, so a spike shows where it came from.
-func channelStack(t *SiteTraffic) *stackView {
-	totals := map[string]float64{}
-	for _, row := range t.ChannelTrend {
-		totals[rowText(row, "sessionDefaultChannelGroup")] += deref(rowNumber(row, "sessions"))
-	}
-	names := make([]string, 0, len(totals))
-	for name, v := range totals {
-		if v > 0 {
-			names = append(names, name)
-		}
-	}
-	if len(names) == 0 {
-		return nil
-	}
-	slices.SortFunc(names, func(a, b string) int { return cmp.Or(cmp.Compare(totals[b], totals[a]), strings.Compare(a, b)) })
-	top := firstN(names, 4)
-	legend := slices.Clone(top)
-	if len(names) > len(top) {
-		legend = append(legend, "Other")
-	}
-	byDay := map[string][]float64{}
-	for _, row := range t.ChannelTrend {
-		date := rowText(row, "date")
-		if byDay[date] == nil {
-			byDay[date] = make([]float64, len(legend))
-		}
-		i := slices.Index(top, rowText(row, "sessionDefaultChannelGroup"))
-		if i < 0 {
-			i = len(legend) - 1
-		}
-		byDay[date][i] += deref(rowNumber(row, "sessions"))
-	}
-	out := &stackView{Legend: legend}
-	peak := 0.0
-	var days []string
-	start, end := t.Range.Current.StartDate, t.Range.Current.EndDate
-	for d, err := parseDay(start); err == nil && d.Format(day) <= end; d = d.AddDate(0, 0, 1) {
-		days = append(days, d.Format("20060102"))
-	}
-	for _, date := range days {
-		sum := 0.0
-		for _, v := range byDay[date] {
-			sum += v
-		}
-		peak = math.Max(peak, sum)
-	}
-	if peak == 0 {
-		return nil
-	}
-	peak = 4 * niceStep(peak/4)
-	out.Peak = Number(peak)
-	for _, date := range days {
-		values := byDay[date]
-		label := date[6:8] + "/" + date[4:6]
-		parts := []string{}
-		sd := stackDay{Label: label}
-		sum := 0.0
-		for i, name := range legend {
-			v := 0.0
-			if values != nil {
-				v = values[i]
-			}
-			sum += v
-			if v > 0 {
-				parts = append(parts, fmt.Sprintf("%s %s", name, Number(v)))
-				sd.Segments = append(sd.Segments, stackSegment{Class: fmt.Sprintf("c%d", i), Height: v / peak * 100})
-			}
-		}
-		if d, err := parseDay(date[:4] + "-" + date[4:6] + "-" + date[6:]); err == nil {
-			sd.Label = d.Format("2 Jan")
-		}
-		sd.Title = fmt.Sprintf("%s: %s visits", sd.Label, Number(sum))
-		if len(parts) > 0 {
-			sd.Title += " (" + strings.Join(parts, ", ") + ")"
-		}
-		out.Days = append(out.Days, sd)
+	if changes && len(t.PrevAudience) > 0 {
+		out.addBefore(p, "People", cells)
 	}
 	return out
 }
@@ -776,6 +659,9 @@ func aiKPIs(a *AIVisibility, changes bool) []kpiView {
 		rate := func(n, of int) float64 { return float64(n) / float64(of) }
 		mentioned.Badge = pointDelta(rate(a.Mentioned, a.Answered), rate(p.Mentioned, p.Answered))
 		cited.Badge = pointDelta(rate(a.Cited, a.Answered), rate(p.Cited, p.Answered))
+		when := p.CheckedAt.Format("2 Jan 2006")
+		mentioned.Was += fmt.Sprintf(" · was %d of %d at the check on %s", p.Mentioned, p.Answered, when)
+		cited.Was += fmt.Sprintf(" · was %d of %d at the check on %s", p.Cited, p.Answered, when)
 	}
 	return []kpiView{mentioned, cited, {Label: "Answers checked", Value: Number(float64(a.Answered))}}
 }
@@ -896,7 +782,15 @@ func rankNote(r *Rankings) string {
 	if r.CheckedAt != nil {
 		parts = append(parts, "checked "+r.CheckedAt.Format("2 Jan 2006"))
 	}
-	return "Saved Google results · " + strings.Join(parts, " · ") + ". Monthly searches are keyword estimates."
+	return "Saved Google results · " + strings.Join(parts, " · ") + ". Monthly searches are keyword estimates. " + rankCompareText(r)
+}
+
+// rankCompareText says which check the changes compare with.
+func rankCompareText(r *Rankings) string {
+	if r.ComparedWith.IsZero() {
+		return "Changes compare with the previous saved check."
+	}
+	return "Changes compare with the newest check on or before " + r.ComparedWith.Format("2 Jan 2006") + "; a keyword not checked by then has no earlier position."
 }
 
 func positionText(p *int) string {

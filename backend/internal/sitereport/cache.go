@@ -28,7 +28,7 @@ type dataCache struct {
 }
 
 func cacheKey(organizationID, projectID, source string, p Period) string {
-	return strings.Join([]string{organizationID, projectID, source, p.Start.Format(day), p.End.Format(day)}, "|")
+	return strings.Join([]string{organizationID, projectID, source, p.Start.Format(day), p.End.Format(day), p.PrevStart.Format(day), p.PrevEnd.Format(day)}, "|")
 }
 
 func (s *Service) cached(key string, load func() (any, string)) (any, string) {

@@ -40,14 +40,18 @@ const (
 
 // PerformanceInput describes the public search-performance filters and range.
 type PerformanceInput struct {
-	DateRange   dateRange   `json:"dateRange,omitempty"`
-	SearchType  string      `json:"searchType,omitempty"`
-	StartDate   string      `json:"startDate,omitempty"`
-	EndDate     string      `json:"endDate,omitempty"`
-	Device      string      `json:"device,omitempty"`
-	Country     string      `json:"country,omitempty"`
-	PageFilter  *TextFilter `json:"pageFilter,omitempty"`
-	QueryFilter *TextFilter `json:"queryFilter,omitempty"`
+	DateRange  dateRange `json:"dateRange,omitempty"`
+	SearchType string    `json:"searchType,omitempty"`
+	StartDate  string    `json:"startDate,omitempty"`
+	EndDate    string    `json:"endDate,omitempty"`
+	// CompareStartDate and CompareEndDate, when both are set, replace the
+	// default comparison window (the same number of days just before).
+	CompareStartDate string      `json:"compareStartDate,omitempty"`
+	CompareEndDate   string      `json:"compareEndDate,omitempty"`
+	Device           string      `json:"device,omitempty"`
+	Country          string      `json:"country,omitempty"`
+	PageFilter       *TextFilter `json:"pageFilter,omitempty"`
+	QueryFilter      *TextFilter `json:"queryFilter,omitempty"`
 }
 
 // TextFilter restricts query or page dimension rows.
@@ -285,7 +289,7 @@ func (s *Service) performance(ctx context.Context, organizationID, projectID str
 	if err != nil {
 		return nil, err
 	}
-	previous, err := previousPeriod(window.StartDate, window.EndDate)
+	previous, err := comparisonWindow(input, window, now)
 	if err != nil {
 		return nil, err
 	}
@@ -386,7 +390,7 @@ func (s *Service) performance(ctx context.Context, organizationID, projectID str
 		queryRows = rowsByRequest[queryPagesIndex]
 	}
 	countryRows := rowsByRequest[countryIndex]
-	report := map[string]any{"connected": true, "range": map[string]any{"startDate": window.StartDate, "endDate": window.EndDate, "prevStartDate": previous.StartDate, "prevEndDate": previous.EndDate, "comparisonAvailable": comparisonAvailable}, "totals": sumSearchTotals(currentRows), "prevTotals": sumSearchTotals(previousRows), "daily": toDailyRows(currentRows), "strikingDistance": buildStrikingDistanceRows(queryRows, strikingDistanceLimit), "countries": toDimensionRows(countryRows), "pageChanges": pageChanges, "queryLosses": queryLosses, "queryGains": queryGains}
+	report := map[string]any{"connected": true, "range": map[string]any{"startDate": window.StartDate, "endDate": window.EndDate, "prevStartDate": previous.StartDate, "prevEndDate": previous.EndDate, "comparisonAvailable": comparisonAvailable}, "totals": sumSearchTotals(currentRows), "prevTotals": sumSearchTotals(previousRows), "daily": toDailyRows(currentRows), "prevDaily": toDailyRows(previousRows), "strikingDistance": buildStrikingDistanceRows(queryRows, strikingDistanceLimit), "countries": toDimensionRows(countryRows), "pageChanges": pageChanges, "queryLosses": queryLosses, "queryGains": queryGains}
 	if deviceIndex >= 0 {
 		report["devices"] = toDimensionRows(rowsByRequest[deviceIndex])
 	} else if withDevices {
@@ -822,3 +826,27 @@ func (e reportError) Error() string { return e.message }
 var errPropertyAccess = reportError{status: http.StatusForbidden, code: "gsc_property_access", message: "Your Google account no longer has access to this Search Console property. Pick another property or ask the owner to add you."}
 
 var errReconnect = reportError{status: http.StatusUnauthorized, code: "gsc_reconnect_required", message: "The Search Console connection has expired or was revoked."}
+
+// comparisonWindow is the window the period is compared with: the exact
+// dates the caller chose, or the same number of days just before.
+func comparisonWindow(input PerformanceInput, window dateWindow, now time.Time) (dateWindow, error) {
+	if input.CompareStartDate == "" && input.CompareEndDate == "" {
+		return previousPeriod(window.StartDate, window.EndDate)
+	}
+	start, ok1 := parseDate(input.CompareStartDate)
+	end, ok2 := parseDate(input.CompareEndDate)
+	if !ok1 || !ok2 || start.After(end) {
+		return dateWindow{}, validationError("Comparison dates must be valid YYYY-MM-DD values with compareStartDate on or before compareEndDate.")
+	}
+	if end.After(now) {
+		return dateWindow{}, validationError("Comparison dates cannot be in the future.")
+	}
+	// Calendar months differ by up to three days (31 vs 28); a longer base
+	// is not a comparison and would read far more rows than the period.
+	windowStart, _ := parseDate(window.StartDate)
+	windowEnd, _ := parseDate(window.EndDate)
+	if end.Sub(start) > windowEnd.Sub(windowStart)+3*24*time.Hour {
+		return dateWindow{}, validationError("The comparison window can be at most three days longer than the report period.")
+	}
+	return dateWindow{StartDate: input.CompareStartDate, EndDate: input.CompareEndDate}, nil
+}

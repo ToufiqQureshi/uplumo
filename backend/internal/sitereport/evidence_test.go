@@ -19,7 +19,7 @@ type evidenceRankSource struct {
 	reads  int
 }
 
-func (s *evidenceRankSource) Rankings(context.Context, string, string, Period) (*Rankings, error) {
+func (s *evidenceRankSource) Rankings(context.Context, string, string, Period, time.Time) (*Rankings, error) {
 	s.reads++
 	return s.result, nil
 }

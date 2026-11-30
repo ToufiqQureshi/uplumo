@@ -146,6 +146,19 @@ func (s *Service) LatestResults(ctx context.Context, projectID, configID, period
 	if !ok {
 		return LatestResults{}, ValidationError("Compare period must be 1d, 7d, 30d or 90d.")
 	}
+	return s.results(ctx, projectID, configID, nil, s.Schedule.Now().AddDate(0, 0, -days), true)
+}
+
+// ResultsAt is the keyword table as it stood at asOf (the newest check when
+// asOf is nil), compared with the newest check at or before compareAt. A
+// keyword with no check that old has no previous position: unlike
+// LatestResults it is never compared with a later first check, so a client
+// report's "before" is always from its comparison window.
+func (s *Service) ResultsAt(ctx context.Context, projectID, configID string, asOf *time.Time, compareAt time.Time) (LatestResults, error) {
+	return s.results(ctx, projectID, configID, asOf, compareAt, false)
+}
+
+func (s *Service) results(ctx context.Context, projectID, configID string, asOf *time.Time, target time.Time, firstAsFallback bool) (LatestResults, error) {
 	if err := s.requireConfig(ctx, projectID, configID); err != nil {
 		return LatestResults{}, err
 	}
@@ -153,11 +166,10 @@ func (s *Service) LatestResults(ctx context.Context, projectID, configID, period
 	if err != nil {
 		return LatestResults{}, err
 	}
-	current, err := s.Results.Snapshots(ctx, SnapshotQuery{ConfigID: configID})
+	current, err := s.Results.Snapshots(ctx, SnapshotQuery{ConfigID: configID, AtOrBefore: asOf})
 	if err != nil {
 		return LatestResults{}, err
 	}
-	target := s.Schedule.Now().AddDate(0, 0, -days)
 	comparison, err := s.Results.Snapshots(ctx, SnapshotQuery{ConfigID: configID, AtOrBefore: &target})
 	if err != nil {
 		return LatestResults{}, err
@@ -175,7 +187,7 @@ func (s *Service) LatestResults(ctx context.Context, projectID, configID, period
 			missing = append(missing, snap.TrackingKeywordID)
 		}
 	}
-	if len(missing) > 0 {
+	if firstAsFallback && len(missing) > 0 {
 		earliest, err := s.Results.Snapshots(ctx, SnapshotQuery{ConfigID: configID, Earliest: true, KeywordIDs: missing})
 		if err != nil {
 			return LatestResults{}, err

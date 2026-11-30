@@ -1,3 +1,10 @@
+## 28–30 Nov 2026 — Client reports: month on month, year on year, full detail
+
+- Owner: users want "last month vs current" for everything (GSC and all), year on year too; charts and bars "samajh nahi aate", builder buttons "bekkar"; "or kuch jisse value mil sake vo bhi add kar"; "issi PR me daal sab"; "full detailed chahiye".
+- Found live: "Last month" compared with 31 Aug–30 Sep, not September; title did not follow the period; small sites showed no earlier number; only headline cards compared.
+- Built (one PR): Compare with previous period / previous month / same period last year, This month preset; every table, chart and saved check compares with the same window; charts labelled with totals, legend, axes; builder split into title bar + period/compare bar + Style button; cover scorecard, page takeaways, Wins block, What happened grouped as Improved / Declined / Next steps. Default layout now has every source in full detail (25 rows); the client's copy leaves out widgets with no data. 0 paid calls.
+- Owner said scheduled monthly auto-email "sab okay"; not built yet: needs a Loops template and a decision on where the client's email is stored.
+
 ## 28 Nov 2026 — Support emails never arrived
 
 - Owner: "support mail nai aaraa ... check karlena acche se and sab fix kar and kuch support pe aaya hoga to dikha muje".

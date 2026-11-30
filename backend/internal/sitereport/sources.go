@@ -13,6 +13,7 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/ga4"
 	"github.com/toufiqqureshi/uplumo/backend/internal/gsc"
 	"github.com/toufiqqureshi/uplumo/backend/internal/ranktracking"
+	"golang.org/x/sync/errgroup"
 )
 
 const day = "2006-01-02"
@@ -20,16 +21,18 @@ const day = "2006-01-02"
 var errSearchRangeUnavailable = errors.New("Search Console cannot cover the full report period")
 
 // GSC reads Search Console through the project's own connection. Google does
-// not bill these reads, and one report makes at most 10 of them.
+// not bill these reads, and one report makes at most 13 of them.
 type GSC struct{ Service *gsc.Service }
 
-// Search returns the period's totals, trend, top rows and movers.
+// Search returns the period's totals, trend, top rows and movers, each with
+// its value in the comparison window.
 func (g GSC) Search(ctx context.Context, organizationID, projectID string, p Period) (*Search, error) {
 	if g.Service == nil {
 		return nil, ErrNotConnected
 	}
 	start, end := p.Start.Format(day), p.End.Format(day)
-	raw, err := g.Service.GetPerformance(ctx, organizationID, projectID, gsc.PerformanceInput{StartDate: start, EndDate: end})
+	raw, err := g.Service.GetPerformance(ctx, organizationID, projectID, gsc.PerformanceInput{
+		StartDate: start, EndDate: end, CompareStartDate: p.PrevStart.Format(day), CompareEndDate: p.PrevEnd.Format(day)})
 	if err != nil {
 		return nil, err
 	}
@@ -42,6 +45,7 @@ func (g GSC) Search(ctx context.Context, organizationID, projectID string, p Per
 		Totals           Totals            `json:"totals"`
 		PrevTotals       Totals            `json:"prevTotals"`
 		Daily            []SearchDay       `json:"daily"`
+		PrevDaily        []SearchDay       `json:"prevDaily"`
 		StrikingDistance []Opportunity     `json:"strikingDistance"`
 		Countries        []Row             `json:"countries"`
 		QueryGains       []gsc.QueryChange `json:"queryGains"`
@@ -56,28 +60,133 @@ func (g GSC) Search(ctx context.Context, organizationID, projectID string, p Per
 	if perf.Range.StartDate != start {
 		return nil, errSearchRangeUnavailable
 	}
-	_, pages, err := g.Service.GetPageRows(ctx, organizationID, projectID, start, end)
-	if err != nil {
-		return nil, fmt.Errorf("load top pages: %w", err)
+	// A previous period with no impressions is a site that was not in
+	// Search yet: "was 0" there would read as growth from nothing.
+	hasPrevious := perf.Range.ComparisonAvailable && perf.PrevTotals.Impressions > 0
+	// Free Search Console reads, run together: this period's pages and
+	// searches, and (only when there is something to compare with) the same
+	// three tables for the comparison window.
+	var pages, queries, prevPages, prevQueries []gsc.SearchRow
+	var prevCountries []gsc.DimensionRow
+	var group errgroup.Group
+	group.Go(func() (err error) {
+		_, pages, err = g.Service.GetPageRows(ctx, organizationID, projectID, start, end)
+		return wrapErr("load top pages", err)
+	})
+	group.Go(func() (err error) {
+		queries, err = g.Service.GetQueryRows(ctx, organizationID, projectID, start, end)
+		return wrapErr("load top queries", err)
+	})
+	if hasPrevious {
+		prevStart, prevEnd := p.PrevStart.Format(day), p.PrevEnd.Format(day)
+		group.Go(func() (err error) {
+			_, prevPages, err = g.Service.GetPageRows(ctx, organizationID, projectID, prevStart, prevEnd)
+			return wrapErr("load previous top pages", err)
+		})
+		group.Go(func() (err error) {
+			prevQueries, err = g.Service.GetQueryRows(ctx, organizationID, projectID, prevStart, prevEnd)
+			return wrapErr("load previous top queries", err)
+		})
+		group.Go(func() (err error) {
+			prevCountries, err = g.Service.GetCountryRows(ctx, organizationID, projectID, prevStart, prevEnd)
+			return wrapErr("load previous countries", err)
+		})
 	}
-	queries, err := g.Service.GetQueryRows(ctx, organizationID, projectID, start, end)
-	if err != nil {
-		return nil, fmt.Errorf("load top queries: %w", err)
+	if err := group.Wait(); err != nil {
+		return nil, err
 	}
 	out := &Search{
-		// A previous period with no impressions is a site that was not in
-		// Search yet: "was 0" there would read as growth from nothing.
-		Current: perf.Totals, Previous: perf.PrevTotals, HasPrevious: perf.Range.ComparisonAvailable && perf.PrevTotals.Impressions > 0,
+		Current: perf.Totals, Previous: perf.PrevTotals, HasPrevious: hasPrevious, CompareUnavailable: !perf.Range.ComparisonAvailable,
 		Daily: perf.Daily, TopQueries: topRows(queries), TopPages: topRows(pages),
 		Gains: changes(perf.QueryGains), Losses: changes(perf.QueryLosses),
 		Opportunities: firstN(perf.StrikingDistance, 15), Countries: firstN(perf.Countries, 10),
 	}
-	if !out.HasPrevious {
+	out.Daily = fillDays(p, out.Daily, func(d SearchDay) string { return d.Date }, func(date string) SearchDay { return SearchDay{Date: date} })
+	if !hasPrevious {
 		// Every search is "rising" against an empty period: say nothing.
 		out.Gains, out.Losses = nil, nil
+		return out, nil
 	}
-	out.Daily = fillDays(p, out.Daily, func(d SearchDay) string { return d.Date }, func(date string) SearchDay { return SearchDay{Date: date} })
+	base := Period{Days: p.BaseDays(), Start: p.PrevStart, End: p.PrevEnd}
+	out.PrevDaily = fillDays(base, perf.PrevDaily, func(d SearchDay) string { return d.Date }, func(date string) SearchDay { return SearchDay{Date: date} })
+	attachPrevious(out.TopQueries, prevQueries)
+	attachPrevious(out.TopPages, prevPages)
+	attachPrevious(out.Countries, countryRows(prevCountries))
+	out.PageGains, out.PageLosses = clickMovers(pages, prevPages)
 	return out, nil
+}
+
+func wrapErr(what string, err error) error {
+	if err != nil {
+		return fmt.Errorf("%s: %w", what, err)
+	}
+	return nil
+}
+
+func countryRows(rows []gsc.DimensionRow) []gsc.SearchRow {
+	out := make([]gsc.SearchRow, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, gsc.SearchRow{Keys: []string{r.Key}, Clicks: r.Clicks, Impressions: r.Impressions, CTR: r.CTR, Position: r.Position})
+	}
+	return out
+}
+
+// attachPrevious sets each row's Prev from the comparison window's rows.
+// A row the earlier window did not have keeps a nil Prev: it is new.
+func attachPrevious(rows []Row, prev []gsc.SearchRow) {
+	byKey := make(map[string]Row, len(prev))
+	for _, r := range prev {
+		if len(r.Keys) > 0 && r.Keys[0] != "" {
+			byKey[r.Keys[0]] = Row{Key: r.Keys[0], Clicks: r.Clicks, Impressions: r.Impressions, CTR: r.CTR, Position: r.Position}
+		}
+	}
+	for i := range rows {
+		if before, ok := byKey[rows[i].Key]; ok {
+			rows[i].Prev = &before
+		}
+	}
+}
+
+// moverLimit is how many gaining and losing pages a report keeps.
+const moverLimit = 5
+
+// clickMovers lists the keys whose clicks rose and fell most between the
+// earlier window and this period. A key missing from one side counts as 0
+// clicks there.
+func clickMovers(current, previous []gsc.SearchRow) (gains, losses []Change) {
+	type pair struct{ now, before gsc.SearchRow }
+	byKey := map[string]*pair{}
+	for _, r := range current {
+		if len(r.Keys) > 0 && r.Keys[0] != "" {
+			byKey[r.Keys[0]] = &pair{now: r}
+		}
+	}
+	for _, r := range previous {
+		if len(r.Keys) == 0 || r.Keys[0] == "" {
+			continue
+		}
+		if x, ok := byKey[r.Keys[0]]; ok {
+			x.before = r
+		} else {
+			byKey[r.Keys[0]] = &pair{before: r}
+		}
+	}
+	for key, x := range byKey {
+		c := Change{Key: key, Clicks: x.now.Clicks, PrevClicks: x.before.Clicks, Position: x.now.Position, PrevPosition: x.before.Position}
+		switch d := c.Clicks - c.PrevClicks; {
+		case d >= 1:
+			gains = append(gains, c)
+		case d <= -1:
+			losses = append(losses, c)
+		}
+	}
+	slices.SortFunc(gains, func(a, b Change) int {
+		return cmp.Or(cmp.Compare(b.Clicks-b.PrevClicks, a.Clicks-a.PrevClicks), strings.Compare(a.Key, b.Key))
+	})
+	slices.SortFunc(losses, func(a, b Change) int {
+		return cmp.Or(cmp.Compare(a.Clicks-a.PrevClicks, b.Clicks-b.PrevClicks), strings.Compare(a.Key, b.Key))
+	})
+	return firstN(gains, moverLimit), firstN(losses, moverLimit)
 }
 
 func topRows(rows []gsc.SearchRow) []Row {
@@ -156,7 +265,7 @@ func (g GA4) connected(ctx context.Context, projectID string) error {
 }
 
 func explorerDates(p Period) ga4.ExplorerDates {
-	return ga4.ExplorerDates{StartDate: p.Start.Format(day), EndDate: p.End.Format(day)}
+	return ga4.ExplorerDates{StartDate: p.Start.Format(day), EndDate: p.End.Format(day), CompareStartDate: p.PrevStart.Format(day), CompareEndDate: p.PrevEnd.Format(day)}
 }
 
 // Site returns totals, daily visits by channel, audience and landing pages.
@@ -190,7 +299,7 @@ type RankTracking struct{ Service *ranktracking.Service }
 
 // Rankings returns the tracked keywords of the config for the project
 // domain, or nil when nothing is tracked yet.
-func (r RankTracking) Rankings(ctx context.Context, projectID, domain string, p Period) (*Rankings, error) {
+func (r RankTracking) Rankings(ctx context.Context, projectID, domain string, p Period, asOf time.Time) (*Rankings, error) {
 	if r.Service == nil {
 		return nil, nil
 	}
@@ -213,14 +322,15 @@ func (r RankTracking) Rankings(ctx context.Context, projectID, domain string, p 
 	if chosen == nil {
 		return nil, nil
 	}
-	compare := "30d"
-	switch {
-	case p.Days <= 7:
-		compare = "7d"
-	case p.Days > 30:
-		compare = "90d"
+	// Positions as they stood at the period's end, compared with the newest
+	// check by the end of the comparison window.
+	var until *time.Time
+	if !asOf.IsZero() {
+		t := asOf.Add(-time.Nanosecond)
+		until = &t
 	}
-	latest, err := r.Service.LatestResults(ctx, projectID, chosen.ID, compare)
+	compareAt := p.PrevEnd.AddDate(0, 0, 1).Add(-time.Nanosecond)
+	latest, err := r.Service.ResultsAt(ctx, projectID, chosen.ID, until, compareAt)
 	if err != nil {
 		return nil, fmt.Errorf("load rank results: %w", err)
 	}
@@ -228,7 +338,7 @@ func (r RankTracking) Rankings(ctx context.Context, projectID, domain string, p 
 	if chosen.Devices == "mobile" {
 		device = "mobile"
 	}
-	out := &Rankings{Domain: chosen.Domain, Device: device, Comparison: compare}
+	out := &Rankings{Domain: chosen.Domain, Device: device, ComparedWith: p.PrevEnd}
 	if chosen.LocationName != nil {
 		out.Location = *chosen.LocationName
 	}

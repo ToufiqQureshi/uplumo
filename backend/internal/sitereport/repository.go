@@ -35,8 +35,10 @@ func (r Repository) Project(ctx context.Context, organizationID, projectID strin
 	return out, nil
 }
 
-// LatestAudit returns the newest completed audit for the report's domain.
-func (r Repository) LatestAudit(ctx context.Context, projectID, domain string) (*Audit, error) {
+// LatestAudit returns the newest finished audit for the report's domain that
+// finished before asOf (any time when asOf is zero) and, as Previous, the
+// newest earlier one that finished on or before baseEnd.
+func (r Repository) LatestAudit(ctx context.Context, projectID, domain string, asOf, baseEnd time.Time) (*Audit, error) {
 	if domain == "" {
 		return nil, nil
 	}
@@ -49,9 +51,13 @@ func (r Repository) LatestAudit(ctx context.Context, projectID, domain string) (
 		return nil, fmt.Errorf("load latest audit: %w", err)
 	}
 	defer audits.Close()
-	var auditID string
-	out := Audit{}
-	for audits.Next() {
+	type found struct {
+		id    string
+		audit Audit
+	}
+	var latest, previous *found
+	cutoff := baseEnd.AddDate(0, 0, 1)
+	for audits.Next() && (latest == nil || previous == nil) {
 		var id, startURL string
 		var completedAt *time.Time
 		var startedAt time.Time
@@ -63,31 +69,56 @@ func (r Repository) LatestAudit(ctx context.Context, projectID, domain string) (
 		if !matchesDomain(evidenceDomain(startURL), domain) {
 			continue
 		}
-		auditID, out.PagesCrawled = id, pages
-		out.CompletedAt = startedAt
+		f := &found{id: id, audit: Audit{PagesCrawled: pages, CompletedAt: startedAt}}
 		if completedAt != nil {
-			out.CompletedAt = *completedAt
+			f.audit.CompletedAt = *completedAt
 		}
-		break
+		switch {
+		case latest == nil && (asOf.IsZero() || f.audit.CompletedAt.Before(asOf)):
+			latest = f
+		case previous == nil && f.audit.CompletedAt.Before(cutoff):
+			previous = f
+		}
 	}
 	audits.Close()
 	if err := audits.Err(); err != nil {
 		return nil, fmt.Errorf("iterate audits: %w", err)
 	}
-	if auditID == "" {
+	if latest == nil {
 		return nil, nil
 	}
+	out := latest.audit
+	if err := r.auditIssues(ctx, latest.id, &out); err != nil {
+		return nil, err
+	}
+	lighthouse, err := r.lighthouse(ctx, latest.id)
+	if err != nil {
+		return nil, err
+	}
+	out.Lighthouse = lighthouse
+	if previous != nil {
+		before := previous.audit
+		if err := r.auditIssues(ctx, previous.id, &before); err != nil {
+			return nil, err
+		}
+		out.Previous = &before
+	}
+	return &out, nil
+}
+
+// auditIssues fills an audit's issue types and severity counts.
+func (r Repository) auditIssues(ctx context.Context, auditID string, out *Audit) error {
 	rows, err := r.DB.Query(ctx, `SELECT issue_type, severity, count(DISTINCT page_url)::int,
 		(array_agg(DISTINCT page_url ORDER BY page_url))[1:$2]
 		FROM go_audit_issues WHERE audit_id=$1 GROUP BY issue_type, severity`, auditID, examplesPerIssue)
 	if err != nil {
-		return nil, fmt.Errorf("query audit issues: %w", err)
+		return fmt.Errorf("query audit issues: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var item Issue
 		if err := rows.Scan(&item.Type, &item.Severity, &item.Pages, &item.Examples); err != nil {
-			return nil, fmt.Errorf("read audit issue: %w", err)
+			return fmt.Errorf("read audit issue: %w", err)
 		}
 		switch item.Severity {
 		case "critical":
@@ -100,15 +131,10 @@ func (r Repository) LatestAudit(ctx context.Context, projectID, domain string) (
 		out.Issues = append(out.Issues, item)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate audit issues: %w", err)
+		return fmt.Errorf("iterate audit issues: %w", err)
 	}
 	sortIssues(out.Issues)
-	lighthouse, err := r.lighthouse(ctx, auditID)
-	if err != nil {
-		return nil, err
-	}
-	out.Lighthouse = lighthouse
-	return &out, nil
+	return nil
 }
 
 func (r Repository) lighthouse(ctx context.Context, auditID string) (*Lighthouse, error) {
@@ -128,23 +154,45 @@ func (r Repository) lighthouse(ctx context.Context, auditID string) (*Lighthouse
 	return &out, nil
 }
 
-// LatestBacklinks returns the newest stored snapshot for the domain, or nil.
-func (r Repository) LatestBacklinks(ctx context.Context, projectID, domain string) (*Backlinks, error) {
-	var out Backlinks
-	var captured string
-	err := r.DB.QueryRow(ctx, `SELECT rank, backlinks, referring_domains, new_backlinks, lost_backlinks, new_referring_domains, lost_referring_domains, captured_at
-		FROM backlink_snapshots WHERE project_id=$1 AND domain=$2 ORDER BY id DESC LIMIT 1`, projectID, domain).Scan(
-		&out.Rank, &out.Backlinks, &out.ReferringDomains, &out.NewBacklinks, &out.LostBacklinks, &out.NewReferringDomains, &out.LostReferringDomains, &captured)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
+// LatestBacklinks returns the newest stored snapshot for the domain captured
+// before asOf (any time when asOf is zero), or nil, and as Previous the
+// newest earlier one captured on or before baseEnd.
+func (r Repository) LatestBacklinks(ctx context.Context, projectID, domain string, asOf, baseEnd time.Time) (*Backlinks, error) {
+	const columns = `id, rank, backlinks, referring_domains, new_backlinks, lost_backlinks, new_referring_domains, lost_referring_domains, captured_at`
+	read := func(row pgx.Row) (*Backlinks, int64, error) {
+		var out Backlinks
+		var id int64
+		var captured string
+		err := row.Scan(&id, &out.Rank, &out.Backlinks, &out.ReferringDomains, &out.NewBacklinks, &out.LostBacklinks, &out.NewReferringDomains, &out.LostReferringDomains, &captured)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, 0, nil
+		}
+		if err != nil {
+			return nil, 0, fmt.Errorf("load backlink snapshot: %w", err)
+		}
+		if t, err := time.Parse(time.RFC3339Nano, captured); err == nil {
+			out.CapturedAt = t
+		}
+		return &out, id, nil
 	}
+	// captured_at is an ISO text timestamp, so text order is time order.
+	stamp := func(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z") }
+	until := ""
+	if !asOf.IsZero() {
+		until = stamp(asOf)
+	}
+	out, id, err := read(r.DB.QueryRow(ctx, `SELECT `+columns+` FROM backlink_snapshots
+		WHERE project_id=$1 AND domain=$2 AND ($3 = '' OR captured_at < $3) ORDER BY captured_at DESC, id DESC LIMIT 1`, projectID, domain, until))
+	if err != nil || out == nil {
+		return nil, err
+	}
+	cutoff := stamp(baseEnd.AddDate(0, 0, 1))
+	out.Previous, _, err = read(r.DB.QueryRow(ctx, `SELECT `+columns+` FROM backlink_snapshots
+		WHERE project_id=$1 AND domain=$2 AND id<>$3 AND captured_at < $4 ORDER BY captured_at DESC, id DESC LIMIT 1`, projectID, domain, id, cutoff))
 	if err != nil {
-		return nil, fmt.Errorf("load backlink snapshot: %w", err)
+		return nil, err
 	}
-	if t, err := time.Parse(time.RFC3339Nano, captured); err == nil {
-		out.CapturedAt = t
-	}
-	return &out, nil
+	return out, nil
 }
 
 func roundScore(v *float64) *int {

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, Palette } from "lucide-react";
+import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
 import { QueryError } from "@/client/components/QueryState";
 import { Skeleton } from "@/client/components/ui/skeleton";
@@ -17,10 +18,14 @@ import {
 } from "./reportLayout";
 import { ReportPreviewFrame } from "./ReportPreviewFrame";
 import {
+  CompareWith,
+  defaultReportTitle,
   periodInput,
+  reportInput,
   reportPeriodError,
-  reportPeriodLabel,
   SiteReportPeriod,
+  suggestedCompare,
+  type ReportCompare,
   type ReportPeriod,
 } from "./SiteReportPeriod";
 import { WidgetPicker } from "./WidgetPicker";
@@ -41,19 +46,23 @@ function useSettled<T>(value: T, delay: number) {
  *  in the middle, the selected widget or the report style on the right. */
 export function ReportBuilder({ projectId }: { projectId: string }) {
   const [period, setPeriod] = useState<ReportPeriod>({ key: 28 });
-  const [title, setTitle] = useState(
-    () => `SEO report · ${reportPeriodLabel({ key: 28 })}`,
-  );
+  const [compare, setCompare] = useState<ReportCompare>("previous");
+  // The title follows the period and comparison until its author edits it.
+  const [typedTitle, setTypedTitle] = useState<string | null>(null);
+  const title = typedTitle ?? defaultReportTitle(period, compare);
+  const [styleOpen, setStyleOpen] = useState(false);
   const [layout, setLayout] = useState<Layout>(() => defaultLayout());
   const [pageId, setPageId] = useState(() => layout.pages[0].id);
   const [widgetId, setWidgetId] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
 
   const periodError = reportPeriodError(period);
-  const input = periodInput(period);
+  // Suggestions do not depend on the comparison, so changing it reads nothing.
+  const optionsInput = periodInput(period);
+  const input = reportInput(period, compare);
   const options = useQuery({
-    queryKey: ["reportOptions", projectId, input],
-    queryFn: () => getReportOptions(projectId, input),
+    queryKey: ["reportOptions", projectId, optionsInput],
+    queryFn: () => getReportOptions(projectId, optionsInput),
     enabled: !periodError,
     staleTime: 5 * 60_000,
     retry: false,
@@ -78,6 +87,18 @@ export function ReportBuilder({ projectId }: { projectId: string }) {
   const skipped = preview.data?.skipped ?? [];
   const reason = skipped.find((s) => s.widgetId === widgetId)?.reason ?? null;
 
+  // The server decides the comparison window; show its words, not a copy
+  // of its date math. A range it cannot compare comes back as an error.
+  const sentence =
+    periodError || !preview.data || preview.isPlaceholderData
+      ? ""
+      : `${preview.data.period.label}, ${preview.data.period.compare}`;
+
+  const changePeriod = (next: ReportPeriod) => {
+    setPeriod(next);
+    setCompare(suggestedCompare(next.key, compare));
+  };
+
   const loadLayout = (next: Layout) => {
     setLayout(next);
     setPageId(next.pages[0].id);
@@ -100,18 +121,57 @@ export function ReportBuilder({ projectId }: { projectId: string }) {
           maxLength={120}
           aria-label="Report title"
           className="h-9 min-w-56 flex-1 text-base font-semibold"
-          onChange={(event) => setTitle(event.target.value)}
+          onChange={(event) => setTypedTitle(event.target.value)}
         />
-        <SiteReportPeriod period={period} onChange={setPeriod} />
         <BuilderActions
           projectId={projectId}
           title={title}
           layout={layout}
           period={period}
-          disabled={Boolean(periodError) || !title.trim()}
+          compare={compare}
+          disabled={Boolean(periodError) || preview.isError || !title.trim()}
           onLoad={loadLayout}
         />
       </header>
+      <div
+        role="group"
+        aria-label="Period and comparison"
+        className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b bg-muted/30 px-4 py-2"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-muted-foreground">
+            Period
+          </span>
+          <SiteReportPeriod period={period} onChange={changePeriod} />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-muted-foreground">
+            Compare with
+          </span>
+          <CompareWith value={compare} onChange={setCompare} />
+        </div>
+        {sentence ? (
+          <p
+            className="min-w-0 flex-1 text-sm text-foreground"
+            aria-live="polite"
+          >
+            {sentence}
+          </p>
+        ) : null}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-pressed={styleOpen && !selected}
+          onClick={() => {
+            setWidgetId(null);
+            setStyleOpen(true);
+          }}
+        >
+          <Palette data-icon="inline-start" />
+          Style
+        </Button>
+      </div>
       {periodError ? (
         <p
           role="alert"
@@ -129,7 +189,10 @@ export function ReportBuilder({ projectId }: { projectId: string }) {
             widgetId={widgetId}
             onChange={setLayout}
             onSelectPage={setPageId}
-            onSelectWidget={setWidgetId}
+            onSelectWidget={(id) => {
+              setWidgetId(id);
+              if (id) setStyleOpen(false);
+            }}
             onAddWidget={() => setPicking(true)}
           />
         </aside>
@@ -193,11 +256,14 @@ export function ReportBuilder({ projectId }: { projectId: string }) {
             widget={selected}
             reason={reason}
             options={options.data}
+            styleOpen={styleOpen}
             onTheme={(theme) => setLayout({ ...layout, theme })}
             onWidget={(widget) =>
               setLayout(updateWidget(layout, widget.id, () => widget))
             }
             onClose={() => setWidgetId(null)}
+            onOpenStyle={() => setStyleOpen(true)}
+            onCloseStyle={() => setStyleOpen(false)}
           />
         </aside>
       </div>

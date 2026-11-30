@@ -514,3 +514,74 @@ func TestProviderErrorsSeparateExpiredGrantFromNoPropertyAccess(t *testing.T) {
 		t.Fatalf("message = %q", message)
 	}
 }
+
+func TestGetPerformanceUsesTheCallersComparisonWindowAndReturnsItsDailyRows(t *testing.T) {
+	client := &performanceClientStub{rows: []SearchRow{{Keys: []string{"2026-09-10"}, Clicks: 4, Impressions: 40, Position: 5}}}
+	service := &Service{
+		Connections: performanceConnectionStub{connection: Connection{SiteURL: "https://example.test/", ConnectedByUserID: "user"}},
+		NewClient:   func(string, string) SearchClient { return client },
+		Now:         func() time.Time { return time.Date(2026, time.November, 28, 12, 0, 0, 0, time.UTC) },
+	}
+	input := PerformanceInput{StartDate: "2026-10-01", EndDate: "2026-10-31", CompareStartDate: "2026-09-01", CompareEndDate: "2026-09-30"}
+	result, err := service.GetPerformance(context.Background(), "org", "project", input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, request := range client.requestSnapshot() {
+		seen[request.StartDate+".."+request.EndDate] = true
+	}
+	// The equal-length window (31 Aug to 30 Sep) must not be read at all.
+	if !seen["2026-09-01..2026-09-30"] || seen["2026-08-31..2026-09-30"] {
+		t.Fatalf("windows read = %v", seen)
+	}
+	rangeInfo := result["range"].(map[string]any)
+	if rangeInfo["prevStartDate"] != "2026-09-01" || rangeInfo["prevEndDate"] != "2026-09-30" || rangeInfo["comparisonAvailable"] != true {
+		t.Fatalf("range = %+v", rangeInfo)
+	}
+	if prev, _ := result["prevDaily"].([]map[string]any); len(prev) != 1 || prev[0]["clicks"] != 4.0 {
+		t.Fatalf("prevDaily = %#v", result["prevDaily"])
+	}
+}
+
+func TestGetPerformanceRejectsBadComparisonWindowsBeforeCallingGoogle(t *testing.T) {
+	for name, input := range map[string]PerformanceInput{
+		"only a start":  {StartDate: "2026-10-01", EndDate: "2026-10-31", CompareStartDate: "2026-09-01"},
+		"reversed":      {StartDate: "2026-10-01", EndDate: "2026-10-31", CompareStartDate: "2026-09-30", CompareEndDate: "2026-09-01"},
+		"not a date":    {StartDate: "2026-10-01", EndDate: "2026-10-31", CompareStartDate: "2026-02-30", CompareEndDate: "2026-09-01"},
+		"in the future": {StartDate: "2026-10-01", EndDate: "2026-10-31", CompareStartDate: "2026-12-01", CompareEndDate: "2026-12-31"},
+		"much longer":   {StartDate: "2026-10-01", EndDate: "2026-10-31", CompareStartDate: "2025-08-01", CompareEndDate: "2026-09-30"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := &performanceClientStub{}
+			service := &Service{
+				Connections: performanceConnectionStub{connection: Connection{SiteURL: "https://example.test/"}},
+				NewClient:   func(string, string) SearchClient { return client },
+				Now:         func() time.Time { return time.Date(2026, time.November, 28, 12, 0, 0, 0, time.UTC) },
+			}
+			if _, err := service.GetPerformance(context.Background(), "org", "project", input); err == nil {
+				t.Fatal("bad comparison window was accepted")
+			}
+			if n := len(client.requestSnapshot()); n != 0 {
+				t.Fatalf("%d reads reached Search Console", n)
+			}
+		})
+	}
+}
+
+func TestGetCountryRowsReadsOneBoundedWindow(t *testing.T) {
+	client := &performanceClientStub{rows: []SearchRow{{Keys: []string{"usa"}, Clicks: 3}, {Keys: []string{""}, Clicks: 1}}}
+	service := &Service{Connections: performanceConnectionStub{connection: Connection{SiteURL: "https://example.test/"}},
+		NewClient: func(string, string) SearchClient { return client }}
+	rows, err := service.GetCountryRows(context.Background(), "org", "project", "2026-09-01", "2026-09-30")
+	if err != nil || len(rows) != 1 || rows[0].Key != "usa" {
+		t.Fatalf("rows = %+v, %v", rows, err)
+	}
+	requests := client.requestSnapshot()
+	if len(requests) != 1 || requests[0].StartDate != "2026-09-01" || requests[0].RowLimit != countryRowLimit {
+		t.Fatalf("requests = %+v", requests)
+	}
+	if _, err := service.GetCountryRows(context.Background(), "org", "project", "2026-10-01", "2026-09-01"); err == nil || len(client.requestSnapshot()) != 1 {
+		t.Fatal("reversed dates reached Search Console")
+	}
+}

@@ -220,10 +220,10 @@ func TestRenderExplainsWidgetsWithoutData(t *testing.T) {
 }
 
 func TestVisualsSkipNothingToDraw(t *testing.T) {
-	if got := sparkline([]float64{0, 0, 0}); got != "" {
+	if got := sparkline([]float64{0, 0, 0}, nil); got != "" {
 		t.Errorf("a flat zero line should not be drawn: %s", got)
 	}
-	if got := sparkline([]float64{5}); got != "" {
+	if got := sparkline([]float64{5}, nil); got != "" {
 		t.Errorf("one day is not a trend: %s", got)
 	}
 	if got := shareRing(1, 0); got != "" {
@@ -241,7 +241,7 @@ func TestVisualsSkipNothingToDraw(t *testing.T) {
 			t.Errorf("positionTone(%v) = %q, want %q", position, got, want)
 		}
 	}
-	if channelDonut(&SiteTraffic{}) != nil || audienceSplit(&SiteTraffic{}) != nil {
+	if channelDonut(&SiteTraffic{}, true) != nil || audienceSplit(&SiteTraffic{}, true) != nil {
 		t.Error("no visits should draw nothing")
 	}
 }
@@ -367,10 +367,10 @@ type fakeStore struct {
 }
 
 func (f fakeStore) Project(context.Context, string, string) (Project, error) { return f.project, f.err }
-func (f fakeStore) LatestAudit(context.Context, string, string) (*Audit, error) {
+func (f fakeStore) LatestAudit(context.Context, string, string, time.Time, time.Time) (*Audit, error) {
 	return f.audit, f.auditErr
 }
-func (f fakeStore) LatestBacklinks(context.Context, string, string) (*Backlinks, error) {
+func (f fakeStore) LatestBacklinks(context.Context, string, string, time.Time, time.Time) (*Backlinks, error) {
 	return f.links, nil
 }
 
@@ -417,7 +417,7 @@ func (f *fakeSite) Pages(_ context.Context, _ string, _ Period, metrics []string
 
 type fakeRanks struct{ data *Rankings }
 
-func (f fakeRanks) Rankings(context.Context, string, string, Period) (*Rankings, error) {
+func (f fakeRanks) Rankings(context.Context, string, string, Period, time.Time) (*Rankings, error) {
 	return f.data, nil
 }
 
@@ -743,5 +743,43 @@ func TestGenerateDoesNotMergeSameTitleWithDifferentInputs(t *testing.T) {
 	first, second := <-results, <-results
 	if first.err != nil || second.err != nil || first.report.ReportID == second.report.ReportID {
 		t.Fatalf("different date windows returned %+v and %+v", first, second)
+	}
+}
+
+func TestPreviewDescribesThePeriodInWords(t *testing.T) {
+	svc := newService(&fakeSearch{data: fullSearch()}, &fakeSaver{})
+	in := validInput()
+	in.PeriodDays, in.StartDate, in.EndDate, in.Compare = 0, "2026-10-01", "2026-10-31", CompareMonth
+	got, err := svc.Preview(t.Context(), "org", "proj", in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Period.Label != "1 Oct 2026 – 31 Oct 2026" || got.Period.Compare != "compared with Sep 2026 (month on month)" {
+		t.Fatalf("period = %+v", got.Period)
+	}
+}
+
+func TestClientReportLeavesOutWidgetsWithoutDataButPreviewExplainsThem(t *testing.T) {
+	saver := &fakeSaver{}
+	svc := newService(&fakeSearch{data: fullSearch()}, saver)
+	in := validInput()
+	in.Layout.Pages = append(in.Layout.Pages, LayoutPage{ID: "ga", Title: "Website traffic", Widgets: []Widget{widget("ga-only", WidgetGA4Channels, WidgetOptions{})}})
+	preview, err := svc.Preview(t.Context(), "org", "proj", in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(preview.HTML, "Google Analytics is not connected") || !strings.Contains(preview.HTML, "Website traffic") {
+		t.Error("the builder preview must say why a widget is empty")
+	}
+	got, err := svc.Generate(t.Context(), "org", "proj", Author{}, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := saver.saved[0].HTML
+	if strings.Contains(html, "not connected") || strings.Contains(html, "Website traffic") {
+		t.Error("the client report must leave out widgets and pages with no data")
+	}
+	if len(got.Skipped) != 2 {
+		t.Errorf("the author still learns what was left out: %+v", got.Skipped)
 	}
 }

@@ -25,6 +25,9 @@ type fakeGoogle struct {
 	// emptyBefore answers nothing for ranges that end before this day, like
 	// a site that was not in Search yet.
 	emptyBefore string
+	// baseEnd is the last day of the comparison window: its rows differ, so a
+	// test can tell the two windows apart.
+	baseEnd string
 }
 
 func (f *fakeGoogle) QuerySearchAnalytics(_ context.Context, _ string, r gsc.SearchRequest) ([]gsc.SearchRow, error) {
@@ -37,6 +40,14 @@ func (f *fakeGoogle) QuerySearchAnalytics(_ context.Context, _ string, r gsc.Sea
 	switch {
 	case slices.Equal(r.Dimensions, []string{"date"}):
 		return []gsc.SearchRow{{Keys: []string{r.EndDate}, Clicks: 10, Impressions: 100, Position: 8}, {Keys: []string{r.StartDate}, Clicks: 5, Impressions: 50, Position: 9}}, nil
+	case slices.Equal(r.Dimensions, []string{"query"}) && r.EndDate == f.baseEnd:
+		return []gsc.SearchRow{{Keys: []string{"big"}, Clicks: 3, Impressions: 40}, {Keys: []string{"gone"}, Clicks: 6, Impressions: 80}}, nil
+	case slices.Equal(r.Dimensions, []string{"page"}) && r.EndDate == f.baseEnd:
+		return []gsc.SearchRow{{Keys: []string{"https://example.com/"}, Clicks: 4, Impressions: 60}, {Keys: []string{"https://example.com/old"}, Clicks: 8, Impressions: 90}}, nil
+	case slices.Equal(r.Dimensions, []string{"country"}) && r.EndDate == f.baseEnd:
+		return []gsc.SearchRow{{Keys: []string{"usa"}, Clicks: 2, Impressions: 20}}, nil
+	case slices.Equal(r.Dimensions, []string{"country"}):
+		return []gsc.SearchRow{{Keys: []string{"usa"}, Clicks: 7, Impressions: 70}}, nil
 	case slices.Equal(r.Dimensions, []string{"query"}):
 		return []gsc.SearchRow{{Keys: []string{"small"}, Clicks: 1, Impressions: 200}, {Keys: []string{"big"}, Clicks: 9, Impressions: 90}, {Keys: []string{""}, Clicks: 99}}, nil
 	case slices.Equal(r.Dimensions, []string{"page"}):
@@ -47,27 +58,62 @@ func (f *fakeGoogle) QuerySearchAnalytics(_ context.Context, _ string, r gsc.Sea
 	return nil, nil
 }
 
-func TestGSCSourceReadsAtMostTenFreeRequests(t *testing.T) {
-	google := &fakeGoogle{}
-	svc := &gsc.Service{Connections: fakeConnections{}, NewClient: func(string, string) gsc.SearchClient { return google }, Now: func() time.Time { return fixedNow }}
-	p := periodFor(fixedNow, 28)
+// One report makes exactly 13 free Search Console reads: 8 for the
+// performance numbers (both windows), this period's pages and searches, and
+// the comparison window's pages, searches and countries.
+func TestGSCSourceReadsThirteenFreeRequestsAndSendsTheComparisonWindow(t *testing.T) {
+	now := time.Date(2026, 11, 6, 9, 30, 0, 0, time.UTC)
+	p, err := resolvePeriod(Input{StartDate: "2026-10-01", EndDate: "2026-10-31", Compare: CompareMonth}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	google := &fakeGoogle{baseEnd: "2026-09-30"}
+	svc := &gsc.Service{Connections: fakeConnections{}, NewClient: func(string, string) gsc.SearchClient { return google }, Now: func() time.Time { return now }}
 	got, err := GSC{Service: svc}.Search(t.Context(), "o", "p", p)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := len(google.requests); n == 0 || n > 10 {
-		t.Fatalf("one report made %d Search Console reads", n)
+	if n := len(google.requests); n != 13 {
+		t.Fatalf("one report made %d Search Console reads, want 13", n)
 	}
+	baseReads := map[string]int{}
 	for _, r := range google.requests {
 		if r.EndDate > p.End.Format(day) {
 			t.Errorf("read past the final-data day: %+v", r)
 		}
+		if r.StartDate == "2026-08-31" {
+			t.Errorf("the equal-length window (31 Aug) was read, not September: %+v", r)
+		}
+		if r.StartDate == "2026-09-01" && r.EndDate == "2026-09-30" {
+			baseReads[r.Dimensions[0]]++
+		}
 	}
-	if got.Current.Clicks != 15 || !got.HasPrevious || got.Daily[0].Date != p.Start.Format(day) {
-		t.Errorf("totals/daily = %+v %+v", got.Current, got.Daily)
+	for _, dimension := range []string{"date", "page", "query", "country"} {
+		if baseReads[dimension] == 0 {
+			t.Errorf("September %s was not read: %v", dimension, baseReads)
+		}
+	}
+	if got.Current.Clicks != 15 || !got.HasPrevious || got.Daily[0].Date != p.Start.Format(day) || len(got.PrevDaily) != 30 {
+		t.Errorf("totals/daily = %+v daily=%d prev=%d", got.Current, len(got.Daily), len(got.PrevDaily))
 	}
 	if len(got.TopQueries) != 2 || got.TopQueries[0].Key != "big" || len(got.TopPages) != 1 {
 		t.Errorf("top rows = %+v %+v", got.TopQueries, got.TopPages)
+	}
+	// Every row carries its value in September; a row September did not have has none.
+	if big := got.TopQueries[0]; big.Prev == nil || big.Prev.Clicks != 3 {
+		t.Errorf("big query in the base window = %+v", big.Prev)
+	}
+	if small := got.TopQueries[1]; small.Prev != nil {
+		t.Errorf("a query September did not have must be new: %+v", small.Prev)
+	}
+	if page := got.TopPages[0]; page.Prev == nil || page.Prev.Clicks != 4 {
+		t.Errorf("page in the base window = %+v", page.Prev)
+	}
+	if len(got.Countries) != 1 || got.Countries[0].Prev == nil || got.Countries[0].Prev.Clicks != 2 {
+		t.Errorf("countries = %+v", got.Countries)
+	}
+	if len(got.PageGains) != 1 || got.PageGains[0].Clicks-got.PageGains[0].PrevClicks != 11 || len(got.PageLosses) != 1 || got.PageLosses[0].Key != "https://example.com/old" {
+		t.Errorf("page movers = %+v / %+v", got.PageGains, got.PageLosses)
 	}
 	for _, g := range got.Gains {
 		if g.Key == "" {
@@ -76,6 +122,19 @@ func TestGSCSourceReadsAtMostTenFreeRequests(t *testing.T) {
 	}
 	if len(got.Opportunities) != 1 || got.Opportunities[0].Query != "near" {
 		t.Errorf("opportunities are the striking-distance rows: %+v", got.Opportunities)
+	}
+}
+
+// With no comparison window the extra reads are not made.
+func TestGSCSourceSkipsComparisonReadsWhenThereIsNothingToCompare(t *testing.T) {
+	google := &fakeGoogle{emptyBefore: "2026-10-07"}
+	svc := &gsc.Service{Connections: fakeConnections{}, NewClient: func(string, string) gsc.SearchClient { return google }, Now: func() time.Time { return fixedNow }}
+	got, err := GSC{Service: svc}.Search(t.Context(), "o", "p", periodFor(fixedNow, 28))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.HasPrevious || got.PrevDaily != nil || len(google.requests) != 8+2 {
+		t.Fatalf("HasPrevious=%v prev=%v reads=%d", got.HasPrevious, got.PrevDaily, len(google.requests))
 	}
 }
 
@@ -93,7 +152,7 @@ func TestGSCSourceReportsNotConnected(t *testing.T) {
 	if _, err := (GA4{Service: &ga4.Service{Connections: ga4MissingConnection{}}}).Pages(t.Context(), "p", periodFor(fixedNow, 7), []string{"sessions"}); !errors.Is(err, ErrNotConnected) {
 		t.Fatalf("unconnected analytics err = %v", err)
 	}
-	if got, err := (RankTracking{}).Rankings(t.Context(), "p", "example.com", periodFor(fixedNow, 7)); got != nil || err != nil {
+	if got, err := (RankTracking{}).Rankings(t.Context(), "p", "example.com", periodFor(fixedNow, 7), time.Time{}); got != nil || err != nil {
 		t.Fatalf("nil rank tracking = %v, %v", got, err)
 	}
 }

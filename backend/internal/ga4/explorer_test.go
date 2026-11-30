@@ -58,15 +58,20 @@ func TestExplorerOverviewReadsEverythingInOneBatchCall(t *testing.T) {
 			{DimensionValues: vals("previous"), MetricValues: vals("800", "600", "760", "1100", "600", "0.45", "90", "2500", "50", "0")},
 		}}
 		trend := ProviderResponse{DimensionHeaders: headers("date"), MetricHeaders: headers("activeUsers", "newUsers", "sessions"), Rows: []ProviderRow{{DimensionValues: vals("20261121"), MetricValues: vals("40", "30", "55")}}}
-		audience := ProviderResponse{DimensionHeaders: headers("newVsReturning"), MetricHeaders: headers("activeUsers", "sessions", "engagementRate", "keyEvents"), Rows: []ProviderRow{
-			{DimensionValues: vals("new"), MetricValues: vals("700", "800", "0.5", "10")}, {DimensionValues: vals("returning"), MetricValues: vals("250", "600", "0.7", "30")}}}
-		channels := ProviderResponse{DimensionHeaders: headers("date", "sessionDefaultChannelGroup"), MetricHeaders: headers("sessions", "engagedSessions", "keyEvents"), Rows: []ProviderRow{
-			{DimensionValues: vals("20261120", "Organic Search"), MetricValues: vals("400", "300", "10")},
-			{DimensionValues: vals("20261120", "Direct"), MetricValues: vals("100", "20", "0")},
-			{DimensionValues: vals("20261121", "Organic Search"), MetricValues: vals("500", "240", "20")},
-			{DimensionValues: vals("20261121", "Direct"), MetricValues: vals("900", "100", "1")},
+		audience := ProviderResponse{DimensionHeaders: headers("newVsReturning", "dateRange"), MetricHeaders: headers("activeUsers", "sessions", "engagementRate", "keyEvents"), Rows: []ProviderRow{
+			{DimensionValues: vals("new", "current"), MetricValues: vals("700", "800", "0.5", "10")}, {DimensionValues: vals("returning", "current"), MetricValues: vals("250", "600", "0.7", "30")},
+			{DimensionValues: vals("new", "previous"), MetricValues: vals("500", "600", "0.4", "5")}}}
+		channels := ProviderResponse{DimensionHeaders: headers("date", "sessionDefaultChannelGroup", "dateRange"), MetricHeaders: headers("sessions", "engagedSessions", "keyEvents"), Rows: []ProviderRow{
+			{DimensionValues: vals("20261120", "Organic Search", "current"), MetricValues: vals("400", "300", "10")},
+			{DimensionValues: vals("20261120", "Direct", "current"), MetricValues: vals("100", "20", "0")},
+			{DimensionValues: vals("20261121", "Organic Search", "current"), MetricValues: vals("500", "240", "20")},
+			{DimensionValues: vals("20261121", "Direct", "current"), MetricValues: vals("900", "100", "1")},
+			{DimensionValues: vals("20261020", "Organic Search", "previous"), MetricValues: vals("250", "200", "4")},
+			{DimensionValues: vals("20261021", "Organic Search", "previous"), MetricValues: vals("150", "100", "2")},
 		}}
-		landing := ProviderResponse{DimensionHeaders: headers("landingPage"), MetricHeaders: headers("sessions", "bounceRate", "averageSessionDuration", "keyEvents"), Rows: []ProviderRow{{DimensionValues: vals("/pricing"), MetricValues: vals("300", "0.8", "20", "0")}}}
+		landing := ProviderResponse{DimensionHeaders: headers("landingPage", "dateRange"), MetricHeaders: headers("sessions", "bounceRate", "averageSessionDuration", "keyEvents"), Rows: []ProviderRow{
+			{DimensionValues: vals("/pricing", "current"), MetricValues: vals("300", "0.8", "20", "0")},
+			{DimensionValues: vals("/pricing", "previous"), MetricValues: vals("120", "0.6", "30", "1")}}}
 		return batchRunResponse{Reports: []ProviderResponse{totals, trend, audience, channels, landing}}, nil
 	}}
 	got, err := explorerService(g).GetExplorerOverview(context.Background(), "project-1", ExplorerDates{})
@@ -97,8 +102,24 @@ func TestExplorerOverviewReadsEverythingInOneBatchCall(t *testing.T) {
 		organic["sessions"] != 900.0 || math.Abs(organic["bounceRate"].(float64)-0.4) > 1e-9 {
 		t.Fatalf("channels = %#v", got.Channels)
 	}
-	if byDay := batch.Requests[3]; len(byDay.Dimensions) != 2 || byDay.Dimensions[0].Name != "date" || byDay.Limit != "10000" {
+	if byDay := batch.Requests[3]; len(byDay.Dimensions) != 2 || byDay.Dimensions[0].Name != "date" || byDay.Limit != "20000" {
 		t.Fatalf("channel request = %#v", byDay)
+	}
+	// The comparison period of audience, channels and landing pages comes back
+	// in the same call, split from the dateRange column.
+	if len(got.PrevAudience) != 1 || got.PrevAudience[0]["activeUsers"] != 500.0 || got.PrevAudience[0]["dateRange"] != nil || len(got.Audience) != 2 {
+		t.Fatalf("audience = %#v / %#v", got.Audience, got.PrevAudience)
+	}
+	if len(got.PrevChannelTrend) != 2 || len(got.PrevChannels) != 1 || got.PrevChannels[0]["sessions"] != 400.0 || got.PrevChannels[0]["sessionDefaultChannelGroup"] != "Organic Search" {
+		t.Fatalf("previous channels = %#v / %#v", got.PrevChannels, got.PrevChannelTrend)
+	}
+	if len(got.PrevLandingPages) != 1 || got.PrevLandingPages[0]["sessions"] != 120.0 || len(got.LandingPages) != 1 || got.LandingPages[0]["sessions"] != 300.0 {
+		t.Fatalf("landing pages = %#v / %#v", got.LandingPages, got.PrevLandingPages)
+	}
+	for _, i := range []int{0, 2, 3, 4} {
+		if ranges := batch.Requests[i].DateRanges; len(ranges) != 2 || ranges[0].Name != "current" || ranges[1].Name != "previous" {
+			t.Fatalf("request %d date ranges = %#v", i, ranges)
+		}
 	}
 	for _, r := range batch.Requests {
 		if r.DimensionFilter != nil {
@@ -376,6 +397,42 @@ func TestExplorerRoutes(t *testing.T) {
 		if recorder.Code != tc.status {
 			body, _ := io.ReadAll(recorder.Body)
 			t.Fatalf("%s %s = %d %s", tc.path, tc.body, recorder.Code, body)
+		}
+	}
+}
+
+func TestExplorerUsesTheCallersComparisonDates(t *testing.T) {
+	g := &explorerGoogle{answer: func(r google.APIRequest) (any, error) {
+		return batchRunResponse{Reports: make([]ProviderResponse, len(r.Body.(batchRunRequest).Requests))}, nil
+	}}
+	dates := ExplorerDates{StartDate: "2026-10-01", EndDate: "2026-10-31", CompareStartDate: "2026-09-01", CompareEndDate: "2026-09-30"}
+	got, err := explorerService(g).GetExplorerOverview(context.Background(), "project-1", dates)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Range.Previous != (DateRange{StartDate: "2026-09-01", EndDate: "2026-09-30"}) {
+		t.Fatalf("previous = %#v, want the whole of September, not the 31 days before October", got.Range.Previous)
+	}
+	batch := g.requests[0].Body.(batchRunRequest)
+	if r := batch.Requests[0].DateRanges[1]; r.StartDate != "2026-09-01" || r.EndDate != "2026-09-30" {
+		t.Fatalf("Google was asked for %#v", r)
+	}
+	// Chosen pages use the same base.
+	g.requests = nil
+	if _, err := explorerService(g).RunExplorerReport(context.Background(), "project-1", ExplorerReportInput{ExplorerDates: dates, Dimensions: []string{"landingPage"}, Metrics: []string{"sessions"}}); err != nil {
+		t.Fatal(err)
+	}
+	if r := g.requests[0].Body.(batchRunRequest).Requests[1].DateRanges[0]; r.StartDate != "2026-09-01" || r.EndDate != "2026-09-30" {
+		t.Fatalf("chosen pages compare with %#v", r)
+	}
+	for name, bad := range map[string]ExplorerDates{
+		"one date":   {StartDate: "2026-10-01", EndDate: "2026-10-31", CompareStartDate: "2026-09-01"},
+		"reversed":   {StartDate: "2026-10-01", EndDate: "2026-10-31", CompareStartDate: "2026-09-30", CompareEndDate: "2026-09-01"},
+		"after this": {StartDate: "2026-10-01", EndDate: "2026-10-31", CompareStartDate: "2026-11-01", CompareEndDate: "2026-11-05"},
+	} {
+		g.requests = nil
+		if _, err := explorerService(g).GetExplorerOverview(context.Background(), "project-1", bad); err == nil || len(g.requests) != 0 {
+			t.Errorf("%s: err = %v, Google calls = %d", name, err, len(g.requests))
 		}
 	}
 }

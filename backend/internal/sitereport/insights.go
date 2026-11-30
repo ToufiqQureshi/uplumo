@@ -15,12 +15,14 @@ type Highlight struct {
 	Title  string
 	Detail string
 	Anchor string
+	// Group is where the Summary lists it: overview, improved, declined or next.
+	Group string
 }
 
 // Highlights lists the period's main movements, strongest signals first.
 func Highlights(s Snapshot) []Highlight {
 	var out []Highlight
-	period := fmt.Sprintf("the previous %d days", s.Period.Days)
+	period := s.Period.BaseWas()
 	if a := s.Analytics; a != nil && len(a.LeadActions) > 0 {
 		action := a.LeadActions[0]
 		out = append(out, Highlight{Tone: "flat", Title: fmt.Sprintf("%s recorded %d times", action.Name, action.Count), Detail: "Configured lead action in Uplumo Analytics.", Anchor: "analytics"})
@@ -38,9 +40,6 @@ func Highlights(s Snapshot) []Highlight {
 				tone, verb = "down", "dropped"
 			}
 			out = append(out, Highlight{Tone: tone, Title: "Average position " + verb, Detail: fmt.Sprintf("From %s to %s in Google Search.", Position(q.Previous.Position), Position(q.Current.Position)), Anchor: "search"})
-		}
-		if n := len(q.Opportunities); n > 0 {
-			out = append(out, Highlight{Tone: "flat", Title: fmt.Sprintf("%d %s close to the top results", n, plural(n, "query", "queries")), Detail: fmt.Sprintf("Ranking 5 to 20 with %s impressions between them.", Number(sumImpressions(q.Opportunities))), Anchor: "opportunities"})
 		}
 	}
 	if a := s.AI; a != nil {
@@ -92,9 +91,20 @@ func Highlights(s Snapshot) []Highlight {
 }
 
 func changeHighlight(label string, current, previous float64, period, anchor string) Highlight {
-	change := (current - previous) / previous * 100
 	h := Highlight{Tone: "flat", Title: label + " held steady", Anchor: anchor,
 		Detail: fmt.Sprintf("%s vs %s in %s.", Number(current), Number(previous), period)}
+	if previous < minCompareBase {
+		// A percent from a handful would mislead: say the numbers.
+		switch {
+		case current > previous:
+			h.Tone, h.Title = "up", fmt.Sprintf("%s: %s", label, arrow(previous, current))
+		case current < previous:
+			h.Tone, h.Title = "down", fmt.Sprintf("%s: %s", label, arrow(previous, current))
+		}
+		h.Detail = fmt.Sprintf("Compared with %s. The earlier number is small, so no percentage is shown.", period)
+		return h
+	}
+	change := (current - previous) / previous * 100
 	switch {
 	case change >= 1:
 		h.Tone, h.Title = "up", fmt.Sprintf("%s up %s", label, Percent(change))
@@ -198,10 +208,10 @@ func siteHighlights(t *SiteTraffic, period string) []Highlight {
 	}
 	var out []Highlight
 	users, prevUsers := deref(t.Totals["totalUsers"]), deref(t.PrevTotals["totalUsers"])
-	if prevUsers >= minCompareBase {
+	if prevUsers > 0 {
 		out = append(out, changeHighlight("Website visitors", users, prevUsers, period, "traffic"))
 	} else if users > 0 {
-		out = append(out, Highlight{Tone: "flat", Title: fmt.Sprintf("%s website visitors", Number(users)), Detail: "Too few visits before to compare with.", Anchor: "traffic"})
+		out = append(out, Highlight{Tone: "flat", Title: fmt.Sprintf("%s website visitors", Number(users)), Detail: "No visits were recorded in the comparison window.", Anchor: "traffic"})
 	}
 	visits, prevVisits := deref(t.Totals["sessions"]), deref(t.PrevTotals["sessions"])
 	length, prevLength := deref(t.Totals["averageSessionDuration"]), deref(t.PrevTotals["averageSessionDuration"])
