@@ -179,7 +179,6 @@ export function BuilderInspector({
   onTheme,
   onWidget,
   onClose,
-  onOpenStyle,
   onCloseStyle,
 }: {
   theme: Theme;
@@ -190,7 +189,6 @@ export function BuilderInspector({
   onTheme: (theme: Theme) => void;
   onWidget: (widget: Widget) => void;
   onClose: () => void;
-  onOpenStyle: () => void;
   onCloseStyle: () => void;
 }) {
   if (!widget && styleOpen) {
@@ -198,20 +196,7 @@ export function BuilderInspector({
       <ThemePanel theme={theme} onChange={onTheme} onDone={onCloseStyle} />
     );
   }
-  if (!widget) {
-    return (
-      <div className="space-y-3">
-        <h2 className="text-sm font-semibold">Widget settings</h2>
-        <p className="text-xs text-muted-foreground">
-          Select a widget in the preview or the list on the left to change its
-          numbers, rows and size.
-        </p>
-        <Button type="button" variant="outline" size="sm" onClick={onOpenStyle}>
-          Open report style
-        </Button>
-      </div>
-    );
-  }
+  if (!widget) return null;
   const entry = catalogEntry(widget.type);
   return (
     <div className="space-y-5">

@@ -250,22 +250,25 @@ export function ReportBuilder({ projectId }: { projectId: string }) {
           )}
         </main>
 
-        <aside className="shrink-0 overflow-y-auto border-t bg-background p-4 lg:w-80 lg:border-l lg:border-t-0">
-          <BuilderInspector
-            theme={layout.theme}
-            widget={selected}
-            reason={reason}
-            options={options.data}
-            styleOpen={styleOpen}
-            onTheme={(theme) => setLayout({ ...layout, theme })}
-            onWidget={(widget) =>
-              setLayout(updateWidget(layout, widget.id, () => widget))
-            }
-            onClose={() => setWidgetId(null)}
-            onOpenStyle={() => setStyleOpen(true)}
-            onCloseStyle={() => setStyleOpen(false)}
-          />
-        </aside>
+        {/* The side panel opens only for a selected widget or the report
+            style, so the preview gets the whole width the rest of the time. */}
+        {selected || styleOpen ? (
+          <aside className="shrink-0 overflow-y-auto border-t bg-background p-4 lg:w-80 lg:border-l lg:border-t-0">
+            <BuilderInspector
+              theme={layout.theme}
+              widget={selected}
+              reason={reason}
+              options={options.data}
+              styleOpen={styleOpen}
+              onTheme={(theme) => setLayout({ ...layout, theme })}
+              onWidget={(widget) =>
+                setLayout(updateWidget(layout, widget.id, () => widget))
+              }
+              onClose={() => setWidgetId(null)}
+              onCloseStyle={() => setStyleOpen(false)}
+            />
+          </aside>
+        ) : null}
       </div>
 
       {picking ? (
