@@ -311,3 +311,42 @@ describe("what Search Console allows", () => {
     expect(previous?.disabledReason).toBeUndefined();
   });
 });
+
+describe("dates that are not real days", () => {
+  it("are dropped from the URL, so the page uses the default range", () => {
+    const parsed = searchPerformanceSearchSchema.parse({
+      startDate: "2026-13-01",
+      endDate: "2026-02-30",
+      compare: "custom",
+      compareStart: "2026-00-10",
+      compareEnd: "2026-11-31",
+      gaStart: "2026-13-01",
+      gaEnd: "2026-04-31",
+      gaCompareStart: "2026-02-29",
+      gaCompareEnd: "9999-99-99",
+    });
+    expect(parsed).toMatchObject({
+      startDate: undefined,
+      endDate: undefined,
+      compareStart: undefined,
+      compareEnd: undefined,
+      gaStart: undefined,
+      gaEnd: undefined,
+      gaCompareStart: undefined,
+      gaCompareEnd: undefined,
+    });
+    expect(() => buildFilterInput(parsed, now)).not.toThrow();
+    expect(buildFilterInput(parsed, now)).toEqual({
+      dateRange: "last_28_days",
+      searchType: "web",
+    });
+    expect(() => valueFromSearch(parsed, now)).not.toThrow();
+  });
+
+  it("keeps a real leap day", () => {
+    expect(
+      searchPerformanceSearchSchema.parse({ startDate: "2028-02-29" })
+        .startDate,
+    ).toBe("2028-02-29");
+  });
+});

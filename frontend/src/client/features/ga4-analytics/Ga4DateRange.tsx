@@ -81,9 +81,13 @@ function presets(now: Date): PeriodPreset[] {
   });
 }
 
-/** Analytics has data up to yesterday. */
-function latestDay(now: Date): string {
-  return addDays(toIsoDay(utcToday(now)), -1);
+/** Analytics has data up to yesterday. The server counts yesterday in the
+ *  property's time zone, which can be a day ahead of UTC: the end of the
+ *  window it resolved (`applied`) is never later than that day, so when it
+ *  is later than UTC's yesterday it is the newest day offered. */
+function latestDay(now: Date, applied: DateWindow): string {
+  const utcYesterday = addDays(toIsoDay(utcToday(now)), -1);
+  return applied.endDate > utcYesterday ? applied.endDate : utcYesterday;
 }
 
 function compareOptions(period: PeriodChoice): CompareOption[] {
@@ -107,12 +111,17 @@ function compareOptions(period: PeriodChoice): CompareOption[] {
 
 /** What stops a period or comparison from being applied. The server is the
  *  authority; this only spares a round trip. */
-function validate(value: DateRangeValue, now: Date): DateRangeErrors {
+export function ga4ValidateRange(
+  value: DateRangeValue,
+  applied: DateWindow,
+  now: Date,
+): DateRangeErrors {
+  const latest = latestDay(now, applied);
   const { period, compare } = value;
   return {
     period:
-      isWindow(period) && period.endDate > latestDay(now)
-        ? `Choose an end date on or before ${latestDay(now)}: Analytics has data up to yesterday.`
+      isWindow(period) && period.endDate > latest
+        ? `Choose an end date on or before ${latest}: Analytics has data up to yesterday.`
         : null,
     compare:
       compare.mode === "custom" &&
@@ -227,8 +236,8 @@ export function Ga4DateRange({
       value={ga4ValueFrom(value, applied, now)}
       presets={presets(now)}
       compareOptions={compareOptions}
-      periodBounds={{ max: latestDay(now) }}
-      validate={(next) => validate(next, now)}
+      periodBounds={{ max: latestDay(now, applied) }}
+      validate={(next) => ga4ValidateRange(next, applied, now)}
       onApply={(next) => onChange(ga4DatesFrom(next))}
     />
   );

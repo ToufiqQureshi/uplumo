@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import { ga4DatesFrom, ga4ValueFrom } from "./Ga4DateRange";
+import { ga4DatesFrom, ga4ValidateRange, ga4ValueFrom } from "./Ga4DateRange";
 import { ga4OverviewQueryOptions } from "./ga4Api";
 
 afterEach(() => vi.restoreAllMocks());
@@ -124,5 +124,35 @@ describe("the Analytics overview request", () => {
       compareEndDate: "2025-11-30",
     });
     expect(a.queryKey).not.toEqual(b.queryKey);
+  });
+});
+
+describe("the newest day Analytics offers", () => {
+  // 23:00 UTC on 1 Dec is already 2 Dec in Asia/Kolkata, so the property's
+  // yesterday is 1 Dec while UTC's is 30 Nov.
+  const late = new Date("2026-12-01T23:00:00Z");
+  const kolkata = { startDate: "2026-11-04", endDate: "2026-12-01" };
+  const errors = (
+    dates: Parameters<typeof ga4ValueFrom>[0],
+    window = kolkata,
+  ) => ga4ValidateRange(ga4ValueFrom(dates, window, late), window, late);
+
+  it("accepts the default period the server resolved ahead of UTC", () => {
+    expect(errors({})).toEqual({ period: null, compare: null });
+  });
+
+  it("still refuses a day after the server's yesterday", () => {
+    const value = ga4ValueFrom({}, kolkata, late);
+    value.period.endDate = "2026-12-02";
+    expect(ga4ValidateRange(value, kolkata, late).period).toContain(
+      "2026-12-01",
+    );
+  });
+
+  it("keeps UTC yesterday as the limit when the server's day is earlier", () => {
+    const behind = { startDate: "2026-11-02", endDate: "2026-11-29" };
+    const value = ga4ValueFrom({}, behind, late);
+    value.period.endDate = "2026-11-30";
+    expect(ga4ValidateRange(value, behind, late).period).toBeNull();
   });
 });

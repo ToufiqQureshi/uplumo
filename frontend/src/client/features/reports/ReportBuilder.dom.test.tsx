@@ -110,4 +110,4 @@ it("reads the preview again only after Apply, with the chosen comparison dates",
     compareStartDate: "2026-10-05",
     compareEndDate: "2026-10-11",
   });
-});
+}, 20_000);

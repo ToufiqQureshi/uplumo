@@ -154,9 +154,17 @@ const textMatchParam = z.enum(TEXT_MATCH_OPERATORS).optional().catch(undefined);
 /** Which source the Google Search page shows. */
 const SEARCH_PAGE_VIEWS = ["gsc", "ga4"] as const;
 
+/** A day that exists on the calendar: 2026-02-30 and 2026-13-01 do not. A
+ *  URL can say anything, and date arithmetic on one would throw. */
+function isRealDay(value: string): boolean {
+  const day = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value);
+}
+
 const isoDateParam = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine(isRealDay)
   .optional()
   .catch(undefined);
 
@@ -170,16 +178,8 @@ export const searchPerformanceSearchSchema = z.object({
   tab: z.enum(SEARCH_PERFORMANCE_TABS).optional().catch(undefined),
   range: z.enum(SEARCH_PERFORMANCE_RANGES).optional().catch(undefined),
   searchType: z.enum(GSC_SEARCH_TYPES).optional().catch(undefined),
-  startDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional()
-    .catch(undefined),
-  endDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional()
-    .catch(undefined),
+  startDate: isoDateParam,
+  endDate: isoDateParam,
   compare: z.enum(SEARCH_PERFORMANCE_COMPARES).optional().catch(undefined),
   compareStart: isoDateParam,
   compareEnd: isoDateParam,
