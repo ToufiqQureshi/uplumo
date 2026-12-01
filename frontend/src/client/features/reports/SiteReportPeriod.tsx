@@ -15,6 +15,10 @@ export type ReportCompare =
   | ({ mode: "custom" } & Dates);
 
 const MAX_DAYS = 90;
+/** The server refuses a comparison more than this many days longer than the
+ *  period (Search Console reads far more rows for a longer base). */
+const MAX_EXTRA_DAYS = 3;
+const DAY_MS = 86_400_000;
 
 const presets: { key: PeriodKey; label: string }[] = [
   { key: "this-month", label: "This month" },
@@ -125,6 +129,23 @@ export function monthBefore(period: ReportPeriod, now = new Date()): Dates {
   };
 }
 
+/** Where "Custom dates" starts: the month before the period when it is
+ *  allowed, else the same number of days just before the period. */
+export function defaultCompareDates(
+  period: ReportPeriod,
+  now = new Date(),
+): Dates {
+  const month = monthBefore(period, now);
+  if (!compareError(period, { mode: "custom", ...month }, now)) return month;
+  const { startDate, endDate } = datesOf(period, now);
+  const days = (Date.parse(endDate) - Date.parse(startDate)) / DAY_MS + 1;
+  const end = new Date(Date.parse(startDate) - DAY_MS);
+  return {
+    startDate: dayISO(new Date(end.getTime() - (days - 1) * DAY_MS)),
+    endDate: dayISO(end),
+  };
+}
+
 /** Why the chosen comparison dates cannot be used, or null. The server is
  *  the authority; this only spares a round trip. */
 export function compareError(
@@ -141,13 +162,17 @@ export function compareError(
     return "Enter valid comparison From and To dates in order.";
   }
   const days =
-    (Date.parse(compare.endDate) - Date.parse(compare.startDate)) / 86_400_000 +
-    1;
+    (Date.parse(compare.endDate) - Date.parse(compare.startDate)) / DAY_MS + 1;
   if (days > MAX_DAYS) {
     return `Choose comparison dates of up to ${MAX_DAYS} days.`;
   }
-  if (compare.endDate >= datesOf(period, now).startDate) {
+  const { startDate, endDate } = datesOf(period, now);
+  if (compare.endDate >= startDate) {
     return "The comparison dates must end before the report period starts.";
+  }
+  const periodDays = (Date.parse(endDate) - Date.parse(startDate)) / DAY_MS + 1;
+  if (days > periodDays + MAX_EXTRA_DAYS) {
+    return `The comparison dates can be at most ${MAX_EXTRA_DAYS} days longer than the report period.`;
   }
   return null;
 }
@@ -307,7 +332,9 @@ export function CompareWith({
             onClick={() => {
               if (value.mode === mode) return;
               onChange(
-                mode === "custom" ? { mode, ...monthBefore(period) } : { mode },
+                mode === "custom"
+                  ? { mode, ...defaultCompareDates(period) }
+                  : { mode },
               );
             }}
             className={cn(

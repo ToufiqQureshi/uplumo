@@ -796,7 +796,7 @@ func TestPreviewWithCustomComparisonNamesBothWindows(t *testing.T) {
 	if got.Period.Compare != "compared with Sep 2026 (custom dates)" {
 		t.Fatalf("period = %+v", got.Period)
 	}
-	in.CompareEndDate = "2026-10-05" // overlaps the report period
+	in.CompareStartDate, in.CompareEndDate = "2026-09-20", "2026-10-05" // overlaps the report period
 	if _, err := svc.Preview(t.Context(), "org", "proj", in); err == nil || !strings.Contains(err.Error(), "must end before the report period starts") {
 		t.Fatalf("overlap err = %v", err)
 	}

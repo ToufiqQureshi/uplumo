@@ -117,8 +117,8 @@ func TestCustomComparisonResolvesTheChosenDates(t *testing.T) {
 		t.Errorf("wording = %q / %q / %q", p.CompareText(), p.ColumnLabel(), p.BaseWas())
 	}
 	// A preset period can be compared with chosen dates too.
-	preset, err := resolvePeriod(Input{PeriodDays: 7, Compare: CompareCustom, CompareStartDate: "2026-09-01", CompareEndDate: "2026-09-20"}, now)
-	if err != nil || preset.PrevStart.Format(day) != "2026-09-01" || preset.PrevEnd.Format(day) != "2026-09-20" {
+	preset, err := resolvePeriod(Input{PeriodDays: 7, Compare: CompareCustom, CompareStartDate: "2026-11-24", CompareEndDate: "2026-11-30"}, now)
+	if err != nil || preset.PrevStart.Format(day) != "2026-11-24" || preset.PrevEnd.Format(day) != "2026-11-30" {
 		t.Errorf("preset with custom comparison = %+v, %v", preset, err)
 	}
 }
@@ -156,12 +156,9 @@ func TestCustomComparisonRejectsBadDates(t *testing.T) {
 			}
 		})
 	}
-	// 90 days exactly is allowed.
-	if _, err := resolvePeriod(custom("2026-07-02", "2026-09-29"), now); err != nil {
-		t.Errorf("90 days: %v", err)
-	}
-	future := Input{StartDate: "2026-12-07", EndDate: "2026-12-07", Compare: CompareCustom, CompareStartDate: "2026-12-01", CompareEndDate: "2026-12-06"}
-	if _, err := resolvePeriod(future, now); err != nil {
+	// A comparison ending the day before the period is fine.
+	same := Input{StartDate: "2026-12-07", EndDate: "2026-12-07", Compare: CompareCustom, CompareStartDate: "2026-12-06", CompareEndDate: "2026-12-06"}
+	if _, err := resolvePeriod(same, now); err != nil {
 		t.Errorf("a comparison ending the day before the period: %v", err)
 	}
 }
@@ -179,5 +176,30 @@ func TestCacheKeySeparatesCustomComparisonWindows(t *testing.T) {
 			t.Fatalf("%v and %s share cache key %q", w, other, key)
 		}
 		keys[key] = w[0] + "/" + w[1]
+	}
+}
+
+// The Search Console reader refuses a comparison more than three days longer
+// than the period, so the same rule is checked here.
+func TestCustomComparisonLengthFollowsTheSearchConsoleRule(t *testing.T) {
+	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name                         string
+		start, end, cmpStart, cmpEnd string
+		ok                           bool
+	}{
+		{"31 days for a 30 day period", "2026-11-01", "2026-11-30", "2026-10-01", "2026-10-31", true},
+		{"31 days for a 28 day period", "2026-11-01", "2026-11-28", "2026-10-01", "2026-10-31", true},
+		{"32 days for a 28 day period", "2026-11-01", "2026-11-28", "2026-09-30", "2026-10-31", false},
+		{"31 days for a 7 day period", "2026-11-22", "2026-11-28", "2026-10-01", "2026-10-31", false},
+		{"shorter comparison is fine", "2026-11-01", "2026-11-30", "2026-10-25", "2026-10-31", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := resolvePeriod(Input{StartDate: tt.start, EndDate: tt.end, Compare: CompareCustom, CompareStartDate: tt.cmpStart, CompareEndDate: tt.cmpEnd}, now)
+			if tt.ok != (err == nil) || (err != nil && !strings.Contains(err.Error(), "at most 3 days longer")) {
+				t.Errorf("err = %v, want ok=%v", err, tt.ok)
+			}
+		})
 	}
 }

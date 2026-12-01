@@ -16,6 +16,7 @@ import (
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/branding"
 	"github.com/toufiqqureshi/uplumo/backend/internal/ga4"
+	"github.com/toufiqqureshi/uplumo/backend/internal/gsc"
 	"github.com/toufiqqureshi/uplumo/backend/internal/reports"
 	"golang.org/x/sync/singleflight"
 )
@@ -481,6 +482,10 @@ func resolveCompare(in Input, start, end time.Time, custom bool) (Period, error)
 	maxDays := PeriodDays[len(PeriodDays)-1]
 	if prevStart.AddDate(0, 0, maxDays-1).Before(prevEnd) {
 		return Period{}, invalid(fmt.Sprintf("Choose comparison dates of up to %d days.", maxDays))
+	}
+	// The Search Console reader refuses a longer base: it would read far more rows.
+	if prevEnd.Sub(prevStart) > end.Sub(start)+gsc.MaxComparisonExtraDays*24*time.Hour {
+		return Period{}, invalid(fmt.Sprintf("The comparison dates can be at most %d days longer than the report period.", gsc.MaxComparisonExtraDays))
 	}
 	if !prevEnd.Before(start) {
 		return Period{}, invalid("The comparison dates must end before the report period starts.")

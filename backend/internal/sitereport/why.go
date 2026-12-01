@@ -50,6 +50,38 @@ func moveTone(good bool) string {
 	return "down"
 }
 
+const (
+	reasonNone = iota
+	reasonImpressions
+	reasonCTR
+)
+
+// mainReason names the factor that pushed clicks the way they went. Clicks
+// are impressions times click-through rate, so each factor contributes the
+// log of its ratio. Only a factor moving in the direction of the clicks can
+// be the reason; when both moved the other way (or barely) there is none.
+func mainReason(cur, prev Totals) int {
+	dir := cur.Clicks - prev.Clicks
+	contribution := func(now, before float64) float64 {
+		if now <= 0 || before <= 0 {
+			return 0
+		}
+		return math.Log(now / before)
+	}
+	minimum := math.Log1p(whyShift)
+	best, size := reasonNone, minimum
+	for _, f := range []struct {
+		reason      int
+		now, before float64
+	}{{reasonImpressions, cur.Impressions, prev.Impressions}, {reasonCTR, cur.CTR, prev.CTR}} {
+		c := contribution(f.now, f.before)
+		if c*dir > 0 && math.Abs(c) >= size {
+			best, size = f.reason, math.Abs(c)
+		}
+	}
+	return best
+}
+
 // whyClicks explains a change in Google clicks from the Search Console
 // totals of both windows: did the site get shown less (impressions), did
 // fewer people click (click-through rate) or did it rank lower (position).
@@ -70,11 +102,10 @@ func whyClicks(s Snapshot) []lineGroup {
 	}
 	head := Highlight{Tone: moveTone(rose), Anchor: "search",
 		Title: "Clicks " + moveVerb(rose, "grew ", "fell ") + withChange(prev.Clicks, cur.Clicks, "")}
-	switch {
-	case math.Abs(impressions) < whyShift && math.Abs(ctr) < whyShift:
-	case math.Abs(impressions) >= math.Abs(ctr):
+	switch mainReason(cur, prev) {
+	case reasonImpressions:
 		head.Detail = "Mostly because the site was shown " + moveVerb(impressions > 0, "more", "less") + " in Google Search (impressions " + changeText(prev.Impressions, cur.Impressions) + ")."
-	default:
+	case reasonCTR:
 		head.Detail = "Mostly because " + moveVerb(ctr > 0, "more", "fewer") + " of the people who saw the site clicked (click-through rate " + moveVerb(ctr > 0, "rose", "fell") + " from " + Percent(prev.CTR*100) + " to " + Percent(cur.CTR*100) + ")."
 	}
 	lines := []Highlight{head}

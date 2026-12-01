@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   chooseReportPeriod,
   compareError,
+  defaultCompareDates,
   defaultReportTitle,
   monthBefore,
   reportInput,
@@ -168,20 +169,60 @@ describe("custom comparison", () => {
     expect(compareError(november, compare, now)).toContain(message);
   });
 
+  it("refuses a comparison more than 3 days longer than the period", () => {
+    // 31 days against a 28 day period is fine; 32 against 28, or 31 against 7, is not.
+    const days28 = {
+      key: "custom",
+      startDate: "2026-11-01",
+      endDate: "2026-11-28",
+    } as const;
+    expect(compareError(days28, october, now)).toBeNull();
+    expect(
+      compareError(days28, { ...october, startDate: "2026-09-30" }, now),
+    ).toContain("at most 3 days longer");
+    expect(compareError({ key: 7 }, october, now)).toContain(
+      "at most 3 days longer",
+    );
+  });
+
+  it("starts custom dates as the month before, or the same length when that is too long", () => {
+    const lastMonth = {
+      key: "last-month",
+      startDate: "2026-11-01",
+      endDate: "2026-11-30",
+    } as const;
+    expect(defaultCompareDates(lastMonth, now)).toEqual({
+      startDate: "2026-10-01",
+      endDate: "2026-10-31",
+    });
+    // 7 days ending 7 Dec: the 7 days before, not the whole month.
+    expect(defaultCompareDates({ key: 7 }, now)).toEqual({
+      startDate: "2026-11-24",
+      endDate: "2026-11-30",
+    });
+    expect(
+      compareError(
+        { key: 7 },
+        { mode: "custom", ...defaultCompareDates({ key: 7 }, now) },
+        now,
+      ),
+    ).toBeNull();
+  });
+
   it("accepts dates of a different length that end before the period", () => {
     expect(compareError(november, october, now)).toBeNull();
     expect(
       compareError(
         november,
-        { ...october, endDate: "2026-10-31", startDate: "2026-08-03" },
+        { ...october, endDate: "2026-10-31", startDate: "2026-09-29" },
         now,
       ),
-    ).toBeNull(); // exactly 90 days
+    ).toBeNull(); // 33 days for a 30 day period
     expect(compareError(november, { mode: "year" }, now)).toBeNull();
   });
 
   it("keeps custom dates when a preset still clears them, else falls back", () => {
-    expect(suggestedCompare({ key: 7 }, october, now)).toEqual(october);
+    expect(suggestedCompare({ key: 28 }, october, now)).toEqual(october);
     expect(suggestedCompare(november, october, now)).toEqual(october);
     // A period that now overlaps the comparison drops it.
     const overlapping = {

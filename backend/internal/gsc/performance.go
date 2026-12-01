@@ -827,6 +827,11 @@ var errPropertyAccess = reportError{status: http.StatusForbidden, code: "gsc_pro
 
 var errReconnect = reportError{status: http.StatusUnauthorized, code: "gsc_reconnect_required", message: "The Search Console connection has expired or was revoked."}
 
+// MaxComparisonExtraDays is how many days longer than the period a chosen
+// comparison window may be (calendar months differ by up to three days).
+// Report builders check the same rule before they ask.
+const MaxComparisonExtraDays = 3
+
 // comparisonWindow is the window the period is compared with: the exact
 // dates the caller chose, or the same number of days just before.
 func comparisonWindow(input PerformanceInput, window dateWindow, now time.Time) (dateWindow, error) {
@@ -845,7 +850,7 @@ func comparisonWindow(input PerformanceInput, window dateWindow, now time.Time) 
 	// is not a comparison and would read far more rows than the period.
 	windowStart, _ := parseDate(window.StartDate)
 	windowEnd, _ := parseDate(window.EndDate)
-	if end.Sub(start) > windowEnd.Sub(windowStart)+3*24*time.Hour {
+	if end.Sub(start) > windowEnd.Sub(windowStart)+MaxComparisonExtraDays*24*time.Hour {
 		return dateWindow{}, validationError("The comparison window can be at most three days longer than the report period.")
 	}
 	return dateWindow{StartDate: input.CompareStartDate, EndDate: input.CompareEndDate}, nil

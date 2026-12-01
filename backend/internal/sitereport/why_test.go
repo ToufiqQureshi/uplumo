@@ -170,3 +170,46 @@ func TestCustomComparisonSentencesNameTheDates(t *testing.T) {
 		t.Error("AI card prints year 0001")
 	}
 }
+
+func TestMostlyBecauseFollowsTheDirectionOfTheClicks(t *testing.T) {
+	tests := []struct {
+		name      string
+		cur, prev Totals
+		want      string // text in the headline detail; empty means no "Mostly because"
+		never     string
+	}{
+		{"shown more but far fewer clicked, clicks fell",
+			Totals{Clicks: 80, Impressions: 2000, CTR: 0.04}, Totals{Clicks: 100, Impressions: 1000, CTR: 0.10},
+			"fewer of the people who saw the site clicked", "shown more"},
+		{"shown less but more clicked, clicks rose",
+			Totals{Clicks: 130, Impressions: 500, CTR: 0.26}, Totals{Clicks: 100, Impressions: 1000, CTR: 0.10},
+			"more of the people who saw the site clicked", "shown less"},
+		{"both fell",
+			Totals{Clicks: 60, Impressions: 600, CTR: 0.10}, Totals{Clicks: 100, Impressions: 1000, CTR: 0.10},
+			"shown less", "clicked"},
+		{"both rose, click-through rate more",
+			Totals{Clicks: 200, Impressions: 1100, CTR: 0.1818}, Totals{Clicks: 100, Impressions: 1000, CTR: 0.10},
+			"more of the people who saw the site clicked", "shown more"},
+		{"clicks rose with impressions while click-through rate fell",
+			Totals{Clicks: 330, Impressions: 3000, CTR: 0.11}, Totals{Clicks: 300, Impressions: 1000, CTR: 0.30},
+			"shown more in Google Search", "fewer"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			groups := whyClicks(whySnapshot(tt.cur, tt.prev))
+			if len(groups) != 1 {
+				t.Fatalf("groups = %+v", groups)
+			}
+			detail := groups[0].Lines[0].Detail
+			if tt.want != "" && !strings.Contains(detail, "Mostly because") {
+				t.Errorf("detail = %q, want it to say mostly because", detail)
+			}
+			if tt.want != "" && !strings.Contains(detail, tt.want) {
+				t.Errorf("detail = %q, want %q", detail, tt.want)
+			}
+			if tt.never != "" && strings.Contains(detail, tt.never) {
+				t.Errorf("detail = %q must not contain %q", detail, tt.never)
+			}
+		})
+	}
+}
