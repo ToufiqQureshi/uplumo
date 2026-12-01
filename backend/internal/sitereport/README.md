@@ -11,7 +11,7 @@ export, white-label brand bar and public share link.
 
 | File                  | What it does                                                                                       |
 | --------------------- | -------------------------------------------------------------------------------------------------- |
-| `handler.go`          | `POST /api/v1/projects/{projectId}/reports/{preview,generate,options,layouts/list,layouts/save,layouts/delete}` |
+| `handler.go`          | `POST /api/v1/projects/{projectId}/reports/{preview,generate,options,layouts/list,layouts/save,layouts/delete,schedule/get,schedule/save,schedule/delete}` |
 | `layout.go`           | The layout model, widget types, their sources, metrics and views, and validation                   |
 | `service.go`          | Loads only the sources a layout uses (in parallel, cached 30 minutes), renders, saves, shares      |
 | `cache.go`            | Per workspace + project + period cache of source reads; errors are not cached                      |
@@ -20,6 +20,8 @@ export, white-label brand bar and public share link.
 | `evidence.go`         | Read-only adapters for Uplumo Analytics, AI Visibility (with the previous check) and Local Visibility |
 | `repository.go`       | Reads `projects`, `go_audits`, `go_audit_issues`, `go_audit_lighthouse_results`, `backlink_snapshots` |
 | `layouts.go`          | `go_report_layouts`: designs saved for the whole workspace                                         |
+| `schedule.go`         | `go_report_schedules`: one monthly email per project; validation, plan gate, get/save/delete        |
+| `schedule_job.go`     | The job (every 10 minutes): queues last month from the 4th, builds, emails through Loops, retries   |
 | `insights.go`         | Base takeaways: changes, low-quality growth, traffic spikes, AI and ranking notes                  |
 | `insights_compare.go` | "What happened" groups (Improved, Declined, Next steps) and the Wins block, from numbers only      |
 | `period.go`           | The one place that decides the comparison window (previous, month, year) and its labels            |
@@ -34,11 +36,11 @@ export, white-label brand bar and public share link.
 
 Frontend: `frontend/src/client/features/reports/ReportBuilder.tsx` (route
 `/p/$projectId/reports/new`), `BuilderOutline.tsx`, `WidgetPicker.tsx`,
-`WidgetSettings.tsx`, `BuilderInspector.tsx`, `BuilderActions.tsx`,
+`WidgetSettings.tsx`, `BuilderInspector.tsx`, `BuilderActions.tsx`, `ReportScheduleDialog.tsx` (the "Email every month" dialog and the line on the Reports page), `reportScheduleApi.ts`,
 `reportLayout.ts`, `widgetCatalog.ts`, `reportBuilderApi.ts`.
 
 Tables: `reports` (through `reports.Service.Save` and `Share`) and
-`go_report_layouts` (migration `00063`).
+`go_report_layouts` (migration `00063`), `go_report_schedules` and `go_report_schedule_runs` (migration `00065`).
 
 ## Comparison
 
@@ -52,3 +54,15 @@ months, else the same dates one month earlier, day clamped: 31 Mar becomes
 `analytics.Service.SummarizeAgainst`, and the audit and backlink lookups).
 The cache key includes the window, so modes never share cached reads. The
 `wins` widget lists what improved and is left out when nothing did.
+
+## Monthly email
+
+`Scheduler` (in `schedule.go` and `schedule_job.go`) keeps one schedule per
+project and, from the 4th of each month (UTC), builds the previous calendar
+month with `Service.Generate` (`Compare: "month"`, the saved layout, a share
+link) and sends one Loops transactional email per recipient. The job is
+started from `cmd/server/main.go` only when `LOOPS_API_KEY` and
+`LOOPS_TRANSACTIONAL_MONTHLY_REPORT_ID` are set; until then saving a schedule
+answers "not set up on this server" and nothing is built or sent. The Loops
+template takes the data variables `agencyName`, `projectName`, `monthLabel`,
+`compareLabel`, `line1`, `line2`, `line3`, `reportUrl` and `replyTo`.

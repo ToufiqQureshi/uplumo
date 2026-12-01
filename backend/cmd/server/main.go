@@ -420,6 +420,16 @@ func run(logger *slog.Logger) (err error) {
 		AI:        sitereport.AITracking{Service: aiTracking}.Read,
 		Local:     localReportSource.Read,
 	}
+	reportSchedules := &sitereport.Scheduler{DB: db, Reports: siteReports, PublicURL: cfg.PublicURL.String(), TemplateID: cfg.LoopsMonthlyReportTemplateID}
+	if gateSvc != nil {
+		reportSchedules.Plans = gateSvc.Gate(planCatalog.GoogleData)
+	}
+	if cfg.LoopsAPIKey != "" && cfg.LoopsMonthlyReportTemplateID != "" {
+		reportSchedules.Mailer = email.LoopsClient{APIKey: cfg.LoopsAPIKey}
+		go reportSchedules.Run(ctx, logger)
+	} else {
+		logger.Warn("monthly client reports not configured; they stay off until LOOPS_TRANSACTIONAL_MONTHLY_REPORT_ID and LOOPS_API_KEY are set")
+	}
 	// The free audit reads Chrome field data only when a CrUX key is set;
 	// without one its Core Web Vitals check reports "not measured".
 	freeChecker := audit.NewPageChecker(audit.NewGuard())
@@ -488,6 +498,7 @@ func run(logger *slog.Logger) (err error) {
 			Activation:          &activation.Service{Store: activation.Repository{DB: db}},
 			SiteReports:         siteReports,
 			ReportLayouts:       sitereport.LayoutStore{DB: db},
+			ReportSchedules:     reportSchedules,
 			Reports:             reportsSvc,
 			Support:             supportSvc,
 			Customers:           customersSvc,

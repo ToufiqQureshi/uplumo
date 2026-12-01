@@ -17,6 +17,7 @@ import {
 } from "@/client/features/reports/reportApi";
 import { REPORT_APP_LIST_LIMIT } from "@/types/schemas/reports";
 import { ManualReportForm } from "@/client/features/reports/ManualReportForm";
+import { ReportScheduleLine } from "@/client/features/reports/ReportScheduleDialog";
 
 export const Route = createFileRoute("/_app/p/$projectId/reports/")({
   component: ReportsPage,
@@ -79,6 +80,8 @@ function ReportsPage() {
             </div>
           }
         />
+
+        <ReportScheduleLine projectId={projectId} />
 
         <QueryState query={reportsQuery} errorFallback="Failed to load reports">
           {(data) => (

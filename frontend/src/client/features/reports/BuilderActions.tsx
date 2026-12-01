@@ -32,6 +32,7 @@ import {
   saveLayout,
 } from "./reportBuilderApi";
 import { defaultLayout, type Layout } from "./reportLayout";
+import { ReportScheduleButton } from "./ReportScheduleDialog";
 import {
   reportInput,
   type ReportCompare,
@@ -167,6 +168,7 @@ export function BuilderActions({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <ReportScheduleButton projectId={projectId} layout={layout} />
       <Button
         size="sm"
         className="h-9"

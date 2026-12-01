@@ -72,6 +72,8 @@ type Result struct {
 	Title      string        `json:"title"`
 	ShareToken *string       `json:"shareToken"`
 	Skipped    []SkippedPart `json:"skipped"`
+	// Headlines are the cover's first numbers as sentences, for emails.
+	Headlines []string `json:"-"`
 }
 
 // Preview is the private document and the widgets without data.
