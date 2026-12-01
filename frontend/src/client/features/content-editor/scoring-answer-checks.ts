@@ -151,39 +151,42 @@ const isCapitalised = (token: string) =>
   /^\p{Script=Latin}/u.test(token) &&
   !STOP.has(token.toLocaleLowerCase());
 
+/** Adds the names in one sentence to `found`. Punctuation such as a comma
+ *  ends a run: "Search Console, Ahrefs" names two tools, not one. */
+function addSentenceNames(sentence: string, found: Set<string>) {
+  const tokens =
+    sentence.match(
+      /[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}&.'’-]*|[,;:()[\]/|"“”]/gu,
+    ) ?? [];
+  let run: string[] = [];
+  let start = 0;
+  let index = 0;
+  const end = () => {
+    if (run.length >= 2 || (run.length === 1 && start > 0))
+      found.add(run.join(" ").toLocaleLowerCase());
+    run = [];
+  };
+  for (const raw of tokens) {
+    if (!/^[\p{L}\p{M}\p{N}]/u.test(raw)) {
+      end();
+      continue;
+    }
+    const token = raw.replace(/[.'’-]+$/u, "");
+    if (isCapitalised(token)) {
+      if (!run.length) start = index;
+      run.push(token);
+    } else end();
+    index++;
+  }
+  end();
+}
+
 /** Distinct names: a capitalised word mid-sentence, or two or more in a row. */
 export function countEntities(prose: string[]) {
   const found = new Set<string>();
   for (const passage of prose) {
-    for (const sentence of sentences(passage)) {
-      // Punctuation such as a comma ends a run: "Search Console, Ahrefs"
-      // names two tools, not one.
-      const tokens =
-        sentence.match(
-          /[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}&.'’-]*|[,;:()[\]/|"“”]/gu,
-        ) ?? [];
-      let run: string[] = [];
-      let start = 0;
-      let index = 0;
-      const end = () => {
-        if (run.length >= 2 || (run.length === 1 && start > 0))
-          found.add(run.join(" ").toLocaleLowerCase());
-        run = [];
-      };
-      for (const raw of tokens) {
-        if (!/^[\p{L}\p{M}\p{N}]/u.test(raw)) {
-          end();
-          continue;
-        }
-        const token = raw.replace(/[.'’-]+$/u, "");
-        if (isCapitalised(token)) {
-          if (!run.length) start = index;
-          run.push(token);
-        } else end();
-        index++;
-      }
-      end();
-    }
+    for (const sentence of sentences(passage))
+      addSentenceNames(sentence, found);
   }
   return found.size;
 }
