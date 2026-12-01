@@ -29,16 +29,25 @@ describe("reportPeriod", () => {
     ).toBe("11 Dec 2026 – 7 Jan 2027");
   });
 
-  it("keeps the complete previous calendar month even before its data is ready", () => {
-    const now = new Date("2027-01-01T18:00:00Z");
+  it("stops last month at the latest final day while Google data is behind", () => {
+    const now = new Date("2026-12-01T18:00:00Z");
     const range = chooseReportPeriod("last-month", { key: 28 }, now);
     expect(range).toEqual({
       key: "last-month",
-      startDate: "2026-12-01",
-      endDate: "2026-12-31",
+      startDate: "2026-11-01",
+      endDate: "2026-11-28",
     });
-    expect(reportPeriodError(range, now)).toContain("29 Dec 2026");
-    expect(reportPeriodLabel(range)).toBe("1 Dec – 31 Dec 2026");
+    expect(reportPeriodError(range, now)).toBeNull();
+    expect(reportPeriodLabel(range)).toBe("1 Nov – 28 Nov 2026");
+  });
+
+  it("keeps the whole previous month once its data is ready", () => {
+    const now = new Date("2026-12-05T18:00:00Z");
+    expect(chooseReportPeriod("last-month", { key: 28 }, now)).toEqual({
+      key: "last-month",
+      startDate: "2026-11-01",
+      endDate: "2026-11-30",
+    });
   });
 });
 

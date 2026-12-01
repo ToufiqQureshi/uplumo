@@ -121,10 +121,10 @@ describe("the comparison in the URL", () => {
   });
 
   it("sends the same dates a year earlier for year over year", () => {
-    // Last 28 days on 1 Dec 2026: 31 Oct to 28 Nov (the server's window).
+    // Last 28 days on 1 Dec 2026: 1 Nov to 28 Nov (28 days, the server's window).
     expect(buildFilterInput(search({ compare: "year" }), now)).toMatchObject({
       dateRange: "last_28_days",
-      compareStartDate: "2025-10-31",
+      compareStartDate: "2025-11-01",
       compareEndDate: "2025-11-28",
     });
     expect(
@@ -166,6 +166,22 @@ describe("the comparison in the URL", () => {
     expect(withoutComparison(year)).toEqual(previous);
   });
 
+  it.each([
+    ["last_7_days", "2026-11-22"],
+    ["last_28_days", "2026-11-01"],
+    ["last_3_months", "2026-08-29"],
+    ["last_6_months", "2026-05-29"],
+  ] as const)(
+    "starts %s on %s and ends on the latest final day (28 Nov)",
+    (range, startDate) => {
+      expect(valueFromSearch(search({ range }), now).period).toEqual({
+        key: range,
+        startDate,
+        endDate: "2026-11-28",
+      });
+    },
+  );
+
   it("is what the dialog shows for a URL, and what Apply writes back", () => {
     const value = valueFromSearch(
       search({ compare: "year", range: "last_7_days" }),
@@ -173,12 +189,12 @@ describe("the comparison in the URL", () => {
     );
     expect(value.period).toEqual({
       key: "last_7_days",
-      startDate: "2026-11-21",
+      startDate: "2026-11-22",
       endDate: "2026-11-28",
     });
     expect(value.compare).toEqual({
       mode: "year",
-      startDate: "2025-11-21",
+      startDate: "2025-11-22",
       endDate: "2025-11-28",
     });
     expect(searchFromValue(value)).toMatchObject({
