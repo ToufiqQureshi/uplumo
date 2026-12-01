@@ -155,7 +155,7 @@ export function ReportBuilder({ projectId }: { projectId: string }) {
         </div>
         {sentence ? (
           <p
-            className="min-w-0 flex-1 text-sm text-foreground"
+            className="min-w-64 flex-1 text-sm text-foreground"
             aria-live="polite"
           >
             {sentence}
