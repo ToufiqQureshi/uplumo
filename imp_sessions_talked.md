@@ -1,3 +1,10 @@
+## 1 Dec 2026 - Monthly client report emails, plans, next report work
+
+- Owner: "Loops khol ke bana de acche se", "haan" to the plan; "sab paid plan pe theek hai" (Basic included). Loops template "Monthly client report" created and published by the agent (id in Railway `LOOPS_TRANSACTIONAL_MONTHLY_REPORT_ID`). Shipped #354; live check in Chrome.
+- Fixed live: Google breaker opened on canceled preview reads (#353); builder preview width (#351).
+- Plan cards now name monthly client reports on every paid plan.
+- Owner asked for Reddit research on what clients want in reports; next list (owner: "next ye karna"): page-1 month at a glance + plain summary, automatic "what we did" with links, next month plan with targets, money keywords + brand split, GA4 revenue, GBP calls/directions (needs a Google Business Profile API access request from the owner's account). Short note kept outside the repo in `D:/upl/NEXT-REPORT-WORK.txt`.
+
 ## 28–30 Nov 2026 — Client reports: month on month, year on year, full detail
 
 - Owner: users want "last month vs current" for everything (GSC and all), year on year too; charts and bars "samajh nahi aate", builder buttons "bekkar"; "or kuch jisse value mil sake vo bhi add kar"; "issi PR me daal sab"; "full detailed chahiye".
