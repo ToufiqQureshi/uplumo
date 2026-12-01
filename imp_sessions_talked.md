@@ -1,3 +1,10 @@
+## 1 Dec 2026 — GSC-style date range dialog and compare cards
+
+- Owner showed Search Console's "Date range" dialog (Filter | Compare, Custom: dates "vs." dates) and its cards (value + "Last 24 hours", earlier value + "Previous 24 hours"): "aise chahiye jisse compare kar sakey user".
+- Owner chose: both places (client report builder + Google Search page, GSC and GA4 views); keep the % change badge.
+- Built: one DateRangeDialog (Apply/Cancel, nothing fetches before Apply), GSC-style cards in the report and on the page, year over year and custom comparison on the Google Search page, dashed earlier line in the search trend (same read), country names in the report. 0 paid calls.
+- Open: "Last 7 days" / "Last 28 days" on the Google Search page cover 8 / 29 days (gsc/performance.go); fix in its own PR.
+
 ## 1 Dec 2026 — Client reports: custom comparison dates, separate cards, why it fell
 
 - Owner: "user chahte ha calendar me comparison date select karey, alag alag cards me alag dikhey ek saath nai"; "Search Console October 1 to 31 vs November 1 to 30 full comparison ... calendar se milna chahiye ... if dropped hua to client kyu gira puchte ha, so sab hona chahiye".

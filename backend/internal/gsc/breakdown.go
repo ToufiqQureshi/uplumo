@@ -62,7 +62,7 @@ func (s *Service) GetBreakdown(ctx context.Context, organizationID, projectID st
 	if err != nil {
 		return nil, err
 	}
-	previous, err := previousPeriod(window.StartDate, window.EndDate)
+	previous, err := comparisonWindow(input.PerformanceInput, window, now)
 	if err != nil {
 		return nil, err
 	}

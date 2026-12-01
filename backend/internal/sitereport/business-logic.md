@@ -35,7 +35,7 @@
 - **Comparisons need a real base.** A change badge needs at least 20 in the
   previous period (visits for rates and averages, the count itself for
   counts). "+4300%" from 1 visit is not shown. Rates move in points. The
-  earlier value is always shown (a "Compared with" card, an earlier-value column) when the
+  earlier value is always shown (under the value on a card, an earlier-value column) when the
   comparison window had data; under 20 the change is the plain difference.
 - **Custom comparison dates are checked by the server.** Both dates are
   required with `custom` and forbidden with any other mode, valid
@@ -47,8 +47,9 @@
   percentages compare totals, not daily averages, so the
   report says which dates it compared. The builder repeats these checks only
   to save a round trip.
-- **Two rows, never an invented zero.** A card shows the earlier value in its
-  own row; a metric with no earlier value shows a dash. A percent still needs a
+- **Earlier value on the card, never an invented zero.** A card shows the
+  earlier value and its dates under the current value; a metric with no
+  earlier value shows a dash and "No earlier data". A percent still needs a
   base of 20.
 - **"Why" lines come from both windows' numbers.** Clicks are explained by
   impressions, click-through rate and position, and by the searches, pages and

@@ -40,6 +40,7 @@ beforeEach(() => {
     totals: { clicks: 200, impressions: 5000, ctr: 0.04, position: 9 },
     prevTotals: { clicks: 150, impressions: 4000, ctr: 0.0375, position: 10 },
     daily: [],
+    prevDaily: [],
     strikingDistance: [],
     countries: [],
     devices: [],

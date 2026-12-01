@@ -1,4 +1,6 @@
+import { ComparedPeriods } from "@/client/components/ComparedPeriods";
 import { Card } from "@/client/components/ui/card";
+import { formatDateRange } from "@/client/lib/dateWindows";
 import {
   formatCount,
   formatCtr,
@@ -33,7 +35,20 @@ export function SearchPerformanceTotals({
   hasPosition: boolean;
 }) {
   const { totals, prevTotals, range } = report;
-  const deltaTitle = `vs ${range.prevStartDate} to ${range.prevEndDate}`;
+  const now = formatDateRange(range);
+  const earlier = range.comparisonAvailable
+    ? formatDateRange({
+        startDate: range.prevStartDate,
+        endDate: range.prevEndDate,
+      })
+    : null;
+  // A rate or position over zero impressions says nothing: no earlier data.
+  const noSearches = prevTotals.impressions === 0;
+  const deltaTitle = `vs ${earlier}`;
+  const compare = (value: string | null) =>
+    earlier === null
+      ? undefined
+      : { period: now, earlierValue: value, earlierPeriod: earlier };
   const getDelta = (current: number, previous: number) =>
     range.comparisonAvailable ? percentDelta(current, previous) : null;
   const position = range.comparisonAvailable
@@ -50,18 +65,23 @@ export function SearchPerformanceTotals({
           value={formatCount(totals.clicks)}
           delta={getDelta(totals.clicks, prevTotals.clicks)}
           deltaTitle={deltaTitle}
+          color="var(--chart-1)"
+          compare={compare(formatCount(prevTotals.clicks))}
         />
         <TotalCard
           label="Impressions"
           value={formatCount(totals.impressions)}
           delta={getDelta(totals.impressions, prevTotals.impressions)}
           deltaTitle={deltaTitle}
+          color="var(--chart-2)"
+          compare={compare(formatCount(prevTotals.impressions))}
         />
         <TotalCard
           label="CTR"
           value={formatCtr(totals.ctr)}
           delta={getDelta(totals.ctr, prevTotals.ctr)}
           deltaTitle={deltaTitle}
+          compare={compare(noSearches ? null : formatCtr(prevTotals.ctr))}
         />
         {hasPosition ? (
           <TotalCard
@@ -69,6 +89,9 @@ export function SearchPerformanceTotals({
             value={formatPosition(totals.position)}
             delta={position}
             deltaTitle={deltaTitle}
+            compare={compare(
+              noSearches ? null : formatPosition(prevTotals.position),
+            )}
           />
         ) : null}
       </div>
@@ -87,11 +110,20 @@ function TotalCard({
   value,
   delta,
   deltaTitle,
+  color,
+  compare,
 }: {
   label: string;
   value: string;
   delta: Delta;
   deltaTitle: string;
+  /** The chart line colour this metric has, for the marks. */
+  color?: string;
+  compare?: {
+    period: string;
+    earlierValue: string | null;
+    earlierPeriod: string;
+  };
 }) {
   return (
     <Card className="gap-0 p-4">
@@ -109,6 +141,7 @@ function TotalCard({
           </span>
         ) : null}
       </div>
+      {compare ? <ComparedPeriods {...compare} color={color} /> : null}
     </Card>
   );
 }

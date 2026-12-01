@@ -8,20 +8,20 @@ build any report from the property's own dimensions and metrics. The dashboard
 
 ## Code map
 
-| File                       | What it does                                                                               |
-| -------------------------- | ------------------------------------------------------------------------------------------ |
-| `Ga4View.tsx`              | The tab: dates, totals, trend, insights, cards, Explore                                    |
-| `Ga4OverviewCards.tsx`     | Totals tiles, visits-by-source chart, sources, new vs returning, pages that need attention |
-| `Ga4DateRange.tsx`         | Date presets (all end yesterday) and the calendar (`components/DateRangePicker.tsx`)       |
-| `Ga4Explore.tsx`           | "What do you want to see?" presets, applied selection, report query                        |
-| `Ga4ExploreControls.tsx`   | Dimension and metric pickers (every field of the property), row filter                     |
-| `Ga4ReportTable.tsx`       | Report table with whole-site row, change per value, paging, sort                           |
-| `Ga4InsightsCard.tsx`      | The list of insight lines                                                                  |
-| `ga4Insights.ts`           | Analysis rules (`RULES`), overview insights, spikes, problem pages, chart data             |
-| `ga4ReportInsights.ts`     | What stands out in an Explore report                                                       |
-| `ga4Fields.ts`             | Formatting by Google's metric type, presets                                                |
-| `ga4Api.ts`                | Calls and Zod schemas; `ga4OverviewQueryOptions` shared with the dashboard                 |
-| `../dashboard/Ga4Card.tsx` | Dashboard card, same query as the tab                                                      |
+| File                       | What it does                                                                                                                   |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `Ga4View.tsx`              | The tab: dates, totals, trend, insights, cards, Explore                                                                        |
+| `Ga4OverviewCards.tsx`     | Totals tiles, visits-by-source chart, sources, new vs returning, pages that need attention                                     |
+| `Ga4DateRange.tsx`         | Date presets (all end yesterday) and previous period / year over year / custom comparison, in `components/DateRangeDialog.tsx` |
+| `Ga4Explore.tsx`           | "What do you want to see?" presets, applied selection, report query                                                            |
+| `Ga4ExploreControls.tsx`   | Dimension and metric pickers (every field of the property), row filter                                                         |
+| `Ga4ReportTable.tsx`       | Report table with whole-site row, change per value, paging, sort                                                               |
+| `Ga4InsightsCard.tsx`      | The list of insight lines                                                                                                      |
+| `ga4Insights.ts`           | Analysis rules (`RULES`), overview insights, spikes, problem pages, chart data                                                 |
+| `ga4ReportInsights.ts`     | What stands out in an Explore report                                                                                           |
+| `ga4Fields.ts`             | Formatting by Google's metric type, presets                                                                                    |
+| `ga4Api.ts`                | Calls and Zod schemas; `ga4OverviewQueryOptions` shared with the dashboard                                                     |
+| `../dashboard/Ga4Card.tsx` | Dashboard card, same query as the tab                                                                                          |
 
 ## Routes (all `POST`, project access required)
 

@@ -23,8 +23,8 @@ Reports page -> "Create client report" -> /p/{projectId}/reports/new (builder)
          local_visibility -> current business and saved check, grid and review snapshots
          audit     -> go_audits / go_audit_issues / go_audit_lighthouse_results (newest by the period end, and the last one finished on or before the comparison window ends)
          backlinks -> backlink_snapshots (newest by the period end, and the last one captured on or before the comparison window ends)
-       Render (html/template, inline SVG and CSS bars; KPI cards as two rows when
-       there are earlier values; "Why clicks fell" computed from the same snapshot)
+       Render (html/template, inline SVG and CSS bars; KPI cards with the earlier value and
+       its dates under the current one when there are earlier values; "Why clicks fell" computed from the same snapshot)
   <- {html, skipped[{widgetId, section, reason}]}
   Save report:
   -> POST /reports/generate {title, period, layout, share}

@@ -7,7 +7,7 @@ money is called anywhere in this package, so nothing here is spend-guarded.
 | --- | --- | --- |
 | Search Console Page | `report` | up to 9 in parallel (daily, previous daily, pages and queries for both periods, query+page, countries, devices); 5 when the previous period is outside Google's 16 months. Google News and Google Lens have no queries: 6 (3 when out of range). Discover has no queries and no devices: 5 (2 when out of range). White-label reports call `GetPerformance` without devices: up to 8 |
 | Tables | `table` | 1 per page turn |
-| Brand and Search appearance tabs | `breakdown` | 2 in parallel (this period and the one before); 1 when the previous period is outside Google's 16 months. Only while that tab is open |
+| Brand and Search appearance tabs | `breakdown` | 2 in parallel (this period and the comparison window: the one before, or the dates the caller chose); 1 when the previous period is outside Google's 16 months. Only while that tab is open |
 | Export | `export` | 1 |
 | Indexing tab | `indexing` | sitemap list 1 + the customer's own sitemap files (max 20 files, 5,000 addresses, no Google call) + 1 Search Analytics read (none without a sitemap). Cached 1 hour per project; a cache hit makes 0 calls |
 | Indexing tab, "Check with Google" | `inspect` | 1 URL Inspection call per page not checked in the last 24 hours (max 10 pages); cached pages and a refused (over 1,800 a day) click make 0 |

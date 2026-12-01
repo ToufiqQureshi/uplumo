@@ -74,23 +74,40 @@ func TestTablesShowTheEarlierValueAndChange(t *testing.T) {
 // above it carries the same headings.
 func widgetSection(html string) string { return html[strings.Index(html, "id=\"w-w\""):] }
 
-func TestKPIsShowThisPeriodAndTheComparisonInSeparateRows(t *testing.T) {
-	html := widgetSection(renderOne(t, compareSnapshot(CompareMonth), WidgetGA4KPIs, WidgetOptions{Metrics: []string{"totalUsers", "sessions"}}, true))
-	now, was, ok := strings.Cut(html, "Compared with: 1 Sep – 30 Sep 2026")
-	if !ok || !strings.Contains(now, "<b>1 Oct – 31 Oct 2026</b>") {
-		t.Fatalf("both rows need a heading with their dates")
+// cardOf is the card of one metric label inside a rendered section.
+func cardOf(t *testing.T, html, label string) string {
+	t.Helper()
+	_, rest, ok := strings.Cut(html, "<span class=\"k\">"+label+"</span>")
+	if !ok {
+		t.Fatalf("no %q card", label)
 	}
-	// This period: the value and the change; the earlier value is not in this row.
-	if !strings.Contains(now, ">350<") || !strings.Contains(now, ">387<") || strings.Contains(now, ">12<") || strings.Contains(now, "was 12") {
-		t.Errorf("this period row wrong")
+	card, _, _ := strings.Cut(rest, "<span class=\"k\">")
+	return card
+}
+
+func TestEachKPICardShowsThisPeriodAndTheEarlierValueWithTheirDates(t *testing.T) {
+	html := widgetSection(renderOne(t, compareSnapshot(CompareMonth), WidgetGA4KPIs, WidgetOptions{Metrics: []string{"totalUsers", "sessions"}}, true))
+	card := cardOf(t, html, "Visitors")
+	// This period first: value, then its dates under a solid mark.
+	now := strings.Index(card, ">350<")
+	nowDates := strings.Index(card, "<i class=\"mk\" aria-hidden=\"true\"></i>1 Oct – 31 Oct 2026")
+	// The earlier value follows, with its dates under a dashed mark.
+	before := strings.Index(card, ">12<")
+	beforeDates := strings.Index(card, "<i class=\"mk dash\" aria-hidden=\"true\"></i>1 Sep – 30 Sep 2026")
+	if now < 0 || nowDates < now || before < nowDates || beforeDates < before {
+		t.Errorf("card must read: value, its dates, earlier value, its dates: %s", card)
+	}
+	// The old two-row layout is gone.
+	if strings.Contains(html, "Compared with:") || strings.Contains(html, "kpirows") {
+		t.Error("the two-row layout is still drawn")
 	}
 	// 12 visitors before is too small a base for a percent: no badge, no 2,817%.
-	if strings.Contains(html, "2,817") {
-		t.Errorf("percent from a base of 12")
+	if strings.Contains(html, "2,817") || strings.Contains(card, "badge") {
+		t.Errorf("percent from a base of 12: %s", card)
 	}
-	// The comparison row has the earlier values and no change badge.
-	if !strings.Contains(was, ">12<") || !strings.Contains(was, ">32<") || strings.Contains(was, "badge") {
-		t.Errorf("comparison row wrong: %s", was[:min(len(was), 600)])
+	// A big enough base keeps its badge on the current value.
+	if !strings.Contains(cardOf(t, html, "Visits"), "badge") {
+		t.Error("the change badge is gone from a card with a real base")
 	}
 }
 
@@ -98,30 +115,42 @@ func TestKPIWithoutAnEarlierValueShowsADashNotAZero(t *testing.T) {
 	snap := compareSnapshot(CompareMonth)
 	delete(snap.Site.PrevTotals, "screenPageViews")
 	html := widgetSection(renderOne(t, snap, WidgetGA4KPIs, WidgetOptions{Metrics: []string{"sessions", "screenPageViews"}}, true))
-	_, was, _ := strings.Cut(html, "Compared with:")
-	if !strings.Contains(was, ">—<") || !strings.Contains(was, "No earlier data") || !strings.Contains(was, ">32<") {
-		t.Errorf("a metric with no earlier value must show a dash: %s", was[:min(len(was), 700)])
+	card := cardOf(t, html, "Page views")
+	if !strings.Contains(card, ">—<") || !strings.Contains(card, "No earlier data") || strings.Contains(card, "mk dash\" aria-hidden=\"true\"></i>1 Sep") {
+		t.Errorf("a metric with no earlier value must show a dash: %s", card)
 	}
-	if strings.Contains(was, ">0<") {
+	if strings.Contains(card, ">0<") {
 		t.Error("an invented zero")
+	}
+	// Its neighbour with an earlier value still shows it.
+	if !strings.Contains(cardOf(t, html, "Visits"), ">32<") {
+		t.Error("the other card lost its earlier value")
 	}
 }
 
-func TestKPIsShowOneRowWithChangesOffOrNothingEarlier(t *testing.T) {
+func TestKPIsShowOnlyTheCurrentValueWithChangesOffOrNothingEarlier(t *testing.T) {
 	off := widgetSection(renderOne(t, compareSnapshot(CompareMonth), WidgetGA4KPIs, WidgetOptions{Metrics: []string{"sessions"}}, false))
-	if strings.Contains(off, "<div class=\"kpirows\">") || strings.Contains(off, "No earlier data") {
-		t.Error("two rows with changes off")
+	if strings.Contains(off, "class=\"earlier\"") || strings.Contains(off, "No earlier data") || strings.Contains(off, "mk dash") {
+		t.Error("an earlier value with changes off")
 	}
 	snap := compareSnapshot(CompareMonth)
 	snap.Search.HasPrevious = false
 	none := renderOne(t, snap, WidgetGSCKPIs, WidgetOptions{Metrics: []string{"clicks"}}, true)
 	section := none[strings.Index(none, "id=\"w-w\""):]
-	if strings.Contains(section, "No earlier data") || strings.Contains(section, "<div class=\"kpirows\">") {
-		t.Error("a second row with nothing to compare")
+	if strings.Contains(section, "No earlier data") || strings.Contains(section, "class=\"earlier\"") {
+		t.Error("an earlier row with nothing to compare")
 	}
 }
 
-func TestSearchKPIsSplitWithTheCustomComparisonDates(t *testing.T) {
+func TestCoverScorecardUsesTheSameCards(t *testing.T) {
+	html := renderOne(t, compareSnapshot(CompareMonth), WidgetGA4KPIs, WidgetOptions{Metrics: []string{"sessions"}}, true)
+	cover := html[:strings.Index(html, "<main")]
+	if !strings.Contains(cover, "class=\"tile\"") || !strings.Contains(cover, "class=\"earlier\"") || !strings.Contains(cover, "mk dash") {
+		t.Errorf("the cover tiles lost the earlier value: %s", cover[min(len(cover), strings.Index(cover, "Headline")):])
+	}
+}
+
+func TestSearchKPIsShowTheCustomComparisonDates(t *testing.T) {
 	snap := fullSnapshot()
 	p, err := resolvePeriod(Input{StartDate: "2026-11-01", EndDate: "2026-11-30", Compare: CompareCustom, CompareStartDate: "2026-10-01", CompareEndDate: "2026-10-31"}, time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC))
 	if err != nil {
@@ -129,7 +158,7 @@ func TestSearchKPIsSplitWithTheCustomComparisonDates(t *testing.T) {
 	}
 	snap.Period = p
 	html := widgetSection(renderOne(t, snap, WidgetGSCKPIs, WidgetOptions{Metrics: []string{"clicks", "position"}}, true))
-	for _, want := range []string{"<b>1 Nov – 30 Nov 2026</b>", "Compared with: 1 Oct – 31 Oct 2026", ">1,840<", ">1,502<", ">16.1<", "▲ 23%"} {
+	for _, want := range []string{"</i>1 Nov – 30 Nov 2026</span>", "</i>1 Oct – 31 Oct 2026</span>", ">1,840<", ">1,502<", ">16.1<", "▲ 23%"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("missing %q", want)
 		}
@@ -355,5 +384,19 @@ func TestAKeywordWithoutAnEarlierCheckClaimsNoMovement(t *testing.T) {
 	}
 	if got := rankMove(RankRow{Position: ptr(7), PreviousChecked: true}); got.Text != "New" {
 		t.Errorf("checked before and unranked then = %+v", got)
+	}
+}
+
+func TestCountriesAreNamedNotShownAsGoogleCodes(t *testing.T) {
+	snap := fullSnapshot()
+	snap.Search.Countries = []Row{{Key: "ind", Clicks: 50}, {Key: "bgd", Clicks: 30}, {Key: "xx1", Clicks: 2}}
+	html := widgetSection(renderOne(t, snap, WidgetGSCCountries, WidgetOptions{Metrics: []string{"clicks"}}, false))
+	for _, want := range []string{">India<", ">Bangladesh<", ">xx1<"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if strings.Contains(html, ">ind<") || strings.Contains(html, ">bgd<") {
+		t.Error("a raw country code is shown")
 	}
 }

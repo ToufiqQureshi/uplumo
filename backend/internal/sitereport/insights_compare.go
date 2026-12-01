@@ -154,7 +154,7 @@ func movementHighlights(s Snapshot) []Highlight {
 		var grew []Change
 		for _, c := range q.Countries {
 			if c.Prev != nil && c.Clicks-c.Prev.Clicks >= 1 {
-				grew = append(grew, Change{Key: strings.ToUpper(c.Key), Clicks: c.Clicks, PrevClicks: c.Prev.Clicks})
+				grew = append(grew, Change{Key: countryName(c.Key), Clicks: c.Clicks, PrevClicks: c.Prev.Clicks})
 			}
 		}
 		slices.SortFunc(grew, func(a, b Change) int { return cmp.Compare(b.Clicks-b.PrevClicks, a.Clicks-a.PrevClicks) })

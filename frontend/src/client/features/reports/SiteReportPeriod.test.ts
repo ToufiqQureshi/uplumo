@@ -8,7 +8,6 @@ import {
   reportInput,
   reportPeriodError,
   reportPeriodLabel,
-  suggestedCompare,
   thisMonthAvailable,
 } from "./SiteReportPeriod";
 
@@ -80,21 +79,7 @@ describe("comparison", () => {
     );
   });
 
-  it("suggests the month comparison for calendar months only", () => {
-    const month = {
-      key: "last-month",
-      startDate: "2026-10-01",
-      endDate: "2026-10-31",
-    } as const;
-    expect(suggestedCompare(month, { mode: "previous" }, now)).toEqual({
-      mode: "month",
-    });
-    expect(suggestedCompare({ key: 28 }, { mode: "month" }, now)).toEqual({
-      mode: "previous",
-    });
-    expect(suggestedCompare({ key: 28 }, { mode: "year" }, now)).toEqual({
-      mode: "year",
-    });
+  it("sends the comparison mode with a preset period", () => {
     expect(reportInput({ key: 28 }, { mode: "year" })).toEqual({
       periodDays: 28,
       compare: "year",
@@ -219,27 +204,5 @@ describe("custom comparison", () => {
       ),
     ).toBeNull(); // 33 days for a 30 day period
     expect(compareError(november, { mode: "year" }, now)).toBeNull();
-  });
-
-  it("keeps custom dates when a preset still clears them, else falls back", () => {
-    expect(suggestedCompare({ key: 28 }, october, now)).toEqual(october);
-    expect(suggestedCompare(november, october, now)).toEqual(october);
-    // A period that now overlaps the comparison drops it.
-    const overlapping = {
-      key: "custom",
-      startDate: "2026-10-20",
-      endDate: "2026-11-05",
-    } as const;
-    expect(suggestedCompare(overlapping, october, now)).toEqual({
-      mode: "previous",
-    });
-    const lastMonth = {
-      key: "last-month",
-      startDate: "2026-10-01",
-      endDate: "2026-10-31",
-    } as const;
-    expect(suggestedCompare(lastMonth, october, now)).toEqual({
-      mode: "month",
-    });
   });
 });

@@ -48,7 +48,11 @@ func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
 	case WidgetGSCPages:
 		v.setRows(searchRows(snap.Search.TopPages, "Page", o, true, snap.Period, changes && snap.Search.HasPrevious), o)
 	case WidgetGSCCountries:
-		v.setRows(searchRows(snap.Search.Countries, "Country", o, false, snap.Period, changes && snap.Search.HasPrevious), o)
+		t := searchRows(snap.Search.Countries, "Country", o, false, snap.Period, changes && snap.Search.HasPrevious)
+		for i := range t.Rows {
+			t.Rows[i].Cells[0].Text = countryName(t.Rows[i].Cells[0].Text)
+		}
+		v.setRows(t, o)
 	case WidgetGSCChosenPages:
 		v.setRows(chosenSearchPages(snap.SearchPages, o, snap.Period, changes), o)
 	case WidgetGSCOpportunities:

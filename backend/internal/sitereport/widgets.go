@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/ga4"
+	"golang.org/x/text/language"
+	"golang.org/x/text/language/display"
 )
 
 // minCompareBase is the smallest previous-period count worth comparing
@@ -43,9 +45,13 @@ type widgetView struct {
 type kpiView struct {
 	Label, Value, Was string
 	// Before is the metric in the comparison window; empty when it has none.
-	// With any Before in a block, cards split into two rows and Was is unused.
 	Before string
 	Badge  Delta
+	// Compare is set on every card of a block where some card has a Before:
+	// the card then names its period (NowText) and shows the earlier value
+	// under it with its own dates (BeforeText).
+	Compare             bool
+	NowText, BeforeText string
 	// Tile styles the card for the cover.
 	Tile bool
 	// Visual is a small trend or ring drawn under the number.
@@ -897,29 +903,42 @@ func rankMovers(r *Rankings, limit int) *tableView {
 }
 
 // kpiBlock is a row of headline cards. When any card has a value from the
-// comparison window, it is drawn as two rows: this period with its change,
-// then the comparison window with the earlier values. A card with no earlier
-// value shows a dash there, never a zero.
+// comparison window, every card shows this period's value with its dates and,
+// under it, the earlier value with its dates (the solid and dashed marks
+// match the chart lines). A card with no earlier value shows a dash, never a
+// zero.
 type kpiBlock struct {
 	Cards []kpiView
-	// Now and Was head the two rows.
-	Now, Was string
 	// Grid is the CSS class of the card grid.
 	Grid string
 }
 
-// Split is true when at least one card has an earlier value.
-func (b kpiBlock) Split() bool {
-	return slices.ContainsFunc(b.Cards, func(k kpiView) bool { return k.Before != "" })
-}
-
 func newKPIBlock(cards []kpiView, p Period, tile bool) kpiBlock {
-	b := kpiBlock{Cards: slices.Clone(cards), Now: rangeText(p.Start, p.End), Was: "Compared with: " + rangeText(p.PrevStart, p.PrevEnd), Grid: "kpis"}
+	b := kpiBlock{Cards: slices.Clone(cards), Grid: "kpis"}
 	if tile {
 		b.Grid = "score"
 	}
+	compare := slices.ContainsFunc(b.Cards, func(k kpiView) bool { return k.Before != "" })
 	for i := range b.Cards {
 		b.Cards[i].Tile = tile
+		if compare {
+			b.Cards[i].Compare = true
+			b.Cards[i].NowText, b.Cards[i].BeforeText = rangeText(p.Start, p.End), rangeText(p.PrevStart, p.PrevEnd)
+		}
 	}
 	return b
+}
+
+// countryName is the English name of a Search Console country key. Google
+// names countries by ISO 3166-1 alpha-3 code ("ind"); an unknown key is shown
+// as Google sent it.
+func countryName(key string) string {
+	region, err := language.ParseRegion(key)
+	if err != nil {
+		return key
+	}
+	if name := display.English.Regions().Name(region); name != "" {
+		return name
+	}
+	return key
 }

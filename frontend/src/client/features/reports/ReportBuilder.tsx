@@ -18,14 +18,12 @@ import {
 } from "./reportLayout";
 import { ReportPreviewFrame } from "./ReportPreviewFrame";
 import {
-  CompareWith,
   compareError,
   defaultReportTitle,
   periodInput,
   reportInput,
   reportPeriodError,
-  SiteReportPeriod,
-  suggestedCompare,
+  ReportDateRange,
   type ReportCompare,
   type ReportPeriod,
 } from "./SiteReportPeriod";
@@ -97,11 +95,6 @@ export function ReportBuilder({ projectId }: { projectId: string }) {
       ? ""
       : `${preview.data.period.label}, ${preview.data.period.compare}`;
 
-  const changePeriod = (next: ReportPeriod) => {
-    setPeriod(next);
-    setCompare(suggestedCompare(next, compare));
-  };
-
   const loadLayout = (next: Layout) => {
     setLayout(next);
     setPageId(next.pages[0].id);
@@ -141,18 +134,14 @@ export function ReportBuilder({ projectId }: { projectId: string }) {
         aria-label="Period and comparison"
         className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b bg-muted/30 px-4 py-2"
       >
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-muted-foreground">
-            Period
-          </span>
-          <SiteReportPeriod period={period} onChange={changePeriod} />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-muted-foreground">
-            Compare with
-          </span>
-          <CompareWith value={compare} period={period} onChange={setCompare} />
-        </div>
+        <ReportDateRange
+          period={period}
+          compare={compare}
+          onApply={(nextPeriod, nextCompare) => {
+            setPeriod(nextPeriod);
+            setCompare(nextCompare);
+          }}
+        />
         {sentence ? (
           <p
             className="min-w-64 flex-1 text-sm text-foreground"

@@ -69,10 +69,6 @@ export function Ga4View({
         {query.isFetching ? (
           <Spinner className="mb-2 size-4 text-muted-foreground" />
         ) : null}
-        <p className="mb-2 text-xs text-muted-foreground sm:ml-auto">
-          Compared with {overview.range.previous.startDate} to{" "}
-          {overview.range.previous.endDate}
-        </p>
       </div>
       {query.isError ? (
         <QueryError
