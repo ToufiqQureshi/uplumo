@@ -322,13 +322,20 @@ export const SOURCES: {
   },
   {
     id: "content",
-    label: "Text and notes",
-    description: "Headings, notes, summary",
+    label: "Summary and notes",
+    description: "What happened, wins, your notes and headings",
     widgets: [
       {
         type: "summary",
         label: "What happened",
         description: "Plain-language lines from the numbers in this report",
+        shape: "Text",
+      },
+      {
+        type: "wins",
+        label: "Wins this period",
+        description:
+          "What improved, from the numbers: keywords in the top 10, new links, fixed issues, biggest click gains. Left out when there is none",
         shape: "Text",
       },
       {

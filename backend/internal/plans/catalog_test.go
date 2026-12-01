@@ -233,3 +233,15 @@ func TestCurrencyFor(t *testing.T) {
 		t.Errorf("Pro prices = %d INR, %d USD, %d EUR; want 2499, 39, 0", pro.Price(INR), pro.Price(USD), pro.Price("EUR"))
 	}
 }
+
+func TestEveryPaidPlanOffersMonthlyClientReports(t *testing.T) {
+	for _, id := range Paid() {
+		plan, ok := Get(id)
+		if !ok || !slices.Contains(plan.Highlights, clientReportHighlight) {
+			t.Errorf("%s card does not mention monthly client reports", id)
+		}
+		if !plan.Allows(GoogleData) {
+			t.Errorf("%s card promises client report emails its plan cannot send", id)
+		}
+	}
+}

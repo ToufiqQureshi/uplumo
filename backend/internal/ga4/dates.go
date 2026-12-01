@@ -55,3 +55,20 @@ func previousPeriod(r DateRange) (DateRange, error) {
 	previousStart := previousEnd.AddDate(0, 0, -(days - 1))
 	return DateRange{StartDate: previousStart.Format("2006-01-02"), EndDate: previousEnd.Format("2006-01-02")}, nil
 }
+
+// comparisonRange is the exact dates the caller chose to compare with, or
+// the same number of days just before the period.
+func comparisonRange(current DateRange, dates ExplorerDates) (DateRange, error) {
+	if dates.CompareStartDate == "" && dates.CompareEndDate == "" {
+		return previousPeriod(current)
+	}
+	start, ok1 := parseDate(dates.CompareStartDate)
+	end, ok2 := parseDate(dates.CompareEndDate)
+	if !ok1 || !ok2 || start.After(end) {
+		return DateRange{}, invalid("Comparison dates must be valid YYYY-MM-DD values with compareStartDate on or before compareEndDate.")
+	}
+	if dates.CompareEndDate > current.EndDate {
+		return DateRange{}, invalid("The comparison period cannot end after the period it is compared with.")
+	}
+	return DateRange{StartDate: dates.CompareStartDate, EndDate: dates.CompareEndDate}, nil
+}

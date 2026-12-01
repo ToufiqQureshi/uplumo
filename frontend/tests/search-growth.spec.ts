@@ -181,10 +181,11 @@ test("pages have one-click Edit, and old links still open the page", async ({
 test("Last month sets the whole previous calendar month", async ({ page }) => {
   await openPage(page);
 
-  await page.getByRole("combobox", { name: "Date range" }).click();
-  await page.getByRole("option", { name: "Last month" }).click();
+  await page.getByRole("button", { name: /vs / }).click();
+  await page.getByRole("radio", { name: "Last month", exact: true }).click();
+  // Picking an option changes nothing until Apply.
+  await expect(page).not.toHaveURL(/startDate=/u);
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(page).toHaveURL(/startDate=\d{4}-\d{2}-01/u);
-  await expect(page.getByRole("combobox", { name: "Date range" })).toHaveText(
-    /Last month/u,
-  );
+  await expect(page.getByRole("button", { name: /vs / })).toContainText(/ – /u);
 });

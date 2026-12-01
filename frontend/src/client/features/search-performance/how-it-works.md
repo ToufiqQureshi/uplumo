@@ -2,14 +2,23 @@
 
 1. **Connect Search Console.** Until a property is connected, the page only
    shows the connection card.
-2. **Pick the dates.** The date list offers Last 7 days, Last 28 days (the
-   default), Last 3, 6, 12 or 16 months, This month and Last month. For any
-   other range, choose From and To and press Apply (for example 1 to 31
-   October). Google keeps 16 months and its newest data is about three days
-   old, so the dates stay inside that.
-3. **Read the four numbers.** Clicks, impressions, CTR and average position,
-   each with its change against the period just before. A lower position is
-   better, so a drop in position shows as good.
+2. **Pick the dates.** Click the date button (it shows the period and "vs" the
+   earlier dates). A **Date range** dialog opens, like Search Console's. The
+   **Date range** tab offers Last 7 days, Last 28 days (the default), Last 3,
+   6, 12 or 16 months, This month, Last month, or **Custom** start and end
+   dates (for example 1 to 31 October). The **Compare** tab offers the
+   previous period (the default), the same dates a year earlier, or
+   **Custom** dates for both windows. Nothing changes until you press
+   **Apply**; **Cancel** keeps what you had. Google keeps 16 months and its
+   newest data is about three days old, so the dates stay inside that, a
+   comparison may be at most 3 days longer than the period and must end
+   before it starts, and year over year is switched off when last year's dates
+   are older than 16 months.
+3. **Read the four numbers.** Clicks, impressions, CTR and average position.
+   Each card shows the value with its change, this period's dates under a
+   solid line mark, then the earlier value with its dates under a dashed mark.
+   The trend chart draws the earlier window as a dashed line. A lower position
+   is better, so a drop in position shows as good.
 4. **Read "What changed".** Up to four lines from your own data: the keyword
    that gained the most clicks, the keyword and the page that lost the most
    (and the plain reason: position fell, fewer searches, or fewer clicks on

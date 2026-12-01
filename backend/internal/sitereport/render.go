@@ -49,15 +49,16 @@ var reportTemplate = template.Must(template.New("report").Funcs(template.FuncMap
 		}
 		return fmt.Sprintf("%.1f", *value)
 	},
-	"sub":    func(a, b int) int { return a - b },
-	"pageno": func(i int) string { return fmt.Sprintf("%02d", i+1) },
-	"ms":     func(v float64) string { return trimZero(fmt.Sprintf("%.1f", v/1000)) + " s" },
-	"cls":    func(v float64) string { return fmt.Sprintf("%.2f", v) },
-	"inp":    func(v float64) string { return Number(v) + " ms" },
-	"inum":   func(n int) string { return Number(float64(n)) },
-	"float":  func(n int64) float64 { return float64(n) },
-	"str":    func(u template.URL) string { return string(u) },
-	"dict":   dict,
+	"sub":        func(a, b int) int { return a - b },
+	"pageno":     func(i int) string { return fmt.Sprintf("%02d", i+1) },
+	"ms":         func(v float64) string { return trimZero(fmt.Sprintf("%.1f", v/1000)) + " s" },
+	"cls":        func(v float64) string { return fmt.Sprintf("%.2f", v) },
+	"inp":        func(v float64) string { return Number(v) + " ms" },
+	"inum":       func(n int) string { return Number(float64(n)) },
+	"float":      func(n int64) float64 { return float64(n) },
+	"str":        func(u template.URL) string { return string(u) },
+	"dict":       dict,
+	"auditFixed": auditFixed, "auditNew": auditNew, "backlinkCompare": backlinkCompare,
 }).Parse(layoutTemplateText + evidenceTemplateText))
 
 // dict passes named values to a nested template.
@@ -80,16 +81,21 @@ type docView struct {
 	Title, Where string
 	Period       Period
 	ShowPeriod   bool
-	GeneratedAt  time.Time
-	AccentCSS    template.CSS
-	FontCSS      template.CSS
-	Cover        string
-	Pages        []pageView
+	// ShowCompare is true when the cover names the comparison window.
+	ShowCompare bool
+	Scorecard   kpiBlock
+	GeneratedAt time.Time
+	AccentCSS   template.CSS
+	FontCSS     template.CSS
+	Cover       string
+	Pages       []pageView
 }
 
 type pageView struct {
 	ID, Title string
-	Widgets   []widgetView
+	// Takeaway is one sentence from the page's own numbers, or empty.
+	Takeaway string
+	Widgets  []widgetView
 }
 
 // Render turns a layout and its data into one self-contained HTML document.
@@ -119,20 +125,28 @@ func Render(title string, layout Layout, snap Snapshot) (string, []SkippedPart, 
 		v.FontCSS = template.CSS(themeFonts["sans"])
 	}
 	skipped := []SkippedPart{}
+	snap.WinsShown = layoutHas(layout, WidgetWins) && len(winGroups(snap)) > 0
 	for _, page := range layout.Pages {
-		pv := pageView{ID: page.ID, Title: page.Title}
+		pv := pageView{ID: page.ID, Title: page.Title, Takeaway: takeaway(page, snap, layout.Theme.ShowChanges)}
 		for _, w := range page.Widgets {
 			wv := buildWidget(w, snap, layout.Theme)
 			if wv.Kind == "empty" {
 				skipped = append(skipped, SkippedPart{WidgetID: w.ID, Section: widgetSources[w.Type], Reason: wv.Empty})
+				if snap.ForClient && !strings.HasSuffix(wv.Empty, retryLater) {
+					continue
+				}
 			}
 			if section := widgetSources[w.Type]; wv.Kind != "empty" && (section == SectionSearch || section == SectionTraffic || section == SectionAnalytics) {
 				v.ShowPeriod = true
 			}
 			pv.Widgets = append(pv.Widgets, wv)
 		}
-		v.Pages = append(v.Pages, pv)
+		if len(pv.Widgets) > 0 {
+			v.Pages = append(v.Pages, pv)
+		}
 	}
+	v.ShowCompare = layout.Theme.ShowChanges
+	v.Scorecard = newKPIBlock(scorecard(snap, layout.Theme.ShowChanges), snap.Period, true)
 	var buf bytes.Buffer
 	if err := reportTemplate.Execute(&buf, v); err != nil {
 		return "", nil, fmt.Errorf("render site report: %w", err)
@@ -225,6 +239,8 @@ func toned(change float64, magnitude string, lowerIsBetter bool) Delta {
 
 func rankMove(r RankRow) Delta {
 	switch {
+	case !r.PreviousChecked:
+		return Delta{Text: "—", Tone: "flat"} // no earlier check to compare with
 	case r.Position == nil && r.Previous != nil:
 		return Delta{Text: "Lost", Tone: "down"}
 	case r.Position != nil && r.Previous == nil:
@@ -331,66 +347,6 @@ func trafficSeries(days []TrafficDay) series {
 		out.Dates = append(out.Dates, d.Date)
 	}
 	return out
-}
-
-// lineChart draws an area chart as inline SVG. Each day is a hover target
-// with a native tooltip, so the chart is readable without scripts.
-func lineChart(id string, values []float64, dates []string, unit string) template.HTML {
-	if len(values) < 2 {
-		return ""
-	}
-	const w, h, left, right, top, bottom = 720.0, 220.0, 48.0, 12.0, 12.0, 28.0
-	maxV := 0.0
-	for _, v := range values {
-		maxV = math.Max(maxV, v)
-	}
-	// Four gridlines at a whole, round step: these are counts, so a label
-	// never rounds 2.5 to "3" or prints "2" twice.
-	maxV = 4 * niceStep(maxV/4)
-	x := func(i int) float64 { return left + float64(i)*(w-left-right)/float64(len(values)-1) }
-	y := func(v float64) float64 { return top + (h-top-bottom)*(1-v/maxV) }
-	var b strings.Builder
-	fmt.Fprintf(&b, `<svg class="chart" viewBox="0 0 %.0f %.0f" role="img" aria-label="%s per day">`, w, h, template.HTMLEscapeString(unit))
-	fmt.Fprintf(&b, `<defs><linearGradient id="g-%s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="s0"/><stop offset="1" class="s1"/></linearGradient></defs>`, id)
-	for i := 0; i <= 4; i++ {
-		v := maxV * float64(i) / 4
-		fmt.Fprintf(&b, `<line class="grid" x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f"/><text class="axis" x="%.1f" y="%.1f" text-anchor="end">%s</text>`, left, w-right, y(v), y(v), left-8, y(v)+4, Compact(v))
-	}
-	var line strings.Builder
-	for i, v := range values {
-		cmd := "L"
-		if i == 0 {
-			cmd = "M"
-		}
-		fmt.Fprintf(&line, "%s%.1f %.1f ", cmd, x(i), y(v))
-	}
-	fmt.Fprintf(&b, `<path d="%sL%.1f %.1f L%.1f %.1f Z" fill="url(#g-%s)"/>`, line.String(), x(len(values)-1), y(0), x(0), y(0), id)
-	fmt.Fprintf(&b, `<path class="line" d="%s"/>`, line.String())
-	step := (w - left - right) / float64(len(values)-1)
-	for i, v := range values {
-		label := dates[i]
-		if t, err := time.Parse(day, label); err == nil {
-			label = t.Format("Mon 2 Jan")
-		}
-		fmt.Fprintf(&b, `<g class="pt"><rect x="%.1f" y="%.1f" width="%.1f" height="%.1f"/><line class="cursor" x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f"/><circle cx="%.1f" cy="%.1f" r="4"/><title>%s: %s %s</title></g>`,
-			x(i)-step/2, top, step, h-top-bottom, x(i), x(i), top, h-bottom, x(i), y(v), template.HTMLEscapeString(label), Number(v), template.HTMLEscapeString(unit))
-	}
-	for _, i := range []int{0, len(values) / 2, len(values) - 1} {
-		label := dates[i]
-		if t, err := time.Parse(day, label); err == nil {
-			label = t.Format("2 Jan")
-		}
-		anchor := "middle"
-		if i == 0 {
-			anchor = "start"
-		} else if i == len(values)-1 {
-			anchor = "end"
-		}
-		fmt.Fprintf(&b, `<text class="axis" x="%.1f" y="%.1f" text-anchor="%s">%s</text>`, x(i), h-8, anchor, template.HTMLEscapeString(label))
-	}
-	b.WriteString(`</svg>`)
-	// #nosec G203 -- built from numbers and escaped date labels only.
-	return template.HTML(b.String())
 }
 
 // niceStep rounds a gridline step up to 1, 2 or 5 times a power of ten,

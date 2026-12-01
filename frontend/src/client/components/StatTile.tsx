@@ -1,4 +1,5 @@
 import { cn } from "cn";
+import { ComparedPeriods } from "@/client/components/ComparedPeriods";
 
 /**
  * One metric: a mono uppercase label over a big serif number.
@@ -17,6 +18,7 @@ export function StatTile({
   lowerIsBetter = false,
   deltaUnit = "percent",
   hint,
+  compare,
 }: {
   label: string;
   value: string;
@@ -26,6 +28,13 @@ export function StatTile({
   lowerIsBetter?: boolean;
   deltaUnit?: "percent" | "points";
   hint?: string;
+  /** The current dates, the earlier value and its dates, shown under the
+   *  value with a solid and a dashed mark. */
+  compare?: {
+    period: string;
+    earlierValue: string | null;
+    earlierPeriod: string;
+  };
 }) {
   const percent = !delta
     ? null
@@ -59,6 +68,7 @@ export function StatTile({
           {deltaUnit === "points" ? " pts" : "%"}
         </p>
       )}
+      {compare ? <ComparedPeriods {...compare} /> : null}
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
     </div>
   );

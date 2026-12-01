@@ -220,6 +220,10 @@ var researchHighlights = []string{
 
 const creditPackHighlight = "Buy extra credits any time; they last while your plan is active"
 
+// clientReportHighlight is on every paid plan: the report builder compares
+// with last month or last year and can email each client on the 4th.
+const clientReportHighlight = "Client reports comparing month on month or year on year, emailed to your clients every month"
+
 func highlights(lines ...[]string) []string {
 	return slices.Concat(append(lines, sharedHighlights)...)
 }
@@ -243,6 +247,7 @@ var catalog = []Definition{
 			"1 team member",
 			"4,000 credits every month",
 			"Rank tracking for 100 keywords, checked weekly",
+			clientReportHighlight,
 		}),
 		features: basicFeatures,
 	},
@@ -256,6 +261,7 @@ var catalog = []Definition{
 			"10,000 credits every month",
 			creditPackHighlight,
 			"Rank tracking for 500 keywords, checked weekly",
+			clientReportHighlight,
 		}, researchHighlights),
 		features: proFeatures,
 	},
@@ -269,6 +275,7 @@ var catalog = []Definition{
 			"15,000 credits every month",
 			creditPackHighlight,
 			"Rank tracking for 1,000 keywords, checked weekly",
+			clientReportHighlight,
 			"White-label reports with your name, logo and colour",
 		}, researchHighlights),
 		features: businessFeatures,

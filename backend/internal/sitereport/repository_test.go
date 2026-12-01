@@ -120,6 +120,7 @@ func reportDB(t *testing.T) *pgxpool.Pool {
 func TestRepositoryReadsOnlyThisProjectsFinishedData(t *testing.T) {
 	repo := Repository{DB: reportDB(t)}
 	ctx := t.Context()
+	baseEnd := time.Date(2026, 10, 31, 0, 0, 0, 0, time.UTC)
 
 	project, err := repo.Project(ctx, "o", "p")
 	if err != nil || project != (Project{Name: "Acme", Domain: "example.com"}) {
@@ -134,7 +135,7 @@ func TestRepositoryReadsOnlyThisProjectsFinishedData(t *testing.T) {
 		t.Errorf("no-domain project = %+v, %v", p, err)
 	}
 
-	audit, err := repo.LatestAudit(ctx, "p", "example.com")
+	audit, err := repo.LatestAudit(ctx, "p", "example.com", time.Time{}, baseEnd)
 	if err != nil || audit == nil {
 		t.Fatalf("audit = %+v, %v", audit, err)
 	}
@@ -155,7 +156,7 @@ func TestRepositoryReadsOnlyThisProjectsFinishedData(t *testing.T) {
 	if lh == nil || lh.Pages != 2 || *lh.Performance != 76 || *lh.SEO != 86 || *lh.LCPMillis != 2500 {
 		t.Errorf("lighthouse = %+v", lh)
 	}
-	if none, err := repo.LatestAudit(ctx, "p", "new-domain.example"); err != nil || none != nil {
+	if none, err := repo.LatestAudit(ctx, "p", "new-domain.example", time.Time{}, baseEnd); err != nil || none != nil {
 		t.Errorf("no audit = %+v, %v", none, err)
 	}
 	// A crawl that failed late still found real issues, and a project
@@ -165,16 +166,16 @@ func TestRepositoryReadsOnlyThisProjectsFinishedData(t *testing.T) {
 		('empty-fail','p3','https://shop.test/','failed',0,'2026-11-22T10:00:00Z','2026-11-22T10:01:00Z')`); err != nil {
 		t.Fatal(err)
 	}
-	partial, err := repo.LatestAudit(ctx, "p3", "https://www.shop.test")
+	partial, err := repo.LatestAudit(ctx, "p3", "https://www.shop.test", time.Time{}, baseEnd)
 	if err != nil || partial == nil || partial.PagesCrawled != 35 {
 		t.Errorf("failed audit with crawled pages = %+v, %v", partial, err)
 	}
 
-	links, err := repo.LatestBacklinks(ctx, "p", "example.com")
+	links, err := repo.LatestBacklinks(ctx, "p", "example.com", time.Time{}, baseEnd)
 	if err != nil || links == nil || *links.ReferringDomains != 45 || *links.NewReferringDomains != 6 || links.CapturedAt.IsZero() {
 		t.Fatalf("backlinks = %+v, %v", links, err)
 	}
-	if none, err := repo.LatestBacklinks(ctx, "p", "missing.com"); err != nil || none != nil {
+	if none, err := repo.LatestBacklinks(ctx, "p", "missing.com", time.Time{}, baseEnd); err != nil || none != nil {
 		t.Errorf("missing domain = %+v, %v", none, err)
 	}
 }

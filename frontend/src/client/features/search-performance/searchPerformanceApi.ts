@@ -37,6 +37,12 @@ const dimensionRowSchema = z
   .object({ key: z.string() })
   .extend(metricsSchema.shape);
 
+const dailySchema = z.object({
+  date: z.string(),
+  clicks: z.number(),
+  impressions: z.number(),
+});
+
 const reportSchema = z.discriminatedUnion("connected", [
   z.object({ connected: z.literal(false) }),
   z.object({
@@ -50,13 +56,9 @@ const reportSchema = z.discriminatedUnion("connected", [
     }),
     totals: metricsSchema,
     prevTotals: metricsSchema,
-    daily: z.array(
-      z.object({
-        date: z.string(),
-        clicks: z.number(),
-        impressions: z.number(),
-      }),
-    ),
+    daily: z.array(dailySchema),
+    // The earlier window's days, in the same read as the totals.
+    prevDaily: z.array(dailySchema).default([]),
     strikingDistance: z.array(
       z.object({
         query: z.string(),

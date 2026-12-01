@@ -2,9 +2,12 @@
 
 1. Open **Google Search** and pick **Analytics (GA4)** at the top. If no
    Google Analytics property is connected, the connect card shows instead.
-2. Pick dates: Last 7, 28 or 90 days, This month, Last month, Last 12 months,
-   or open the calendar, click a first and a last day and press **Apply**.
-   Every number is compared with the same number of days just before; a
+2. Click the date button: a **Date range** dialog opens. Pick Last 7, 28 or 90
+   days, This month, Last month, Last 12 months, or **Custom** start and end
+   dates. On the **Compare** tab pick the previous period (the default), the
+   same dates a year earlier, or **Custom** dates. Nothing changes until
+   **Apply**. Every number shows its value, this period's dates, the earlier
+   value and its dates (solid and dashed marks); a
    change is shown only when the previous period had at least 20 visits
    (rates move in points, so 50% → 65% reads "15 pts").
 3. The top row shows visitors (new and returning), new visitors, visits, bounce

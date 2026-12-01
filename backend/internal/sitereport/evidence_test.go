@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,11 +17,12 @@ import (
 
 type evidenceRankSource struct {
 	result *Rankings
-	reads  int
+	// Rankings and competitors load in parallel.
+	reads atomic.Int32
 }
 
-func (s *evidenceRankSource) Rankings(context.Context, string, string, Period) (*Rankings, error) {
-	s.reads++
+func (s *evidenceRankSource) Rankings(context.Context, string, string, Period, time.Time) (*Rankings, error) {
+	s.reads.Add(1)
 	return s.result, nil
 }
 
@@ -75,9 +77,9 @@ func TestGenerateIncludesDashboardEvidenceInSharedReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Rankings and competitors read the same stored checks: once each.
-	if len(result.Skipped) != 0 || ranks.reads != 2 ||
+	if len(result.Skipped) != 0 || ranks.reads.Load() != 2 ||
 		len(saver.saved) != 1 || !slices.Equal(saver.shared, []string{result.ReportID}) {
-		t.Fatalf("result = %+v, rank reads = %d, saved = %d, shared = %v", result, ranks.reads, len(saver.saved), saver.shared)
+		t.Fatalf("result = %+v, rank reads = %d, saved = %d, shared = %v", result, ranks.reads.Load(), len(saver.saved), saver.shared)
 	}
 	html := saver.saved[0].HTML
 	for _, want := range []string{

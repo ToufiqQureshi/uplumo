@@ -60,8 +60,13 @@ type Input struct {
 	PeriodDays int    `json:"periodDays"`
 	StartDate  string `json:"startDate,omitempty"`
 	EndDate    string `json:"endDate,omitempty"`
-	Layout     Layout `json:"layout"`
-	Share      bool   `json:"share"`
+	// Compare picks the earlier window: "previous" (default), "month", "year"
+	// or "custom". Custom needs CompareStartDate and CompareEndDate.
+	Compare          string `json:"compare,omitempty"`
+	CompareStartDate string `json:"compareStartDate,omitempty"`
+	CompareEndDate   string `json:"compareEndDate,omitempty"`
+	Layout           Layout `json:"layout"`
+	Share            bool   `json:"share"`
 }
 
 // Result says what was saved and which widgets had no data to show.
@@ -70,12 +75,23 @@ type Result struct {
 	Title      string        `json:"title"`
 	ShareToken *string       `json:"shareToken"`
 	Skipped    []SkippedPart `json:"skipped"`
+	// Headlines are the cover's first numbers as sentences, for emails.
+	Headlines []string `json:"-"`
 }
 
 // Preview is the private document and the widgets without data.
 type Preview struct {
 	HTML    string        `json:"html"`
 	Skipped []SkippedPart `json:"skipped"`
+	// Period is the report's window in words, so the builder never repeats
+	// the server's date math.
+	Period PeriodText `json:"period"`
+}
+
+// PeriodText is the period and what it is compared with, as the cover says.
+type PeriodText struct {
+	Label   string `json:"label"`
+	Compare string `json:"compare"`
 }
 
 // SkippedPart explains why a widget shows no data.
@@ -91,11 +107,13 @@ type Project struct {
 	Domain string
 }
 
-// Period is the reporting window and the one before it, both inclusive.
+// Period is the reporting window and the earlier window it is compared with
+// (Prev), both inclusive. Compare says how Prev was chosen.
 type Period struct {
 	Days                           int
 	Custom                         bool
 	Start, End, PrevStart, PrevEnd time.Time
+	Compare                        string
 }
 
 // Snapshot is everything one report renders. A nil source had no data; the
@@ -118,6 +136,11 @@ type Snapshot struct {
 	SearchPages *PageRows
 	SitePages   *ga4.ExplorerReport
 	Reasons     map[Section]string
+	// ForClient leaves widgets without data out of the document.
+	ForClient bool
+	// WinsShown is set while rendering a layout whose wins block has lines,
+	// so "What happened" does not repeat them under Improved.
+	WinsShown bool
 }
 
 // PageRows are Search Console rows for every page in both periods.
@@ -134,12 +157,17 @@ type SiteTraffic struct {
 type Search struct {
 	Current, Previous Totals
 	HasPrevious       bool
-	Daily             []SearchDay
-	TopQueries        []Row
-	TopPages          []Row
-	Gains, Losses     []Change
-	Opportunities     []Opportunity
-	Countries         []Row
+	// CompareUnavailable is true when Search Console no longer keeps the
+	// earlier window (it keeps 16 months).
+	CompareUnavailable bool
+	Daily, PrevDaily   []SearchDay
+	TopQueries         []Row
+	TopPages           []Row
+	Gains, Losses      []Change
+	// PageGains and PageLosses are the pages whose clicks moved most.
+	PageGains, PageLosses []Change
+	Opportunities         []Opportunity
+	Countries             []Row
 }
 
 // Totals are summed clicks and impressions with weighted CTR and position.
@@ -164,6 +192,8 @@ type Row struct {
 	Impressions float64 `json:"impressions"`
 	CTR         float64 `json:"ctr"`
 	Position    float64 `json:"position"`
+	// Prev is the same row in the earlier window; nil when it was not there.
+	Prev *Row `json:"-"`
 }
 
 // Change is a query or page whose clicks moved against the previous period.
@@ -193,30 +223,35 @@ type TrafficDay struct {
 
 // Rankings are the tracked keywords' latest positions.
 type Rankings struct {
-	Domain     string
-	Location   string
-	Device     string
-	Comparison string
-	CheckedAt  *time.Time
-	Total      int
-	Top3       int
-	Top10      int
-	Top20      int
-	NotRanking int
-	Improved   int
-	Declined   int
-	Rows       []RankRow
+	Domain   string
+	Location string
+	Device   string
+	// ComparedWith is the last day of the comparison window: previous
+	// positions are the newest check on or before it.
+	ComparedWith time.Time
+	CheckedAt    *time.Time
+	Total        int
+	Top3         int
+	Top10        int
+	Top20        int
+	NotRanking   int
+	Improved     int
+	Declined     int
+	Rows         []RankRow
 }
 
 // RankRow is one tracked keyword.
 type RankRow struct {
-	Keyword     string
-	Position    *int
-	Previous    *int
-	URL         string
-	Volume      *int
-	Competitors []CompetitorRank
-	CheckedAt   *time.Time
+	Keyword  string
+	Position *int
+	Previous *int
+	// PreviousChecked is false when the keyword had no check by the end of
+	// the comparison window: then nothing can be said about its movement.
+	PreviousChecked bool
+	URL             string
+	Volume          *int
+	Competitors     []CompetitorRank
+	CheckedAt       *time.Time
 }
 
 // CompetitorRank is one competing organic result from a saved keyword check.
@@ -242,6 +277,9 @@ type Audit struct {
 	Info         int
 	Issues       []Issue
 	Lighthouse   *Lighthouse
+	// Previous is the last audit that finished on or before the end of the
+	// comparison window; nil when there is none.
+	Previous *Audit
 }
 
 // Issue is one audit issue type with the pages it was found on.
@@ -274,4 +312,7 @@ type Backlinks struct {
 	LostBacklinks        *int64
 	NewReferringDomains  *int64
 	LostReferringDomains *int64
+	// Previous is the last snapshot captured on or before the end of the
+	// comparison window; nil when there is none.
+	Previous *Backlinks
 }

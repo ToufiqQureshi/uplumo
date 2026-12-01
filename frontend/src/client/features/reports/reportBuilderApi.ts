@@ -3,9 +3,16 @@ import { apiRequest } from "@/client/lib/uplumoApi";
 import { WIDGET_TYPES, type Layout } from "./reportLayout";
 
 /** The report period: a rolling window or exact dates. */
-type PeriodInput =
+type PeriodInput = (
   | { periodDays: 7 | 28 | 90 }
-  | { startDate: string; endDate: string };
+  | { startDate: string; endDate: string }
+) & {
+  /** The earlier window to compare with; the server defaults to "previous". */
+  compare?: "previous" | "month" | "year" | "custom";
+  /** Both required with compare "custom", forbidden otherwise. */
+  compareStartDate?: string;
+  compareEndDate?: string;
+};
 
 function path(projectId: string, action: string) {
   return `/api/v1/projects/${encodeURIComponent(projectId)}/reports/${action}`;
@@ -15,7 +22,11 @@ const skippedSchema = z.array(
   z.object({ widgetId: z.string(), section: z.string(), reason: z.string() }),
 );
 
-const previewSchema = z.object({ html: z.string(), skipped: skippedSchema });
+const previewSchema = z.object({
+  html: z.string(),
+  skipped: skippedSchema,
+  period: z.object({ label: z.string(), compare: z.string() }),
+});
 
 /** Renders the report with real data. Free: Google reads are not billed and
  *  every other source is stored data; the server reuses reads for 5 minutes. */

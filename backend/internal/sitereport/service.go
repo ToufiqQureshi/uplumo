@@ -1,6 +1,7 @@
 package sitereport
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/branding"
 	"github.com/toufiqqureshi/uplumo/backend/internal/ga4"
+	"github.com/toufiqqureshi/uplumo/backend/internal/gsc"
 	"github.com/toufiqqureshi/uplumo/backend/internal/reports"
 	"golang.org/x/sync/singleflight"
 )
@@ -25,8 +27,8 @@ const generateTimeout = 60 * time.Second
 // Store reads the stored project, audit and backlink rows.
 type Store interface {
 	Project(ctx context.Context, organizationID, projectID string) (Project, error)
-	LatestAudit(ctx context.Context, projectID, domain string) (*Audit, error)
-	LatestBacklinks(ctx context.Context, projectID, domain string) (*Backlinks, error)
+	LatestAudit(ctx context.Context, projectID, domain string, asOf, baseEnd time.Time) (*Audit, error)
+	LatestBacklinks(ctx context.Context, projectID, domain string, asOf, baseEnd time.Time) (*Backlinks, error)
 }
 
 // SearchSource reads Search Console; ErrNotConnected when the project has none.
@@ -43,7 +45,7 @@ type SiteSource interface {
 
 // RankSource reads stored rank snapshots; nil when nothing is tracked.
 type RankSource interface {
-	Rankings(ctx context.Context, projectID, domain string, p Period) (*Rankings, error)
+	Rankings(ctx context.Context, projectID, domain string, p Period, asOf time.Time) (*Rankings, error)
 }
 
 // ReportSaver stores the rendered document as a project report.
@@ -71,6 +73,9 @@ type Service struct {
 
 // Author is the signed-in member who clicked "Create report".
 type Author struct{ UserID, Name string }
+
+// ErrReportTitleTaken is returned when the project already has a report with the title.
+var ErrReportTitleTaken = invalid("A report with this title already exists. Change the title at the top and save again.")
 
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
@@ -104,7 +109,7 @@ func (s *Service) Generate(ctx context.Context, organizationID, projectID string
 }
 
 func (s *Service) generate(ctx context.Context, organizationID, projectID string, author Author, in Input) (Result, error) {
-	draft, snap, err := s.prepare(ctx, organizationID, projectID, in)
+	draft, snap, err := s.prepare(ctx, organizationID, projectID, in, true)
 	if err != nil {
 		return Result{}, err
 	}
@@ -113,12 +118,12 @@ func (s *Service) generate(ctx context.Context, organizationID, projectID string
 		HTML: draft.HTML, Skill: new("Site report"), CreatedBy: author.Name, CreatedByUserID: author.UserID,
 	})
 	if errors.Is(err, reports.ErrTitleTaken) {
-		return Result{}, invalid("A report with this title already exists. Change the title at the top and save again.")
+		return Result{}, ErrReportTitleTaken
 	}
 	if err != nil {
 		return Result{}, err
 	}
-	result := Result{ReportID: saved.ReportID, Title: saved.Title, Skipped: draft.Skipped}
+	result := Result{ReportID: saved.ReportID, Title: saved.Title, Skipped: draft.Skipped, Headlines: headlines(snap)}
 	if in.Share {
 		meta, err := s.Reports.Share(ctx, projectID, saved.ReportID)
 		if err != nil {
@@ -141,11 +146,18 @@ func (s *Service) Preview(ctx context.Context, organizationID, projectID string,
 	}
 	run, cancel := context.WithTimeout(ctx, generateTimeout)
 	defer cancel()
-	draft, _, err := s.prepare(run, organizationID, projectID, in)
+	draft, _, err := s.prepare(run, organizationID, projectID, in, false)
 	return draft, err
 }
 
-func (s *Service) prepare(ctx context.Context, organizationID, projectID string, in Input) (Preview, Snapshot, error) {
+// retryLater ends the reason of a source that failed to load. A client report
+// keeps those widgets so a missing read is never hidden from the author.
+const retryLater = " Try again in a few minutes."
+
+// prepare collects and renders the report. forClient leaves out widgets with
+// no data (not connected, nothing saved yet): the client sees only what the
+// data supports, and the author gets the list in Skipped.
+func (s *Service) prepare(ctx context.Context, organizationID, projectID string, in Input, forClient bool) (Preview, Snapshot, error) {
 	now := s.now()
 	period, err := resolvePeriod(in, now)
 	if err != nil {
@@ -155,13 +167,14 @@ func (s *Service) prepare(ctx context.Context, organizationID, projectID string,
 	if err != nil {
 		return Preview{}, Snapshot{}, err
 	}
-	snap := Snapshot{Project: project, Period: period, GeneratedAt: now.UTC(), Accent: s.accent(ctx, organizationID)}
+	snap := Snapshot{Project: project, Period: period, GeneratedAt: now.UTC(), Accent: s.accent(ctx, organizationID), ForClient: forClient}
 	s.collect(ctx, organizationID, projectID, in.Layout, &snap)
 	html, skipped, err := Render(in.Title, in.Layout, snap)
 	if err != nil {
 		return Preview{}, Snapshot{}, err
 	}
-	return Preview{HTML: html, Skipped: skipped}, snap, nil
+	label := snap.Period.Start.Format("2 Jan 2006") + " – " + snap.Period.End.Format("2 Jan 2006")
+	return Preview{HTML: html, Skipped: skipped, Period: PeriodText{Label: label, Compare: snap.Period.CompareText()}}, snap, nil
 }
 
 // collect loads every source the layout reads, in parallel. A source that
@@ -295,7 +308,7 @@ func (s *Service) loadSection(ctx context.Context, organizationID, projectID str
 		if s.Rankings == nil {
 			return nil, empty
 		}
-		data, err := s.Rankings.Rankings(ctx, projectID, project.Domain, p)
+		data, err := s.Rankings.Rankings(ctx, projectID, project.Domain, p, s.checksAsOf(p))
 		if err == nil && (data == nil || data.Total == 0) {
 			return nil, empty
 		}
@@ -304,13 +317,13 @@ func (s *Service) loadSection(ctx context.Context, organizationID, projectID str
 		}
 		return s.outcome(ctx, data, err, "rank tracking", empty)
 	case SectionAudit:
-		data, err := s.Store.LatestAudit(ctx, projectID, project.Domain)
+		data, err := s.Store.LatestAudit(ctx, projectID, project.Domain, s.checksAsOf(p), p.PrevEnd)
 		return s.outcome(ctx, data, err, "site audit", "No site audit with crawled pages for this domain yet. Run one from Site Audit first.")
 	case SectionBacklinks:
 		if project.Domain == "" {
 			return nil, "Add the project's domain to report backlinks."
 		}
-		data, err := s.Store.LatestBacklinks(ctx, projectID, project.Domain)
+		data, err := s.Store.LatestBacklinks(ctx, projectID, project.Domain, s.checksAsOf(p), p.PrevEnd)
 		return s.outcome(ctx, data, err, "backlink", "No backlink snapshot is saved yet. Refresh backlinks on the dashboard first.")
 	}
 	return nil, "Unknown data source."
@@ -324,7 +337,7 @@ func (s *Service) outcome(ctx context.Context, data any, err error, source, empt
 			return nil, notConnected(source)
 		}
 		s.log(ctx, "load site report data", err, "source", source)
-		return nil, "Could not load " + source + " data right now. Try again in a few minutes."
+		return nil, "Could not load " + source + " data right now." + retryLater
 	}
 	if isNil(data) {
 		if empty == "" {
@@ -408,17 +421,32 @@ func normalize(in Input, needTitle bool) (Input, error) {
 	return in, nil
 }
 
-// periodFor ends the window on Search Console's last final day, so search and
-// analytics numbers cover the same days.
-func periodFor(now time.Time, days int) Period {
+// periodWindow ends the window on Search Console's last final day, so search
+// and analytics numbers cover the same days.
+func periodWindow(now time.Time, days int) (start, end time.Time) {
 	today := time.Date(now.UTC().Year(), now.UTC().Month(), now.UTC().Day(), 0, 0, 0, 0, time.UTC)
-	end := today.AddDate(0, 0, -gscDelayDays)
-	return makePeriod(end.AddDate(0, 0, -(days-1)), end, false)
+	end = today.AddDate(0, 0, -gscDelayDays)
+	return end.AddDate(0, 0, -(days - 1)), end
+}
+
+// periodFor is the preset window compared with the period just before it.
+func periodFor(now time.Time, days int) Period {
+	start, end := periodWindow(now, days)
+	p, _ := makePeriod(start, end, false, ComparePrevious, time.Time{}, time.Time{}) // the previous period never fails
+	return p
 }
 
 func resolvePeriod(in Input, now time.Time) (Period, error) {
+	mode := cmp.Or(in.Compare, ComparePrevious)
+	if !slices.Contains([]string{ComparePrevious, CompareMonth, CompareYear, CompareCustom}, mode) {
+		return Period{}, invalid(compareChoices)
+	}
+	if mode != CompareCustom && (in.CompareStartDate != "" || in.CompareEndDate != "") {
+		return Period{}, invalid("Comparison dates can only be used when you compare with custom dates.")
+	}
 	if in.StartDate == "" && in.EndDate == "" {
-		return periodFor(now, in.PeriodDays), nil
+		start, end := periodWindow(now, in.PeriodDays)
+		return resolveCompare(in, start, end, false)
 	}
 	if in.PeriodDays != 0 {
 		return Period{}, invalid("Choose either a preset or a custom date range.")
@@ -432,17 +460,39 @@ func resolvePeriod(in Input, now time.Time) (Period, error) {
 	if start.AddDate(0, 0, maxDays-1).Before(end) {
 		return Period{}, invalid(fmt.Sprintf("Choose a date range of up to %d days.", maxDays))
 	}
-	latest := periodFor(now, 1).End
+	_, latest := periodWindow(now, 1)
 	if end.After(latest) {
 		return Period{}, invalid("Choose a To date on or before " + latest.Format("2 Jan 2006") + ", when the search data is available.")
 	}
-	return makePeriod(start, end, true), nil
+	return resolveCompare(in, start, end, true)
 }
 
-func makePeriod(start, end time.Time, custom bool) Period {
-	days := int(end.Sub(start)/(24*time.Hour)) + 1
-	prevEnd := start.AddDate(0, 0, -1)
-	return Period{Days: days, Custom: custom, Start: start, End: end, PrevStart: prevEnd.AddDate(0, 0, -(days - 1)), PrevEnd: prevEnd}
+// resolveCompare reads the comparison dates when the user chose them and
+// checks them against the report period; the other modes need no dates.
+func resolveCompare(in Input, start, end time.Time, custom bool) (Period, error) {
+	mode := cmp.Or(in.Compare, ComparePrevious)
+	if mode != CompareCustom {
+		return makePeriod(start, end, custom, mode, time.Time{}, time.Time{})
+	}
+	prevStart, startErr := time.Parse(day, in.CompareStartDate)
+	prevEnd, endErr := time.Parse(day, in.CompareEndDate)
+	if startErr != nil || endErr != nil || prevStart.Format(day) != in.CompareStartDate || prevEnd.Format(day) != in.CompareEndDate || prevStart.After(prevEnd) {
+		return Period{}, invalid("Enter valid comparison From and To dates in order.")
+	}
+	maxDays := PeriodDays[len(PeriodDays)-1]
+	if prevStart.AddDate(0, 0, maxDays-1).Before(prevEnd) {
+		return Period{}, invalid(fmt.Sprintf("Choose comparison dates of up to %d days.", maxDays))
+	}
+	// The Search Console reader refuses a longer base: it would read far more rows.
+	if prevEnd.Sub(prevStart) > end.Sub(start)+gsc.MaxComparisonExtraDays*24*time.Hour {
+		return Period{}, invalid(fmt.Sprintf("The comparison dates can be at most %d days longer than the report period.", gsc.MaxComparisonExtraDays))
+	}
+	if !prevEnd.Before(start) {
+		return Period{}, invalid("The comparison dates must end before the report period starts.")
+	}
+	// The period already ends on or before Search Console's latest day, so a
+	// comparison that ends before the period cannot be later than that day.
+	return makePeriod(start, end, custom, mode, prevStart, prevEnd)
 }
 
 func order(section Section) int { return slices.Index(AllSections, section) }
@@ -569,4 +619,15 @@ func (s *Service) Options(ctx context.Context, organizationID, projectID string,
 		}
 	}
 	return out, nil
+}
+
+// checksAsOf limits saved audits, backlink snapshots and rank checks to those taken by the
+// end of a past period, so an October report never shows a November audit. A
+// period that runs to the latest day with search data uses the newest check
+// (zero time), because a check run in the last few days is still current.
+func (s *Service) checksAsOf(p Period) time.Time {
+	if !p.End.Before(periodFor(s.now(), 1).End) {
+		return time.Time{}
+	}
+	return p.End.AddDate(0, 0, 1)
 }

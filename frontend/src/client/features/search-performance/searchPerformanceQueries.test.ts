@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { QueryClient } from "@tanstack/react-query";
-import { tableQueryOptions } from "./searchPerformanceQueries";
+import { getSearchPerformanceReport } from "./searchPerformanceApi";
+import {
+  buildFilterInput,
+  tableQueryOptions,
+} from "./searchPerformanceQueries";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -46,5 +51,47 @@ describe("search performance table query", () => {
         pageSize: 50,
       }),
     );
+  });
+});
+
+describe("search performance report request", () => {
+  const now = new Date("2026-12-01T10:00:00Z");
+  const sent = (init: RequestInit | undefined) => {
+    const body = init?.body;
+    if (typeof body !== "string") throw new Error("no JSON body was sent");
+    return z.record(z.string(), z.unknown()).parse(JSON.parse(body));
+  };
+  const sentBody = async (search: Parameters<typeof buildFilterInput>[0]) => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(Response.json({ connected: false }));
+    await getSearchPerformanceReport({
+      data: { projectId: "p1", ...buildFilterInput(search, now) },
+    });
+    return sent(fetchMock.mock.calls[0][1]);
+  };
+
+  it("sends the earlier window for year over year and a custom comparison", async () => {
+    expect(await sentBody({ compare: "year" })).toMatchObject({
+      compareStartDate: "2025-11-01",
+      compareEndDate: "2025-11-28",
+    });
+    vi.restoreAllMocks();
+    expect(
+      await sentBody({
+        compare: "custom",
+        compareStart: "2026-09-01",
+        compareEnd: "2026-09-28",
+      }),
+    ).toMatchObject({
+      compareStartDate: "2026-09-01",
+      compareEndDate: "2026-09-28",
+    });
+  });
+
+  it("sends none for the previous period, so the server keeps its own window", async () => {
+    const body = await sentBody({});
+    expect(body).not.toHaveProperty("compareStartDate");
+    expect(body).not.toHaveProperty("compareEndDate");
   });
 });

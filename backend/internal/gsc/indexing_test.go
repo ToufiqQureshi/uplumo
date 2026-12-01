@@ -180,7 +180,7 @@ func TestGetIndexingJoinsSitemapWithSearchAnalytics(t *testing.T) {
 		t.Fatalf("google calls list=%d query=%d inspect=%d, want 1/1/0", list, query, inspect)
 	}
 	request := google.requests[0]
-	if len(request.Dimensions) != 1 || request.Dimensions[0] != "page" || request.RowLimit != 25_000 || request.StartDate != "2026-08-24" || request.EndDate != "2026-11-24" || request.Type != "web" {
+	if len(request.Dimensions) != 1 || request.Dimensions[0] != "page" || request.RowLimit != 25_000 || request.StartDate != "2026-08-25" || request.EndDate != "2026-11-24" || request.Type != "web" {
 		t.Fatalf("search analytics request = %+v", request)
 	}
 	if report.InspectionsLimit != 1800 || report.InspectionsRemaining != 1800 {

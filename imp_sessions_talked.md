@@ -1,3 +1,30 @@
+## 1 Dec 2026 — GSC-style date range dialog and compare cards
+
+- Owner showed Search Console's "Date range" dialog (Filter | Compare, Custom: dates "vs." dates) and its cards (value + "Last 24 hours", earlier value + "Previous 24 hours"): "aise chahiye jisse compare kar sakey user".
+- Owner chose: both places (client report builder + Google Search page, GSC and GA4 views); keep the % change badge.
+- Built: one DateRangeDialog (Apply/Cancel, nothing fetches before Apply), GSC-style cards in the report and on the page, year over year and custom comparison on the Google Search page, dashed earlier line in the search trend (same read), country names in the report. 0 paid calls.
+- Open: "Last 7 days" / "Last 28 days" on the Google Search page cover 8 / 29 days (gsc/performance.go); fix in its own PR.
+
+## 1 Dec 2026 — Client reports: custom comparison dates, separate cards, why it fell
+
+- Owner: "user chahte ha calendar me comparison date select karey, alag alag cards me alag dikhey ek saath nai"; "Search Console October 1 to 31 vs November 1 to 30 full comparison ... calendar se milna chahiye ... if dropped hua to client kyu gira puchte ha, so sab hona chahiye".
+- Owner liked both layouts shown (two rows, per-metric pairs); built two rows: report period cards on top, "Compared with: <dates>" cards below, "—" when there is no earlier number.
+- Built: "Custom dates" in Compare with (calendar, up to 90 days, must end before the period, lengths may differ); "Why clicks fell/grew" (impressions vs click-through rate vs position, plus searches, pages, countries that lost most) and "Why visits fell" in What happened. 0 paid calls; Search Console and GA4 read counts unchanged.
+- Owner's earlier project link (96e5a386...) redirected to the uplumo.com project for this login.
+
+## 1 Dec 2026 - Monthly client report emails, plans, next report work
+
+- Owner: "Loops khol ke bana de acche se", "haan" to the plan; "sab paid plan pe theek hai" (Basic included). Loops template "Monthly client report" created and published by the agent (id in Railway `LOOPS_TRANSACTIONAL_MONTHLY_REPORT_ID`). Shipped #354; live check in Chrome.
+- Fixed live: Google breaker opened on canceled preview reads (#353); builder preview width (#351).
+- Plan cards now name monthly client reports on every paid plan.
+- Owner asked for Reddit research on what clients want in reports; next list (owner: "next ye karna"): page-1 month at a glance + plain summary, automatic "what we did" with links, next month plan with targets, money keywords + brand split, GA4 revenue, GBP calls/directions (needs a Google Business Profile API access request from the owner's account). Short note kept outside the repo in `D:/upl/NEXT-REPORT-WORK.txt`.
+
+## 28–30 Nov 2026 — Client reports: month on month, year on year, full detail
+
+- Owner: users want "last month vs current" for everything (GSC and all), year on year too; charts and bars "samajh nahi aate", builder buttons "bekkar"; "or kuch jisse value mil sake vo bhi add kar"; "issi PR me daal sab"; "full detailed chahiye".
+- Found live: "Last month" compared with 31 Aug–30 Sep, not September; title did not follow the period; small sites showed no earlier number; only headline cards compared.
+- Built (one PR): Compare with previous period / previous month / same period last year, This month preset; every table, chart and saved check compares with the same window; charts labelled with totals, legend, axes; builder split into title bar + period/compare bar + Style button; cover scorecard, page takeaways, Wins block, What happened grouped as Improved / Declined / Next steps. Default layout now has every source in full detail (25 rows); the client's copy leaves out widgets with no data. 0 paid calls.
+- Owner said scheduled monthly auto-email "sab okay"; not built yet: needs a Loops template and a decision on where the client's email is stored.
 ## 28–30 Nov 2026 — Content editor QA and stronger SEO / AI-answer scoring
 
 - Owner: "content editor me bhohat bugs ha ... seo and aeo scoring ha lekin not good ... isko or strong karna hai", asked for a full click-through QA, then "we should be best and us skill se sab lele" (the open-source claude-seo content and GEO skills, MIT). Also asked to install the jeffallan/claude-skills pack as global skills (done: 71 skills copied to `~/.claude/skills`, plugin hooks not installed).
