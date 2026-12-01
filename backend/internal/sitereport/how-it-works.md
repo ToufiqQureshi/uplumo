@@ -7,7 +7,10 @@
    from the calendar (up to 90 days, ending three days before today for the
    Search Console delay). Under the period, "Compare with" picks the earlier window: the previous
    period (the same number of days just before), the previous month (whole
-   month for "Last month" and "This month") or the same dates last year. The
+   month for "Last month" and "This month"), the same dates last year, or
+   **Custom dates** chosen on a calendar (for example 1 to 31 October against
+   1 to 30 November). Custom dates start as the calendar month before the
+   period, may be up to 90 days, and must end before the period starts. The
    report title follows the period until you edit it yourself.
 3. **Pages** are on the left. Rename the open page, add pages, drag pages and
    widgets into any order (or use the keyboard: space, arrows, space),
@@ -17,6 +20,12 @@
    widget, then its settings: metrics, table or bars, how many rows, full or
    half width, and for "choose" widgets the pages, keywords, competitors or
    prompts to show. Suggestions come from the project's own data.
+   When changes are shown, headline numbers appear in two rows: the report
+   period with its change, then the compared dates with the earlier numbers.
+   If a number fell, the summary has a "Why clicks fell" block: whether the
+   site was shown less, fewer people clicked or it ranked lower, and which
+   searches, pages and countries lost the most. It grows the same way for
+   "Why clicks grew".
 5. The middle shows the real report for the open page, refreshed a moment
    after each change. A widget without data says why (not connected, nothing
    saved yet), and the list above the preview links to each one.

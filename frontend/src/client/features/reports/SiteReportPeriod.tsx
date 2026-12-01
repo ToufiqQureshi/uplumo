@@ -8,8 +8,13 @@ export type ReportPeriod =
   | ({ key: "this-month" | "last-month" | "custom" } & Dates);
 type PeriodKey = ReportPeriod["key"];
 
-/** Which earlier window every number is compared with. */
-export type ReportCompare = "previous" | "month" | "year";
+/** Which earlier window every number is compared with. Custom dates are
+ *  picked on the calendar and may differ in length from the period. */
+export type ReportCompare =
+  | { mode: "previous" | "month" | "year" }
+  | ({ mode: "custom" } & Dates);
+
+const MAX_DAYS = 90;
 
 const presets: { key: PeriodKey; label: string }[] = [
   { key: "this-month", label: "This month" },
@@ -19,10 +24,11 @@ const presets: { key: PeriodKey; label: string }[] = [
   { key: 90, label: "3 months" },
 ];
 
-const compareOptions: { key: ReportCompare; label: string }[] = [
-  { key: "previous", label: "Previous period" },
-  { key: "month", label: "Previous month" },
-  { key: "year", label: "Same period last year" },
+const compareOptions: { mode: ReportCompare["mode"]; label: string }[] = [
+  { mode: "previous", label: "Previous period" },
+  { mode: "month", label: "Previous month" },
+  { mode: "year", label: "Same period last year" },
+  { mode: "custom", label: "Custom dates" },
 ];
 
 function formatDay(date: Date, withYear: boolean) {
@@ -86,18 +92,64 @@ export function chooseReportPeriod(
   return { ...dates, key };
 }
 
-/** The compare mode a preset suggests: calendar months compare with the
- *  month before, everything else keeps the choice (month needs a month). */
-export function suggestedCompare(
-  key: PeriodKey,
-  current: ReportCompare,
-): ReportCompare {
-  if (key === "this-month" || key === "last-month") return "month";
-  return current === "month" ? "previous" : current;
-}
-
 function datesOf(period: ReportPeriod, now: Date): Dates {
   return "startDate" in period ? period : rollingDates(period.key, now);
+}
+
+/** The compare mode a new period suggests: calendar months compare with the
+ *  month before, everything else keeps the choice (month needs a month).
+ *  Chosen comparison dates are kept unless the new period overlaps them. */
+export function suggestedCompare(
+  period: ReportPeriod,
+  current: ReportCompare,
+  now = new Date(),
+): ReportCompare {
+  const isMonth = period.key === "this-month" || period.key === "last-month";
+  if (current.mode === "custom") {
+    if (!compareError(period, current, now)) return current;
+    return { mode: isMonth ? "month" : "previous" };
+  }
+  if (isMonth) return { mode: "month" };
+  return current.mode === "month" ? { mode: "previous" } : current;
+}
+
+/** The calendar month before the period starts: 1 Oct – 31 Oct for a period
+ *  that starts on 1 Nov. */
+export function monthBefore(period: ReportPeriod, now = new Date()): Dates {
+  const start = parseISO(datesOf(period, now).startDate);
+  const year = start.getUTCFullYear();
+  const month = start.getUTCMonth();
+  return {
+    startDate: dayISO(new Date(Date.UTC(year, month - 1, 1))),
+    endDate: dayISO(new Date(Date.UTC(year, month, 0))),
+  };
+}
+
+/** Why the chosen comparison dates cannot be used, or null. The server is
+ *  the authority; this only spares a round trip. */
+export function compareError(
+  period: ReportPeriod,
+  compare: ReportCompare,
+  now = new Date(),
+) {
+  if (compare.mode !== "custom") return null;
+  if (
+    !compare.startDate ||
+    !compare.endDate ||
+    compare.startDate > compare.endDate
+  ) {
+    return "Enter valid comparison From and To dates in order.";
+  }
+  const days =
+    (Date.parse(compare.endDate) - Date.parse(compare.startDate)) / 86_400_000 +
+    1;
+  if (days > MAX_DAYS) {
+    return `Choose comparison dates of up to ${MAX_DAYS} days.`;
+  }
+  if (compare.endDate >= datesOf(period, now).startDate) {
+    return "The comparison dates must end before the report period starts.";
+  }
+  return null;
 }
 
 export function reportPeriodLabel(period: ReportPeriod, now = new Date()) {
@@ -125,12 +177,14 @@ export function reportPeriodError(period: ReportPeriod, now = new Date()) {
   const days =
     (Date.parse(period.endDate) - Date.parse(period.startDate)) / 86_400_000 +
     1;
-  return days > 90 ? "Choose a date range of up to 90 days." : null;
+  return days > MAX_DAYS
+    ? `Choose a date range of up to ${MAX_DAYS} days.`
+    : null;
 }
 
 /** Words for the comparison in a title; the server writes the full
  *  sentence with the exact earlier dates. */
-const compareWords: Record<ReportCompare, string> = {
+const compareWords = {
   previous: "",
   month: " · month on month",
   year: " · year on year",
@@ -142,7 +196,11 @@ export function defaultReportTitle(
   compare: ReportCompare,
   now = new Date(),
 ) {
-  return `SEO report · ${reportPeriodLabel(period, now)}${compareWords[compare]}`;
+  const words =
+    compare.mode === "custom"
+      ? ` · vs ${reportPeriodLabel({ key: "custom", ...compare }, now)}`
+      : compareWords[compare.mode];
+  return `SEO report · ${reportPeriodLabel(period, now)}${words}`;
 }
 
 /** The report period as the API takes it. */
@@ -154,7 +212,16 @@ export function periodInput(period: ReportPeriod) {
 
 /** Period and comparison for preview and save. */
 export function reportInput(period: ReportPeriod, compare: ReportCompare) {
-  return { ...periodInput(period), compare };
+  return {
+    ...periodInput(period),
+    compare: compare.mode,
+    ...(compare.mode === "custom"
+      ? {
+          compareStartDate: compare.startDate,
+          compareEndDate: compare.endDate,
+        }
+      : {}),
+  };
 }
 
 /** Presets plus a two-month calendar for exact dates. */
@@ -216,31 +283,53 @@ export function SiteReportPeriod({
 /** Which earlier window the numbers are compared with. */
 export function CompareWith({
   value,
+  period,
   onChange,
 }: {
   value: ReportCompare;
+  /** The report period: custom dates start as the month before it. */
+  period: ReportPeriod;
   onChange: (value: ReportCompare) => void;
 }) {
+  const latest = dayISO(latestDate(new Date()));
   return (
-    <div
-      role="group"
-      aria-label="Compare with"
-      className="inline-flex flex-wrap rounded-lg border border-border bg-muted/40 p-0.5"
-    >
-      {compareOptions.map(({ key, label }) => (
-        <button
-          key={key}
-          type="button"
-          aria-pressed={value === key}
-          onClick={() => onChange(key)}
-          className={cn(
-            "rounded-md px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground",
-            value === key && "bg-background text-foreground shadow-sm",
-          )}
-        >
-          {label}
-        </button>
-      ))}
+    <div className="flex flex-wrap items-center gap-2">
+      <div
+        role="group"
+        aria-label="Compare with"
+        className="inline-flex flex-wrap rounded-lg border border-border bg-muted/40 p-0.5"
+      >
+        {compareOptions.map(({ mode, label }) => (
+          <button
+            key={mode}
+            type="button"
+            aria-pressed={value.mode === mode}
+            onClick={() => {
+              if (value.mode === mode) return;
+              onChange(
+                mode === "custom" ? { mode, ...monthBefore(period) } : { mode },
+              );
+            }}
+            className={cn(
+              "rounded-md px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground",
+              value.mode === mode && "bg-background text-foreground shadow-sm",
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {value.mode === "custom" ? (
+        <DateRangePicker
+          startDate={value.startDate}
+          endDate={value.endDate}
+          max={latest}
+          note="Up to 90 days, before the report period"
+          onApply={(startDate, endDate) =>
+            onChange({ mode: "custom", startDate, endDate })
+          }
+        />
+      ) : null}
     </div>
   );
 }

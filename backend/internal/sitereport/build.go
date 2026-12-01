@@ -77,7 +77,7 @@ func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
 		v.Kind, v.KPIs = "kpis", aiKPIs(snap.AI, changes)
 		v.Note = fmt.Sprintf("Latest saved check on %s.", snap.AI.CheckedAt.Format("2 Jan 2006"))
 		if p := snap.AI.Previous; changes && p != nil {
-			v.Note += fmt.Sprintf(" Change compares with the previous check on %s, not with the report's comparison period.", p.CheckedAt.Format("2 Jan 2006"))
+			v.Note += fmt.Sprintf(" Change compares with the previous check%s, not with the report's comparison period.", onDate(p.CheckedAt))
 		}
 	case WidgetAIRivals:
 		v.setRows(aiRivals(snap.AI, o.Limit), o)
@@ -111,6 +111,9 @@ func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
 		(v.Kind == "stack" && v.Stack == nil) || (v.Kind == "donut" && v.Donut == nil) {
 		v.Kind, v.Empty = "empty", emptyText(w)
 		return v
+	}
+	if v.Kind == "kpis" {
+		v.Block = newKPIBlock(v.KPIs, snap.Period, false)
 	}
 	if s := snap.Search; s != nil && s.CompareUnavailable && changes && section == SectionSearch {
 		v.Note = joinNotes(v.Note, "Search Console keeps 16 months of data, so "+snap.Period.baseText()+" is not available to compare with.")

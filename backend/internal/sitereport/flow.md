@@ -3,10 +3,11 @@
 ```
 Reports page -> "Create client report" -> /p/{projectId}/reports/new (builder)
   on open and on period change:
-  -> POST /reports/options {periodDays | startDate, endDate, compare}
+  -> POST /reports/options {periodDays | startDate, endDate, compare, compareStartDate, compareEndDate}
      <- {sources{section: reason}, pages[], keywords[], competitors[], prompts[]}
   on every layout edit (0.7 s after the last change):
-  -> POST /reports/preview {title, period, compare, layout{theme, pages[{widgets[]}]}}
+  -> POST /reports/preview {title, period, compare (+ compareStartDate/compareEndDate when "custom"), layout{theme, pages[{widgets[]}]}}
+     resolvePeriod validates the dates; makePeriod fixes the comparison window once
   -> sitereport.Service.Preview
        Store.Project                     (Postgres, scoped to the org)
        in parallel, only the sources the layout's widgets read, each cached
@@ -22,7 +23,8 @@ Reports page -> "Create client report" -> /p/{projectId}/reports/new (builder)
          local_visibility -> current business and saved check, grid and review snapshots
          audit     -> go_audits / go_audit_issues / go_audit_lighthouse_results (newest by the period end, and the last one finished on or before the comparison window ends)
          backlinks -> backlink_snapshots (newest by the period end, and the last one captured on or before the comparison window ends)
-       Render (html/template, inline SVG and CSS bars)
+       Render (html/template, inline SVG and CSS bars; KPI cards as two rows when
+       there are earlier values; "Why clicks fell" computed from the same snapshot)
   <- {html, skipped[{widgetId, section, reason}]}
   Save report:
   -> POST /reports/generate {title, period, layout, share}
@@ -61,6 +63,10 @@ Reports page -> "Create client report" -> /p/{projectId}/reports/new (builder)
   (`TestGA4SiteReadsEarlierLandingPagesForExactlyTheListedPages`). One more
   when the layout has chosen-page widgets (all of them share it,
   `TestChosenPagesReadOnceForAllWidgets`). Not billed.
+- A custom comparison changes only the dates: the same 13 Search Console and
+  2 Google Analytics reads, asserted in
+  `TestGSCSourceReadsExactlyTheCustomComparisonDates`. Picking dates, the two
+  card rows and the "Why" blocks are computed from data already read.
 - Editing the layout re-renders from the cache: three previews in a row read
   Search Console once (`TestPreviewReusesReadsButRetriesFailures`).
 - The remaining sources read stored rows. No DataForSEO or OpenRouter call is

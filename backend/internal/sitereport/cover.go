@@ -12,7 +12,7 @@ const maxScorecard = 4
 func countTile(label string, now, before float64, hasBefore, changes bool) kpiView {
 	k := kpiView{Label: label, Value: Number(now)}
 	if changes && hasBefore {
-		k.Was = "was " + Number(before)
+		k.Before = Number(before)
 		k.Badge = countDelta(now, before)
 	}
 	return k

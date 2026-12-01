@@ -2,6 +2,7 @@ package sitereport
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -96,5 +97,87 @@ func TestSavedChecksFollowThePeriodEnd(t *testing.T) {
 	// A period ending on the latest day with search data keeps the newest check.
 	if got := s.checksAsOf(periodFor(now, 28)); !got.IsZero() {
 		t.Errorf("current period checks as of %v", got)
+	}
+}
+
+func TestCustomComparisonResolvesTheChosenDates(t *testing.T) {
+	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC) // latest Search Console day: 7 Dec
+	p, err := resolvePeriod(Input{StartDate: "2026-11-01", EndDate: "2026-11-30", Compare: CompareCustom, CompareStartDate: "2026-10-01", CompareEndDate: "2026-10-31"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// October has 31 days and November 30: the windows keep their own length.
+	if got := p.PrevStart.Format(day) + " " + p.PrevEnd.Format(day); got != "2026-10-01 2026-10-31" {
+		t.Errorf("comparison window = %s", got)
+	}
+	if p.Days != 30 || p.BaseDays() != 31 || p.Compare != CompareCustom {
+		t.Errorf("days = %d, base days = %d, mode = %q", p.Days, p.BaseDays(), p.Compare)
+	}
+	if p.CompareText() != "compared with Oct 2026 (custom dates)" || p.ColumnLabel() != "Compared" || p.BaseWas() != "1 Oct – 31 Oct 2026" {
+		t.Errorf("wording = %q / %q / %q", p.CompareText(), p.ColumnLabel(), p.BaseWas())
+	}
+	// A preset period can be compared with chosen dates too.
+	preset, err := resolvePeriod(Input{PeriodDays: 7, Compare: CompareCustom, CompareStartDate: "2026-09-01", CompareEndDate: "2026-09-20"}, now)
+	if err != nil || preset.PrevStart.Format(day) != "2026-09-01" || preset.PrevEnd.Format(day) != "2026-09-20" {
+		t.Errorf("preset with custom comparison = %+v, %v", preset, err)
+	}
+}
+
+func TestCustomComparisonRejectsBadDates(t *testing.T) {
+	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
+	custom := func(start, end string) Input {
+		return Input{StartDate: "2026-11-01", EndDate: "2026-11-30", Compare: CompareCustom, CompareStartDate: start, CompareEndDate: end}
+	}
+	tests := []struct {
+		name string
+		in   Input
+		want string
+	}{
+		{"both dates missing", custom("", ""), "valid comparison"},
+		{"end missing", custom("2026-10-01", ""), "valid comparison"},
+		{"start missing", custom("", "2026-10-31"), "valid comparison"},
+		{"bad format", custom("1 Oct 2026", "2026-10-31"), "valid comparison"},
+		{"impossible date", custom("2026-02-30", "2026-03-01"), "valid comparison"},
+		{"not padded", custom("2026-10-1", "2026-10-31"), "valid comparison"},
+		{"out of order", custom("2026-10-31", "2026-10-01"), "valid comparison"},
+		{"overlaps the period", custom("2026-10-15", "2026-11-05"), "must end before the report period starts"},
+		{"ends on the first day of the period", custom("2026-10-15", "2026-11-01"), "must end before the report period starts"},
+		{"after the period", custom("2026-12-01", "2026-12-05"), "must end before the report period starts"},
+		{"longer than 90 days", custom("2026-07-01", "2026-10-01"), "up to 90 days"},
+		{"dates sent without custom mode", Input{StartDate: "2026-11-01", EndDate: "2026-11-30", Compare: CompareMonth, CompareStartDate: "2026-10-01", CompareEndDate: "2026-10-31"}, "only be used"},
+		{"dates sent with the default mode", Input{PeriodDays: 28, CompareStartDate: "2026-10-01"}, "only be used"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := resolvePeriod(tt.in, now)
+			var validation *Error
+			if !errors.As(err, &validation) || !strings.Contains(validation.Message, tt.want) {
+				t.Errorf("err = %v, want a validation error containing %q", err, tt.want)
+			}
+		})
+	}
+	// 90 days exactly is allowed.
+	if _, err := resolvePeriod(custom("2026-07-02", "2026-09-29"), now); err != nil {
+		t.Errorf("90 days: %v", err)
+	}
+	future := Input{StartDate: "2026-12-07", EndDate: "2026-12-07", Compare: CompareCustom, CompareStartDate: "2026-12-01", CompareEndDate: "2026-12-06"}
+	if _, err := resolvePeriod(future, now); err != nil {
+		t.Errorf("a comparison ending the day before the period: %v", err)
+	}
+}
+
+func TestCacheKeySeparatesCustomComparisonWindows(t *testing.T) {
+	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
+	keys := map[string]string{}
+	for _, w := range [][2]string{{"2026-10-01", "2026-10-31"}, {"2026-10-01", "2026-10-30"}, {"2026-09-01", "2026-09-30"}} {
+		p, err := resolvePeriod(Input{StartDate: "2026-11-01", EndDate: "2026-11-30", Compare: CompareCustom, CompareStartDate: w[0], CompareEndDate: w[1]}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		key := cacheKey("org", "project", "search", p)
+		if other, ok := keys[key]; ok {
+			t.Fatalf("%v and %s share cache key %q", w, other, key)
+		}
+		keys[key] = w[0] + "/" + w[1]
 	}
 }

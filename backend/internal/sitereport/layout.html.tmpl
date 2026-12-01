@@ -174,12 +174,18 @@ h4.group{margin:18px 0 10px;font-size:13px;font-weight:600;letter-spacing:.06em;
 .donut-total{flex-basis:100%;margin:0}
 .kpi .p{font-size:13px;color:var(--ink);opacity:.75}
 .spark .line.prev{stroke-dasharray:3 3;opacity:.5;stroke-width:1.5}
+.kpirow-h{margin:0 0 8px;font-size:13px;color:var(--muted)}.kpirow-h b{font-size:14px;color:var(--ink)}
+.kpirows .kpis+.kpirow-h,.kpirows .score+.kpirow-h{margin-top:18px}
+.kpi.was,.tile.was{background:transparent;border:1px dashed var(--line)}
+.kpi.was .v,.tile.was .v{font-size:26px;color:var(--muted)}
+.cover .kpirows,.cover [aria-label="Headline numbers"]>.score{margin-top:28px}.cover .kpirows .score{margin-top:0}
+.cover.color .kpirow-h,.cover.color .kpirow-h b{color:#fff}.cover.color .tile.was{background:transparent}
 .cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:0 0 14px}
 .cmp div{padding:12px 14px;border-radius:12px;background:var(--soft)}.cmp b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.cmp span{font-size:12.5px;color:var(--muted)}
 footer{margin-top:8px;font-size:12.5px;color:var(--muted);text-align:center}
 @media screen and (max-width:900px){.grid{grid-template-columns:1fr}.w.half{grid-column:1/-1}}
 @media (max-width:720px){.wrap{padding:0 16px}.cover{padding:32px 0 52px}.w{padding:18px}.sev{grid-template-columns:1fr}.page>h2{font-size:24px}}
-@media print{body{background:#fff}.toc{display:none}.page{break-before:page}.page:first-of-type{break-before:auto}.w{box-shadow:none;border:1px solid var(--line);break-inside:avoid-page}details ul{display:block}.stack .day:hover{opacity:1}}
+@media print{.kpirows{break-inside:avoid}body{background:#fff}.toc{display:none}.page{break-before:page}.page:first-of-type{break-before:auto}.w{box-shadow:none;border:1px solid var(--line);break-inside:avoid-page}details ul{display:block}.stack .day:hover{opacity:1}}
 </style>
 </head>
 <body>
@@ -188,7 +194,7 @@ footer{margin-top:8px;font-size:12.5px;color:var(--muted);text-align:center}
 <p class="eyebrow"><i></i>Report for {{.Where}}</p>
 <h1>{{.Title}}</h1>
 {{if .ShowPeriod}}<p class="period"><b>{{date .Period.Start}} – {{date .Period.End}}</b> · {{.Period.Days}} days{{if .ShowCompare}}, {{.Period.CompareText}}{{end}}</p>{{else}}<p class="period">Prepared <b>{{date .GeneratedAt}}</b></p>{{end}}
-{{- with .Scorecard}}<div class="score" role="list" aria-label="Headline numbers">{{range .}}<div class="tile" role="listitem"><span class="k">{{.Label}}</span><span class="v">{{.Value}}</span>{{if .Was}}<span class="p">{{.Was}}</span>{{end}}{{template "badge" .Badge}}</div>{{end}}</div>{{end}}
+{{- if .Scorecard.Cards}}<div aria-label="Headline numbers">{{template "kpiblock" .Scorecard}}</div>{{end}}
 </div>
 </header>
 {{- if gt (len .Pages) 1}}
@@ -217,7 +223,7 @@ footer{margin-top:8px;font-size:12.5px;color:var(--muted);text-align:center}
 {{- if eq .Kind "empty"}}<p class="empty">{{.Empty}}</p>
 {{- else if eq .Kind "text"}}<div class="prose">{{range .Paragraphs}}<p>{{.}}</p>{{end}}</div>
 {{- else if eq .Kind "lines"}}{{range .Groups}}{{with .Title}}<h4 class="group">{{.}}</h4>{{end}}<ul class="lines">{{range .Lines}}<li class="{{.Tone}}"><span class="dot">{{if eq .Tone "up"}}↑{{else if eq .Tone "down"}}↓{{else if eq .Tone "warn"}}!{{else}}•{{end}}</span><span><b>{{.Title}}</b>{{if .Detail}}<span class="d">{{.Detail}}</span>{{end}}</span></li>{{end}}</ul>{{end}}
-{{- else if eq .Kind "kpis"}}<div class="kpis">{{range .KPIs}}<div class="kpi"><span class="k">{{.Label}}</span><div class="row"><span class="v">{{.Value}}</span>{{template "badge" .Badge}}</div>{{if .Was}}<span class="p">{{.Was}}</span>{{end}}{{.Visual}}</div>{{end}}</div>
+{{- else if eq .Kind "kpis"}}{{template "kpiblock" .Block}}
 {{- else if eq .Kind "charts"}}{{template "legend" .Legend}}{{range .Charts}}<figure class="cfig"><figcaption><b>{{.Label}}</b><span class="tot">{{.Total}}</span>{{with .Was}}<span class="was">{{.}}</span>{{end}}{{template "badge" .Badge}}</figcaption>{{.SVG}}</figure>{{end}}
 {{- else if eq .Kind "table"}}{{with .Split}}<div class="split" role="img" aria-label="{{range .}}{{.Label}} {{.Share}} {{end}}">{{range .}}<span class="{{.Class}}" style="{{width .Width}}"></span>{{end}}</div><div class="split-legend">{{range .}}<span class="{{.Class}}"><i></i>{{.Label}} {{.Share}}{{with .Was}} <small>was {{.}}</small>{{end}}</span>{{end}}</div>{{end}}{{template "table" .Table}}
 {{- else if eq .Kind "donut"}}{{template "donut" .Donut}}
@@ -232,6 +238,12 @@ footer{margin-top:8px;font-size:12.5px;color:var(--muted);text-align:center}
 </section>
 {{- end}}
 {{- end}}
+{{- define "kpiblock"}}
+{{- if .Split}}<div class="kpirows"><p class="kpirow-h"><b>{{.Now}}</b></p><div class="{{.Grid}}">{{range .Cards}}{{template "kpinow" .}}{{end}}</div><p class="kpirow-h">{{.Was}}</p><div class="{{.Grid}} before">{{range .Cards}}{{template "kpiwas" .}}{{end}}</div></div>
+{{- else}}<div class="{{.Grid}}">{{range .Cards}}{{template "kpinow" .}}{{end}}</div>{{end}}
+{{- end}}
+{{- define "kpinow"}}<div class="{{if .Tile}}tile{{else}}kpi{{end}}"><span class="k">{{.Label}}</span><div class="row"><span class="v">{{.Value}}</span>{{template "badge" .Badge}}</div>{{if .Was}}<span class="p">{{.Was}}</span>{{end}}{{.Visual}}</div>{{end}}
+{{- define "kpiwas"}}<div class="{{if .Tile}}tile{{else}}kpi{{end}} was"><span class="k">{{.Label}}</span><div class="row"><span class="v">{{if .Before}}{{.Before}}{{else}}—{{end}}</span></div>{{if not .Before}}<span class="p">No earlier data</span>{{end}}</div>{{end}}
 {{- define "badge"}}{{if .Text}}<span class="badge {{.Tone}}">{{.Text}}</span>{{end}}{{end}}
 {{- define "table"}}<div class="table"><table>
 <thead><tr>{{range .Head}}<th{{if .Num}} class="n"{{end}}>{{.Label}}</th>{{end}}</tr></thead>

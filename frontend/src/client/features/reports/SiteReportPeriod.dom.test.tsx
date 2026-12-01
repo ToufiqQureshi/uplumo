@@ -29,14 +29,71 @@ function button(label: string) {
   return found;
 }
 
+const november = {
+  key: "custom",
+  startDate: "2026-11-01",
+  endDate: "2026-11-30",
+} as const;
+
 it("sends the chosen comparison and marks it pressed", () => {
   const onChange = vi.fn();
-  act(() => root.render(<CompareWith value="previous" onChange={onChange} />));
+  act(() =>
+    root.render(
+      <CompareWith
+        value={{ mode: "previous" }}
+        period={november}
+        onChange={onChange}
+      />,
+    ),
+  );
   expect(button("Previous period").getAttribute("aria-pressed")).toBe("true");
   act(() => button("Same period last year").click());
-  expect(onChange).toHaveBeenCalledWith("year");
+  expect(onChange).toHaveBeenCalledWith({ mode: "year" });
   act(() => button("Previous month").click());
-  expect(onChange).toHaveBeenLastCalledWith("month");
+  expect(onChange).toHaveBeenLastCalledWith({ mode: "month" });
+});
+
+it("opens custom dates as the month before the period and shows the calendar", () => {
+  const onChange = vi.fn();
+  act(() =>
+    root.render(
+      <CompareWith
+        value={{ mode: "previous" }}
+        period={november}
+        onChange={onChange}
+      />,
+    ),
+  );
+  expect(host.querySelector('[aria-label="Choose dates"]')).toBeNull();
+  act(() => button("Custom dates").click());
+  expect(onChange).toHaveBeenCalledWith({
+    mode: "custom",
+    startDate: "2026-10-01",
+    endDate: "2026-10-31",
+  });
+
+  act(() =>
+    root.render(
+      <CompareWith
+        value={{
+          mode: "custom",
+          startDate: "2026-10-01",
+          endDate: "2026-10-31",
+        }}
+        period={november}
+        onChange={onChange}
+      />,
+    ),
+  );
+  expect(button("Custom dates").getAttribute("aria-pressed")).toBe("true");
+  // The same calendar the period uses, showing the chosen dates.
+  const picker = host.querySelector('[aria-label="Choose dates"]');
+  expect(picker?.textContent).toMatch(/Oct 1\b|\b1 Oct/);
+  expect(picker?.textContent).toMatch(/Oct 31\b|\b31 Oct/);
+  // Clicking the active button again keeps the dates the user chose.
+  onChange.mockClear();
+  act(() => button("Custom dates").click());
+  expect(onChange).not.toHaveBeenCalled();
 });
 
 it("offers This month only once the month has a day with final data", () => {

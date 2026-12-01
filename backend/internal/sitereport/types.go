@@ -60,10 +60,13 @@ type Input struct {
 	PeriodDays int    `json:"periodDays"`
 	StartDate  string `json:"startDate,omitempty"`
 	EndDate    string `json:"endDate,omitempty"`
-	// Compare picks the earlier window: "previous" (default), "month" or "year".
-	Compare string `json:"compare,omitempty"`
-	Layout  Layout `json:"layout"`
-	Share   bool   `json:"share"`
+	// Compare picks the earlier window: "previous" (default), "month", "year"
+	// or "custom". Custom needs CompareStartDate and CompareEndDate.
+	Compare          string `json:"compare,omitempty"`
+	CompareStartDate string `json:"compareStartDate,omitempty"`
+	CompareEndDate   string `json:"compareEndDate,omitempty"`
+	Layout           Layout `json:"layout"`
+	Share            bool   `json:"share"`
 }
 
 // Result says what was saved and which widgets had no data to show.

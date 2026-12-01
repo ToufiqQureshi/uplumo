@@ -1,3 +1,10 @@
+## 1 Dec 2026 — Client reports: custom comparison dates, separate cards, why it fell
+
+- Owner: "user chahte ha calendar me comparison date select karey, alag alag cards me alag dikhey ek saath nai"; "Search Console October 1 to 31 vs November 1 to 30 full comparison ... calendar se milna chahiye ... if dropped hua to client kyu gira puchte ha, so sab hona chahiye".
+- Owner liked both layouts shown (two rows, per-metric pairs); built two rows: report period cards on top, "Compared with: <dates>" cards below, "—" when there is no earlier number.
+- Built: "Custom dates" in Compare with (calendar, up to 90 days, must end before the period, lengths may differ); "Why clicks fell/grew" (impressions vs click-through rate vs position, plus searches, pages, countries that lost most) and "Why visits fell" in What happened. 0 paid calls; Search Console and GA4 read counts unchanged.
+- Owner's earlier project link (96e5a386...) redirected to the uplumo.com project for this login.
+
 ## 1 Dec 2026 - Monthly client report emails, plans, next report work
 
 - Owner: "Loops khol ke bana de acche se", "haan" to the plan; "sab paid plan pe theek hai" (Basic included). Loops template "Monthly client report" created and published by the agent (id in Railway `LOOPS_TRANSACTIONAL_MONTHLY_REPORT_ID`). Shipped #354; live check in Chrome.

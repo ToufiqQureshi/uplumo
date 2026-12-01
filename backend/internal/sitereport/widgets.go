@@ -22,25 +22,32 @@ const minCompareBase = 20
 type widgetView struct {
 	ID, Kind, Width, Title, Source, Empty string
 	KPIs                                  []kpiView
-	Charts                                []chartView
-	Legend                                []legendItem
-	Table                                 *tableView
-	Bars                                  *barsView
-	Stack                                 *stackView
-	Donut                                 *donutView
-	Split                                 []splitView
-	Groups                                []lineGroup
-	Paragraphs                            []string
-	Note                                  string
-	Analytics                             *AnalyticsSnapshot
-	Local                                 *LocalVisibility
-	Audit                                 *Audit
-	Backlinks                             *Backlinks
+	// Block draws KPIs: one row, or this period and the comparison in two rows.
+	Block      kpiBlock
+	Charts     []chartView
+	Legend     []legendItem
+	Table      *tableView
+	Bars       *barsView
+	Stack      *stackView
+	Donut      *donutView
+	Split      []splitView
+	Groups     []lineGroup
+	Paragraphs []string
+	Note       string
+	Analytics  *AnalyticsSnapshot
+	Local      *LocalVisibility
+	Audit      *Audit
+	Backlinks  *Backlinks
 }
 
 type kpiView struct {
 	Label, Value, Was string
-	Badge             Delta
+	// Before is the metric in the comparison window; empty when it has none.
+	// With any Before in a block, cards split into two rows and Was is unused.
+	Before string
+	Badge  Delta
+	// Tile styles the card for the cover.
+	Tile bool
 	// Visual is a small trend or ring drawn under the number.
 	Visual template.HTML
 }
@@ -223,7 +230,7 @@ func searchKPIs(s *Search, metrics []string, changes bool) []kpiView {
 		if changes && s.HasPrevious {
 			// The earlier value is always shown; a percent only with a base
 			// big enough to mean something.
-			k.Was = "was " + searchValue(before, m)
+			k.Before = searchValue(before, m)
 			if s.Previous.Impressions >= minCompareBase {
 				k.Badge = searchChange(now, before, m)
 			}
@@ -477,7 +484,7 @@ func siteKPIs(t *SiteTraffic, metrics []string, changes bool) []kpiView {
 		if changes && prevVisits > 0 && t.PrevTotals[m] != nil {
 			// The earlier value is always shown; a percent only with a base
 			// big enough to mean something.
-			k.Was = "was " + siteValue(m, t.PrevTotals[m])
+			k.Before = siteValue(m, t.PrevTotals[m])
 			k.Badge = siteChange(m, t.Totals[m], t.PrevTotals[m], prevVisits)
 		}
 		out = append(out, k)
@@ -659,9 +666,9 @@ func aiKPIs(a *AIVisibility, changes bool) []kpiView {
 		rate := func(n, of int) float64 { return float64(n) / float64(of) }
 		mentioned.Badge = pointDelta(rate(a.Mentioned, a.Answered), rate(p.Mentioned, p.Answered))
 		cited.Badge = pointDelta(rate(a.Cited, a.Answered), rate(p.Cited, p.Answered))
-		when := p.CheckedAt.Format("2 Jan 2006")
-		mentioned.Was += fmt.Sprintf(" · was %d of %d at the check on %s", p.Mentioned, p.Answered, when)
-		cited.Was += fmt.Sprintf(" · was %d of %d at the check on %s", p.Cited, p.Answered, when)
+		when := onDate(p.CheckedAt)
+		mentioned.Was += fmt.Sprintf(" · was %d of %d at the check%s", p.Mentioned, p.Answered, when)
+		cited.Was += fmt.Sprintf(" · was %d of %d at the check%s", p.Cited, p.Answered, when)
 	}
 	return []kpiView{mentioned, cited, {Label: "Answers checked", Value: Number(float64(a.Answered))}}
 }
@@ -887,4 +894,32 @@ func rankMovers(r *Rankings, limit int) *tableView {
 		out.Rows = append(out.Rows, rowView{Cells: []cellView{{Text: row.Keyword}, {Text: positionText(row.Position), Num: true}, {Badge: rankMove(row), Num: true}}})
 	}
 	return out
+}
+
+// kpiBlock is a row of headline cards. When any card has a value from the
+// comparison window, it is drawn as two rows: this period with its change,
+// then the comparison window with the earlier values. A card with no earlier
+// value shows a dash there, never a zero.
+type kpiBlock struct {
+	Cards []kpiView
+	// Now and Was head the two rows.
+	Now, Was string
+	// Grid is the CSS class of the card grid.
+	Grid string
+}
+
+// Split is true when at least one card has an earlier value.
+func (b kpiBlock) Split() bool {
+	return slices.ContainsFunc(b.Cards, func(k kpiView) bool { return k.Before != "" })
+}
+
+func newKPIBlock(cards []kpiView, p Period, tile bool) kpiBlock {
+	b := kpiBlock{Cards: slices.Clone(cards), Now: rangeText(p.Start, p.End), Was: "Compared with: " + rangeText(p.PrevStart, p.PrevEnd), Grid: "kpis"}
+	if tile {
+		b.Grid = "score"
+	}
+	for i := range b.Cards {
+		b.Cards[i].Tile = tile
+	}
+	return b
 }
