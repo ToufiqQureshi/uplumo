@@ -47,8 +47,11 @@ func TestResolveDateRangePresetsAndFloor(t *testing.T) {
 		start string
 		end   string
 	}{
-		{name: "default 28 days stops before data lag", input: PerformanceInput{}, start: "2026-04-27", end: "2026-05-25"},
-		{name: "three months clamps month end", input: PerformanceInput{DateRange: last3Months}, start: "2026-02-25", end: "2026-05-25"},
+		{name: "default 28 days stops before data lag", input: PerformanceInput{}, start: "2026-04-28", end: "2026-05-25"},
+		{name: "three months clamps month end", input: PerformanceInput{DateRange: last3Months}, start: "2026-02-26", end: "2026-05-25"},
+		{name: "seven days is exactly seven days", input: PerformanceInput{DateRange: last7Days}, start: "2026-05-19", end: "2026-05-25"},
+		{name: "twelve months starts the day after the shifted date", input: PerformanceInput{DateRange: last12Months}, start: "2025-05-26", end: "2026-05-25"},
+		{name: "sixteen months is held at the history floor", input: PerformanceInput{DateRange: last16Months}, start: "2025-01-28", end: "2026-05-25"},
 		{name: "explicit start respects history floor", input: PerformanceInput{StartDate: "2020-01-01", EndDate: "2026-05-25"}, start: "2025-01-28", end: "2026-05-25"},
 	}
 	for _, test := range tests {
@@ -305,7 +308,7 @@ func TestGetPerformanceBuildsLegacyReportAndOmitsCountryFilterForCountryRows(t *
 				periods[request.StartDate+".."+request.EndDate] = request.RowLimit == pageRowLimit && len(request.DimensionFilterGroups) == 1
 			}
 		}
-		if !periods["2026-05-18..2026-05-25"] || !periods["2026-05-10..2026-05-17"] {
+		if !periods["2026-05-19..2026-05-25"] || !periods["2026-05-12..2026-05-18"] {
 			t.Fatalf("%s comparison must query both periods with the report's filters: %+v", dimension, requests)
 		}
 	}
@@ -316,9 +319,9 @@ func TestGetPerformanceBuildsLegacyReportAndOmitsCountryFilterForCountryRows(t *
 	for _, request := range requests {
 		rangeValue := request.StartDate + ".." + request.EndDate
 		switch {
-		case rangeValue == "2026-05-18..2026-05-25" && len(request.DimensionFilterGroups) == 1:
+		case rangeValue == "2026-05-19..2026-05-25" && len(request.DimensionFilterGroups) == 1:
 			currentFound = true
-		case rangeValue == "2026-05-10..2026-05-17":
+		case rangeValue == "2026-05-12..2026-05-18":
 			previousFound = true
 		case len(request.Dimensions) == 1 && request.Dimensions[0] == "country":
 			countryFound = true

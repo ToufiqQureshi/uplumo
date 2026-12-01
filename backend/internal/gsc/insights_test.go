@@ -292,7 +292,7 @@ func insightsService(stub *insightsStub) *Service {
 // routeRows answers by what was asked: the dimensions and the window start of
 // the default 28-day range ending 2026-05-25 (now, middle, oldest windows).
 func routeRows(request SearchRequest) []SearchRow {
-	const now, middle, oldest = "2026-04-27", "2026-03-29", "2026-02-28"
+	const now, middle, oldest = "2026-04-28", "2026-03-31", "2026-03-03"
 	switch strings.Join(request.Dimensions, ",") {
 	case "query,page":
 		return []SearchRow{qp("red shoes", "/a", 5, 100, 4), qp("red shoes", "/b", 3, 80, 6), qp("a b c d", "/a", 1, 50, 9)}

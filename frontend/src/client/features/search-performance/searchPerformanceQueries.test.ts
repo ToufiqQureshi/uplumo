@@ -73,7 +73,7 @@ describe("search performance report request", () => {
 
   it("sends the earlier window for year over year and a custom comparison", async () => {
     expect(await sentBody({ compare: "year" })).toMatchObject({
-      compareStartDate: "2025-10-31",
+      compareStartDate: "2025-11-01",
       compareEndDate: "2025-11-28",
     });
     vi.restoreAllMocks();

@@ -20,6 +20,7 @@ func TestComparisonWindows(t *testing.T) {
 		{"January against December of the year before", "2027-01-01", "2027-01-31", CompareMonth, "2026-12-01", "2026-12-31", "compared with Dec 2026 (month on month)", "Last month"},
 		{"two whole months are compared with the two before", "2027-02-01", "2027-03-31", CompareMonth, "2026-12-01", "2027-01-31", "compared with Dec 2026 – Jan 2027 (month on month)", "Last month"},
 		{"partial month shifts both ends", "2026-10-10", "2026-10-25", CompareMonth, "2026-09-10", "2026-09-25", "compared with 10–25 Sep 2026 (month on month)", "Last month"},
+		{"last month cut at the latest final day compares with the same days of October", "2026-11-01", "2026-11-28", CompareMonth, "2026-10-01", "2026-10-28", "", "Last month"},
 		{"31 March clamps to 28 February", "2027-03-25", "2027-03-31", CompareMonth, "2027-02-25", "2027-02-28", "compared with 25–28 Feb 2027 (month on month)", "Last month"},
 		{"31 March clamps to 29 February in a leap year", "2028-03-25", "2028-03-31", CompareMonth, "2028-02-25", "2028-02-29", "", "Last month"},
 		{"same dates a year earlier", "2027-03-01", "2027-03-31", CompareYear, "2026-03-01", "2026-03-31", "compared with Mar 2026 (year on year)", "Last year"},

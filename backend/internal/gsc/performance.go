@@ -170,17 +170,17 @@ func resolveDateRange(input PerformanceInput, today time.Time) (dateWindow, erro
 	var start time.Time
 	switch rangeValue {
 	case last7Days:
-		start = end.AddDate(0, 0, -7)
+		start = end.AddDate(0, 0, -6)
 	case last28Days:
-		start = end.AddDate(0, 0, -28)
+		start = end.AddDate(0, 0, -27)
 	case last3Months:
-		start = subtractUTCMonths(end, 3)
+		start = subtractUTCMonths(end, 3).AddDate(0, 0, 1)
 	case last6Months:
-		start = subtractUTCMonths(end, 6)
+		start = subtractUTCMonths(end, 6).AddDate(0, 0, 1)
 	case last12Months:
-		start = subtractUTCMonths(end, 12)
+		start = subtractUTCMonths(end, 12).AddDate(0, 0, 1)
 	case last16Months:
-		start = subtractUTCMonths(end, 16)
+		start = subtractUTCMonths(end, 16).AddDate(0, 0, 1)
 	default:
 		return dateWindow{}, validationError("dateRange must be one of the supported Search Console ranges.")
 	}

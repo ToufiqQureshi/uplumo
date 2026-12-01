@@ -66,17 +66,17 @@ function rollingWindow(range: Range, now: Date): DateWindow {
   const start = (() => {
     switch (range) {
       case "last_7_days":
-        return addDays(endDate, -7);
+        return addDays(endDate, -6);
       case "last_28_days":
-        return addDays(endDate, -28);
+        return addDays(endDate, -27);
       case "last_3_months":
-        return shiftMonths(endDate, -3);
+        return addDays(shiftMonths(endDate, -3), 1);
       case "last_6_months":
-        return shiftMonths(endDate, -6);
+        return addDays(shiftMonths(endDate, -6), 1);
       case "last_12_months":
-        return shiftMonths(endDate, -12);
+        return addDays(shiftMonths(endDate, -12), 1);
       case "last_16_months":
-        return shiftMonths(endDate, -16);
+        return addDays(shiftMonths(endDate, -16), 1);
     }
   })();
   return { startDate: start < floor ? floor : start, endDate };

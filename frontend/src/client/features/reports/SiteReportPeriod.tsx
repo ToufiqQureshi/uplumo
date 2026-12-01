@@ -83,10 +83,14 @@ export function chooseReportPeriod(
   if (key === "last-month") {
     const year = now.getUTCFullYear();
     const month = now.getUTCMonth();
+    // Google data lags three days, so a month that ended later than that
+    // stops at the latest final day instead of asking for days not ready.
+    const monthEnd = dayISO(new Date(Date.UTC(year, month, 0)));
+    const latest = dayISO(latestDate(now));
     return {
       key,
       startDate: dayISO(new Date(Date.UTC(year, month - 1, 1))),
-      endDate: dayISO(new Date(Date.UTC(year, month, 0))),
+      endDate: monthEnd < latest ? monthEnd : latest,
     };
   }
   const dates =
