@@ -16,6 +16,11 @@ export const SEARCH_PERFORMANCE_RANGES = [
   "last_16_months",
 ] as const;
 
+/** Which earlier window the totals are compared with. "previous" is the
+ *  same number of days just before and is what the server does when no
+ *  comparison dates are sent. */
+const SEARCH_PERFORMANCE_COMPARES = ["previous", "year", "custom"] as const;
+
 export const GSC_SEARCH_TYPES = [
   "web",
   "image",
@@ -66,6 +71,15 @@ const searchPerformanceFilterShape = {
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional(),
   endDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  // The earlier window, when it is not the days just before the period.
+  compareStartDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  compareEndDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional(),
@@ -140,9 +154,17 @@ const textMatchParam = z.enum(TEXT_MATCH_OPERATORS).optional().catch(undefined);
 /** Which source the Google Search page shows. */
 const SEARCH_PAGE_VIEWS = ["gsc", "ga4"] as const;
 
+/** A day that exists on the calendar: 2026-02-30 and 2026-13-01 do not. A
+ *  URL can say anything, and date arithmetic on one would throw. */
+function isRealDay(value: string): boolean {
+  const day = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value);
+}
+
 const isoDateParam = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine(isRealDay)
   .optional()
   .catch(undefined);
 
@@ -156,16 +178,14 @@ export const searchPerformanceSearchSchema = z.object({
   tab: z.enum(SEARCH_PERFORMANCE_TABS).optional().catch(undefined),
   range: z.enum(SEARCH_PERFORMANCE_RANGES).optional().catch(undefined),
   searchType: z.enum(GSC_SEARCH_TYPES).optional().catch(undefined),
-  startDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional()
-    .catch(undefined),
-  endDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional()
-    .catch(undefined),
+  startDate: isoDateParam,
+  endDate: isoDateParam,
+  compare: z.enum(SEARCH_PERFORMANCE_COMPARES).optional().catch(undefined),
+  compareStart: isoDateParam,
+  compareEnd: isoDateParam,
+  // Its comparison window; none means the days just before the period.
+  gaCompareStart: isoDateParam,
+  gaCompareEnd: isoDateParam,
   device: z.enum(GSC_DEVICES).optional().catch(undefined),
   country: z.string().length(3).optional().catch(undefined),
   pageText: searchTextParam,

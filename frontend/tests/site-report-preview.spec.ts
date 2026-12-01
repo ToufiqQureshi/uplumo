@@ -118,7 +118,13 @@ test("builder previews the real report, adds a chosen-pages widget and saves onc
   expect(previews.at(-1)?.layout.pages).toHaveLength(8);
 
   // A calendar month compares with the month before, and the bar says so.
-  await page.getByRole("button", { name: "Last month", exact: true }).click();
+  // Nothing is requested while the dialog is open: only Apply reads again.
+  const before = previews.length;
+  await page.getByRole("button", { name: /vs / }).click();
+  await page.getByRole("radio", { name: "Last month", exact: true }).click();
+  await page.waitForTimeout(1500);
+  expect(previews).toHaveLength(before);
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
   await expect.poll(() => previews.at(-1)?.startDate).toBe("2026-10-01");
   expect(previews.at(-1)).toMatchObject({
     endDate: "2026-10-31",

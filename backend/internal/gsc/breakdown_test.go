@@ -236,3 +236,52 @@ func TestTableAndExportRefuseKeywordsForDiscover(t *testing.T) {
 		t.Fatalf("reads = %d, want only the page read", n)
 	}
 }
+
+func TestBreakdownReadsTheComparisonWindowTheCallerChose(t *testing.T) {
+	today := time.Now().UTC()
+	day := func(offset int) string { return today.AddDate(0, 0, offset).Format("2006-01-02") }
+	// The period is 10 days; the chosen earlier window is a year back, not
+	// the 10 days just before it.
+	body := fmt.Sprintf(`{"dimension":"searchAppearance","startDate":"%s","endDate":"%s","compareStartDate":"%s","compareEndDate":"%s"}`, day(-20), day(-11), day(-20-300), day(-11-300))
+	client := &performanceClientStub{rows: []SearchRow{{Keys: []string{"AMP"}, Clicks: 5, Impressions: 50, CTR: .1, Position: 3}}}
+	answer, err := callBreakdown(t, breakdownService(client), body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, request := range client.requestSnapshot() {
+		seen[request.StartDate+".."+request.EndDate] = true
+	}
+	if len(seen) != 2 || !seen[day(-20)+".."+day(-11)] || !seen[day(-320)+".."+day(-311)] {
+		t.Fatalf("windows read = %v", seen)
+	}
+	rangeInfo := answer.(map[string]any)["range"].(map[string]any)
+	if rangeInfo["prevStartDate"] != day(-320) || rangeInfo["prevEndDate"] != day(-311) {
+		t.Fatalf("range = %+v", rangeInfo)
+	}
+	// A window much longer than the period is refused before any read.
+	client = &performanceClientStub{}
+	bad := fmt.Sprintf(`{"dimension":"searchAppearance","startDate":"%s","endDate":"%s","compareStartDate":"%s","compareEndDate":"%s"}`, day(-20), day(-11), day(-120), day(-31))
+	if _, err := callBreakdown(t, breakdownService(client), bad); !IsValidationError(err) || len(client.requestSnapshot()) != 0 {
+		t.Fatalf("err = %v, reads = %d", err, len(client.requestSnapshot()))
+	}
+}
+
+func TestPerformanceReportHandlerPassesTheComparisonDatesThrough(t *testing.T) {
+	client := &performanceClientStub{rows: []SearchRow{{Keys: []string{"2026-09-10"}, Clicks: 4, Impressions: 40, Position: 5}}}
+	service := &Service{
+		Connections: performanceConnectionStub{connection: Connection{SiteURL: "https://example.test/", ConnectedByUserID: "user"}},
+		NewClient:   func(string, string) SearchClient { return client },
+		Now:         func() time.Time { return time.Date(2026, time.November, 28, 12, 0, 0, 0, time.UTC) },
+	}
+	body := `{"startDate":"2026-10-01","endDate":"2026-10-28","compareStartDate":"2025-10-01","compareEndDate":"2025-10-28"}`
+	request := httptest.NewRequestWithContext(t.Context(), "POST", "/api/v1/projects/project/gsc/search-performance/report", strings.NewReader(body))
+	answer, err := runPerformanceReport(service, httptest.NewRecorder(), request, "org", "project")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rangeInfo := answer.(map[string]any)["range"].(map[string]any)
+	if rangeInfo["prevStartDate"] != "2025-10-01" || rangeInfo["prevEndDate"] != "2025-10-28" || rangeInfo["comparisonAvailable"] != true {
+		t.Fatalf("range = %+v", rangeInfo)
+	}
+}

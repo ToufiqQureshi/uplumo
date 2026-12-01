@@ -174,18 +174,17 @@ h4.group{margin:18px 0 10px;font-size:13px;font-weight:600;letter-spacing:.06em;
 .donut-total{flex-basis:100%;margin:0}
 .kpi .p{font-size:13px;color:var(--ink);opacity:.75}
 .spark .line.prev{stroke-dasharray:3 3;opacity:.5;stroke-width:1.5}
-.kpirow-h{margin:0 0 8px;font-size:13px;color:var(--muted)}.kpirow-h b{font-size:14px;color:var(--ink)}
-.kpirows .kpis+.kpirow-h,.kpirows .score+.kpirow-h{margin-top:18px}
-.kpi.was,.tile.was{background:transparent;border:1px dashed var(--line)}
-.kpi.was .v,.tile.was .v{font-size:26px;color:var(--muted)}
-.cover .kpirows,.cover [aria-label="Headline numbers"]>.score{margin-top:28px}.cover .kpirows .score{margin-top:0}
-.cover.color .kpirow-h,.cover.color .kpirow-h b{color:#fff}.cover.color .tile.was{background:transparent}
+.cover [aria-label="Headline numbers"]>.score{margin-top:28px}
+.cap{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}.cover.color .tile .cap{color:#fff;opacity:.9}
+.mk{flex:none;display:inline-block;width:18px;height:0;border-top:2.5px solid var(--accent)}.mk.dash{border-top-style:dashed;opacity:.65}.cover.color .tile .mk{border-top-color:#fff}
+.earlier{display:flex;flex-direction:column;gap:2px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.cover.color .tile .earlier{border-top-color:rgb(255 255 255/.3)}
+.earlier .v{font-size:22px;font-weight:600;color:var(--muted);line-height:1.1}.tile .earlier .v{font-size:20px}.cover.color .tile .earlier .v{color:#fff;opacity:.85}
 .cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:0 0 14px}
 .cmp div{padding:12px 14px;border-radius:12px;background:var(--soft)}.cmp b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.cmp span{font-size:12.5px;color:var(--muted)}
 footer{margin-top:8px;font-size:12.5px;color:var(--muted);text-align:center}
 @media screen and (max-width:900px){.grid{grid-template-columns:1fr}.w.half{grid-column:1/-1}}
 @media (max-width:720px){.wrap{padding:0 16px}.cover{padding:32px 0 52px}.w{padding:18px}.sev{grid-template-columns:1fr}.page>h2{font-size:24px}}
-@media print{.kpirows{break-inside:avoid}body{background:#fff}.toc{display:none}.page{break-before:page}.page:first-of-type{break-before:auto}.w{box-shadow:none;border:1px solid var(--line);break-inside:avoid-page}details ul{display:block}.stack .day:hover{opacity:1}}
+@media print{.kpi,.tile{break-inside:avoid}body{background:#fff}.toc{display:none}.page{break-before:page}.page:first-of-type{break-before:auto}.w{box-shadow:none;border:1px solid var(--line);break-inside:avoid-page}details ul{display:block}.stack .day:hover{opacity:1}}
 </style>
 </head>
 <body>
@@ -238,12 +237,8 @@ footer{margin-top:8px;font-size:12.5px;color:var(--muted);text-align:center}
 </section>
 {{- end}}
 {{- end}}
-{{- define "kpiblock"}}
-{{- if .Split}}<div class="kpirows"><p class="kpirow-h"><b>{{.Now}}</b></p><div class="{{.Grid}}">{{range .Cards}}{{template "kpinow" .}}{{end}}</div><p class="kpirow-h">{{.Was}}</p><div class="{{.Grid}} before">{{range .Cards}}{{template "kpiwas" .}}{{end}}</div></div>
-{{- else}}<div class="{{.Grid}}">{{range .Cards}}{{template "kpinow" .}}{{end}}</div>{{end}}
-{{- end}}
-{{- define "kpinow"}}<div class="{{if .Tile}}tile{{else}}kpi{{end}}"><span class="k">{{.Label}}</span><div class="row"><span class="v">{{.Value}}</span>{{template "badge" .Badge}}</div>{{if .Was}}<span class="p">{{.Was}}</span>{{end}}{{.Visual}}</div>{{end}}
-{{- define "kpiwas"}}<div class="{{if .Tile}}tile{{else}}kpi{{end}} was"><span class="k">{{.Label}}</span><div class="row"><span class="v">{{if .Before}}{{.Before}}{{else}}—{{end}}</span></div>{{if not .Before}}<span class="p">No earlier data</span>{{end}}</div>{{end}}
+{{- define "kpiblock"}}<div class="{{.Grid}}">{{range .Cards}}{{template "kpicard" .}}{{end}}</div>{{end}}
+{{- define "kpicard"}}<div class="{{if .Tile}}tile{{else}}kpi{{end}}"><span class="k">{{.Label}}</span><div class="row"><span class="v">{{.Value}}</span>{{template "badge" .Badge}}</div>{{if .Compare}}<span class="cap"><i class="mk" aria-hidden="true"></i>{{.NowText}}</span><div class="earlier"><span class="v">{{if .Before}}{{.Before}}{{else}}—{{end}}</span><span class="cap"><i class="mk dash" aria-hidden="true"></i>{{if .Before}}{{.BeforeText}}{{else}}No earlier data{{end}}</span></div>{{end}}{{if .Was}}<span class="p">{{.Was}}</span>{{end}}{{.Visual}}</div>{{end}}
 {{- define "badge"}}{{if .Text}}<span class="badge {{.Tone}}">{{.Text}}</span>{{end}}{{end}}
 {{- define "table"}}<div class="table"><table>
 <thead><tr>{{range .Head}}<th{{if .Num}} class="n"{{end}}>{{.Label}}</th>{{end}}</tr></thead>

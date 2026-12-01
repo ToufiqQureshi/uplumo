@@ -61,16 +61,24 @@ The cache key includes the window, so modes and two different custom windows
 never share cached reads. The monthly email keeps `month`. The `wins` widget
 lists what improved and is left out when nothing did.
 
-## Two rows of cards
+## Cards with the earlier value inside
 
-With changes on and at least one earlier value, headline cards (the cover
-scorecard, Search Console and Google Analytics KPIs) are drawn once as two
-rows by the `kpiblock` template: the report period with its change badge, then
-"Compared with: <dates>" with the earlier values (`kpiView.Before`). A metric
+With changes on and at least one earlier value in the block, every headline
+card (the cover scorecard, Search Console and Google Analytics KPIs) is drawn
+by the `kpicard` template like Search Console's own cards: the current value
+with its change badge, a caption with the report period under a solid line
+mark, then the earlier value (smaller, muted, `kpiView.Before`) with its own
+dates under a dashed mark (`kpiView.NowText` / `BeforeText`, set by
+`newKPIBlock`; the marks use the colour and dash of the chart lines). A metric
 with no earlier value shows a dash and "No earlier data", never a zero. With
-changes off, or nothing earlier, there is one row. AI visibility cards and
-backlink cards compare with a saved check (not the window) and keep their
-"was ..." text.
+changes off, or nothing earlier in the block, a card shows the current value
+only. The change badge keeps its rule: no percent when the earlier base is
+under `minCompareBase`. AI visibility cards and backlink cards compare with a
+saved check (not the window) and keep their "was ..." text. The cards are
+CSS only, so they print and work at phone width.
+
+"Where searchers are" names countries (`countryName`, from
+`golang.org/x/text`) instead of Search Console's three-letter codes.
 
 ## Why it moved
 

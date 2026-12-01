@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Eye, MousePointerClick } from "lucide-react";
 import { Line, LineChart } from "recharts";
+import { z } from "zod";
+import { addDays, daysBetween } from "@/client/lib/dateWindows";
 import {
   ChartGrid,
   ChartXAxis,
@@ -33,6 +35,36 @@ const CONFIG = {
   impressions: { label: "Impressions", color: "var(--chart-2)" },
 } satisfies ChartConfig;
 
+const earlierDay = z.object({ earlierDate: z.string() });
+
+type Day = { date: string; clicks: number; impressions: number };
+
+/** The chart's rows: each day of the period, with the same day of the
+ *  earlier window (the first day against the first day) when it has data. */
+export function trendRows(
+  report: Pick<Report, "daily" | "prevDaily" | "range">,
+  metric: Metric,
+) {
+  const { range } = report;
+  const earlier = new Map<string, Day>(
+    report.prevDaily.map((row) => [row.date, row]),
+  );
+  return report.daily.map((row) => {
+    const paired = range.comparisonAvailable
+      ? earlier.get(
+          addDays(range.prevStartDate, daysBetween(range.startDate, row.date)),
+        )
+      : undefined;
+    return {
+      date: row.date,
+      clicks: row.clicks,
+      impressions: row.impressions,
+      earlier: paired?.[metric],
+      earlierDate: paired?.date,
+    };
+  });
+}
+
 function formatDay(date: string): string {
   return new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, {
     month: "short",
@@ -44,6 +76,13 @@ function formatDay(date: string): string {
 
 export function SearchPerformanceTrend({ report }: { report: Report }) {
   const [metric, setMetric] = useState<Metric>("clicks");
+  const rows = trendRows(report, metric);
+  const compared = rows.some((row) => row.earlier !== undefined);
+  const config: ChartConfig = {
+    ...CONFIG,
+    // The earlier window is drawn dashed in the same colour as its metric.
+    earlier: { label: "Earlier period", color: CONFIG[metric].color },
+  };
   return (
     <Card className="gap-0">
       <CardHeader className="flex-row items-center justify-between border-b py-3">
@@ -71,20 +110,23 @@ export function SearchPerformanceTrend({ report }: { report: Report }) {
           </p>
         ) : null}
         {report.daily.length ? (
-          <ChartContainer config={CONFIG} className="h-56">
-            <LineChart
-              data={report.daily}
-              margin={{ top: 8, right: 8, left: 0 }}
-            >
+          <ChartContainer config={config} className="h-56">
+            <LineChart data={rows} margin={{ top: 8, right: 8, left: 0 }}>
               <ChartGrid />
               <ChartXAxis dataKey="date" tickFormatter={formatDay} />
               <ChartYAxis allowDecimals={false} tickFormatter={formatCount} />
               <ChartTooltip
                 content={
                   <ChartTooltipContent
-                    labelFormatter={(label: unknown) =>
-                      typeof label === "string" ? formatDay(label) : ""
-                    }
+                    labelFormatter={(label: unknown, payload) => {
+                      if (typeof label !== "string") return "";
+                      const earlier = earlierDay.safeParse(
+                        payload?.[0]?.payload,
+                      );
+                      return earlier.success
+                        ? `${formatDay(label)} (earlier: ${formatDay(earlier.data.earlierDate)})`
+                        : formatDay(label);
+                    }}
                     valueFormatter={(value) => formatCount(Number(value))}
                   />
                 }
@@ -98,6 +140,19 @@ export function SearchPerformanceTrend({ report }: { report: Report }) {
                 activeDot={{ r: 4 }}
                 isAnimationActive={false}
               />
+              {compared ? (
+                <Line
+                  type="monotone"
+                  dataKey="earlier"
+                  stroke="var(--color-earlier)"
+                  strokeWidth={2}
+                  strokeDasharray="5 4"
+                  dot={false}
+                  activeDot={{ r: 4 }}
+                  connectNulls={false}
+                  isAnimationActive={false}
+                />
+              ) : null}
             </LineChart>
           </ChartContainer>
         ) : (

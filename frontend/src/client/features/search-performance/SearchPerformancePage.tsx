@@ -9,6 +9,10 @@ import { Badge } from "@/client/components/ui/badge";
 import { Button } from "@/client/components/ui/button";
 import { Spinner } from "@/client/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/client/components/ui/tabs";
+import {
+  ga4DatesFromSearch,
+  ga4SearchFromDates,
+} from "@/client/features/ga4-analytics/Ga4DateRange";
 import { Ga4View } from "@/client/features/ga4-analytics/Ga4View";
 import { IndexNowCard } from "@/client/features/indexnow/IndexNowCard";
 import { GoogleConnectionCard } from "@/client/features/integrations/GoogleConnectionCard";
@@ -35,14 +39,14 @@ import {
   getSearchPerformanceReport,
 } from "@/client/features/search-performance/searchPerformanceApi";
 import {
+  buildFilterInput,
   tableQueryOptions,
-  type FilterInput,
+  withoutComparison,
 } from "@/client/features/search-performance/searchPerformanceQueries";
 import { buildSearchInsights } from "@/client/features/search-performance/searchInsights";
 import {
   hasNoDataForSearchType,
   resolveTab,
-  searchTypeHasDevices,
   searchTypeHasPosition,
   searchTypeHasQueries,
 } from "@/client/features/search-performance/searchTypeRules";
@@ -57,30 +61,20 @@ function activeFilterCount(
   filters: TextFilters,
 ): number {
   const { country, device, searchType, range, startDate, endDate } = search;
+  // A comparison other than the previous period is part of the date filter.
+  const compared = Boolean(search.compare && search.compare !== "previous");
   return (
     Number(Boolean(filters.pageFilter)) +
     Number(Boolean(filters.queryFilter)) +
     Number(Boolean(country)) +
     Number(Boolean(device)) +
     Number(Boolean(searchType && searchType !== "web")) +
-    Number(Boolean(startDate && endDate) || (range && range !== "last_28_days"))
+    Number(
+      Boolean(startDate && endDate) ||
+        Boolean(range && range !== "last_28_days") ||
+        compared,
+    )
   );
-}
-
-function buildFilterInput(search: SearchPerformanceSearch): FilterInput {
-  const searchType = search.searchType ?? "web";
-  return {
-    dateRange: search.range ?? "last_28_days",
-    searchType,
-    ...(search.startDate && search.endDate
-      ? { startDate: search.startDate, endDate: search.endDate }
-      : {}),
-    // Discover has no device data: a device left in the URL is not sent.
-    ...(search.device && searchTypeHasDevices(searchType)
-      ? { device: search.device }
-      : {}),
-    ...(search.country ? { country: search.country } : {}),
-  };
 }
 
 export function SearchPerformancePage({
@@ -129,6 +123,7 @@ export function SearchPerformancePage({
   const page = search.page ?? 1;
   const pageSize = search.size ?? SEARCH_PERFORMANCE_DEFAULT_PAGE_SIZE;
   const filterInput = { ...buildFilterInput(search), ...textFilters };
+  const rowsInput = withoutComparison(filterInput);
 
   const reportQuery = useQuery({
     queryKey: ["searchPerformance", projectId, filterInput],
@@ -141,7 +136,7 @@ export function SearchPerformancePage({
 
   const dimension = tab === "pages" ? "page" : "query";
   const tableQuery = useQuery({
-    ...tableQueryOptions(projectId, dimension, page, pageSize, filterInput),
+    ...tableQueryOptions(projectId, dimension, page, pageSize, rowsInput),
     enabled:
       view === "gsc" &&
       report?.connected === true &&
@@ -160,7 +155,7 @@ export function SearchPerformancePage({
     setIsExporting(true);
     try {
       const data = await exportSearchPerformanceTable({
-        data: { projectId, dimension, ...filterInput },
+        data: { projectId, dimension, ...rowsInput },
       });
       await exportDimensionRows(
         dimension,
@@ -188,6 +183,9 @@ export function SearchPerformancePage({
       range: undefined,
       startDate: undefined,
       endDate: undefined,
+      compare: undefined,
+      compareStart: undefined,
+      compareEnd: undefined,
       searchType: undefined,
     });
 
@@ -286,14 +284,8 @@ export function SearchPerformancePage({
         {view === "ga4" ? (
           <Ga4View
             projectId={projectId}
-            dates={
-              search.gaStart && search.gaEnd
-                ? { startDate: search.gaStart, endDate: search.gaEnd }
-                : {}
-            }
-            onDatesChange={(dates) =>
-              onSearchChange({ gaStart: dates.startDate, gaEnd: dates.endDate })
-            }
+            dates={ga4DatesFromSearch(search)}
+            onDatesChange={(dates) => onSearchChange(ga4SearchFromDates(dates))}
           />
         ) : reportQuery.isPending ? (
           <SearchPerformanceLoadingState />
@@ -335,7 +327,6 @@ export function SearchPerformancePage({
               <SearchPerformanceSelects
                 search={search}
                 countries={report.countries}
-                reportRange={report.range}
                 onSearchChange={onSearchChange}
               />
             </div>

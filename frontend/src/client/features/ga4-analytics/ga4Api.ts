@@ -68,7 +68,15 @@ const compatibilitySchema = z.object({
   incompatibleMetrics: z.array(z.string()),
 });
 
-export type Ga4Dates = { startDate?: string; endDate?: string };
+/** The period and, when it is not the days just before it, the earlier
+ *  window to compare with. No dates at all means the last 28 days against the
+ *  28 before them, which the server resolves in the property's time zone. */
+export type Ga4Dates = {
+  startDate?: string;
+  endDate?: string;
+  compareStartDate?: string;
+  compareEndDate?: string;
+};
 
 export type Ga4ReportRequest = Ga4Dates & {
   dimensions: string[];

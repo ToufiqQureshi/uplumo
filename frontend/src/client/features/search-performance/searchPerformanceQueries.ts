@@ -6,9 +6,12 @@ import {
   getSearchPerformanceTable,
   getSearchSitemaps,
 } from "@/client/features/search-performance/searchPerformanceApi";
+import { compareDatesFromSearch } from "@/client/features/search-performance/searchDateRange";
+import { searchTypeHasDevices } from "@/client/features/search-performance/searchTypeRules";
 import type {
   searchPerformanceInputSchema,
   SearchPerformanceBreakdown,
+  SearchPerformanceSearch,
   SearchPerformanceTableDimension,
 } from "@/types/schemas/search-performance";
 
@@ -16,6 +19,37 @@ export type FilterInput = Omit<
   z.input<typeof searchPerformanceInputSchema>,
   "projectId"
 >;
+
+/** What the URL asks Search Console for. The earlier window is sent only
+ *  when it is not the days just before the period, so "previous" adds no
+ *  dates and the server works it out as it always did. */
+export function buildFilterInput(
+  search: SearchPerformanceSearch,
+  now = new Date(),
+): FilterInput {
+  const searchType = search.searchType ?? "web";
+  return {
+    dateRange: search.range ?? "last_28_days",
+    searchType,
+    ...(search.startDate && search.endDate
+      ? { startDate: search.startDate, endDate: search.endDate }
+      : {}),
+    ...compareDatesFromSearch(search, now),
+    // Discover has no device data: a device left in the URL is not sent.
+    ...(search.device && searchTypeHasDevices(searchType)
+      ? { device: search.device }
+      : {}),
+    ...(search.country ? { country: search.country } : {}),
+  };
+}
+
+/** The same input without the comparison window: the keyword and page tables
+ *  and their export hold this period only, so changing the comparison must
+ *  not read them again. */
+export function withoutComparison(input: FilterInput): FilterInput {
+  const { compareStartDate: _start, compareEndDate: _end, ...rest } = input;
+  return rest;
+}
 
 // Shared by the live table and prefetch so the query key and request agree.
 export function tableQueryOptions(

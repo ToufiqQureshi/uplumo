@@ -3,14 +3,17 @@
 1. Open **Reports** and click **Create client report**. The builder opens
    with a standard monthly report: Summary, Google Search, Website traffic,
    AI visibility and Rankings.
-2. Pick the period at the top: This month, Last month, 7, 28 or 90 days, or exact dates
-   from the calendar (up to 90 days, ending three days before today for the
-   Search Console delay). Under the period, "Compare with" picks the earlier window: the previous
-   period (the same number of days just before), the previous month (whole
-   month for "Last month" and "This month"), the same dates last year, or
-   **Custom dates** chosen on a calendar (for example 1 to 31 October against
-   1 to 30 November). Custom dates start as the calendar month before the
-   period, may be up to 90 days, and must end before the period starts. The
+2. Click the date button at the top (it shows the period and "vs" the earlier
+   dates). A **Date range** dialog opens, like Google Search Console's. On the
+   **Date range** tab pick This month, Last month, 7, 28 or 90 days, or
+   **Custom** dates (up to 90 days, ending three days before today for the
+   Search Console delay). On the **Compare** tab pick the earlier window: the
+   previous period (the same number of days just before), the previous month
+   (whole month for "Last month" and "This month"), the same dates last year,
+   or **Custom** dates for both windows (for example 1 to 31 October against
+   1 to 30 November). Custom comparison dates start as the calendar month
+   before the period, may be up to 90 days, and must end before the period
+   starts. Nothing changes until **Apply**; **Cancel** keeps what you had. The
    report title follows the period until you edit it yourself.
 3. **Pages** are on the left. Rename the open page, add pages, drag pages and
    widgets into any order (or use the keyboard: space, arrows, space),
@@ -20,8 +23,9 @@
    widget, then its settings: metrics, table or bars, how many rows, full or
    half width, and for "choose" widgets the pages, keywords, competitors or
    prompts to show. Suggestions come from the project's own data.
-   When changes are shown, headline numbers appear in two rows: the report
-   period with its change, then the compared dates with the earlier numbers.
+   When changes are shown, each headline number is one card: the current value
+   with its change and dates, and under it the earlier value with its dates
+   (a solid line mark for this period, a dashed one for the earlier period).
    If a number fell, the summary has a "Why clicks fell" block: whether the
    site was shown less, fewer people clicked or it ranked lower, and which
    searches, pages and countries lost the most. It grows the same way for

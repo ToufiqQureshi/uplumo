@@ -4,7 +4,6 @@ import {
   type SearchPerformanceDevice,
   type SearchPerformanceSearch,
   type GscSearchType,
-  type SEARCH_PERFORMANCE_RANGES,
 } from "@/types/schemas/search-performance";
 import {
   Select,
@@ -13,7 +12,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/client/components/ui/select";
-import { DateRangePicker } from "@/client/components/DateRangePicker";
+import { DateRangeDialog } from "@/client/components/DateRangeDialog";
+import { latestSearchConsoleDay } from "@/client/lib/searchConsoleDates";
+import {
+  searchCompareOptions,
+  searchFromValue,
+  searchPresets,
+  valueFromSearch,
+  validateSearchRange,
+} from "@/client/features/search-performance/searchDateRange";
 import { countryName } from "@/client/lib/countryNames";
 import {
   SEARCH_TYPE_LABELS,
@@ -45,165 +52,25 @@ function isSearchType(value: string): value is GscSearchType {
   return GSC_SEARCH_TYPES.some((option) => option === value);
 }
 
-function formatDate(value: Date): string {
-  return value.toISOString().slice(0, 10);
-}
-
-export function subtractUTCMonths(value: Date, months: number): Date {
-  const first = new Date(
-    Date.UTC(value.getUTCFullYear(), value.getUTCMonth() - months, 1),
-  );
-  const lastDay = new Date(
-    Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0),
-  ).getUTCDate();
-  return new Date(
-    Date.UTC(
-      first.getUTCFullYear(),
-      first.getUTCMonth(),
-      Math.min(value.getUTCDate(), lastDay),
-    ),
-  );
-}
-
-/** Rolling ranges Search Console resolves itself (`range` in the URL). */
-const ROLLING_PRESETS = [
-  { value: "last_7_days", label: "Last 7 days" },
-  { value: "last_28_days", label: "Last 28 days" },
-  { value: "last_3_months", label: "Last 3 months" },
-  { value: "last_6_months", label: "Last 6 months" },
-  { value: "last_12_months", label: "Last 12 months" },
-  { value: "last_16_months", label: "Last 16 months" },
-] as const satisfies readonly {
-  value: (typeof SEARCH_PERFORMANCE_RANGES)[number];
-  label: string;
-}[];
-
-const MONTH_PRESETS = [
-  { value: "this_month", label: "This month" },
-  { value: "last_month", label: "Last month" },
-] as const;
-type MonthPreset = (typeof MONTH_PRESETS)[number]["value"];
-
-/** Calendar-month dates for a month preset, by the viewer's `today` (UTC).
- *  `latest` is the newest day Search Console has data for (it lags a few
- *  days), so a range never ends after it. Null when the month has no data
- *  day yet, such as "This month" on the 1st to 3rd. */
-export function monthPresetDates(
-  preset: MonthPreset,
-  today: Date,
-  latest: Date,
-): { startDate: string; endDate: string } | null {
-  const offset = preset === "this_month" ? 0 : 1;
-  const year = today.getUTCFullYear();
-  const month = today.getUTCMonth() - offset;
-  const start = new Date(Date.UTC(year, month, 1));
-  const monthEnd = new Date(Date.UTC(year, month + 1, 0));
-  const end = monthEnd < latest ? monthEnd : latest;
-  if (end < start) return null;
-  return { startDate: formatDate(start), endDate: formatDate(end) };
-}
-
-function currentPreset(
-  search: SearchPerformanceSearch,
-  today: Date,
-  latest: Date,
-): string {
-  if (!search.startDate || !search.endDate) {
-    return search.range ?? "last_28_days";
-  }
-  const month = MONTH_PRESETS.find(({ value }) => {
-    const dates = monthPresetDates(value, today, latest);
-    return (
-      dates !== null &&
-      dates.startDate === search.startDate &&
-      dates.endDate === search.endDate
-    );
-  });
-  return month?.value ?? "custom";
-}
-
+/** The period and what it is compared with, in one dialog. The page reads
+ *  again only after Apply. */
 function SearchPerformanceDateRange({
   search,
-  reportRange,
   onSearchChange,
 }: {
   search: SearchPerformanceSearch;
-  reportRange: { startDate: string; endDate: string };
   onSearchChange: (update: Partial<SearchPerformanceSearch>) => void;
 }) {
-  const appliedStart = search.startDate ?? reportRange.startDate;
-  const appliedEnd = search.endDate ?? reportRange.endDate;
-
   const now = new Date();
-  const today = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-  );
-  const latest = new Date(today);
-  latest.setUTCDate(latest.getUTCDate() - 3);
-  const earliest = subtractUTCMonths(today, 16);
-  const minDate = formatDate(earliest);
-  const maxDate = formatDate(latest);
-
-  const presetItems = [
-    ...ROLLING_PRESETS,
-    ...MONTH_PRESETS.filter(
-      ({ value }) => monthPresetDates(value, today, latest) !== null,
-    ),
-    { value: "custom", label: "Custom" },
-  ];
-  const preset = currentPreset(search, today, latest);
-
-  const choosePreset = (value: string | null) => {
-    const rolling = ROLLING_PRESETS.find((item) => item.value === value);
-    if (rolling) {
-      onSearchChange({
-        page: undefined,
-        range: rolling.value,
-        startDate: undefined,
-        endDate: undefined,
-      });
-      return;
-    }
-    const month = MONTH_PRESETS.find((item) => item.value === value);
-    const dates = month ? monthPresetDates(month.value, today, latest) : null;
-    if (dates) onSearchChange({ page: undefined, range: undefined, ...dates });
-  };
-
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Select items={presetItems} value={preset} onValueChange={choosePreset}>
-        <SelectTrigger size="sm" className="w-40" aria-label="Date range">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {presetItems.map((item) => (
-            <SelectItem
-              key={item.value}
-              value={item.value}
-              disabled={item.value === "custom"}
-            >
-              {item.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-
-      <DateRangePicker
-        startDate={appliedStart}
-        endDate={appliedEnd}
-        min={minDate}
-        max={maxDate}
-        note="Up to 16 months; recent days can lag by 3 days"
-        onApply={(startDate, endDate) =>
-          onSearchChange({
-            page: undefined,
-            range: undefined,
-            startDate,
-            endDate,
-          })
-        }
-      />
-    </div>
+    <DateRangeDialog
+      value={valueFromSearch(search, now)}
+      presets={searchPresets(now)}
+      compareOptions={(period) => searchCompareOptions(period, now)}
+      periodBounds={{ max: latestSearchConsoleDay(now) }}
+      validate={(value) => validateSearchRange(value, now)}
+      onApply={(value) => onSearchChange(searchFromValue(value))}
+    />
   );
 }
 
@@ -211,12 +78,10 @@ function SearchPerformanceDateRange({
 export function SearchPerformanceSelects({
   search,
   countries,
-  reportRange,
   onSearchChange,
 }: {
   search: SearchPerformanceSearch;
   countries: { key: string }[];
-  reportRange: { startDate: string; endDate: string };
   onSearchChange: (update: Partial<SearchPerformanceSearch>) => void;
 }) {
   const device = search.device ?? ALL;
@@ -306,7 +171,6 @@ export function SearchPerformanceSelects({
       </Select>
       <SearchPerformanceDateRange
         search={search}
-        reportRange={reportRange}
         onSearchChange={onSearchChange}
       />
     </div>

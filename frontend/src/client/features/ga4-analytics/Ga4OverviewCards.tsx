@@ -5,6 +5,7 @@ import {
   ChartYAxis,
 } from "@/client/components/ChartAxes";
 import { StatTile } from "@/client/components/StatTile";
+import { formatDateRange } from "@/client/lib/dateWindows";
 import {
   Card,
   CardContent,
@@ -43,11 +44,20 @@ const percent = (value: number | null | undefined) =>
 export function Totals({ overview }: { overview: Ga4Overview }) {
   const { totals: t, previousTotals: p, range } = overview;
   const split = audienceSplit(overview);
+  const period = formatDateRange(range.current);
+  const earlierPeriod = formatDateRange(range.previous);
+  /** Each number with the same number in the earlier window. */
+  const compared = (earlierValue: string | null) => ({
+    period,
+    earlierValue,
+    earlierPeriod,
+  });
   const tiles = [
     {
       label: "Visitors",
       value: count(t.totalUsers),
       delta: tileDelta(t.totalUsers, p.totalUsers, p.totalUsers),
+      compare: compared(p.totalUsers == null ? null : count(p.totalUsers)),
       hint:
         split.total > 0
           ? `${count(split.newUsers)} new · ${count(split.returning)} returning`
@@ -57,17 +67,20 @@ export function Totals({ overview }: { overview: Ga4Overview }) {
       label: "New visitors",
       value: count(t.newUsers),
       delta: tileDelta(t.newUsers, p.newUsers, p.newUsers),
+      compare: compared(p.newUsers == null ? null : count(p.newUsers)),
     },
     {
       label: "Visits",
       value: count(t.sessions),
       delta: tileDelta(t.sessions, p.sessions, p.sessions),
+      compare: compared(p.sessions == null ? null : count(p.sessions)),
       hint: `${count(t.screenPageViews)} page views`,
     },
     {
       label: "Bounce rate",
       value: percent(t.bounceRate),
       delta: tileDelta(t.bounceRate, p.bounceRate, p.sessions),
+      compare: compared(p.bounceRate == null ? null : percent(p.bounceRate)),
       deltaUnit: "points" as const,
       lowerIsBetter: true,
       hint: "Visits that left without engaging",
@@ -83,11 +96,17 @@ export function Totals({ overview }: { overview: Ga4Overview }) {
         p.averageSessionDuration,
         p.sessions,
       ),
+      compare: compared(
+        p.averageSessionDuration == null
+          ? null
+          : formatDuration(p.averageSessionDuration),
+      ),
     },
     {
       label: "Key events",
       value: count(t.keyEvents),
       delta: tileDelta(t.keyEvents, p.keyEvents, p.keyEvents),
+      compare: compared(p.keyEvents == null ? null : count(p.keyEvents)),
       hint: "Sign-ups, leads or sales you marked in GA4",
     },
   ];
@@ -101,6 +120,16 @@ export function Totals({ overview }: { overview: Ga4Overview }) {
         range.currency,
       ),
       delta: tileDelta(t.totalRevenue, p.totalRevenue, p.sessions),
+      compare: compared(
+        p.totalRevenue == null
+          ? null
+          : formatMetric(
+              p.totalRevenue,
+              "totalRevenue",
+              "TYPE_CURRENCY",
+              range.currency,
+            ),
+      ),
     });
   }
   return (
