@@ -85,3 +85,31 @@
 - **White label.** The report's brand colour wins, then the workspace's
   branding accent; the existing brand bar and "Prepared by" header come from
   the report viewer.
+- **A month is built and emailed once.** `go_report_schedule_runs` is UNIQUE
+  on (schedule, month), so two server replicas, a restart or a slow tick
+  cannot queue it twice. A replica claims a run with `FOR UPDATE SKIP LOCKED`
+  and a 10 minute lease, so another replica leaves it alone while it works.
+- **A client never gets the same email twice.** Every successful address is
+  stored in `sent_recipients` right after Loops accepts it; a retry only
+  sends to the rest and never rebuilds the report (the run keeps its report
+  id and share token). A crash between Loops accepting and that write can
+  resend one email.
+- **Nothing is sent for a month the schedule was not active for.**
+  `active_since` moves forward when a schedule is created or switched on, and
+  a month is queued only if the schedule was active before that month's 4th.
+  Saving after the 4th never emails last month at once.
+- **The 4th, not the 1st.** Search Console's final data lags three days
+  (`gscDelayDays`); on the 4th the whole previous month is final.
+- **Paid plans only.** Turning a schedule on needs a paid plan, and the job
+  checks again when the month is due, so a workspace that dropped to Free is
+  not emailed.
+- **Off until configured.** Without `LOOPS_TRANSACTIONAL_MONTHLY_REPORT_ID`
+  nothing is queued, built or sent, and saving says it is not set up, so the
+  product never promises an email that cannot go out.
+- **Emails carry no failure text.** A run's `last_error` is a short sentence of
+  ours, never a provider response. Loops rejects empty template values, so
+  every variable has a value ("See the full report for every number." fills
+  missing headline lines).
+- **Same title twice.** If the project already has a report with the month's
+  title, the new one is saved as "... (2)", up to (5), then the run retries
+  and fails after 10 attempts instead of looping.

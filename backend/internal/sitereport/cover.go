@@ -18,24 +18,31 @@ func countTile(label string, now, before float64, hasBefore, changes bool) kpiVi
 	return k
 }
 
-// scorecard is up to four headline numbers the report has data for: Google
-// clicks, website visitors, lead actions and keywords in the top 10. A number
-// whose source has no data is left out.
-func scorecard(s Snapshot, changes bool) []kpiView {
-	var out []kpiView
+// tile is one headline number with its value in the comparison window.
+type tile struct {
+	Label       string
+	Now, Before float64
+	HasBefore   bool
+}
+
+// tiles are the headline numbers the report has data for: Google clicks,
+// website visitors, lead actions and keywords in the top 10. A number whose
+// source has no data is left out.
+func tiles(s Snapshot) []tile {
+	var out []tile
 	if q := s.Search; q != nil {
-		out = append(out, countTile("Clicks from Google", q.Current.Clicks, q.Previous.Clicks, q.HasPrevious, changes))
+		out = append(out, tile{"Clicks from Google", q.Current.Clicks, q.Previous.Clicks, q.HasPrevious})
 	}
 	if t := s.Site; t != nil && t.Totals["totalUsers"] != nil {
 		before := deref(t.PrevTotals["totalUsers"])
-		out = append(out, countTile("Website visitors", deref(t.Totals["totalUsers"]), before, before > 0, changes))
+		out = append(out, tile{"Website visitors", deref(t.Totals["totalUsers"]), before, before > 0})
 	}
 	switch a, t := s.Analytics, s.Site; {
 	case a != nil && a.LeadsConfigured:
-		out = append(out, countTile("Visitors who took a lead action", float64(a.LeadVisitors), float64(a.PreviousLeadVisitors), a.PreviousVisitors > 0, changes))
+		out = append(out, tile{"Visitors who took a lead action", float64(a.LeadVisitors), float64(a.PreviousLeadVisitors), a.PreviousVisitors > 0})
 	case t != nil && t.Totals["keyEvents"] != nil && (deref(t.Totals["keyEvents"]) > 0 || deref(t.PrevTotals["keyEvents"]) > 0):
 		before := deref(t.PrevTotals["keyEvents"])
-		out = append(out, countTile("Key events", deref(t.Totals["keyEvents"]), before, deref(t.PrevTotals["sessions"]) > 0, changes))
+		out = append(out, tile{"Key events", deref(t.Totals["keyEvents"]), before, deref(t.PrevTotals["sessions"]) > 0})
 	}
 	if r := s.Rankings; r != nil && r.Total > 0 {
 		before, hasEarlier := 0, false
@@ -47,9 +54,48 @@ func scorecard(s Snapshot, changes bool) []kpiView {
 				}
 			}
 		}
-		out = append(out, countTile("Keywords in the top 10", float64(r.Top10), float64(before), hasEarlier, changes))
+		out = append(out, tile{"Keywords in the top 10", float64(r.Top10), float64(before), hasEarlier})
 	}
 	return firstN(out, maxScorecard)
+}
+
+// scorecard is the cover's headline numbers.
+func scorecard(s Snapshot, changes bool) []kpiView {
+	var out []kpiView
+	for _, t := range tiles(s) {
+		out = append(out, countTile(t.Label, t.Now, t.Before, t.HasBefore, changes))
+	}
+	return out
+}
+
+// sentence writes a tile for an email: "Website visitors: 372, up 765% from
+// 43". A percent only with a base big enough to mean something.
+func (t tile) sentence() string {
+	text := t.Label + ": " + Number(t.Now)
+	if !t.HasBefore {
+		return text
+	}
+	was := Number(t.Before)
+	switch {
+	case t.Now == t.Before:
+		return text + ", the same as before"
+	case t.Before >= minCompareBase && t.Now > t.Before:
+		return text + ", up " + Percent((t.Now-t.Before)/t.Before*100) + " from " + was
+	case t.Before >= minCompareBase:
+		return text + ", down " + Percent((t.Before-t.Now)/t.Before*100) + " from " + was
+	case t.Now > t.Before:
+		return text + ", up from " + was
+	}
+	return text + ", down from " + was
+}
+
+// headlines are the cover's first three numbers as plain sentences.
+func headlines(s Snapshot) []string {
+	var out []string
+	for _, t := range firstN(tiles(s), 3) {
+		out = append(out, t.sentence())
+	}
+	return out
 }
 
 // moveWord says how a number moved in a sentence: a percent only when the

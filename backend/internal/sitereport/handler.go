@@ -29,13 +29,14 @@ type Deps struct {
 	Logger            *slog.Logger
 	Service           *Service
 	Layouts           LayoutRepository
+	Schedules         *Scheduler
 	WithSession       func(http.Handler) http.Handler
 	WithProjectAccess func(http.Handler) http.Handler
 }
 
 // caller is the signed-in member and the project's workspace.
 type caller struct {
-	userID, name, organizationID, projectID string
+	userID, name, email, organizationID, projectID string
 }
 
 // Mount registers the report builder endpoints. All are project scoped, so
@@ -44,6 +45,7 @@ func Mount(mux *http.ServeMux, d Deps) {
 	routes := map[string]func(http.ResponseWriter, *http.Request, caller){
 		"generate": d.generate, "preview": d.preview, "options": d.options,
 		"layouts/list": d.listLayouts, "layouts/save": d.saveLayout, "layouts/delete": d.deleteLayout,
+		"schedule/get": d.getSchedule, "schedule/save": d.saveSchedule, "schedule/delete": d.deleteSchedule,
 	}
 	for action, handle := range routes {
 		mux.Handle("POST /api/v1/projects/{projectId}/reports/"+action, d.WithSession(d.WithProjectAccess(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -73,7 +75,7 @@ func (d Deps) caller(w http.ResponseWriter, r *http.Request) (caller, bool) {
 	if name == "" {
 		name = "Workspace member"
 	}
-	return caller{userID: user.ID, name: name, organizationID: orgID, projectID: r.PathValue("projectId")}, true
+	return caller{userID: user.ID, name: name, email: user.Email, organizationID: orgID, projectID: r.PathValue("projectId")}, true
 }
 
 func decode(w http.ResponseWriter, r *http.Request, into any) bool {
@@ -183,6 +185,8 @@ func (d Deps) writeError(w http.ResponseWriter, r *http.Request, err error) {
 			status = http.StatusServiceUnavailable
 		case "layout_not_found":
 			status = http.StatusNotFound
+		case "plan_required":
+			status = http.StatusForbidden
 		}
 		httpx.WriteError(w, status, typed.Code, typed.Message)
 		return
@@ -202,4 +206,49 @@ func (d Deps) writeError(w http.ResponseWriter, r *http.Request, err error) {
 		d.Logger.ErrorContext(r.Context(), "generate site report failed", "err", err)
 	}
 	httpx.WriteError(w, http.StatusInternalServerError, "internal", "Could not create the report. Please try again.")
+}
+
+func (d Deps) getSchedule(w http.ResponseWriter, r *http.Request, c caller) {
+	if !decode(w, r, &struct{}{}) || !d.hasSchedules(w) {
+		return
+	}
+	state, err := d.Schedules.Get(r.Context(), c.organizationID, c.projectID)
+	if err != nil {
+		d.writeError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	httpx.WriteJSON(w, http.StatusOK, state)
+}
+
+func (d Deps) saveSchedule(w http.ResponseWriter, r *http.Request, c caller) {
+	var in ScheduleInput
+	if !decode(w, r, &in) || !d.hasSchedules(w) {
+		return
+	}
+	state, err := d.Schedules.Save(r.Context(), c.organizationID, c.projectID, c.userID, c.email, in)
+	if err != nil {
+		d.writeError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, state)
+}
+
+func (d Deps) deleteSchedule(w http.ResponseWriter, r *http.Request, c caller) {
+	if !decode(w, r, &struct{}{}) || !d.hasSchedules(w) {
+		return
+	}
+	if err := d.Schedules.Delete(r.Context(), c.organizationID, c.projectID); err != nil {
+		d.writeError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, ScheduleState{})
+}
+
+func (d Deps) hasSchedules(w http.ResponseWriter) bool {
+	if d.Schedules == nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "reports_unavailable", "Monthly report emails are not available on this server.")
+		return false
+	}
+	return true
 }

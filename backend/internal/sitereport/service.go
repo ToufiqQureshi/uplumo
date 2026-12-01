@@ -73,6 +73,9 @@ type Service struct {
 // Author is the signed-in member who clicked "Create report".
 type Author struct{ UserID, Name string }
 
+// ErrReportTitleTaken is returned when the project already has a report with the title.
+var ErrReportTitleTaken = invalid("A report with this title already exists. Change the title at the top and save again.")
+
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 // Generate collects what the layout needs, renders one document and saves it.
@@ -114,12 +117,12 @@ func (s *Service) generate(ctx context.Context, organizationID, projectID string
 		HTML: draft.HTML, Skill: new("Site report"), CreatedBy: author.Name, CreatedByUserID: author.UserID,
 	})
 	if errors.Is(err, reports.ErrTitleTaken) {
-		return Result{}, invalid("A report with this title already exists. Change the title at the top and save again.")
+		return Result{}, ErrReportTitleTaken
 	}
 	if err != nil {
 		return Result{}, err
 	}
-	result := Result{ReportID: saved.ReportID, Title: saved.Title, Skipped: draft.Skipped}
+	result := Result{ReportID: saved.ReportID, Title: saved.Title, Skipped: draft.Skipped, Headlines: headlines(snap)}
 	if in.Share {
 		meta, err := s.Reports.Share(ctx, projectID, saved.ReportID)
 		if err != nil {

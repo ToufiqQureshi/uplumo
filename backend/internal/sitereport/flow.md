@@ -30,6 +30,19 @@ Reports page -> "Create client report" -> /p/{projectId}/reports/new (builder)
   -> app opens /p/{projectId}/reports/{reportId}; client opens /s/{token}
   Templates:
   -> POST /reports/layouts/{list,save,delete} (go_report_layouts, per workspace)
+  Monthly email (builder: "Email every month"):
+  -> POST /reports/schedule/{get,save,delete} (go_report_schedules, one per project;
+     save needs a paid plan, 5 recipients at most, the layout shown now is stored)
+  Every 10 minutes (Scheduler.Run, started in main.go):
+  -> from the 4th (UTC): INSERT one go_report_schedule_runs row per enabled schedule
+     for last month (UNIQUE schedule+month, ON CONFLICT DO NOTHING)
+  -> claim one due pending run (UPDATE ... FOR UPDATE SKIP LOCKED, 10 minute lease)
+  -> not yet built: Service.Generate (last month, compare "month", share) once,
+     report_id, share_token and headline sentences are stored on the run
+  -> per recipient not in sent_recipients: email.LoopsClient.SendTransactional,
+     then array_append to sent_recipients
+  -> all sent: status sent. Any failure: retry after 1 min doubling to 1 h, status
+     failed after 10 attempts; the report is never rebuilt
 ```
 
 ## Paid calls per click: 0
@@ -53,3 +66,14 @@ Reports page -> "Create client report" -> /p/{projectId}/reports/new (builder)
 - The remaining sources read stored rows. No DataForSEO or OpenRouter call is
   made, so nothing goes through the spend guard and no credit moves.
 - Opening the report or the public link reads the saved HTML only.
+
+## Monthly email: paid calls per run: 0
+
+Building the report is the same as one click on Save report (free Google reads
+and stored rows, see above). Sending one email per recipient (at most 5) is a
+Loops transactional call, not a DataForSEO or OpenRouter call, so nothing
+goes through the spend guard and no credit moves. Nothing is built or sent on
+page load, on opening the dialog or on saving the schedule. Asserted in
+`TestMonthlyReportIsDueFromTheFourthAndBuiltOnce` (one report, one email per
+recipient for the month) and `TestTwoServersTickingTogetherBuildAndSendOnce`
+(four concurrent ticks, still one report and one email each).

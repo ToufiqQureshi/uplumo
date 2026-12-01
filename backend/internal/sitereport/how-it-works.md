@@ -28,3 +28,22 @@
    client link, and opens the saved report.
 
 The report is a snapshot: create it again next month to refresh the numbers.
+
+## Email it every month
+
+In the builder, click **Email every month**. Type up to five addresses, turn
+**Send every month** on and click **Save schedule**. The design you see in the
+builder is the one that is sent.
+
+On the 4th of each month Uplumo builds last month's report, compared with the
+month before, and emails each address a short summary with a link to the
+report. Replies go to you. The report is saved in Reports like any other, so
+you can open it, turn its link off or delete it.
+
+- A schedule saved after the 4th starts next month; nothing is sent for the
+  month it was saved in.
+- If an email fails, Uplumo tries again later, up to 10 times. Addresses that
+  already got the email are not sent it twice.
+- It needs a paid plan. **Delete schedule** stops it and clears its history.
+- The Reports page shows "Emails N people on the 4th of each month" while a
+  schedule is on.

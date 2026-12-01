@@ -171,7 +171,9 @@ type Deps struct {
 	// SiteReports builds client reports from the project's connected data.
 	SiteReports *sitereport.Service
 	// ReportLayouts keeps the workspace's saved report designs.
-	ReportLayouts           sitereport.LayoutRepository
+	ReportLayouts sitereport.LayoutRepository
+	// ReportSchedules keeps each project's monthly emailed report.
+	ReportSchedules         *sitereport.Scheduler
 	PublicURL               *url.URL
 	ContentWriterConfigured bool
 	Credits                 *billing.CreditLedgerService
@@ -373,7 +375,7 @@ func NewHandler(d Deps) http.Handler {
 		View:              reportViewDeps(d),
 		WithProjectAccess: func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) },
 	})
-	sitereport.Mount(mux, sitereport.Deps{Logger: d.Logger, Service: d.SiteReports, Layouts: d.ReportLayouts, WithSession: withSession,
+	sitereport.Mount(mux, sitereport.Deps{Logger: d.Logger, Service: d.SiteReports, Layouts: d.ReportLayouts, Schedules: d.ReportSchedules, WithSession: withSession,
 		WithProjectAccess: func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) },
 	})
 	projects.Mount(mux, projects.Deps{Logger: d.Logger, Service: d.Projects, WithSession: withSession, WithProjectAccess: func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) }})
