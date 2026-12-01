@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SCORING_RULES } from "./scoring-config";
 import {
   scoreContent,
   type ContentBrief,
@@ -42,7 +43,7 @@ describe("scoring follows Google's guidance", () => {
     ).toBe(0);
     expect(
       scoreContent("seo", { ...draft, content }).checks.find(
-        (c) => c.id === "sources-internal",
+        (c) => c.id === "links-sources",
       )?.earned,
     ).toBe(0);
   });
@@ -58,7 +59,7 @@ describe("scoring follows Google's guidance", () => {
         "Teal green ethnic wear works for every festival.\n\n## Ethnic wear in teal green: what to pick\nA saree or an Anarkali both work.",
     });
     expect(result.checks.find((c) => c.id === "topic-placement")?.earned).toBe(
-      15,
+      SCORING_RULES.topicPlacement.weight,
     );
   });
 
@@ -86,12 +87,12 @@ describe("scoring follows Google's guidance", () => {
     [
       "a real question",
       "## FAQ\n\n### Is teal good for dusky skin?\n\nYes, teal is a deep jewel tone that suits darker skin.",
-      5,
+      SCORING_RULES.faq.weight,
     ],
     [
       "TipTap bold-marked headings",
       "## **Frequently Asked Questions**\n\n### **Is teal good for dusky skin?**\n\nYes, teal is a deep jewel tone that suits darker skin.",
-      5,
+      SCORING_RULES.faq.weight,
     ],
   ])("scores an FAQ with %s", (_name, content, earned) => {
     expect(

@@ -25,6 +25,13 @@
 - Found live: "Last month" compared with 31 Aug–30 Sep, not September; title did not follow the period; small sites showed no earlier number; only headline cards compared.
 - Built (one PR): Compare with previous period / previous month / same period last year, This month preset; every table, chart and saved check compares with the same window; charts labelled with totals, legend, axes; builder split into title bar + period/compare bar + Style button; cover scorecard, page takeaways, Wins block, What happened grouped as Improved / Declined / Next steps. Default layout now has every source in full detail (25 rows); the client's copy leaves out widgets with no data. 0 paid calls.
 - Owner said scheduled monthly auto-email "sab okay"; not built yet: needs a Loops template and a decision on where the client's email is stored.
+## 28–30 Nov 2026 — Content editor QA and stronger SEO / AI-answer scoring
+
+- Owner: "content editor me bhohat bugs ha ... seo and aeo scoring ha lekin not good ... isko or strong karna hai", asked for a full click-through QA, then "we should be best and us skill se sab lele" (the open-source claude-seo content and GEO skills, MIT). Also asked to install the jeffallan/claude-skills pack as global skills (done: 71 skills copied to `~/.claude/skills`, plugin hooks not installed).
+- Live QA (uplumo.com, project e0af4ab7): toolbar, Markdown, link guard, image, table, preview, copy HTML, review date and internal-link finder all work. A first report that the heading dropdown loses typed text was wrong (test tool typed within milliseconds); re-tested and withdrawn.
+- Real findings fixed in this PR: a 24-word direct answer scored 0/15; meta "ok" earned full points (SEO 79 → 91); three answered question H2s earned no FAQ/AEO credit; entities counted list words (23 "names"); readability almost never failed; Hindi word list misread English ("me", "par"); author/freshness buttons opened an AI writing task; author-settings text had no link; outline items did nothing; several target topics made placement checks demand every word of every topic.
+- Paid tests (Get search brief, AI help actions) were not run: the agent's permission check blocked the paid click. Owner to run one by hand if wanted.
+- Open: "Find internal links" returned no pages for a technical-SEO draft on uplumo.com (data source: GSC pages or the latest audit); the stuffing cap (client and `sitepublish/stuffing.go`) still reads the whole multi-topic string.
 
 ## 28 Nov 2026 — Support emails never arrived
 

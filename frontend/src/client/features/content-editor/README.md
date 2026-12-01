@@ -8,7 +8,8 @@ The Content Editor manages project-scoped writing drafts, scores SEO and answer-
 - `ArticleComposer.tsx` owns the title, target topics, search metadata, images, and preview.
 - `visual-editor/ArticleEditor.tsx` edits Markdown with TipTap; `ArticlePreview.tsx` renders the reader view.
 - `ContentEditorSidePanel.tsx` connects the score, brief, outline, AI help, and publish panels.
-- `scoring.ts`, `scoring-rules.ts`, and `scoring-signals.ts` calculate writing checks; scores are editorial signals, not ranking predictions.
+- Scoring is local and makes no network or paid calls. `scoring.ts` combines the checks and the caps; `scoring-config.ts` holds every threshold and weight (`SCORING_RULES`); `scoring-phrases.ts` holds the English-only phrase lists; `scoring-rules.ts` assembles the SEO and AI-answer check lists; `scoring-checks.ts` holds the individual checks; `scoring-signals.ts` holds search description, freshness, definition and FAQ; `scoring-blocks.ts` splits Markdown into blocks; `scoring-context.ts` detects language and counts links; `scoring-caps.ts` holds the stuffing, copy and thin-draft caps. Scores are editorial signals, not ranking predictions.
+- `editor-actions.ts` maps each check to its button (`checkActionFor`); `editor-dom.ts` scrolls and focuses the target; `outline.ts` lists the headings for the Outline tab.
 - `article-export.tsx` builds the copied HTML, the .html page and the .md file; `ExportCards.tsx` holds the Export and My blog theme cards. The preview dialog shows the article in the saved theme inside a sandboxed frame.
 - `contentEditorApi.ts` defines the browser API calls. `WriterAssistant.tsx` and `BriefPanel.tsx` make the paid actions explicit.
 - `EditPageButton.tsx` opens a page of the project's site in the editor from Site Audit issues, the AI visibility answer proof and the Pages tab of Google Search; backend `page_import.go` and `page_markdown.go`.

@@ -1,4 +1,4 @@
-import { nextEdits } from "./editor-actions";
+import { checkActionFor, nextEdits } from "./editor-actions";
 import { sortBy } from "remeda";
 import { cn } from "cn";
 import type { EditorMode, ScoreCheck } from "./scoring";
@@ -132,13 +132,13 @@ export function ScorePanel({
                 className="mt-2 text-xs font-medium text-primary underline underline-offset-4"
                 onClick={() => onChooseTask(check)}
               >
-                Prepare focused writing task
+                {checkActionFor(check.id).label}
               </button>
             </li>
           ))}
         </ol>
         <p className="mt-2 text-xs text-muted-foreground">
-          Prioritized by remaining editorial points. Preparing a task is free;
+          Prioritized by remaining editorial points. Opening a task is free;
           select a passage and explicitly run an AI action to use credits.
         </p>
         <h3 className="label-mono mt-4 mb-2 text-muted-foreground">

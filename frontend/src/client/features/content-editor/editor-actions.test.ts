@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextEdits, taskInstructions } from "./editor-actions";
+import { checkActionFor, nextEdits, taskInstructions } from "./editor-actions";
 import type { ScoreCheck } from "./scoring";
 const check = (
   id: string,
@@ -53,5 +53,39 @@ describe("focused editorial tasks", () => {
     expect(taskInstructions(undefined, "Original instructions")).toBe(
       "Original instructions",
     );
+  });
+});
+
+describe("checkActionFor", () => {
+  it.each([
+    ["author", "publish-tab", "Open Publish tab"],
+    ["freshness", "publish-tab", "Open Publish tab"],
+    ["search-description", "search-description", "Write search description"],
+    ["alt-text", "image-alt", "Find images to fix"],
+    ["title", "title", "Edit title"],
+  ])("sends %s to %s", (id, kind, label) => {
+    expect(checkActionFor(id)).toEqual({ kind, label });
+  });
+
+  it.each([
+    "direct-answer",
+    "question-sections",
+    "facts",
+    "links-own",
+    "links-sources",
+    "sources",
+    "readability",
+    "filler",
+    "headings",
+    "list-table",
+    "definition",
+    "entities",
+    "topic-placement",
+    "faq",
+  ])("keeps the AI writing task for %s", (id) => {
+    expect(checkActionFor(id)).toEqual({
+      kind: "write",
+      label: "Prepare focused writing task",
+    });
   });
 });

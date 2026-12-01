@@ -2,11 +2,14 @@ import { makeScoreCheck as check, type ScoreCheck } from "./scoring-utils";
 import {
   containsPhrase as has,
   countWords as count,
+  mentionsTopic,
   normalizeText as norm,
   topicWords,
   words,
 } from "./scoring-text";
 import type { ContentDraftInput } from "./scoring";
+import { SCORING_RULES as RULES } from "./scoring-config";
+import { charCount, lengthRange } from "./scoring-context";
 
 // Signals from helpful-content guidance: freshness, a written search
 // description, a plain definition and a real FAQ.
@@ -19,7 +22,7 @@ export function freshnessCheck(
   d: ContentDraftInput,
   now: Date = new Date(),
 ): { passed: boolean; message: string; weight: number } {
-  const weight = 5;
+  const weight = RULES.freshness.weight;
   if (!d.lastReviewedAt?.trim()) {
     return {
       passed: false,
@@ -61,16 +64,50 @@ export function freshWithinTwelveMonths(reviewed: string, now: Date): boolean {
   // Exactly 12 months: fresh until the same calendar day passes.
   return parsed.getUTCDate() >= now.getUTCDate();
 }
-export function searchDescriptionCheck(d: ContentDraftInput): ScoreCheck {
-  const length = d.metaDescription.trim().length;
+export function searchDescriptionCheck(
+  d: ContentDraftInput,
+  topic = d.targetKeyword.trim(),
+): ScoreCheck {
+  const rule = RULES.searchDescription;
+  const text = d.metaDescription.trim();
+  const length = charCount(text);
+  if (!length)
+    return check(
+      "search-description",
+      "Search description",
+      `Open “How it looks on Google” and write one or two sentences of ${rule.minChars}–${rule.maxChars} characters.`,
+      rule.weight,
+      0,
+    );
+  const { min, max } = lengthRange(text, rule.minChars, rule.maxChars);
+  const hardMax = Math.floor(rule.hardMaxChars * (max / rule.maxChars));
+  const lengthOk = length >= min && length <= max;
+  const topicOk = !topic || mentionsTopic(text, topic);
+  const credit = lengthOk
+    ? topicOk
+      ? 1
+      : rule.missingTopic
+    : length <= hardMax
+      ? rule.partial
+      : 0;
+  const notes = [
+    lengthOk
+      ? `${length} characters (aim for ${min}–${max}).`
+      : `${length} characters; aim for ${min}–${max} so Google is less likely to cut or replace it.`,
+  ];
+  if (topic)
+    notes.push(
+      topicOk
+        ? "It names the topic."
+        : `It does not name the topic “${topic}”.`,
+    );
+  notes.push("Google may still choose its own snippet.");
   return check(
     "search-description",
     "Search description",
-    length
-      ? length + " characters. Google may still choose its own snippet."
-      : "Open “How it looks on Google” and write one or two sentences.",
-    5,
-    length ? 5 : 0,
+    notes.join(" "),
+    rule.weight,
+    rule.weight * credit,
   );
 }
 
@@ -103,7 +140,7 @@ export function definesTopic(body: string, topic: string) {
 
 // The template text the FAQ block inserts; it must not earn FAQ points.
 const FAQ_TEMPLATE = /^question people ask\??$/iu;
-export function realFaq(body: string) {
+function realFaq(body: string) {
   const normalizedHeadings = body.replace(
     /^(#{2,6}\s+)(.+)$/gmu,
     (_line, prefix: string, heading: string) =>
@@ -126,4 +163,22 @@ export function realFaq(body: string) {
       count(rest.join(" ")) >= 8
     );
   });
+}
+
+/** FAQ check: a real FAQ block, or enough answered question headings instead. */
+export function faqCheck(body: string, answeredSections: number): ScoreCheck {
+  const rule = RULES.faq;
+  const faq = realFaq(body);
+  const instead = answeredSections >= rule.answeredSectionsInstead;
+  return check(
+    "faq",
+    "FAQ section",
+    faq
+      ? "An FAQ section with a real question and answer."
+      : instead
+        ? `${answeredSections} question headings are answered directly, so a separate FAQ is not needed.`
+        : `No FAQ with real answers, and ${answeredSections} answered question ${answeredSections === 1 ? "heading" : "headings"} (${rule.answeredSectionsInstead} replace an FAQ). Google rarely shows FAQ rich results now, so this is a small check.`,
+    rule.weight,
+    faq || instead ? rule.weight : 0,
+  );
 }

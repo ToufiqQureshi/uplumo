@@ -22,3 +22,32 @@ export function taskInstructions(
     .join("\n")
     .slice(0, 2000);
 }
+
+export type CheckActionKind =
+  | "write"
+  | "publish-tab"
+  | "search-description"
+  | "image-alt"
+  | "title";
+type CheckAction = { kind: CheckActionKind; label: string };
+
+const WRITE_ACTION: CheckAction = {
+  kind: "write",
+  label: "Prepare focused writing task",
+};
+// Checks the AI writer cannot fix go where the writer can. Every other check
+// is a wording or structure problem in the article text, so it becomes a
+// focused writing task.
+const CHECK_ACTIONS: Record<string, CheckAction> = {
+  author: { kind: "publish-tab", label: "Open Publish tab" },
+  freshness: { kind: "publish-tab", label: "Open Publish tab" },
+  "search-description": {
+    kind: "search-description",
+    label: "Write search description",
+  },
+  "alt-text": { kind: "image-alt", label: "Find images to fix" },
+  title: { kind: "title", label: "Edit title" },
+};
+
+export const checkActionFor = (id: string): CheckAction =>
+  CHECK_ACTIONS[id] ?? WRITE_ACTION;

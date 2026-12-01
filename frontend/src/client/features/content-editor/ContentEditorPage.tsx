@@ -24,6 +24,7 @@ import {
   DraftToolbar,
   WriterReminder,
 } from "./EditorPanels";
+import { showPublishTab } from "./editor-dom";
 import { askToDiscard, useLinkedDraft } from "./useLinkedDraft";
 import { useDebounce } from "@/client/hooks/useDebounce";
 import { refreshSchemaPreview } from "./FreeSeoPublishCards";
@@ -344,7 +345,7 @@ export function ContentEditorPage({
                   onSuccess: () => toast.success("Draft saved"),
                 })
               }
-              onPublish={() => setTab("publish")}
+              onPublish={() => showPublishTab(setTab)}
             />
             <WriterReminder key={projectId} projectId={projectId} />
             <ArticleComposer

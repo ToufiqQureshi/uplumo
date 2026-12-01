@@ -71,9 +71,12 @@ describe("evidence-based scoring regressions", () => {
       { ...draft, content: "[Own page](https://blog.example.com/guide)" },
       mapped,
     );
+    expect(result.checks.find((c) => c.id === "links-own")?.detail).toContain(
+      "1 link to your own pages",
+    );
     expect(
-      result.checks.find((c) => c.id === "sources-internal")?.detail,
-    ).toContain("0 links to other sites, 1 to your own pages");
+      result.checks.find((c) => c.id === "links-sources")?.detail,
+    ).toContain("0 links to other sites");
     expect(result.checks.find((c) => c.id === "depth")?.detail).toContain(
       "2000–2000",
     );

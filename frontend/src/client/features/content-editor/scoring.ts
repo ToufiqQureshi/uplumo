@@ -45,14 +45,9 @@ export function scoreContent(
       ? brief
         ? [
             ...briefSeo(draft, body, brief),
-            ...staticSeo(draft, body, brief.siteDomain).filter((c) =>
-              [
-                "list-table",
-                "sources-internal",
-                "readability",
-                "alt-text",
-                "search-description",
-              ].includes(c.id),
+            // Topic placement is already in the brief checks.
+            ...staticSeo(draft, body, brief.siteDomain).filter(
+              (c) => c.id !== "topic-placement",
             ),
           ]
         : staticSeo(draft, body, siteDomain)

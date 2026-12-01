@@ -6,35 +6,49 @@ import {
   countWords as count,
   headings as heads,
   headingsAtLevel,
-  linkTargets,
   mentionsTopic,
-  normalizeText as norm,
-  paragraphs as paras,
   phraseCount,
   words,
 } from "./scoring-text";
 import type { ContentBrief, ContentDraftInput } from "./scoring";
+import { SCORING_RULES as RULES } from "./scoring-config";
+import { buildContext } from "./scoring-context";
+import { primaryTargetTopic } from "./target-topics";
+import {
+  directAnswerCheck,
+  entitiesCheck,
+  factsCheck,
+  questionSections,
+  questionSectionsCheck,
+} from "./scoring-answer-checks";
+import {
+  fillerCheck,
+  headingsCheck,
+  listTableCheck,
+  ownLinksCheck,
+  readabilityCheck,
+  sourceLinksCheck,
+  titleCheck,
+} from "./scoring-checks";
 import {
   definesTopic,
+  faqCheck,
   freshnessCheck,
-  realFaq,
   searchDescriptionCheck,
 } from "./scoring-signals";
 
 export { freshnessCheck, freshWithinTwelveMonths } from "./scoring-signals";
 
-const LIST_OR_TABLE = /^\s*(?:[-*+] |\d+[.)] )|\|.+\|/mu;
-
 // Topic placement looks where a reader and Google look first. The title
 // field is the page's H1, so a second H1 in the body is not required.
 function topicPlacement(d: ContentDraftInput, body: string): ScoreCheck {
-  const topic = d.targetKeyword.trim();
+  const topic = primaryTargetTopic(d.targetKeyword);
   if (!topic) {
     return check(
       "topic-placement",
       "Topic placement",
       "Add a target topic to check placement.",
-      15,
+      RULES.topicPlacement.weight,
       0,
     );
   }
@@ -44,7 +58,10 @@ function topicPlacement(d: ContentDraftInput, body: string): ScoreCheck {
   ].join("\n");
   const places: Array<[string, string]> = [
     ["title", d.title || (headingsAtLevel(body, 1)[0] ?? "")],
-    ["opening", words(body).slice(0, 100).join(" ")],
+    [
+      "opening",
+      words(body).slice(0, RULES.topicPlacement.openingWords).join(" "),
+    ],
     ["a subheading", subheadings],
     ["search description", d.metaDescription],
   ];
@@ -56,10 +73,12 @@ function topicPlacement(d: ContentDraftInput, body: string): ScoreCheck {
     "topic-placement",
     "Topic placement",
     placed +
-      "/4: title, opening, a subheading and search description" +
+      "/" +
+      places.length +
+      ": title, opening, a subheading and search description" +
       (missing.length ? ". Missing in: " + missing.join(", ") + "." : "."),
-    15,
-    (15 * placed) / 4,
+    RULES.topicPlacement.weight,
+    (RULES.topicPlacement.weight * placed) / places.length,
   );
 }
 
@@ -68,84 +87,34 @@ export function staticSeo(
   body: string,
   siteDomain?: string,
 ): ScoreCheck[] {
-  const links = linkTargets(body),
-    inside = links.filter((url) => isInternalLink(url, siteDomain)).length,
-    outside = links.length - inside;
+  const ctx = buildContext(d, body, siteDomain);
   const images = [...body.matchAll(/!\[([^\]]*)\]\(([^)]+)\)/gu)],
-    alt = images.filter((m) => (m[1] ?? "").trim().length >= 8).length;
-  const allWords = words(body);
-  const hindiWords = new Set(
-    "hai hain ka ki ke se mein me aur ko par yeh ye kya kaise nahi nahin hum aap iska uska hota hoti hote karne karega chahiye".split(
-      " ",
-    ),
-  );
-  const hindiShare =
-    allWords.filter((word) => hindiWords.has(norm(word))).length /
-    Math.max(1, allWords.length);
-  const english =
-    allWords.length > 0 && hindiShare < 0.05 && !/[ऀ-ॿ]/u.test(body);
-  const pc = paras(body).map(count).filter(Boolean),
-    avg = pc.length ? pc.reduce((a, b) => a + b, 0) / pc.length : 0;
+    alt = images.filter(
+      (m) => (m[1] ?? "").trim().length >= RULES.altText.minChars,
+    ).length;
   return [
     topicPlacement(d, body),
-    check(
-      "headings",
-      "Clear sections",
-      heads(body).length + " headings found.",
-      3,
-      heads(body).length ? 3 : 0,
+    titleCheck(d, ctx),
+    searchDescriptionCheck(d, ctx.topic),
+    headingsCheck(d, ctx),
+    listTableCheck(
+      ctx,
+      "Add a list or table where it helps readers scan the page.",
     ),
-    check(
-      "list-table",
-      "Scannable format",
-      "Use a list or table where useful.",
-      5,
-      LIST_OR_TABLE.test(body) ? 5 : 0,
-    ),
-    check(
-      "sources-internal",
-      "Sources and internal links",
-      `${outside} ${outside === 1 ? "link" : "links"} to other sites, ${inside} to your own pages. Images do not count.`,
-      8,
-      Math.min(8, (outside ? 5 : 0) + (inside ? 3 : 0)),
-    ),
-    check(
-      "readability",
-      "Readable paragraphs",
-      english
-        ? "English paragraphs average " + Math.round(avg) + " words."
-        : "No English readability penalty applied for this language.",
-      7,
-      allWords.length > 0 && (!english || (avg > 0 && avg <= 120)) ? 7 : 0,
-    ),
+    ownLinksCheck(ctx),
+    sourceLinksCheck(ctx, "links-sources", RULES.sourceLinks.seoWeight),
+    readabilityCheck(ctx),
+    fillerCheck(ctx),
     check(
       "alt-text",
       "Descriptive image alt text",
       images.length
         ? alt + "/" + images.length + " images have descriptive alt text."
         : "Not applicable: no images in this draft.",
-      images.length ? 5 : 0,
-      images.length ? (5 * alt) / images.length : 0,
+      images.length ? RULES.altText.weight : 0,
+      images.length ? (RULES.altText.weight * alt) / images.length : 0,
     ),
-    searchDescriptionCheck(d),
   ];
-}
-function isInternalLink(url: string, siteDomain?: string) {
-  if (url.startsWith("/") || url.startsWith("#")) return true;
-  if (!siteDomain) return false;
-  try {
-    const linkedHost = new URL(url).hostname
-      .toLocaleLowerCase()
-      .replace(/^www\./u, "");
-    const ownHost = new URL(
-      siteDomain.includes("://") ? siteDomain : `https://${siteDomain}`,
-    ).hostname
-      .toLocaleLowerCase()
-      .replace(/^www\./u, "");
-    return linkedHost === ownHost || linkedHost.endsWith(`.${ownHost}`);
-  } catch {
-    return false;
-  }
 }
 export function briefSeo(
   d: ContentDraftInput,
@@ -230,17 +199,18 @@ export function aeo(
   brief?: ContentBrief,
   siteDomain?: string,
 ): ScoreCheck[] {
-  const first = paras(body)[0] ?? "",
-    opening = count(first),
-    topic = d.targetKeyword.trim(),
+  const ctx = buildContext(d, body, brief?.siteDomain ?? siteDomain),
     // Google: no ideal length and no need to chunk content for AI. The
-    // check only asks that the article opens with a real answer.
-    direct =
-      opening >= 25 &&
-      opening <= 120 &&
-      (!topic || mentionsTopic(first, topic)),
+    // checks only ask that the article opens with a real answer and answers
+    // the questions its own headings ask.
     qheads = heads(body).filter((h) => h.includes("?") || h.includes("？")),
-    questions = brief?.questions ?? [];
+    questions = brief?.questions ?? [],
+    answeredSections = questionSections(ctx.blocks).filter(
+      (section) => section.answered,
+    ).length,
+    topic = ctx.topic,
+    freshness = freshnessCheck(d),
+    author = Boolean(d.authorId?.trim());
   const answered = questions.filter((q) => {
     const h = qheads.find((x) => has(x, q.replace(/[?？]$/u, "")));
     if (!h) return false;
@@ -248,44 +218,21 @@ export function aeo(
       body.slice(body.indexOf(h) + h.length).split(/\n#{1,6}\s/u)[0] ?? "";
     return count(answer) >= 15;
   }).length;
-  const external = linkTargets(body).some(
-      (url) => !isInternalLink(url, brief?.siteDomain ?? siteDomain),
-    ),
-    entities = new Set(
-      body
-        .split(/(?<=[.!?])\s+|\n+/u)
-        .map((sentence) =>
-          sentence.replace(/^(\s*)[A-Z][\p{L}\p{N}&.-]*/u, (initial) =>
-            initial.toLocaleLowerCase(),
-          ),
-        )
-        .join(" ")
-        .match(/\b[A-Z][\p{L}\p{N}&.-]*(?:\s+[A-Z][\p{L}\p{N}&.-]*){0,3}/gu) ??
-        [],
-    ).size,
-    freshness = freshnessCheck(d),
-    author = Boolean(d.authorId?.trim());
   return [
-    check(
-      "direct-answer",
-      "Direct answer",
-      "Opening paragraph has " +
-        opening +
-        " words and " +
-        (topic
-          ? (mentionsTopic(first, topic) ? "names" : "does not name") +
-            " the topic. Answer the reader's question first."
-          : "is present."),
-      15,
-      direct ? 15 : 0,
-    ),
+    directAnswerCheck(ctx),
+    questionSectionsCheck(ctx),
     check(
       "definition",
       "Explain the topic simply",
-      "Say plainly what the topic is, e.g. “Teal is a deep blue-green shade.”",
-      10,
-      topic && definesTopic(body, topic) ? 10 : 0,
+      topic && definesTopic(body, topic)
+        ? "A sentence plainly says what the topic is."
+        : "Say plainly what the topic is, e.g. “Teal is a deep blue-green shade.”",
+      RULES.definition.weight,
+      topic && definesTopic(body, topic) ? RULES.definition.weight : 0,
     ),
+    factsCheck(ctx),
+    sourceLinksCheck(ctx, "sources", RULES.sourceLinks.aeoWeight),
+    entitiesCheck(ctx),
     questions.length
       ? check(
           "question-coverage",
@@ -294,8 +241,8 @@ export function aeo(
             "/" +
             questions.length +
             " questions from the brief have a matching heading and answer.",
-          20,
-          (20 * answered) / questions.length,
+          RULES.briefQuestions.weight,
+          (RULES.briefQuestions.weight * answered) / questions.length,
         )
       : check(
           "question-coverage",
@@ -305,43 +252,13 @@ export function aeo(
           0,
         ),
     check(
-      "list-table",
-      "Scannable format",
-      "Use a list, steps or comparison table where useful.",
-      5,
-      LIST_OR_TABLE.test(body) ? 5 : 0,
-    ),
-    check(
-      "sources",
-      "Source links present",
-      external
-        ? "Source links present; relevance and factual support still need editorial review."
-        : "Link a reliable source for facts readers may want to check.",
-      15,
-      external ? 15 : 0,
-    ),
-    check(
-      "faq",
-      "FAQ section",
-      "An FAQ heading with real questions and answers (not the template text).",
-      5,
-      realFaq(body) ? 5 : 0,
-    ),
-    check(
-      "entities",
-      "Name things clearly",
-      entities + " names of people, places, brands or products found.",
-      5,
-      entities >= 2 ? 5 : entities === 1 ? 2 : 0,
-    ),
-    check(
       "author",
       "Show who wrote it",
       author
         ? "An author is selected for the byline."
         : "Publish tab → choose an author so readers know who wrote it.",
-      10,
-      author ? 10 : 0,
+      RULES.author.weight,
+      author ? RULES.author.weight : 0,
     ),
     check(
       "freshness",
@@ -350,6 +267,12 @@ export function aeo(
       freshness.weight,
       freshness.passed ? freshness.weight : 0,
     ),
+    faqCheck(body, answeredSections),
+    listTableCheck(
+      ctx,
+      "Add a list, steps or comparison table where it helps readers scan.",
+    ),
+    fillerCheck(ctx),
   ];
 }
 
