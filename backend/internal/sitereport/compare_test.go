@@ -70,14 +70,69 @@ func TestTablesShowTheEarlierValueAndChange(t *testing.T) {
 	}
 }
 
-func TestKPIsAlwaysShowTheEarlierValue(t *testing.T) {
-	html := renderOne(t, compareSnapshot(CompareMonth), WidgetGA4KPIs, WidgetOptions{Metrics: []string{"totalUsers", "sessions"}}, true)
-	// 12 visitors before: shown as "was 12", with no percent badge.
-	if !strings.Contains(html, "was 12") || strings.Contains(html, "2,817") {
-		t.Errorf("small base handling wrong")
+// widgetSection is the document from the widget on: the cover scorecard
+// above it carries the same headings.
+func widgetSection(html string) string { return html[strings.Index(html, "id=\"w-w\""):] }
+
+func TestKPIsShowThisPeriodAndTheComparisonInSeparateRows(t *testing.T) {
+	html := widgetSection(renderOne(t, compareSnapshot(CompareMonth), WidgetGA4KPIs, WidgetOptions{Metrics: []string{"totalUsers", "sessions"}}, true))
+	now, was, ok := strings.Cut(html, "Compared with: 1 Sep – 30 Sep 2026")
+	if !ok || !strings.Contains(now, "<b>1 Oct – 31 Oct 2026</b>") {
+		t.Fatalf("both rows need a heading with their dates")
 	}
-	if !strings.Contains(html, "was 32") {
-		t.Error("visits before missing")
+	// This period: the value and the change; the earlier value is not in this row.
+	if !strings.Contains(now, ">350<") || !strings.Contains(now, ">387<") || strings.Contains(now, ">12<") || strings.Contains(now, "was 12") {
+		t.Errorf("this period row wrong")
+	}
+	// 12 visitors before is too small a base for a percent: no badge, no 2,817%.
+	if strings.Contains(html, "2,817") {
+		t.Errorf("percent from a base of 12")
+	}
+	// The comparison row has the earlier values and no change badge.
+	if !strings.Contains(was, ">12<") || !strings.Contains(was, ">32<") || strings.Contains(was, "badge") {
+		t.Errorf("comparison row wrong: %s", was[:min(len(was), 600)])
+	}
+}
+
+func TestKPIWithoutAnEarlierValueShowsADashNotAZero(t *testing.T) {
+	snap := compareSnapshot(CompareMonth)
+	delete(snap.Site.PrevTotals, "screenPageViews")
+	html := widgetSection(renderOne(t, snap, WidgetGA4KPIs, WidgetOptions{Metrics: []string{"sessions", "screenPageViews"}}, true))
+	_, was, _ := strings.Cut(html, "Compared with:")
+	if !strings.Contains(was, ">—<") || !strings.Contains(was, "No earlier data") || !strings.Contains(was, ">32<") {
+		t.Errorf("a metric with no earlier value must show a dash: %s", was[:min(len(was), 700)])
+	}
+	if strings.Contains(was, ">0<") {
+		t.Error("an invented zero")
+	}
+}
+
+func TestKPIsShowOneRowWithChangesOffOrNothingEarlier(t *testing.T) {
+	off := widgetSection(renderOne(t, compareSnapshot(CompareMonth), WidgetGA4KPIs, WidgetOptions{Metrics: []string{"sessions"}}, false))
+	if strings.Contains(off, "<div class=\"kpirows\">") || strings.Contains(off, "No earlier data") {
+		t.Error("two rows with changes off")
+	}
+	snap := compareSnapshot(CompareMonth)
+	snap.Search.HasPrevious = false
+	none := renderOne(t, snap, WidgetGSCKPIs, WidgetOptions{Metrics: []string{"clicks"}}, true)
+	section := none[strings.Index(none, "id=\"w-w\""):]
+	if strings.Contains(section, "No earlier data") || strings.Contains(section, "<div class=\"kpirows\">") {
+		t.Error("a second row with nothing to compare")
+	}
+}
+
+func TestSearchKPIsSplitWithTheCustomComparisonDates(t *testing.T) {
+	snap := fullSnapshot()
+	p, err := resolvePeriod(Input{StartDate: "2026-11-01", EndDate: "2026-11-30", Compare: CompareCustom, CompareStartDate: "2026-10-01", CompareEndDate: "2026-10-31"}, time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap.Period = p
+	html := widgetSection(renderOne(t, snap, WidgetGSCKPIs, WidgetOptions{Metrics: []string{"clicks", "position"}}, true))
+	for _, want := range []string{"<b>1 Nov – 30 Nov 2026</b>", "Compared with: 1 Oct – 31 Oct 2026", ">1,840<", ">1,502<", ">16.1<", "▲ 23%"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("missing %q", want)
+		}
 	}
 }
 
@@ -185,7 +240,7 @@ func TestWinsAreHiddenWhenThereAreNone(t *testing.T) {
 func TestCoverScorecardAndPageTakeaway(t *testing.T) {
 	snap := compareSnapshot(CompareMonth)
 	tiles := scorecard(snap, true)
-	if len(tiles) == 0 || len(tiles) > 4 || tiles[0].Label != "Clicks from Google" || tiles[0].Was != "was 1,502" {
+	if len(tiles) == 0 || len(tiles) > 4 || tiles[0].Label != "Clicks from Google" || tiles[0].Before != "1,502" || tiles[0].Was != "" {
 		t.Fatalf("tiles = %+v", tiles)
 	}
 	if len(scorecard(Snapshot{}, true)) != 0 {
@@ -271,11 +326,11 @@ func TestSummaryDoesNotRepeatTheWinsBlock(t *testing.T) {
 		return html
 	}
 	alone := render(WidgetSummary)
-	if !strings.Contains(alone, "Improved") || strings.Count(alone, "Search clicks up 23%") != 1 {
+	if !strings.Contains(alone, "Improved") || strings.Count(alone, ">Why clicks grew<") != 1 || strings.Contains(alone, "Search clicks up") {
 		t.Fatal("a summary on its own lists what improved")
 	}
 	both := render(WidgetSummary, WidgetWins)
-	if strings.Count(both, "Search clicks up 23%") != 1 || !strings.Contains(both, "Declined") {
+	if strings.Count(both, ">Why clicks grew<") != 1 || !strings.Contains(both, "Declined") {
 		t.Errorf("with a wins block each improvement is listed once and the rest stays")
 	}
 }

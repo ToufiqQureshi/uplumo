@@ -83,7 +83,7 @@ type docView struct {
 	ShowPeriod   bool
 	// ShowCompare is true when the cover names the comparison window.
 	ShowCompare bool
-	Scorecard   []kpiView
+	Scorecard   kpiBlock
 	GeneratedAt time.Time
 	AccentCSS   template.CSS
 	FontCSS     template.CSS
@@ -146,7 +146,7 @@ func Render(title string, layout Layout, snap Snapshot) (string, []SkippedPart, 
 		}
 	}
 	v.ShowCompare = layout.Theme.ShowChanges
-	v.Scorecard = scorecard(snap, layout.Theme.ShowChanges)
+	v.Scorecard = newKPIBlock(scorecard(snap, layout.Theme.ShowChanges), snap.Period, true)
 	var buf bytes.Buffer
 	if err := reportTemplate.Execute(&buf, v); err != nil {
 		return "", nil, fmt.Errorf("render site report: %w", err)

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   chooseReportPeriod,
+  compareError,
+  defaultCompareDates,
   defaultReportTitle,
+  monthBefore,
   reportInput,
   reportPeriodError,
   reportPeriodLabel,
@@ -66,24 +69,177 @@ describe("comparison", () => {
   it("keeps the title in step with the period and comparison", () => {
     const date = new Date("2026-11-06T10:00:00Z");
     const october = chooseReportPeriod("last-month", { key: 28 }, date);
-    expect(defaultReportTitle(october, "previous", date)).toBe(
+    expect(defaultReportTitle(october, { mode: "previous" }, date)).toBe(
       "SEO report · 1 Oct – 31 Oct 2026",
     );
-    expect(defaultReportTitle(october, "month", date)).toBe(
+    expect(defaultReportTitle(october, { mode: "month" }, date)).toBe(
       "SEO report · 1 Oct – 31 Oct 2026 · month on month",
     );
-    expect(defaultReportTitle(october, "year", date)).toBe(
+    expect(defaultReportTitle(october, { mode: "year" }, date)).toBe(
       "SEO report · 1 Oct – 31 Oct 2026 · year on year",
     );
   });
 
   it("suggests the month comparison for calendar months only", () => {
-    expect(suggestedCompare("last-month", "previous")).toBe("month");
-    expect(suggestedCompare(28, "month")).toBe("previous");
-    expect(suggestedCompare(28, "year")).toBe("year");
-    expect(reportInput({ key: 28 }, "year")).toEqual({
+    const month = {
+      key: "last-month",
+      startDate: "2026-10-01",
+      endDate: "2026-10-31",
+    } as const;
+    expect(suggestedCompare(month, { mode: "previous" }, now)).toEqual({
+      mode: "month",
+    });
+    expect(suggestedCompare({ key: 28 }, { mode: "month" }, now)).toEqual({
+      mode: "previous",
+    });
+    expect(suggestedCompare({ key: 28 }, { mode: "year" }, now)).toEqual({
+      mode: "year",
+    });
+    expect(reportInput({ key: 28 }, { mode: "year" })).toEqual({
       periodDays: 28,
       compare: "year",
+    });
+  });
+});
+
+describe("custom comparison", () => {
+  const now = new Date("2026-12-10T10:00:00Z");
+  const november = {
+    key: "custom",
+    startDate: "2026-11-01",
+    endDate: "2026-11-30",
+  } as const;
+  const october = {
+    mode: "custom",
+    startDate: "2026-10-01",
+    endDate: "2026-10-31",
+  } as const;
+
+  it("starts as the calendar month before the period", () => {
+    expect(monthBefore(november, now)).toEqual({
+      startDate: "2026-10-01",
+      endDate: "2026-10-31",
+    });
+    // A period that starts mid-month still compares with the whole month before.
+    expect(
+      monthBefore(
+        { key: "custom", startDate: "2027-01-07", endDate: "2027-01-20" },
+        now,
+      ),
+    ).toEqual({ startDate: "2026-12-01", endDate: "2026-12-31" });
+    // A rolling preset uses its own start (28 days ending 7 Dec start on 10 Nov).
+    expect(monthBefore({ key: 28 }, now)).toEqual({
+      startDate: "2026-10-01",
+      endDate: "2026-10-31",
+    });
+  });
+
+  it("sends the chosen dates and names them in the title", () => {
+    expect(reportInput(november, october)).toEqual({
+      startDate: "2026-11-01",
+      endDate: "2026-11-30",
+      compare: "custom",
+      compareStartDate: "2026-10-01",
+      compareEndDate: "2026-10-31",
+    });
+    expect(reportInput(november, { mode: "year" })).not.toHaveProperty(
+      "compareStartDate",
+    );
+    expect(defaultReportTitle(november, october, now)).toBe(
+      "SEO report · 1 Nov – 30 Nov 2026 · vs 1 Oct – 31 Oct 2026",
+    );
+  });
+
+  it.each([
+    [
+      { ...october, endDate: "2026-11-01" },
+      "must end before the report period starts",
+    ],
+    [
+      { ...october, endDate: "2026-11-15" },
+      "must end before the report period starts",
+    ],
+    [
+      { ...october, startDate: "2026-11-02", endDate: "2026-10-01" },
+      "valid comparison",
+    ],
+    [{ ...october, startDate: "" }, "valid comparison"],
+    [{ ...october, startDate: "2026-06-01" }, "up to 90 days"],
+  ] as const)("rejects %j", (compare, message) => {
+    expect(compareError(november, compare, now)).toContain(message);
+  });
+
+  it("refuses a comparison more than 3 days longer than the period", () => {
+    // 31 days against a 28 day period is fine; 32 against 28, or 31 against 7, is not.
+    const days28 = {
+      key: "custom",
+      startDate: "2026-11-01",
+      endDate: "2026-11-28",
+    } as const;
+    expect(compareError(days28, october, now)).toBeNull();
+    expect(
+      compareError(days28, { ...october, startDate: "2026-09-30" }, now),
+    ).toContain("at most 3 days longer");
+    expect(compareError({ key: 7 }, october, now)).toContain(
+      "at most 3 days longer",
+    );
+  });
+
+  it("starts custom dates as the month before, or the same length when that is too long", () => {
+    const lastMonth = {
+      key: "last-month",
+      startDate: "2026-11-01",
+      endDate: "2026-11-30",
+    } as const;
+    expect(defaultCompareDates(lastMonth, now)).toEqual({
+      startDate: "2026-10-01",
+      endDate: "2026-10-31",
+    });
+    // 7 days ending 7 Dec: the 7 days before, not the whole month.
+    expect(defaultCompareDates({ key: 7 }, now)).toEqual({
+      startDate: "2026-11-24",
+      endDate: "2026-11-30",
+    });
+    expect(
+      compareError(
+        { key: 7 },
+        { mode: "custom", ...defaultCompareDates({ key: 7 }, now) },
+        now,
+      ),
+    ).toBeNull();
+  });
+
+  it("accepts dates of a different length that end before the period", () => {
+    expect(compareError(november, october, now)).toBeNull();
+    expect(
+      compareError(
+        november,
+        { ...october, endDate: "2026-10-31", startDate: "2026-09-29" },
+        now,
+      ),
+    ).toBeNull(); // 33 days for a 30 day period
+    expect(compareError(november, { mode: "year" }, now)).toBeNull();
+  });
+
+  it("keeps custom dates when a preset still clears them, else falls back", () => {
+    expect(suggestedCompare({ key: 28 }, october, now)).toEqual(october);
+    expect(suggestedCompare(november, october, now)).toEqual(october);
+    // A period that now overlaps the comparison drops it.
+    const overlapping = {
+      key: "custom",
+      startDate: "2026-10-20",
+      endDate: "2026-11-05",
+    } as const;
+    expect(suggestedCompare(overlapping, october, now)).toEqual({
+      mode: "previous",
+    });
+    const lastMonth = {
+      key: "last-month",
+      startDate: "2026-10-01",
+      endDate: "2026-10-31",
+    } as const;
+    expect(suggestedCompare(lastMonth, october, now)).toEqual({
+      mode: "month",
     });
   });
 });

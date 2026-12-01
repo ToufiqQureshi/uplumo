@@ -16,6 +16,7 @@ import (
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/branding"
 	"github.com/toufiqqureshi/uplumo/backend/internal/ga4"
+	"github.com/toufiqqureshi/uplumo/backend/internal/gsc"
 	"github.com/toufiqqureshi/uplumo/backend/internal/reports"
 	"golang.org/x/sync/singleflight"
 )
@@ -431,18 +432,21 @@ func periodWindow(now time.Time, days int) (start, end time.Time) {
 // periodFor is the preset window compared with the period just before it.
 func periodFor(now time.Time, days int) Period {
 	start, end := periodWindow(now, days)
-	p, _ := makePeriod(start, end, false, ComparePrevious) // the previous period never fails
+	p, _ := makePeriod(start, end, false, ComparePrevious, time.Time{}, time.Time{}) // the previous period never fails
 	return p
 }
 
 func resolvePeriod(in Input, now time.Time) (Period, error) {
 	mode := cmp.Or(in.Compare, ComparePrevious)
-	if !slices.Contains([]string{ComparePrevious, CompareMonth, CompareYear}, mode) {
-		return Period{}, invalid("Choose how to compare: previous period, previous month or last year.")
+	if !slices.Contains([]string{ComparePrevious, CompareMonth, CompareYear, CompareCustom}, mode) {
+		return Period{}, invalid(compareChoices)
+	}
+	if mode != CompareCustom && (in.CompareStartDate != "" || in.CompareEndDate != "") {
+		return Period{}, invalid("Comparison dates can only be used when you compare with custom dates.")
 	}
 	if in.StartDate == "" && in.EndDate == "" {
 		start, end := periodWindow(now, in.PeriodDays)
-		return makePeriod(start, end, false, mode)
+		return resolveCompare(in, start, end, false)
 	}
 	if in.PeriodDays != 0 {
 		return Period{}, invalid("Choose either a preset or a custom date range.")
@@ -460,7 +464,35 @@ func resolvePeriod(in Input, now time.Time) (Period, error) {
 	if end.After(latest) {
 		return Period{}, invalid("Choose a To date on or before " + latest.Format("2 Jan 2006") + ", when the search data is available.")
 	}
-	return makePeriod(start, end, true, mode)
+	return resolveCompare(in, start, end, true)
+}
+
+// resolveCompare reads the comparison dates when the user chose them and
+// checks them against the report period; the other modes need no dates.
+func resolveCompare(in Input, start, end time.Time, custom bool) (Period, error) {
+	mode := cmp.Or(in.Compare, ComparePrevious)
+	if mode != CompareCustom {
+		return makePeriod(start, end, custom, mode, time.Time{}, time.Time{})
+	}
+	prevStart, startErr := time.Parse(day, in.CompareStartDate)
+	prevEnd, endErr := time.Parse(day, in.CompareEndDate)
+	if startErr != nil || endErr != nil || prevStart.Format(day) != in.CompareStartDate || prevEnd.Format(day) != in.CompareEndDate || prevStart.After(prevEnd) {
+		return Period{}, invalid("Enter valid comparison From and To dates in order.")
+	}
+	maxDays := PeriodDays[len(PeriodDays)-1]
+	if prevStart.AddDate(0, 0, maxDays-1).Before(prevEnd) {
+		return Period{}, invalid(fmt.Sprintf("Choose comparison dates of up to %d days.", maxDays))
+	}
+	// The Search Console reader refuses a longer base: it would read far more rows.
+	if prevEnd.Sub(prevStart) > end.Sub(start)+gsc.MaxComparisonExtraDays*24*time.Hour {
+		return Period{}, invalid(fmt.Sprintf("The comparison dates can be at most %d days longer than the report period.", gsc.MaxComparisonExtraDays))
+	}
+	if !prevEnd.Before(start) {
+		return Period{}, invalid("The comparison dates must end before the report period starts.")
+	}
+	// The period already ends on or before Search Console's latest day, so a
+	// comparison that ends before the period cannot be later than that day.
+	return makePeriod(start, end, custom, mode, prevStart, prevEnd)
 }
 
 func order(section Section) int { return slices.Index(AllSections, section) }

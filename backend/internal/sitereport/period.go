@@ -14,7 +14,11 @@ const (
 	CompareMonth = "month"
 	// CompareYear is the same dates one year earlier.
 	CompareYear = "year"
+	// CompareCustom is a window the user picked on the calendar.
+	CompareCustom = "custom"
 )
+
+const compareChoices = "Choose how to compare: previous period, previous month, last year or custom dates."
 
 // shiftMonths moves a date by whole months and keeps it inside the target
 // month: 31 Mar minus one month is 28 (or 29) Feb, not 3 Mar.
@@ -36,7 +40,9 @@ func wholeMonths(start, end time.Time) int {
 // makePeriod fixes the window and the earlier window it is compared with.
 // This is the only place that decides the comparison window; every source
 // receives these exact dates.
-func makePeriod(start, end time.Time, custom bool, mode string) (Period, error) {
+// For CompareCustom, prevStart and prevEnd are the user's dates (the two
+// windows may differ in length); every other mode ignores them.
+func makePeriod(start, end time.Time, custom bool, mode string, prevStart, prevEnd time.Time) (Period, error) {
 	days := int(end.Sub(start)/(24*time.Hour)) + 1
 	p := Period{Days: days, Custom: custom, Start: start, End: end, Compare: mode}
 	switch mode {
@@ -54,8 +60,10 @@ func makePeriod(start, end time.Time, custom bool, mode string) (Period, error) 
 		}
 	case CompareYear:
 		p.PrevStart, p.PrevEnd = shiftMonths(start, -12), shiftMonths(end, -12)
+	case CompareCustom:
+		p.PrevStart, p.PrevEnd = prevStart, prevEnd
 	default:
-		return Period{}, invalid("Choose how to compare: previous period, previous month or last year.")
+		return Period{}, invalid(compareChoices)
 	}
 	return p, nil
 }
@@ -67,6 +75,8 @@ func (p Period) modeText() string {
 		return "month on month"
 	case CompareYear:
 		return "year on year"
+	case CompareCustom:
+		return "custom dates"
 	}
 	return "previous period"
 }
@@ -78,6 +88,8 @@ func (p Period) ColumnLabel() string {
 		return "Last month"
 	case CompareYear:
 		return "Last year"
+	case CompareCustom:
+		return "Compared"
 	}
 	return "Before"
 }
@@ -97,6 +109,23 @@ func (p Period) baseText() string {
 	return s.Format("2 Jan 2006") + " – " + e.Format("2 Jan 2006")
 }
 
+// rangeText writes a window as "1 Nov – 30 Nov 2026".
+func rangeText(s, e time.Time) string {
+	if s.Year() == e.Year() {
+		return s.Format("2 Jan") + " – " + e.Format("2 Jan 2006")
+	}
+	return s.Format("2 Jan 2006") + " – " + e.Format("2 Jan 2006")
+}
+
+// onDate is " on 2 Jan 2006" for a saved check, or nothing when the check
+// has no date, so a report never prints year 0001.
+func onDate(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return " on " + t.Format("2 Jan 2006")
+}
+
 // CompareText is the cover line's second half.
 func (p Period) CompareText() string {
 	return "compared with " + p.baseText() + " (" + p.modeText() + ")"
@@ -112,6 +141,8 @@ func (p Period) BaseWas() string {
 		return "the month before"
 	case CompareYear:
 		return "the same dates last year"
+	case CompareCustom:
+		return rangeText(p.PrevStart, p.PrevEnd)
 	}
 	return fmt.Sprintf("the previous %d days", p.BaseDays())
 }

@@ -783,3 +783,21 @@ func TestClientReportLeavesOutWidgetsWithoutDataButPreviewExplainsThem(t *testin
 		t.Errorf("the author still learns what was left out: %+v", got.Skipped)
 	}
 }
+
+func TestPreviewWithCustomComparisonNamesBothWindows(t *testing.T) {
+	svc := newService(&fakeSearch{data: fullSearch()}, &fakeSaver{})
+	in := validInput()
+	in.PeriodDays, in.StartDate, in.EndDate = 0, "2026-10-01", "2026-10-31"
+	in.Compare, in.CompareStartDate, in.CompareEndDate = CompareCustom, "2026-09-01", "2026-09-30"
+	got, err := svc.Preview(t.Context(), "org", "proj", in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Period.Compare != "compared with Sep 2026 (custom dates)" {
+		t.Fatalf("period = %+v", got.Period)
+	}
+	in.CompareStartDate, in.CompareEndDate = "2026-09-20", "2026-10-05" // overlaps the report period
+	if _, err := svc.Preview(t.Context(), "org", "proj", in); err == nil || !strings.Contains(err.Error(), "must end before the report period starts") {
+		t.Fatalf("overlap err = %v", err)
+	}
+}

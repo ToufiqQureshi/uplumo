@@ -27,7 +27,11 @@ type lineGroup struct {
 // InsightSet is what the numbers say, sorted for a client: what stayed
 // stable, what improved, what declined and what to do next. Every line is
 // computed from the snapshot; none is generic advice.
-type InsightSet struct{ Overview, Improved, Declined, Next []Highlight }
+type InsightSet struct {
+	Overview, Improved, Declined, Next []Highlight
+	// Why answers "why did it fall": what moved between the two windows.
+	Why []lineGroup
+}
 
 // Insights groups the snapshot's takeaways.
 func Insights(s Snapshot) InsightSet {
@@ -44,7 +48,7 @@ func Insights(s Snapshot) InsightSet {
 			set.Overview = append(set.Overview, h)
 		}
 	}
-	for _, h := range Highlights(s) {
+	for _, h := range highlights(s, true) {
 		switch h.Tone {
 		case "up":
 			h.Group = groupImproved
@@ -60,6 +64,7 @@ func Insights(s Snapshot) InsightSet {
 		h.Group = groupNext
 		add(h)
 	}
+	set.Why = append(whyClicks(s), whyVisits(s)...)
 	set.Overview = firstN(set.Overview, maxInsightLines)
 	set.Improved = firstN(set.Improved, maxInsightLines)
 	set.Declined = firstN(set.Declined, maxInsightLines)
@@ -70,7 +75,10 @@ func Insights(s Snapshot) InsightSet {
 // groups are the non-empty groups in reading order.
 func (i InsightSet) groups() []lineGroup {
 	var out []lineGroup
-	for _, g := range []lineGroup{{"At a glance", i.Overview}, {"Improved", i.Improved}, {"Declined", i.Declined}, {"Next steps", i.Next}} {
+	all := []lineGroup{{"At a glance", i.Overview}, {"Improved", i.Improved}, {"Declined", i.Declined}}
+	all = append(all, i.Why...)
+	all = append(all, lineGroup{"Next steps", i.Next})
+	for _, g := range all {
 		if len(g.Lines) > 0 {
 			out = append(out, g)
 		}
@@ -126,6 +134,9 @@ func movementHighlights(s Snapshot) []Highlight {
 	add := func(group, tone, title, detail, anchor string) {
 		out = append(out, Highlight{Group: group, Tone: tone, Title: title, Detail: detail, Anchor: anchor})
 	}
+	_, _, clicksWhy := clicksChanged(s)
+	clicksFell := clicksWhy && s.Search.Current.Clicks < s.Search.Previous.Clicks
+	_, _, visitsWhy := visitsFell(s)
 	if q := s.Search; q != nil && q.HasPrevious {
 		if len(q.Gains) > 0 {
 			add(groupImproved, "up", "Searches that brought the most extra clicks", clickMoves(q.Gains, quoted), "search")
@@ -133,10 +144,11 @@ func movementHighlights(s Snapshot) []Highlight {
 		if len(q.PageGains) > 0 {
 			add(groupImproved, "up", "Pages that gained the most clicks", clickMoves(q.PageGains, shortURL), "search")
 		}
-		if len(q.Losses) > 0 {
+		// When clicks fell, the losers are listed under "Why clicks fell".
+		if len(q.Losses) > 0 && !clicksFell {
 			add(groupDeclined, "down", "Searches that lost the most clicks", clickMoves(q.Losses, quoted), "search")
 		}
-		if len(q.PageLosses) > 0 {
+		if len(q.PageLosses) > 0 && !clicksFell {
 			add(groupDeclined, "down", "Pages that lost the most clicks", clickMoves(q.PageLosses, shortURL), "search")
 		}
 		var grew []Change
@@ -155,14 +167,14 @@ func movementHighlights(s Snapshot) []Highlight {
 		if gain.key != "" {
 			add(groupImproved, "up", gain.key+" brought the most extra visits", withChange(gain.before, gain.after, "visits"), "traffic")
 		}
-		if loss.key != "" {
+		if loss.key != "" && !visitsWhy {
 			add(groupDeclined, "down", loss.key+" lost the most visits", withChange(loss.before, loss.after, "visits"), "traffic")
 		}
 		gain, loss = biggestMoves(t.LandingPages, t.PrevLandingPages, "landingPage", "sessions", true)
 		if gain.key != "" {
 			add(groupImproved, "up", "Landing page that grew most: "+gain.key, withChange(gain.before, gain.after, "visits"), "traffic")
 		}
-		if loss.key != "" {
+		if loss.key != "" && !visitsWhy {
 			add(groupDeclined, "down", "Landing page that dropped most: "+loss.key, withChange(loss.before, loss.after, "visits"), "traffic")
 		}
 	}
@@ -218,7 +230,7 @@ func movementHighlights(s Snapshot) []Highlight {
 	if a := s.AI; a != nil && a.Previous != nil && a.Previous.Answered > 0 && a.Answered > 0 {
 		before, after := float64(a.Previous.Cited)/float64(a.Previous.Answered), float64(a.Cited)/float64(a.Answered)
 		title := fmt.Sprintf("Cited in %d of %d AI answers, was %d of %d", a.Cited, a.Answered, a.Previous.Cited, a.Previous.Answered)
-		detail := "Compared with the previous check on " + a.Previous.CheckedAt.Format("2 Jan 2006") + "."
+		detail := "Compared with the previous check" + onDate(a.Previous.CheckedAt) + "."
 		switch {
 		case after > before:
 			add(groupImproved, "up", title, detail, "ai-visibility")

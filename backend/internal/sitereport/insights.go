@@ -20,7 +20,11 @@ type Highlight struct {
 }
 
 // Highlights lists the period's main movements, strongest signals first.
-func Highlights(s Snapshot) []Highlight {
+func Highlights(s Snapshot) []Highlight { return highlights(s, false) }
+
+// highlights lists the takeaways. With inWhy, the clicks total and position
+// are left out when the Why clicks block carries them.
+func highlights(s Snapshot, inWhy bool) []Highlight {
 	var out []Highlight
 	period := s.Period.BaseWas()
 	if a := s.Analytics; a != nil && len(a.LeadActions) > 0 {
@@ -28,13 +32,16 @@ func Highlights(s Snapshot) []Highlight {
 		out = append(out, Highlight{Tone: "flat", Title: fmt.Sprintf("%s recorded %d times", action.Name, action.Count), Detail: "Configured lead action in Uplumo Analytics.", Anchor: "analytics"})
 	}
 	out = append(out, siteHighlights(s.Site, period)...)
+	// When clicks changed, "Why clicks fell/grew" carries the clicks total and position.
+	_, _, explained := clicksChanged(s)
+	explained = explained && inWhy
 	if q := s.Search; q != nil {
-		if q.HasPrevious && q.Previous.Clicks > 0 {
+		if !explained && q.HasPrevious && q.Previous.Clicks > 0 {
 			out = append(out, changeHighlight("Search clicks", q.Current.Clicks, q.Previous.Clicks, period, "search"))
-		} else if q.Current.Clicks > 0 {
+		} else if !explained && q.Current.Clicks > 0 {
 			out = append(out, Highlight{Tone: "flat", Title: fmt.Sprintf("%s clicks from Google Search", Number(q.Current.Clicks)), Detail: fmt.Sprintf("From %s impressions.", Number(q.Current.Impressions)), Anchor: "search"})
 		}
-		if q.HasPrevious && q.Previous.Position > 0 && q.Current.Position > 0 && math.Abs(q.Current.Position-q.Previous.Position) >= 0.5 {
+		if !explained && q.HasPrevious && q.Previous.Position > 0 && q.Current.Position > 0 && math.Abs(q.Current.Position-q.Previous.Position) >= 0.5 {
 			tone, verb := "up", "improved"
 			if q.Current.Position > q.Previous.Position {
 				tone, verb = "down", "dropped"

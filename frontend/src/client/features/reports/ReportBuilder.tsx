@@ -19,6 +19,7 @@ import {
 import { ReportPreviewFrame } from "./ReportPreviewFrame";
 import {
   CompareWith,
+  compareError,
   defaultReportTitle,
   periodInput,
   reportInput,
@@ -46,7 +47,7 @@ function useSettled<T>(value: T, delay: number) {
  *  in the middle, the selected widget or the report style on the right. */
 export function ReportBuilder({ projectId }: { projectId: string }) {
   const [period, setPeriod] = useState<ReportPeriod>({ key: 28 });
-  const [compare, setCompare] = useState<ReportCompare>("previous");
+  const [compare, setCompare] = useState<ReportCompare>({ mode: "previous" });
   // The title follows the period and comparison until its author edits it.
   const [typedTitle, setTypedTitle] = useState<string | null>(null);
   const title = typedTitle ?? defaultReportTitle(period, compare);
@@ -57,6 +58,8 @@ export function ReportBuilder({ projectId }: { projectId: string }) {
   const [picking, setPicking] = useState(false);
 
   const periodError = reportPeriodError(period);
+  // A bad comparison stops the preview and Save, not the suggestions.
+  const error = periodError ?? compareError(period, compare);
   // Suggestions do not depend on the comparison, so changing it reads nothing.
   const optionsInput = periodInput(period);
   const input = reportInput(period, compare);
@@ -76,7 +79,7 @@ export function ReportBuilder({ projectId }: { projectId: string }) {
         title: settled.title,
         layout: settled.layout,
       }),
-    enabled: !periodError && settled.layout.pages.length > 0,
+    enabled: !error && settled.layout.pages.length > 0,
     placeholderData: keepPreviousData,
     staleTime: 60_000,
     retry: false,
@@ -90,13 +93,13 @@ export function ReportBuilder({ projectId }: { projectId: string }) {
   // The server decides the comparison window; show its words, not a copy
   // of its date math. A range it cannot compare comes back as an error.
   const sentence =
-    periodError || !preview.data || preview.isPlaceholderData
+    error || !preview.data || preview.isPlaceholderData
       ? ""
       : `${preview.data.period.label}, ${preview.data.period.compare}`;
 
   const changePeriod = (next: ReportPeriod) => {
     setPeriod(next);
-    setCompare(suggestedCompare(next.key, compare));
+    setCompare(suggestedCompare(next, compare));
   };
 
   const loadLayout = (next: Layout) => {
@@ -129,7 +132,7 @@ export function ReportBuilder({ projectId }: { projectId: string }) {
           layout={layout}
           period={period}
           compare={compare}
-          disabled={Boolean(periodError) || preview.isError || !title.trim()}
+          disabled={Boolean(error) || preview.isError || !title.trim()}
           onLoad={loadLayout}
         />
       </header>
@@ -148,7 +151,7 @@ export function ReportBuilder({ projectId }: { projectId: string }) {
           <span className="text-xs font-medium text-muted-foreground">
             Compare with
           </span>
-          <CompareWith value={compare} onChange={setCompare} />
+          <CompareWith value={compare} period={period} onChange={setCompare} />
         </div>
         {sentence ? (
           <p
@@ -172,12 +175,12 @@ export function ReportBuilder({ projectId }: { projectId: string }) {
           Style
         </Button>
       </div>
-      {periodError ? (
+      {error ? (
         <p
           role="alert"
           className="border-b bg-destructive/5 px-4 py-2 text-sm text-destructive"
         >
-          {periodError}
+          {error}
         </p>
       ) : null}
 

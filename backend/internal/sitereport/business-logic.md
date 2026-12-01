@@ -35,9 +35,32 @@
 - **Comparisons need a real base.** A change badge needs at least 20 in the
   previous period (visits for rates and averages, the count itself for
   counts). "+4300%" from 1 visit is not shown. Rates move in points. The
-  earlier value is always shown ("was 12", an earlier-value column) when the
+  earlier value is always shown (a "Compared with" card, an earlier-value column) when the
   comparison window had data; under 20 the change is the plain difference.
-- **One comparison window, decided once.** previous, month or year is turned
+- **Custom comparison dates are checked by the server.** Both dates are
+  required with `custom` and forbidden with any other mode, valid
+  `YYYY-MM-DD`, in order, at most 90 days and ending before the report period
+  starts (an overlap would compare the site with itself). The windows may
+  differ in length, but a comparison may be at most 3 days longer than the
+  period (`gsc.MaxComparisonExtraDays`, the same rule the Search Console
+  reader enforces, so a whole month cannot be compared with a 7 day report);
+  percentages compare totals, not daily averages, so the
+  report says which dates it compared. The builder repeats these checks only
+  to save a round trip.
+- **Two rows, never an invented zero.** A card shows the earlier value in its
+  own row; a metric with no earlier value shows a dash. A percent still needs a
+  base of 20.
+- **"Why" lines come from both windows' numbers.** Clicks are explained by
+  impressions, click-through rate and position, and by the searches, pages and
+  countries that lost the most. Nothing is said when the earlier window has
+  fewer than 20 impressions or visits (no "was 0" growth), and a factor that
+  moved less than 5% (half a place for position) is reported as unchanged. "Mostly because" picks the
+  factor (impressions or click-through rate) whose log change has the same
+  direction as the clicks and the larger size, so a rise in impressions is never
+  blamed for a fall in clicks; with no such factor the line is left out.
+  Countries only cover the current top 10, so a country that vanished is not
+  listed.
+- **One comparison window, decided once.** previous, month, year or custom is turned
   into exact dates in `period.go` and sent to every source, so a table, a
   chart and a headline number always compare with the same days. Month on
   month needs a range up to one month (or whole months); a longer range is

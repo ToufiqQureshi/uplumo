@@ -23,8 +23,9 @@ export, white-label brand bar and public share link.
 | `schedule.go`         | `go_report_schedules`: one monthly email per project; validation, plan gate, get/save/delete        |
 | `schedule_job.go`     | The job (every 10 minutes): queues last month from the 4th, builds, emails through Loops, retries   |
 | `insights.go`         | Base takeaways: changes, low-quality growth, traffic spikes, AI and ranking notes                  |
-| `insights_compare.go` | "What happened" groups (Improved, Declined, Next steps) and the Wins block, from numbers only      |
-| `period.go`           | The one place that decides the comparison window (previous, month, year) and its labels            |
+| `insights_compare.go` | "What happened" groups (Improved, Declined, Why, Next steps) and the Wins block, from numbers only |
+| `why.go`              | "Why clicks fell/grew" (impressions, click-through rate, position, losers) and "Why visits fell"     |
+| `period.go`           | The one place that decides the comparison window (previous, month, year, custom) and its labels    |
 | `compare.go`          | Earlier-value and change columns for tables, backlink and audit comparisons                        |
 | `charts.go`           | Trend charts with totals and a dashed earlier line, the stacked channel chart, sparklines          |
 | `cover.go`            | Cover scorecard (up to 4 headline numbers) and the one-sentence takeaway under each page title     |
@@ -47,13 +48,39 @@ Tables: `reports` (through `reports.Service.Save` and `Share`) and
 `Input.Compare` is `previous` (default, the same number of days just before),
 `month` (the whole month or months before when the period is whole calendar
 months, else the same dates one month earlier, day clamped: 31 Mar becomes
-28 Feb) or `year` (the same dates one year earlier). `makePeriod` in
+28 Feb), `year` (the same dates one year earlier) or `custom` (dates the user
+picked on the calendar: `Input.CompareStartDate` and `CompareEndDate`, both
+required with `custom` and refused with any other mode; at most 90 days, valid
+`YYYY-MM-DD`, ending before the period starts; the two windows may differ in
+length, October against November). `resolvePeriod` validates them and `makePeriod` in
 `period.go` decides the window once; every source gets those exact dates
 (`gsc.PerformanceInput.CompareStartDate/CompareEndDate`,
 `ga4.ExplorerDates.CompareStartDate/CompareEndDate`,
 `analytics.Service.SummarizeAgainst`, and the audit and backlink lookups).
-The cache key includes the window, so modes never share cached reads. The
-`wins` widget lists what improved and is left out when nothing did.
+The cache key includes the window, so modes and two different custom windows
+never share cached reads. The monthly email keeps `month`. The `wins` widget
+lists what improved and is left out when nothing did.
+
+## Two rows of cards
+
+With changes on and at least one earlier value, headline cards (the cover
+scorecard, Search Console and Google Analytics KPIs) are drawn once as two
+rows by the `kpiblock` template: the report period with its change badge, then
+"Compared with: <dates>" with the earlier values (`kpiView.Before`). A metric
+with no earlier value shows a dash and "No earlier data", never a zero. With
+changes off, or nothing earlier, there is one row. AI visibility cards and
+backlink cards compare with a saved check (not the window) and keep their
+"was ..." text.
+
+## Why it moved
+
+`why.go` adds titled blocks to the "What happened" widget. "Why clicks fell"
+(or "grew") compares the Search Console totals of both windows: impressions
+(shown more or less), click-through rate and average position, with a
+"Mostly because" line for the bigger factor. When clicks fell it also lists
+the searches, pages and countries that lost the most. "Why visits fell" names
+the channel and landing page that lost the most visits. No block when the
+earlier window has fewer than 20 impressions (or visits) or no data.
 
 ## Monthly email
 

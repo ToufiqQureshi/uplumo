@@ -321,3 +321,34 @@ func TestGA4SiteReadsEarlierLandingPagesForExactlyTheListedPages(t *testing.T) {
 		t.Errorf("biggest gain = %+v", gain)
 	}
 }
+
+// A custom comparison costs the same 13 free reads: the earlier window only
+// has other dates.
+func TestGSCSourceReadsExactlyTheCustomComparisonDates(t *testing.T) {
+	now := time.Date(2026, 12, 10, 9, 30, 0, 0, time.UTC)
+	p, err := resolvePeriod(Input{StartDate: "2026-11-01", EndDate: "2026-11-30", Compare: CompareCustom, CompareStartDate: "2026-10-01", CompareEndDate: "2026-10-31"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	google := &fakeGoogle{baseEnd: "2026-10-31"}
+	svc := &gsc.Service{Connections: fakeConnections{}, NewClient: func(string, string) gsc.SearchClient { return google }, Now: func() time.Time { return now }}
+	got, err := GSC{Service: svc}.Search(t.Context(), "o", "p", p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(google.requests); n != 13 {
+		t.Fatalf("one report made %d Search Console reads, want 13", n)
+	}
+	windows := map[string]int{}
+	for _, r := range google.requests {
+		windows[r.StartDate+" "+r.EndDate]++
+	}
+	for window := range windows {
+		if window != "2026-11-01 2026-11-30" && window != "2026-10-01 2026-10-31" {
+			t.Errorf("read an unexpected window %s: %v", window, windows)
+		}
+	}
+	if windows["2026-10-01 2026-10-31"] < 4 || len(got.PrevDaily) != 31 {
+		t.Errorf("October reads = %v, previous days = %d", windows, len(got.PrevDaily))
+	}
+}

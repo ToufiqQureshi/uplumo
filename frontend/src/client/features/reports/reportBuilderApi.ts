@@ -8,7 +8,10 @@ type PeriodInput = (
   | { startDate: string; endDate: string }
 ) & {
   /** The earlier window to compare with; the server defaults to "previous". */
-  compare?: "previous" | "month" | "year";
+  compare?: "previous" | "month" | "year" | "custom";
+  /** Both required with compare "custom", forbidden otherwise. */
+  compareStartDate?: string;
+  compareEndDate?: string;
 };
 
 function path(projectId: string, action: string) {
