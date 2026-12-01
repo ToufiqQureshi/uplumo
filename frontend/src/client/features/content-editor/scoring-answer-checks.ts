@@ -156,22 +156,32 @@ export function countEntities(prose: string[]) {
   const found = new Set<string>();
   for (const passage of prose) {
     for (const sentence of sentences(passage)) {
-      const tokens = (
-        sentence.match(/[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}&.'’-]*/gu) ?? []
-      ).map((token) => token.replace(/[.'’-]+$/u, ""));
+      // Punctuation such as a comma ends a run: "Search Console, Ahrefs"
+      // names two tools, not one.
+      const tokens =
+        sentence.match(
+          /[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}&.'’-]*|[,;:()[\]/|"“”]/gu,
+        ) ?? [];
       let run: string[] = [];
       let start = 0;
+      let index = 0;
       const end = () => {
         if (run.length >= 2 || (run.length === 1 && start > 0))
           found.add(run.join(" ").toLocaleLowerCase());
         run = [];
       };
-      tokens.forEach((token, index) => {
+      for (const raw of tokens) {
+        if (!/^[\p{L}\p{M}\p{N}]/u.test(raw)) {
+          end();
+          continue;
+        }
+        const token = raw.replace(/[.'’-]+$/u, "");
         if (isCapitalised(token)) {
           if (!run.length) start = index;
           run.push(token);
         } else end();
-      });
+        index++;
+      }
       end();
     }
   }

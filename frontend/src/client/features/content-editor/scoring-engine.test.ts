@@ -257,6 +257,9 @@ describe("name things clearly", () => {
       countEntities(["We compared Google Search Console with Ahrefs today."]),
     ).toBe(2);
     expect(countEntities(["Google Search Central documents it."])).toBe(1);
+    expect(countEntities(["We compared Google Search Console, Ahrefs."])).toBe(
+      2,
+    );
     expect(
       countEntities(["I think so. Then I tested it. However, Bing differs."]),
     ).toBe(1);
