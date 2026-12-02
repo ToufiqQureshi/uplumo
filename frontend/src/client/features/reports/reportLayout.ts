@@ -38,12 +38,26 @@ export const WIDGET_TYPES = [
 
 export type WidgetType = (typeof WIDGET_TYPES)[number];
 
+/** Tones a summary line can take, as the report draws them. */
+export const LINE_TONES = ["up", "down", "flat", "warn"] as const;
+export type LineTone = (typeof LINE_TONES)[number];
+
+/** One line of a summary or wins widget, in the author's words. */
+export type EditedLine = { tone: LineTone; title: string; detail?: string };
+export type EditedGroup = { title: string; lines: EditedLine[] };
+
 export type WidgetOptions = {
   metrics?: string[];
   items?: string[];
   limit?: number;
   view?: string;
   text?: string;
+  /** The author's comment, shown to the client under the widget. */
+  note?: string;
+  /** Summary and wins only: show `lines` instead of the words the report
+   *  writes from the numbers. */
+  edited?: boolean;
+  lines?: EditedGroup[];
 };
 
 export type Widget = {
@@ -54,7 +68,13 @@ export type Widget = {
   options: WidgetOptions;
 };
 
-export type LayoutPage = { id: string; title: string; widgets: Widget[] };
+export type LayoutPage = {
+  id: string;
+  title: string;
+  widgets: Widget[];
+  /** Replaces the sentence under the page title; "" hides it. */
+  intro?: string;
+};
 
 export type Theme = {
   accent: string;

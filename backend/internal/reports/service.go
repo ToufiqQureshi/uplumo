@@ -24,6 +24,9 @@ type Service struct {
 type SaveInput struct {
 	ProjectID, OrganizationID, ReportID, Title, Summary, HTML, CreatedBy, CreatedByUserID string
 	Skill, TemplateID                                                                     *string
+	// BuilderInput is the site report builder input (JSON) the HTML was
+	// made from, so the report can be edited again; nil otherwise.
+	BuilderInput []byte
 }
 
 // SaveResult contains a saved report and its limits.
@@ -133,7 +136,7 @@ func (s *Service) save(ctx context.Context, store Store, in SaveInput, size int)
 		if in.TemplateID != nil {
 			existing.TemplateID = in.TemplateID
 		}
-		if err := store.Update(ctx, existing, in.HTML); err != nil {
+		if err := store.Update(ctx, existing, in.HTML, in.BuilderInput); err != nil {
 			return SaveResult{}, err
 		}
 		return SaveResult{ReportID: existing.ID, Title: existing.Title, Created: false, HTMLBytes: size}, nil
@@ -143,7 +146,7 @@ func (s *Service) save(ctx context.Context, store Store, in SaveInput, size int)
 		return SaveResult{}, fmt.Errorf("create report id: %w", err)
 	}
 	item := Metadata{ID: id, ProjectID: in.ProjectID, Title: in.Title, Summary: in.Summary, Skill: in.Skill, TemplateID: in.TemplateID, CreatedBy: in.CreatedBy, CreatedByUserID: in.CreatedByUserID, SizeBytes: size, CreatedAt: now, UpdatedAt: now}
-	if err := store.Insert(ctx, item, in.HTML); err != nil {
+	if err := store.Insert(ctx, item, in.HTML, in.BuilderInput); err != nil {
 		return SaveResult{}, err
 	}
 	return SaveResult{ReportID: id, Title: in.Title, Created: true, HTMLBytes: size}, nil
@@ -384,3 +387,16 @@ func validShareToken(token string) bool {
 func chars(value string) int  { return len(utf16.Encode([]rune(value))) }
 func kbUp(bytes int) string   { return fmt.Sprintf("%d KB", (bytes+999)/1000) }
 func kbDown(bytes int) string { return fmt.Sprintf("%d KB", bytes/1000) }
+
+// BuilderInput returns the site report builder input a report was made
+// from, or nil when it was written another way.
+func (s *Service) BuilderInput(ctx context.Context, projectID, reportID string) ([]byte, error) {
+	if s == nil || s.Store == nil {
+		return nil, fail("reports_unavailable", "Reports are not available on this server.")
+	}
+	builder, err := s.Store.BuilderInput(ctx, projectID, reportID)
+	if errors.Is(err, ErrNotFound) {
+		return nil, fail("NOT_FOUND", "Report does not exist in this project.")
+	}
+	return builder, err
+}

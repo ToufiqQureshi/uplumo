@@ -162,7 +162,9 @@ func movementHighlights(s Snapshot) []Highlight {
 			add(groupImproved, "up", "Countries sending more clicks", clickMoves(grew, func(k string) string { return k }), "search")
 		}
 	}
-	if t := s.Site; t != nil {
+	// Channel and landing page moves need an earlier window with visits;
+	// against none every row would look like growth from 0.
+	if t := s.Site; t != nil && s.compared(SectionTraffic) && deref(t.PrevTotals["sessions"]) > 0 {
 		gain, loss := biggestMoves(t.Channels, t.PrevChannels, "sessionDefaultChannelGroup", "sessions", false)
 		if gain.key != "" {
 			add(groupImproved, "up", gain.key+" brought the most extra visits", withChange(gain.before, gain.after, "visits"), "traffic")
@@ -341,7 +343,7 @@ func nextSteps(s Snapshot) []Highlight {
 				Detail: fmt.Sprintf("%s clicks, down from %s.", Number(c.Clicks), Number(c.PrevClicks))})
 		}
 	}
-	if t := s.Site; t != nil {
+	if t := s.Site; t != nil && s.compared(SectionTraffic) && deref(t.PrevTotals["sessions"]) > 0 {
 		if _, loss := biggestMoves(t.Channels, t.PrevChannels, "sessionDefaultChannelGroup", "sessions", false); loss.key != "" {
 			out = append(out, Highlight{Tone: "flat", Anchor: "traffic", Title: "Find out why " + loss.key + " visits fell",
 				Detail: withChange(loss.before, loss.after, "visits") + "."})

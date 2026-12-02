@@ -2,9 +2,11 @@ package sitereport
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -183,14 +185,7 @@ func TestRepositoryReadsOnlyThisProjectsFinishedData(t *testing.T) {
 func TestConcurrentReportsWithSameTitleSaveOnlyOne(t *testing.T) {
 	db := reportDB(t)
 	ctx := t.Context()
-	_, err := db.Exec(ctx, `CREATE TABLE reports(
-        id text PRIMARY KEY, project_id text, title text, summary text, html text,
-        skill text, template_id text, created_by text, created_by_user_id text,
-        size_bytes int, share_token text, shared_at text, created_at text, updated_at text
-    )`)
-	if err != nil {
-		t.Fatal(err)
-	}
+	createReportsTable(t, db)
 
 	results := make(chan error, 2)
 	var workers sync.WaitGroup
@@ -225,5 +220,53 @@ func TestConcurrentReportsWithSameTitleSaveOnlyOne(t *testing.T) {
 	}
 	if saved != 1 || conflicts != 1 {
 		t.Fatalf("saved %d reports and refused %d duplicate titles", saved, conflicts)
+	}
+}
+
+func TestSavedBuilderInputSurvivesUpdatesFromTheBuilderOnly(t *testing.T) {
+	db := reportDB(t)
+	createReportsTable(t, db)
+	store := &reports.Service{Store: reports.Repository{DB: db}}
+	svc := &Service{Reports: store}
+	ctx := t.Context()
+	html := "<html><body>Report</body></html>"
+	in := Input{Title: "Edit me", PeriodDays: 28, Layout: Layout{Pages: []LayoutPage{{ID: "p", Title: "P", Widgets: []Widget{{ID: "w", Type: WidgetText, Options: WidgetOptions{Text: "Héllo 👋"}}}}}}}
+	builder, err := json.Marshal(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := store.Save(ctx, reports.SaveInput{ProjectID: "p", OrganizationID: "o", Title: in.Title, Summary: "s", HTML: html, CreatedBy: "A", CreatedByUserID: "u", BuilderInput: builder})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := svc.Load(ctx, "p", saved.ReportID)
+	if err != nil || got.ReportID != saved.ReportID || got.Layout.Pages[0].Widgets[0].Options.Text != "Héllo 👋" {
+		t.Fatalf("load = %+v, %v", got, err)
+	}
+	if _, err := svc.Load(ctx, "other-project", saved.ReportID); err == nil {
+		t.Error("another project's report must not load")
+	}
+	// An agent or the hand-written editor rewrites the HTML: the builder
+	// input no longer describes it, so it is cleared.
+	if _, err := store.Save(ctx, reports.SaveInput{ProjectID: "p", OrganizationID: "o", ReportID: saved.ReportID, Title: in.Title, Summary: "s", HTML: html, CreatedBy: "A", CreatedByUserID: "u"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Load(ctx, "p", saved.ReportID); err == nil || !strings.Contains(err.Error(), "not made with the report builder") {
+		t.Errorf("after a save without builder input, err = %v", err)
+	}
+}
+
+// createReportsTable adds the reports table, as migrations build it, to a
+// test schema.
+func createReportsTable(t *testing.T, db *pgxpool.Pool) {
+	t.Helper()
+	_, err := db.Exec(t.Context(), `CREATE TABLE reports(
+        id text PRIMARY KEY, project_id text, title text, summary text, html text,
+        skill text, template_id text, created_by text, created_by_user_id text,
+        size_bytes int, share_token text, shared_at text, created_at text, updated_at text,
+        builder_input jsonb
+    )`)
+	if err != nil {
+		t.Fatal(err)
 	}
 }

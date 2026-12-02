@@ -181,6 +181,7 @@ h4.group{margin:18px 0 10px;font-size:13px;font-weight:600;letter-spacing:.06em;
 .earlier .v{font-size:22px;font-weight:600;color:var(--muted);line-height:1.1}.tile .earlier .v{font-size:20px}.cover.color .tile .earlier .v{color:#fff;opacity:.85}
 .cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:0 0 14px}
 .cmp div{padding:12px 14px;border-radius:12px;background:var(--soft)}.cmp b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.cmp span{font-size:12.5px;color:var(--muted)}
+.comment{margin-top:16px;padding:12px 14px;border-left:3px solid var(--accent);border-radius:0 10px 10px 0;background:var(--soft);font-size:14px;line-height:1.55}.comment p{margin:0}.comment p+p{margin-top:8px}
 footer{margin-top:8px;font-size:12.5px;color:var(--muted);text-align:center}
 @media screen and (max-width:900px){.grid{grid-template-columns:1fr}.w.half{grid-column:1/-1}}
 @media (max-width:720px){.wrap{padding:0 16px}.cover{padding:32px 0 52px}.w{padding:18px}.sev{grid-template-columns:1fr}.page>h2{font-size:24px}}
@@ -234,11 +235,12 @@ footer{margin-top:8px;font-size:12.5px;color:var(--muted);text-align:center}
 {{- else if eq .Kind "backlinks"}}{{template "backlinks" .Backlinks}}
 {{- end}}
 {{- if .Note}}<p class="note">{{.Note}}</p>{{end}}
+{{- with .Comment}}<aside class="comment" aria-label="Comment">{{range .}}<p>{{.}}</p>{{end}}</aside>{{end}}
 </section>
 {{- end}}
 {{- end}}
 {{- define "kpiblock"}}<div class="{{.Grid}}">{{range .Cards}}{{template "kpicard" .}}{{end}}</div>{{end}}
-{{- define "kpicard"}}<div class="{{if .Tile}}tile{{else}}kpi{{end}}"><span class="k">{{.Label}}</span><div class="row"><span class="v">{{.Value}}</span>{{template "badge" .Badge}}</div>{{if .Compare}}<span class="cap"><i class="mk" aria-hidden="true"></i>{{.NowText}}</span><div class="earlier"><span class="v">{{if .Before}}{{.Before}}{{else}}—{{end}}</span><span class="cap"><i class="mk dash" aria-hidden="true"></i>{{if .Before}}{{.BeforeText}}{{else}}No earlier data{{end}}</span></div>{{end}}{{if .Was}}<span class="p">{{.Was}}</span>{{end}}{{.Visual}}</div>{{end}}
+{{- define "kpicard"}}<div class="{{if .Tile}}tile{{else}}kpi{{end}}"><span class="k">{{.Label}}</span><div class="row"><span class="v">{{.Value}}</span>{{template "badge" .Badge}}</div>{{if .Compare}}<span class="cap"><i class="mk" aria-hidden="true"></i>{{.NowText}}</span><div class="earlier"><span class="v">{{if .Before}}{{.Before}}{{else}}—{{end}}</span><span class="cap"><i class="mk dash" aria-hidden="true"></i>{{if .Before}}{{.BeforeText}}{{else if .Gap}}{{.Gap}}{{else}}No earlier data{{end}}</span></div>{{end}}{{if .Was}}<span class="p">{{.Was}}</span>{{end}}{{.Visual}}</div>{{end}}
 {{- define "badge"}}{{if .Text}}<span class="badge {{.Tone}}">{{.Text}}</span>{{end}}{{end}}
 {{- define "table"}}<div class="table"><table>
 <thead><tr>{{range .Head}}<th{{if .Num}} class="n"{{end}}>{{.Label}}</th>{{end}}</tr></thead>

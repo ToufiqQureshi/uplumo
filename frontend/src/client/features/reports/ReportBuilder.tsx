@@ -9,7 +9,12 @@ import { Skeleton } from "@/client/components/ui/skeleton";
 import { BuilderInspector } from "./BuilderInspector";
 import { BuilderOutline } from "./BuilderOutline";
 import { BuilderActions } from "./BuilderActions";
-import { getReportOptions, previewReport } from "./reportBuilderApi";
+import {
+  getReportOptions,
+  loadReport,
+  previewReport,
+} from "./reportBuilderApi";
+import { PageIntroEditor } from "./ReportTextEditors";
 import {
   defaultLayout,
   findWidget,
@@ -24,6 +29,7 @@ import {
   reportInput,
   reportPeriodError,
   ReportDateRange,
+  savedPeriod,
   type ReportCompare,
   type ReportPeriod,
 } from "./SiteReportPeriod";
@@ -41,16 +47,88 @@ function useSettled<T>(value: T, delay: number) {
   return settled;
 }
 
-/** The client report builder: pages and widgets on the left, the real report
- *  in the middle, the selected widget or the report style on the right. */
-export function ReportBuilder({ projectId }: { projectId: string }) {
-  const [period, setPeriod] = useState<ReportPeriod>({ key: 28 });
-  const [compare, setCompare] = useState<ReportCompare>({ mode: "previous" });
+/** A saved report opened again: its id and everything it was built from. */
+type Draft = {
+  reportId: string;
+  title: string;
+  layout: Layout;
+  period: ReportPeriod;
+  compare: ReportCompare;
+};
+
+/** The client report builder. With `editReportId` it first loads that saved
+ *  report (one stored row, no provider call) and saves over it. */
+export function ReportBuilder({
+  projectId,
+  editReportId,
+}: {
+  projectId: string;
+  editReportId?: string;
+}) {
+  const saved = useQuery({
+    queryKey: ["reportBuilderInput", projectId, editReportId],
+    queryFn: () => loadReport(projectId, editReportId ?? ""),
+    enabled: Boolean(editReportId),
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  });
+  if (!editReportId) return <BuilderScreen projectId={projectId} />;
+  if (saved.isError) {
+    return (
+      <div className="mx-auto max-w-xl space-y-3 p-6">
+        <QueryError error={saved.error} fallback="Could not open the report" />
+        <Link
+          to="/p/$projectId/reports/new"
+          params={{ projectId }}
+          className="text-sm font-medium underline"
+        >
+          Create a new report instead
+        </Link>
+      </div>
+    );
+  }
+  if (!saved.data) return <Skeleton className="m-4 h-[70vh] rounded-xl" />;
+  const { period, compare } = savedPeriod(saved.data);
+  return (
+    <BuilderScreen
+      key={saved.data.reportId}
+      projectId={projectId}
+      draft={{
+        reportId: saved.data.reportId,
+        title: saved.data.title,
+        layout: saved.data.layout,
+        period,
+        compare,
+      }}
+    />
+  );
+}
+
+/** Pages and widgets on the left, the real report in the middle, the
+ *  selected widget or the report style on the right. */
+function BuilderScreen({
+  projectId,
+  draft,
+}: {
+  projectId: string;
+  draft?: Draft;
+}) {
+  const [period, setPeriod] = useState<ReportPeriod>(
+    () => draft?.period ?? { key: 28 },
+  );
+  const [compare, setCompare] = useState<ReportCompare>(
+    () => draft?.compare ?? { mode: "previous" },
+  );
   // The title follows the period and comparison until its author edits it.
-  const [typedTitle, setTypedTitle] = useState<string | null>(null);
+  const [typedTitle, setTypedTitle] = useState<string | null>(
+    draft?.title ?? null,
+  );
   const title = typedTitle ?? defaultReportTitle(period, compare);
   const [styleOpen, setStyleOpen] = useState(false);
-  const [layout, setLayout] = useState<Layout>(() => defaultLayout());
+  const [layout, setLayout] = useState<Layout>(
+    () => draft?.layout ?? defaultLayout(),
+  );
   const [pageId, setPageId] = useState(() => layout.pages[0].id);
   const [widgetId, setWidgetId] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
@@ -127,6 +205,7 @@ export function ReportBuilder({ projectId }: { projectId: string }) {
           compare={compare}
           disabled={Boolean(error) || preview.isError || !title.trim()}
           onLoad={loadLayout}
+          reportId={draft?.reportId}
         />
       </header>
       <div
@@ -224,6 +303,19 @@ export function ReportBuilder({ projectId }: { projectId: string }) {
               </details>
             ) : null}
           </div>
+          <PageIntroEditor
+            key={page.id}
+            page={page}
+            auto={preview.data?.text.pages[page.id]}
+            onChange={(intro) =>
+              setLayout({
+                ...layout,
+                pages: layout.pages.map((p) =>
+                  p.id === page.id ? { ...p, intro } : p,
+                ),
+              })
+            }
+          />
           {preview.data ? (
             <ReportPreviewFrame
               html={preview.data.html}
@@ -251,6 +343,9 @@ export function ReportBuilder({ projectId }: { projectId: string }) {
               widget={selected}
               reason={reason}
               options={options.data}
+              autoLines={
+                selected ? preview.data?.text.widgets[selected.id] : undefined
+              }
               styleOpen={styleOpen}
               onTheme={(theme) => setLayout({ ...layout, theme })}
               onWidget={(widget) =>

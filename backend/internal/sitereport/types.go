@@ -67,6 +67,9 @@ type Input struct {
 	CompareEndDate   string `json:"compareEndDate,omitempty"`
 	Layout           Layout `json:"layout"`
 	Share            bool   `json:"share"`
+	// ReportID, on save, updates that report (its client link stays the
+	// same) instead of creating a new one.
+	ReportID string `json:"reportId,omitempty"`
 }
 
 // Result says what was saved and which widgets had no data to show.
@@ -86,6 +89,16 @@ type Preview struct {
 	// Period is the report's window in words, so the builder never repeats
 	// the server's date math.
 	Period PeriodText `json:"period"`
+	// Text is what the report writes from the numbers, so the builder can
+	// start the author's edit from it.
+	Text AutoText `json:"text"`
+}
+
+// AutoText is the wording the report writes from the numbers: the lines of
+// each summary and wins widget, and the sentence under each page title.
+type AutoText struct {
+	Widgets map[string][]EditedGroup `json:"widgets"`
+	Pages   map[string]string        `json:"pages"`
 }
 
 // PeriodText is the period and what it is compared with, as the cover says.
@@ -141,6 +154,9 @@ type Snapshot struct {
 	// WinsShown is set while rendering a layout whose wins block has lines,
 	// so "What happened" does not repeat them under Improved.
 	WinsShown bool
+	// Gaps holds, per source, the first day with data in the comparison
+	// window when its data starts after the window does (see markGaps).
+	Gaps map[Section]time.Time
 }
 
 // PageRows are Search Console rows for every page in both periods.

@@ -36,10 +36,12 @@ type widgetView struct {
 	Groups     []lineGroup
 	Paragraphs []string
 	Note       string
-	Analytics  *AnalyticsSnapshot
-	Local      *LocalVisibility
-	Audit      *Audit
-	Backlinks  *Backlinks
+	// Comment is the author's note to the client, in paragraphs.
+	Comment   []string
+	Analytics *AnalyticsSnapshot
+	Local     *LocalVisibility
+	Audit     *Audit
+	Backlinks *Backlinks
 }
 
 type kpiView struct {
@@ -54,6 +56,9 @@ type kpiView struct {
 	NowText, BeforeText string
 	// Tile styles the card for the cover.
 	Tile bool
+	// Gap replaces "No earlier data" when the source's data starts part
+	// way through the comparison window.
+	Gap string
 	// Visual is a small trend or ring drawn under the number.
 	Visual template.HTML
 }
@@ -918,7 +923,7 @@ func newKPIBlock(cards []kpiView, p Period, tile bool) kpiBlock {
 	if tile {
 		b.Grid = "score"
 	}
-	compare := slices.ContainsFunc(b.Cards, func(k kpiView) bool { return k.Before != "" })
+	compare := slices.ContainsFunc(b.Cards, func(k kpiView) bool { return k.Before != "" || k.Gap != "" })
 	for i := range b.Cards {
 		b.Cards[i].Tile = tile
 		if compare {

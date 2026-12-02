@@ -42,6 +42,14 @@
 
 The report is a snapshot: create it again next month to refresh the numbers.
 
+## Edit it in your own words
+
+- Select a widget to add a **comment for the client**; it shows under the widget.
+- On "What happened" or "Wins", **Edit the words** to rewrite, remove or add lines. "Use the numbers' words" goes back.
+- Above the preview, **Sentence under the page** lets you rewrite or hide the line under each page title.
+- A saved report has an **Edit** button. It opens in the builder; **Update report** saves over it and the client link stays the same.
+- If a data source started part way through the comparison dates, its numbers are not compared and the card says from which day its data starts.
+
 ## Email it every month
 
 In the builder, click **Email every month**. Type up to five addresses, turn

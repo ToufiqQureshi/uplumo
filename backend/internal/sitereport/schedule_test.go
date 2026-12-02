@@ -503,12 +503,12 @@ func TestHeadlinesUseTheCoverNumbersAndSkipSmallPercents(t *testing.T) {
 		t    tile
 		want string
 	}{
-		{tile{"Website visitors", 372, 43, true}, "Website visitors: 372, up 765% from 43"},
-		{tile{"Clicks from Google", 8, 7, true}, "Clicks from Google: 8, up from 7"},
-		{tile{"Clicks from Google", 5, 9, true}, "Clicks from Google: 5, down from 9"},
-		{tile{"Clicks from Google", 50, 100, true}, "Clicks from Google: 50, down 50% from 100"},
-		{tile{"Clicks from Google", 50, 50, true}, "Clicks from Google: 50, the same as before"},
-		{tile{"Clicks from Google", 50, 0, false}, "Clicks from Google: 50"},
+		{tile{"Website visitors", 372, 43, true, ""}, "Website visitors: 372, up 765% from 43"},
+		{tile{"Clicks from Google", 8, 7, true, ""}, "Clicks from Google: 8, up from 7"},
+		{tile{"Clicks from Google", 5, 9, true, ""}, "Clicks from Google: 5, down from 9"},
+		{tile{"Clicks from Google", 50, 100, true, ""}, "Clicks from Google: 50, down 50% from 100"},
+		{tile{"Clicks from Google", 50, 50, true, ""}, "Clicks from Google: 50, the same as before"},
+		{tile{"Clicks from Google", 50, 0, false, ""}, "Clicks from Google: 50"},
 	} {
 		if got := tc.t.sentence(); got != tc.want {
 			t.Errorf("sentence = %q, want %q", got, tc.want)

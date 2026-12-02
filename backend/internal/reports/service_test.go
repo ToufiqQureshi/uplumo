@@ -16,6 +16,7 @@ type memoryStore struct {
 	rows         []Template
 	shareCreated bool
 	archived     bool
+	builder      map[string][]byte
 }
 
 func newMemoryStore() *memoryStore {
@@ -66,16 +67,18 @@ func (m *memoryStore) FindTitle(_ context.Context, project, title string) (strin
 	return "", nil
 }
 func (m *memoryStore) OrganizationBytes(context.Context, string) (int64, error) { return m.bytes, nil }
-func (m *memoryStore) Insert(_ context.Context, v Metadata, h string) error {
+func (m *memoryStore) Insert(_ context.Context, v Metadata, h string, b []byte) error {
 	m.items[v.ID] = v
 	m.html[v.ID] = h
+	m.setBuilder(v.ID, b)
 	m.bytes += int64(v.SizeBytes)
 	return nil
 }
-func (m *memoryStore) Update(_ context.Context, v Metadata, h string) error {
+func (m *memoryStore) Update(_ context.Context, v Metadata, h string, b []byte) error {
 	m.bytes += int64(v.SizeBytes - m.items[v.ID].SizeBytes)
 	m.items[v.ID] = v
 	m.html[v.ID] = h
+	m.setBuilder(v.ID, b)
 	return nil
 }
 func (m *memoryStore) Delete(ctx context.Context, project, id string) (bool, error) {
@@ -219,4 +222,18 @@ func TestSaveWrapsStoreNotFoundAndPropagatesErrors(t *testing.T) {
 	if !errors.As(err, &appErr) || appErr.Code != "NOT_FOUND" {
 		t.Fatalf("get error = %v", err)
 	}
+}
+
+func (m *memoryStore) setBuilder(id string, b []byte) {
+	if m.builder == nil {
+		m.builder = map[string][]byte{}
+	}
+	m.builder[id] = b
+}
+
+func (m *memoryStore) BuilderInput(ctx context.Context, project, id string) ([]byte, error) {
+	if _, err := m.Get(ctx, project, id); err != nil {
+		return nil, err
+	}
+	return m.builder[id], nil
 }

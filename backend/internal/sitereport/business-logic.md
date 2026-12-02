@@ -137,3 +137,19 @@
 - **Same title twice.** If the project already has a report with the month's
   title, the new one is saved as "... (2)", up to (5), then the run retries
   and fails after 10 attempts instead of looping.
+
+- **The author has the last word.** Every widget takes a comment shown to the
+  client under it. "What happened" and "Wins" can be switched to the author's
+  own lines (start from the report's lines, rewrite, remove, add; no lines
+  leave the block out). The sentence under each page title can be replaced or
+  hidden. The numbers themselves are never editable: they come from the data.
+- **A saved report can be edited.** The builder input is saved with the
+  report; "Edit" opens it in the builder and Update saves over it with the
+  same client link. Reports made before this, or rewritten by an agent, say
+  they cannot be opened and offer a new report instead.
+- **A partly covered earlier window is not compared.** When Search Console
+  or Google Analytics data starts after the comparison window starts (for
+  example Analytics added on 27 Oct, compared with 1–31 Oct), that source's
+  earlier numbers are dropped: no earlier value, no percent, no "grew" line.
+  Cards say "Data only from 27 Oct" and the widget explains it. A few days of
+  data against a whole month looked like 31,000% growth to clients.

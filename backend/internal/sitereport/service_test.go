@@ -438,6 +438,23 @@ func (f *fakeSaver) Save(_ context.Context, in reports.SaveInput) (reports.SaveR
 	return reports.SaveResult{ReportID: fmt.Sprintf("r%d", len(f.saved)), Title: in.Title, Created: true}, nil
 }
 
+func (f *fakeSaver) BuilderInput(_ context.Context, _, id string) ([]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i, in := range f.saved {
+		if fmt.Sprintf("r%d", i+1) == id || in.ReportID == id {
+			last := in.BuilderInput
+			for _, later := range f.saved[i+1:] {
+				if later.ReportID == id {
+					last = later.BuilderInput
+				}
+			}
+			return last, nil
+		}
+	}
+	return nil, &reports.Error{Code: "NOT_FOUND", Message: "Report does not exist in this project."}
+}
+
 func (f *fakeSaver) Share(_ context.Context, _, id string) (reports.Metadata, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

@@ -125,9 +125,12 @@ func Render(title string, layout Layout, snap Snapshot) (string, []SkippedPart, 
 		v.FontCSS = template.CSS(themeFonts["sans"])
 	}
 	skipped := []SkippedPart{}
-	snap.WinsShown = layoutHas(layout, WidgetWins) && len(winGroups(snap)) > 0
+	snap.WinsShown = winsShown(layout, snap)
 	for _, page := range layout.Pages {
 		pv := pageView{ID: page.ID, Title: page.Title, Takeaway: takeaway(page, snap, layout.Theme.ShowChanges)}
+		if page.Intro != nil {
+			pv.Takeaway = *page.Intro // the author's words; empty hides the line
+		}
 		for _, w := range page.Widgets {
 			wv := buildWidget(w, snap, layout.Theme)
 			if wv.Kind == "empty" {
@@ -391,4 +394,49 @@ func scoreRing(score *int) template.HTML {
 	// #nosec G203 -- built from a bounded integer only.
 	return template.HTML(fmt.Sprintf(`<svg class="ring %s" viewBox="0 0 80 80" role="img" aria-label="Score %d of 100"><circle class="track" cx="40" cy="40" r="%.0f"/><circle class="value" cx="40" cy="40" r="%.0f" stroke-dasharray="%.2f %.2f" transform="rotate(-90 40 40)"/><text x="40" y="46" text-anchor="middle">%d</text></svg>`,
 		band, s, r, r, circ*float64(s)/100, circ, s))
+}
+
+// autoText is the wording the report would write for this layout, ignoring
+// the author's edits.
+func autoText(layout Layout, snap Snapshot) AutoText {
+	out := AutoText{Widgets: map[string][]EditedGroup{}, Pages: map[string]string{}}
+	snap.WinsShown = winsShown(layout, snap)
+	for _, page := range layout.Pages {
+		out.Pages[page.ID] = takeaway(page, snap, layout.Theme.ShowChanges)
+		for _, w := range page.Widgets {
+			if w.Type != WidgetSummary && w.Type != WidgetWins {
+				continue
+			}
+			groups := []EditedGroup{}
+			for _, g := range autoLines(w.Type, snap) {
+				eg := EditedGroup{Title: g.Title, Lines: []EditedLine{}}
+				for _, l := range g.Lines {
+					eg.Lines = append(eg.Lines, EditedLine{Tone: l.Tone, Title: l.Title, Detail: l.Detail})
+				}
+				groups = append(groups, eg)
+			}
+			out.Widgets[w.ID] = groups
+		}
+	}
+	return out
+}
+
+// winsShown is true when the layout's wins block will show lines, so the
+// summary does not repeat them under Improved.
+func winsShown(layout Layout, snap Snapshot) bool {
+	for _, page := range layout.Pages {
+		for _, w := range page.Widgets {
+			if w.Type != WidgetWins {
+				continue
+			}
+			if w.Options.Edited {
+				if len(w.Options.Lines) > 0 {
+					return true
+				}
+			} else if len(winGroups(snap)) > 0 {
+				return true
+			}
+		}
+	}
+	return false
 }

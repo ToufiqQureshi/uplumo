@@ -1,3 +1,11 @@
+## 2 Dec 2026 — Client reports: editable words, edit after save, no fake growth
+
+- Owner (on the Shalimar Hotel report): "user report text edit nai kar paara ... kuch bhi edit nai kar paara ... numbers galat dikhre ... client galat samjre ... koi or site ka report dekh ki SEO report kaise hota ha". 7,201 vs 23 visitors (▲31,209%) because Analytics data in Oct started late.
+- Agent compared AgencyAnalytics, DashThis, Ahrefs templates: editable report, comment per widget, annotations, executive summary in the agency's words, honest about data gaps.
+- Owner: "haan kar sab ek PR me merge deploy kar, Sonnet nai tu hi code kar".
+- Built: comment for the client on every widget; "Edit the words" on What happened / Wins (rewrite, remove, add lines); editable or hidden sentence under each page title; Edit on a saved report (builder input stored in reports.builder_input, Update keeps the client link); a source whose data starts after the comparison window starts is not compared ("Data only from 27 Oct"). 0 paid calls.
+- Not built yet: chart annotations and goals (next PR if the owner wants them).
+
 ## 1 Dec 2026 — GSC-style date range dialog and compare cards
 
 - Owner showed Search Console's "Date range" dialog (Filter | Compare, Custom: dates "vs." dates) and its cards (value + "Last 24 hours", earlier value + "Previous 24 hours"): "aise chahiye jisse compare kar sakey user".
