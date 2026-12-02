@@ -45,6 +45,25 @@ func markGaps(snap *Snapshot) {
 			snap.setGap(SectionTraffic, p.PrevStart.AddDate(0, 0, lead))
 		}
 	}
+	if a := snap.Analytics; a != nil && a.PreviousVisitors > 0 && !a.PreviousFirstDay.IsZero() {
+		// Uplumo Analytics reads the earlier window's first event, not its
+		// days; every day before it is empty.
+		lead := int(a.PreviousFirstDay.Sub(p.PrevStart) / (24 * time.Hour))
+		before := make([]float64, int(p.PrevEnd.Sub(p.PrevStart)/(24*time.Hour))+1)
+		for i := max(lead, 0); i < len(before); i++ {
+			before[i] = 1
+		}
+		var now []float64
+		for _, d := range a.Series {
+			now = append(now, float64(d.Visitors))
+		}
+		if startedLate(lead, before, now) {
+			c := *a
+			c.PreviousVisitors, c.PreviousPageviews, c.PreviousLeadVisitors = 0, 0, 0
+			snap.Analytics = &c
+			snap.setGap(SectionAnalytics, a.PreviousFirstDay)
+		}
+	}
 }
 
 // startedLate is true when the window has data, but only after a leading

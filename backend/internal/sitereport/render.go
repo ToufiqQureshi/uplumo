@@ -39,6 +39,7 @@ var reportTemplate = template.Must(template.New("report").Funcs(template.FuncMap
 	"deref":         func(v *int) int { return *v },
 	"deref64":       func(v *int64) int64 { return *v },
 	"lineChart":     lineChart,
+	"notedChart":    notedLineChart,
 	"trafficSeries": trafficSeries,
 	"analyticsBars": analyticsBars,
 	"count":         func(n int64) string { return Number(float64(n)) },
@@ -126,6 +127,7 @@ func Render(title string, layout Layout, snap Snapshot) (string, []SkippedPart, 
 	}
 	skipped := []SkippedPart{}
 	snap.WinsShown = winsShown(layout, snap)
+	snap.Notes = markNotes(layout.Notes)
 	for _, page := range layout.Pages {
 		pv := pageView{ID: page.ID, Title: page.Title, Takeaway: takeaway(page, snap, layout.Theme.ShowChanges)}
 		if page.Intro != nil {

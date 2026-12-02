@@ -2,9 +2,11 @@ package sitereport
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -26,6 +28,10 @@ const (
 	maxEditedLines      = 30
 	maxEditedTitleChars = 300
 	maxEditedTextChars  = 600
+	maxChartNotes       = 20
+	maxChartNoteChars   = 120
+	maxGoals            = 8
+	maxGoalTarget       = 1e12
 )
 
 // WidgetType names one kind of block a page can hold.
@@ -38,6 +44,8 @@ const (
 	WidgetSummary WidgetType = "summary"
 	// WidgetWins lists what improved, from the numbers; empty, it is left out.
 	WidgetWins WidgetType = "wins"
+	// WidgetGoals shows progress towards targets the author sets.
+	WidgetGoals WidgetType = "goals"
 
 	WidgetGSCKPIs          WidgetType = "gsc_kpis"
 	WidgetGSCTrend         WidgetType = "gsc_trend"
@@ -74,7 +82,7 @@ const (
 // widgetSources maps each widget to the stored or Google data it reads.
 // Content widgets read nothing.
 var widgetSources = map[WidgetType]Section{
-	WidgetHeading: "", WidgetText: "", WidgetSummary: "", WidgetWins: "",
+	WidgetHeading: "", WidgetText: "", WidgetSummary: "", WidgetWins: "", WidgetGoals: "",
 
 	WidgetGSCKPIs: SectionSearch, WidgetGSCTrend: SectionSearch, WidgetGSCQueries: SectionSearch,
 	WidgetGSCPages: SectionSearch, WidgetGSCChosenPages: SectionSearch, WidgetGSCOpportunities: SectionSearch,
@@ -140,6 +148,15 @@ var themeCovers = []string{"simple", "color"}
 type Layout struct {
 	Theme Theme        `json:"theme"`
 	Pages []LayoutPage `json:"pages"`
+	// Notes are dated notes drawn on every daily chart, such as "site
+	// moved to the new design".
+	Notes []ChartNote `json:"notes,omitempty"`
+}
+
+// ChartNote is one dated note on the report's daily charts.
+type ChartNote struct {
+	Date string `json:"date"`
+	Text string `json:"text"`
 }
 
 // LayoutPage is one tab of the report.
@@ -177,6 +194,29 @@ type WidgetOptions struct {
 	// numbers with Lines, the author's own wording; no lines hide it.
 	Edited bool          `json:"edited,omitempty"`
 	Lines  []EditedGroup `json:"lines,omitempty"`
+	// Goals are the targets a goals widget tracks.
+	Goals []Goal `json:"goals,omitempty"`
+}
+
+// Goal is a target for one headline number in the report period, such as
+// 1,200 clicks from Google.
+type Goal struct {
+	Metric string  `json:"metric"`
+	Target float64 `json:"target"`
+}
+
+// goalMetrics are the numbers a goal can track, with the source each reads.
+var goalMetrics = map[string]struct {
+	Label   string
+	Section Section
+}{
+	"clicks":      {"Clicks from Google", SectionSearch},
+	"impressions": {"Impressions in Google", SectionSearch},
+	"visitors":    {"Website visitors", SectionTraffic},
+	"sessions":    {"Visits", SectionTraffic},
+	"keyEvents":   {"Key events", SectionTraffic},
+	"leads":       {"Visitors who took a lead action", SectionAnalytics},
+	"top10":       {"Keywords in the top 10", SectionRankings},
 }
 
 // EditedGroup is a heading of a summary or wins widget and its lines.
@@ -211,6 +251,11 @@ func normalizeLayout(l Layout) (Layout, error) {
 	if len(l.Pages) > maxLayoutPages {
 		return Layout{}, invalid(fmt.Sprintf("A report can have up to %d pages.", maxLayoutPages))
 	}
+	notes, err := normalizeNotes(l.Notes)
+	if err != nil {
+		return Layout{}, err
+	}
+	l.Notes = notes
 	ids := map[string]bool{}
 	widgets := 0
 	for i := range l.Pages {
@@ -351,7 +396,11 @@ func normalizeWidget(w *Widget) error {
 		return err
 	}
 	o.Lines = lines
-	return nil
+	if w.Type != WidgetGoals {
+		o.Goals = nil
+		return nil
+	}
+	return normalizeGoals(o)
 }
 
 // layoutSections lists the data sources a layout reads, in render order.
@@ -361,6 +410,11 @@ func layoutSections(l Layout) []Section {
 		for _, w := range page.Widgets {
 			if s := widgetSources[w.Type]; s != "" && !slices.Contains(out, s) {
 				out = append(out, s)
+			}
+			for _, g := range w.Options.Goals {
+				if s := goalMetrics[g.Metric].Section; !slices.Contains(out, s) {
+					out = append(out, s)
+				}
 			}
 			if w.Type == WidgetSummary || w.Type == WidgetWins {
 				for _, s := range insightSections {
@@ -428,4 +482,50 @@ func normalizeEditedGroups(groups []EditedGroup) ([]EditedGroup, error) {
 		}
 	}
 	return out, nil
+}
+
+// normalizeNotes trims the chart notes, checks their dates and limits, and
+// sorts them by date so every chart numbers them the same way.
+func normalizeNotes(notes []ChartNote) ([]ChartNote, error) {
+	if len(notes) > maxChartNotes {
+		return nil, invalid(fmt.Sprintf("Add up to %d chart notes.", maxChartNotes))
+	}
+	out := make([]ChartNote, 0, len(notes))
+	for _, n := range notes {
+		n.Text = strings.TrimSpace(n.Text)
+		if n.Text == "" {
+			continue
+		}
+		if d, err := time.Parse(day, n.Date); err != nil || d.Format(day) != n.Date {
+			return nil, invalid("Give every chart note a date.")
+		}
+		if utf8.RuneCountInString(n.Text) > maxChartNoteChars {
+			return nil, invalid(fmt.Sprintf("A chart note can have up to %d characters.", maxChartNoteChars))
+		}
+		out = append(out, n)
+	}
+	slices.SortStableFunc(out, func(a, b ChartNote) int { return strings.Compare(a.Date, b.Date) })
+	if len(out) == 0 {
+		return nil, nil
+	}
+	return out, nil
+}
+
+// normalizeGoals checks a goals widget: up to maxGoals targets, each a known
+// metric once, with a positive target. A new widget starts with none.
+func normalizeGoals(o *WidgetOptions) error {
+	if len(o.Goals) > maxGoals {
+		return invalid(fmt.Sprintf("A goals widget can track up to %d goals.", maxGoals))
+	}
+	seen := map[string]bool{}
+	for _, g := range o.Goals {
+		if _, ok := goalMetrics[g.Metric]; !ok || seen[g.Metric] {
+			return invalid("Choose each goal's number from the list, once.")
+		}
+		seen[g.Metric] = true
+		if math.IsNaN(g.Target) || g.Target <= 0 || g.Target > maxGoalTarget {
+			return invalid("Each goal needs a target above 0.")
+		}
+	}
+	return nil
 }

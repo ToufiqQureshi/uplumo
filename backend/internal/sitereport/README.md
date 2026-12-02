@@ -25,6 +25,8 @@ export, white-label brand bar and public share link.
 | `insights.go`         | Base takeaways: changes, low-quality growth, traffic spikes, AI and ranking notes                  |
 | `insights_compare.go` | "What happened" groups (Improved, Declined, Why, Next steps) and the Wins block, from numbers only |
 | `why.go`              | "Why clicks fell/grew" (impressions, click-through rate, position, losers) and "Why visits fell"     |
+| `notes.go`            | Chart notes: numbered by date, pinned on every daily chart and listed under it                     |
+| `goals.go`            | The goals widget: each target against the period's number, with a progress bar                    |
 | `gaps.go`             | Drops a source's earlier numbers when its data starts part way through the comparison window       |
 | `period.go`           | The one place that decides the comparison window (previous, month, year, custom) and its labels    |
 | `compare.go`          | Earlier-value and change columns for tables, backlink and audit comparisons                        |

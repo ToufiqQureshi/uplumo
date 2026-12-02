@@ -33,12 +33,19 @@ type chartOpts struct {
 	Unit, BaseLabel  string
 	// Alt draws the line in the second series colour.
 	Alt bool
+	// Notes are drawn as numbered pins on their days.
+	Notes []markedNote
 }
 
 // lineChart draws an area chart as inline SVG. Each day is a hover target
 // with a native tooltip, so the chart is readable without scripts.
 func lineChart(id string, values []float64, dates []string, unit string) template.HTML {
 	return lineChartOpts(id, chartOpts{Values: values, Dates: dates, Unit: unit})
+}
+
+// notedLineChart is lineChart with the report's chart notes on it.
+func notedLineChart(id string, values []float64, dates []string, unit string, notes []markedNote) template.HTML {
+	return lineChartOpts(id, chartOpts{Values: values, Dates: dates, Unit: unit, Notes: notes})
 }
 
 func lineChartOpts(id string, o chartOpts) template.HTML {
@@ -94,6 +101,7 @@ func lineChartOpts(id string, o chartOpts) template.HTML {
 		fmt.Fprintf(&b, `<path class="line prev" d="%s"/>`, path(prev))
 	}
 	fmt.Fprintf(&b, `<path class="line" d="%s"/>`, line)
+	b.WriteString(noteMarks(o.Notes, dates, x, top, h-bottom))
 	step := (w - left - right) / float64(len(values)-1)
 	for i, v := range values {
 		tip := fmt.Sprintf("%s: %s %s", label(dates, i, "Mon 2 Jan"), Number(v), o.Unit)
@@ -179,7 +187,7 @@ func legendPair(p Period, withPrevious bool) []legendItem {
 
 // searchTrendCharts draws clicks and impressions as separate charts, each
 // with its total, the total in the comparison window and the change.
-func searchTrendCharts(id string, s *Search, p Period, metrics []string, changes bool) ([]chartView, []legendItem) {
+func searchTrendCharts(id string, s *Search, p Period, metrics []string, changes bool, notes []markedNote) ([]chartView, []legendItem) {
 	var out []chartView
 	withPrev := changes && s.HasPrevious && len(s.PrevDaily) > 0
 	for _, metric := range metrics {
@@ -188,7 +196,7 @@ func searchTrendCharts(id string, s *Search, p Period, metrics []string, changes
 		if slices.Max(append([]float64{0}, now.Values...)) <= 0 {
 			continue
 		}
-		o := chartOpts{Values: now.Values, Dates: now.Dates, Unit: metric, BaseLabel: p.legendLabel(), Alt: impressions}
+		o := chartOpts{Values: now.Values, Dates: now.Dates, Unit: metric, BaseLabel: p.legendLabel(), Alt: impressions, Notes: notes}
 		total, prevTotal := s.Current.Clicks, s.Previous.Clicks
 		label := "Clicks"
 		if impressions {
@@ -221,6 +229,8 @@ type stackView struct {
 type stackDay struct {
 	Label, Title string
 	Segments     []stackSegment
+	// Pins are the numbers of the chart notes dated on this day.
+	Pins []int
 }
 
 type stackSegment struct {
@@ -230,7 +240,7 @@ type stackSegment struct {
 
 // channelStack draws visits per day stacked by channel: the four biggest
 // channels and Other, so a spike shows where it came from.
-func channelStack(t *SiteTraffic, p Period, changes bool) *stackView {
+func channelStack(t *SiteTraffic, p Period, changes bool, notes []markedNote) *stackView {
 	totals := channelSessions(t.ChannelTrend)
 	names := make([]string, 0, len(totals))
 	for name, v := range totals {
@@ -339,6 +349,7 @@ func channelStack(t *SiteTraffic, p Period, changes bool) *stackView {
 		sd := stackDay{Label: date[6:8] + "/" + date[4:6]}
 		if d, err := parseDay(date[:4] + "-" + date[4:6] + "-" + date[6:]); err == nil {
 			sd.Label = d.Format("2 Jan")
+			sd.Pins = stackPins(notes, d.Format(day))
 		}
 		for j, name := range legendNames {
 			v := 0.0

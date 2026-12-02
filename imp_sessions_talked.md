@@ -1,3 +1,8 @@
+## 2 Dec 2026 — Report chart notes, goals, Uplumo Analytics late data
+
+- Owner: "okay kar ache se, agla agla kuch mat rakhna, karna ha to ek hi baar me sab khatam kar" (the leftovers from the editable-report PR).
+- Built in one PR: chart notes (dated, numbered pins on every daily chart, listed under it; not in templates), a Goals widget (target per headline number, progress bar, reached), and late-start detection for Uplumo Analytics (first event of the earlier window, same DB batch). Quiet-day rule shared with Search Console and GA4. 0 paid calls.
+
 ## 2 Dec 2026 — Client reports: editable words, edit after save, no fake growth
 
 - Owner (on the Shalimar Hotel report): "user report text edit nai kar paara ... kuch bhi edit nai kar paara ... numbers galat dikhre ... client galat samjre ... koi or site ka report dekh ki SEO report kaise hota ha". 7,201 vs 23 visitors (▲31,209%) because Analytics data in Oct started late.

@@ -31,7 +31,7 @@ import {
   listLayouts,
   saveLayout,
 } from "./reportBuilderApi";
-import { defaultLayout, type Layout } from "./reportLayout";
+import { defaultLayout, readyLayout, type Layout } from "./reportLayout";
 import { ReportScheduleButton } from "./ReportScheduleDialog";
 import {
   reportInput,
@@ -77,7 +77,11 @@ export function BuilderActions({
     retry: false,
     meta: { errorToast: false },
     mutationFn: () =>
-      saveLayout(projectId, { name: templateName.trim(), layout }),
+      // A template is the design, not one month's notes.
+      saveLayout(projectId, {
+        name: templateName.trim(),
+        layout: { ...readyLayout(layout), notes: undefined },
+      }),
     onSuccess: (saved) => {
       void queryClient.invalidateQueries({
         queryKey: layoutsQueryKey(projectId),
@@ -101,7 +105,7 @@ export function BuilderActions({
       generateReport(projectId, {
         ...reportInput(period, compare),
         title: title.trim(),
-        layout,
+        layout: readyLayout(layout),
         share,
         reportId,
       }),

@@ -29,6 +29,11 @@ type AnalyticsSnapshot struct {
 	LeadActions                                           []analytics.EventCount
 	AILandings                                            []analytics.AILanding
 	LeadsConfigured                                       bool
+	// PreviousFirstDay is the first day with an event in the comparison
+	// window; zero when it has none.
+	PreviousFirstDay time.Time
+	// Notes are the report's chart notes, drawn on the daily chart.
+	Notes []markedNote
 }
 
 // UplumoAnalytics reads the same project aggregates as the Analytics screen.
@@ -49,6 +54,10 @@ func (a UplumoAnalytics) Read(ctx context.Context, projectID string, p Period) (
 		Entries: firstN(data.Entries, evidenceRows), Referrers: firstN(data.Referrers, evidenceRows),
 		Events: firstN(data.Events, evidenceRows), LeadActions: firstN(data.Leads.Actions, evidenceRows),
 		AILandings: firstN(data.AILandings, evidenceRows), LeadsConfigured: data.Leads.Configured,
+	}
+	if data.PreviousFirstEvent != nil {
+		t := data.PreviousFirstEvent.UTC()
+		out.PreviousFirstDay = time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
 	}
 	for i := range out.Entries {
 		out.Entries[i].Path = reportPath(out.Entries[i].Path)

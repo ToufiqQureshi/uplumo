@@ -3,6 +3,7 @@ package sitereport
 import (
 	"cmp"
 	"fmt"
+	"slices"
 )
 
 // buildWidget turns one widget and the snapshot into a view. It returns a
@@ -17,6 +18,8 @@ func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
 		return v
 	}
 	o := w.Options
+	// Notes dated in the report period, for the daily charts.
+	notes := notesBetween(snap.Notes, snap.Period.Start, snap.Period.End)
 	// A source whose earlier window is only partly covered is shown
 	// without any comparison: tables, charts and cards alike.
 	changes := theme.ShowChanges && snap.compared(section)
@@ -25,6 +28,14 @@ func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
 		v.Kind, v.Title = "heading", o.Text
 	case WidgetText:
 		v.Kind, v.Paragraphs = "text", paragraphs(o.Text)
+	case WidgetGoals:
+		v.Kind, v.Goals = "goals", goalRows(o.Goals, snap)
+		switch {
+		case len(o.Goals) == 0:
+			v.Kind, v.Empty = "empty", "Add a goal: pick a number and its target."
+		case !slices.ContainsFunc(v.Goals, func(g goalRow) bool { return g.Missing == "" }):
+			v.Kind, v.Empty = "empty", "None of these goals has data for this period yet."
+		}
 	case WidgetSummary, WidgetWins:
 		if o.Edited {
 			// The author's own words; with every line removed, the block
@@ -48,7 +59,7 @@ func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
 		v.Kind, v.KPIs = "kpis", searchKPIs(snap.Search, o.Metrics, changes)
 	case WidgetGSCTrend:
 		v.Kind = "charts"
-		v.Charts, v.Legend = searchTrendCharts(w.ID, snap.Search, snap.Period, o.Metrics, changes)
+		v.Charts, v.Legend = searchTrendCharts(w.ID, snap.Search, snap.Period, o.Metrics, changes, notes)
 	case WidgetGSCQueries:
 		v.setRows(searchRows(snap.Search.TopQueries, "Search", o, false, snap.Period, changes && snap.Search.HasPrevious), o)
 	case WidgetGSCPages:
@@ -69,7 +80,7 @@ func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
 	case WidgetGA4KPIs:
 		v.Kind, v.KPIs = "kpis", siteKPIs(snap.Site, o.Metrics, changes)
 	case WidgetGA4SourcesTrend:
-		v.Kind, v.Stack = "stack", channelStack(snap.Site, snap.Period, changes)
+		v.Kind, v.Stack = "stack", channelStack(snap.Site, snap.Period, changes, notes)
 	case WidgetGA4Channels:
 		if o.View == "donut" {
 			v.Kind, v.Donut = "donut", channelDonut(snap.Site, changes)
@@ -107,7 +118,9 @@ func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
 		v.Kind, v.Table = "table", rankMovers(snap.Rankings, o.Limit)
 		v.Note = rankNote(snap.Rankings)
 	case WidgetSiteAnalytics:
-		v.Kind, v.Analytics = "analytics", analyticsFor(snap.Analytics, changes)
+		a := *analyticsFor(snap.Analytics, changes)
+		a.Notes = notes
+		v.Kind, v.Analytics = "analytics", &a
 	case WidgetLocal:
 		v.Kind, v.Local = "local", snap.Local
 	case WidgetAudit:
@@ -124,6 +137,9 @@ func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
 	}
 	if v.Kind == "kpis" {
 		v.Block = newKPIBlock(v.KPIs, snap.Period, false)
+	}
+	if w.Type == WidgetGSCTrend || w.Type == WidgetGA4SourcesTrend || (w.Type == WidgetSiteAnalytics && len(snap.Analytics.Series) > 1) {
+		v.ChartNotes = notes
 	}
 	if s := snap.Search; s != nil && s.CompareUnavailable && changes && section == SectionSearch {
 		v.Note = joinNotes(v.Note, "Search Console keeps 16 months of data, so "+snap.Period.baseText()+" is not available to compare with.")

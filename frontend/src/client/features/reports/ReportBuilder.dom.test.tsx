@@ -11,7 +11,7 @@ import {
   loadReport,
   previewReport,
 } from "./reportBuilderApi";
-import { defaultLayout, type Layout } from "./reportLayout";
+import { defaultLayout, newWidget, type Layout } from "./reportLayout";
 import { click, named, type } from "@/client/components/domTestKit";
 
 vi.mock("@tanstack/react-router", () => ({
@@ -278,3 +278,44 @@ it("explains when a report cannot be opened in the builder", async () => {
   );
   expect(previewReport).not.toHaveBeenCalled();
 });
+
+it("sends goals and chart notes once they are complete", async () => {
+  const layout = defaultLayout();
+  layout.pages[0].widgets.push(newWidget("goals"));
+  vi.mocked(loadReport).mockResolvedValue({
+    reportId: "r1",
+    title: "Goals",
+    periodDays: 28,
+    compare: "previous",
+    layout,
+  });
+  act(() =>
+    root.render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ReportBuilder projectId="p1" editReportId="r1" />
+      </QueryClientProvider>,
+    ),
+  );
+  await settle();
+  selectWidget("Goals");
+  click("button", "Add goal");
+  await settle();
+  const goals = () =>
+    lastPreviewLayout()?.pages[0].widgets.find((w) => w.type === "goals")
+      ?.options.goals;
+  expect(goals()).toEqual([]); // no target yet: nothing to check
+  typeText("Goal 1 target", "1200");
+  await settle();
+  expect(goals()).toEqual([{ metric: "clicks", target: 1200 }]);
+
+  click("button", "Chart notes");
+  click("button", "Add note");
+  typeText("Note 1 text", "Site moved to the new design");
+  await settle();
+  expect(lastPreviewLayout()?.notes).toBeUndefined(); // no date yet
+  typeText("Note 1 date", "2026-11-12");
+  await settle();
+  expect(lastPreviewLayout()?.notes).toEqual([
+    { date: "2026-11-12", text: "Site moved to the new design" },
+  ]);
+}, 20_000);

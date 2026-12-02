@@ -924,6 +924,13 @@ func TestSummarizeAgainstUsesTheCallersWindow(t *testing.T) {
 	if got.Visitors != 1 || got.PreviousVisitors != 2 || got.PreviousPageviews != 2 {
 		t.Fatalf("visitors %d, September visitors %d, September pageviews %d", got.Visitors, got.PreviousVisitors, got.PreviousPageviews)
 	}
+	if got.PreviousFirstEvent == nil || !got.PreviousFirstEvent.Equal(time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)) {
+		t.Fatalf("first September event = %v, want 1 Sep 10:00", got.PreviousFirstEvent)
+	}
+	empty, err := f.svc.SummarizeAgainst(ctx, s.project, first, last, time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 7, 31, 0, 0, 0, 0, time.UTC))
+	if err != nil || empty.PreviousFirstEvent != nil {
+		t.Fatalf("a window with no events has no first event: %v, %v", empty.PreviousFirstEvent, err)
+	}
 	// Summarize keeps its own rule: the same number of days just before.
 	equal, err := f.svc.Summarize(ctx, s.project, first, last)
 	if err != nil || equal.PreviousVisitors != 3 {

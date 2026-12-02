@@ -8,6 +8,7 @@ export const WIDGET_TYPES = [
   "text",
   "summary",
   "wins",
+  "goals",
   "gsc_kpis",
   "gsc_trend",
   "gsc_queries",
@@ -58,7 +59,28 @@ export type WidgetOptions = {
    *  writes from the numbers. */
   edited?: boolean;
   lines?: EditedGroup[];
+  /** Goals widget only: targets for the period. */
+  goals?: Goal[];
 };
+
+/** A target for one headline number, such as 1,200 clicks from Google. */
+export type Goal = { metric: string; target: number };
+
+/** The numbers a goal can track; the server checks the same list
+ *  (goalMetrics in backend/internal/sitereport/layout.go). */
+export const GOAL_METRICS = [
+  { value: "clicks", label: "Clicks from Google" },
+  { value: "impressions", label: "Impressions in Google" },
+  { value: "visitors", label: "Website visitors" },
+  { value: "sessions", label: "Visits" },
+  { value: "keyEvents", label: "Key events" },
+  { value: "leads", label: "Visitors who took a lead action" },
+  { value: "top10", label: "Keywords in the top 10" },
+] as const;
+export const MAX_GOALS = 8;
+
+/** A dated note pinned on every daily chart. */
+export type ChartNote = { date: string; text: string };
 
 export type Widget = {
   id: string;
@@ -83,7 +105,38 @@ export type Theme = {
   showChanges: boolean;
 };
 
-export type Layout = { theme: Theme; pages: LayoutPage[] };
+export type Layout = {
+  theme: Theme;
+  pages: LayoutPage[];
+  /** Report-wide notes on the daily charts. */
+  notes?: ChartNote[];
+};
+
+/** The layout as the server takes it: notes still being typed (no date or
+ *  no text) and goals without a target are left out until they are whole. */
+export function readyLayout(layout: Layout): Layout {
+  const notes = (layout.notes ?? []).filter((n) => n.date && n.text.trim());
+  return {
+    ...layout,
+    notes: notes.length > 0 ? notes : undefined,
+    pages: layout.pages.map((p) => ({
+      ...p,
+      widgets: p.widgets.map((w) =>
+        w.options.goals
+          ? {
+              ...w,
+              options: {
+                ...w.options,
+                goals: w.options.goals.filter(
+                  (g) => Number.isFinite(g.target) && g.target > 0,
+                ),
+              },
+            }
+          : w,
+      ),
+    })),
+  };
+}
 
 export const FONTS: { value: Theme["font"]; label: string }[] = [
   { value: "sans", label: "Modern sans" },
@@ -122,6 +175,7 @@ export function newWidget(type: WidgetType, text = ""): Widget {
   if (entry.limit) options.limit = DEFAULT_TABLE_ROWS;
   if (entry.items) options.items = [];
   if (entry.text) options.text = text || entry.label;
+  if (type === "goals") options.goals = [];
   return { id: newId("w"), type, width: "full", options };
 }
 
