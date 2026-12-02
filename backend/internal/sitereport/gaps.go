@@ -8,32 +8,49 @@ import "time"
 // growth, so the report treats that window as not comparable: it drops the
 // earlier numbers of that source and says from which day its data starts.
 
-// markGaps finds, for Search Console and Google Analytics, the first day the
-// comparison window has data on. When that day is after the window starts,
-// the source's earlier numbers are removed from the snapshot (on copies, as
-// the loaded values are shared through the cache) and the day is recorded
-// in snap.Gaps.
+// minGapDays is the shortest run of empty days at the start of the
+// comparison window that can mean the data was not collected yet. A day or
+// two without impressions or visits is ordinary for a small site.
+const minGapDays = 3
+
+// markGaps finds, for Search Console and Google Analytics, whether the
+// comparison window starts with a run of empty days that the site does not
+// otherwise have: at least minGapDays, and longer than any empty run in the
+// report period. Then the data started late, so the source's earlier
+// numbers are removed from the snapshot (on copies, as the loaded values are
+// shared through the cache) and the first day with data is recorded in
+// snap.Gaps.
 func markGaps(snap *Snapshot) {
 	p := snap.Period
 	if q := snap.Search; q != nil && q.HasPrevious {
-		if first, ok := firstSearchDay(q.PrevDaily); ok && first.After(p.PrevStart) {
+		before := searchActivity(q.PrevDaily, p.PrevStart, p.PrevEnd)
+		now := searchActivity(q.Daily, p.Start, p.End)
+		if lead := leadingEmpty(before); startedLate(lead, before, now) {
 			c := *q
 			c.HasPrevious = false
 			c.Previous, c.PrevDaily = Totals{}, nil
 			c.Gains, c.Losses, c.PageGains, c.PageLosses = nil, nil, nil, nil
 			snap.Search = &c
-			snap.setGap(SectionSearch, first)
+			snap.setGap(SectionSearch, p.PrevStart.AddDate(0, 0, lead))
 		}
 	}
 	if t := snap.Site; t != nil {
-		if first, ok := firstVisitDay(t.PrevChannelTrend); ok && first.After(p.PrevStart) {
+		before := siteDailyVisits(t.PrevChannelTrend, p.PrevStart.Format(day), p.PrevEnd.Format(day))
+		now := siteDailyVisits(t.ChannelTrend, p.Start.Format(day), p.End.Format(day))
+		if lead := leadingEmpty(before); startedLate(lead, before, now) {
 			c := *t
 			c.PrevTotals = map[string]*float64{}
 			c.PrevAudience, c.PrevChannels, c.PrevChannelTrend, c.PrevLandingPages = nil, nil, nil, nil
 			snap.Site = &c
-			snap.setGap(SectionTraffic, first)
+			snap.setGap(SectionTraffic, p.PrevStart.AddDate(0, 0, lead))
 		}
 	}
+}
+
+// startedLate is true when the window has data, but only after a leading
+// run of empty days longer than the site's usual quiet spells.
+func startedLate(lead int, before, now []float64) bool {
+	return lead >= minGapDays && lead < len(before) && lead > longestEmpty(now)
 }
 
 func (s *Snapshot) setGap(section Section, first time.Time) {
@@ -43,31 +60,46 @@ func (s *Snapshot) setGap(section Section, first time.Time) {
 	s.Gaps[section] = first
 }
 
-// firstSearchDay is the first day with impressions; days are ISO dates.
-func firstSearchDay(days []SearchDay) (time.Time, bool) {
-	for _, d := range days {
-		if d.Impressions > 0 || d.Clicks > 0 {
-			t, err := time.Parse(day, d.Date)
-			return t, err == nil
-		}
-	}
-	return time.Time{}, false
+// compared is false when the section's comparison window was dropped.
+func (s Snapshot) compared(section Section) bool {
+	_, gap := s.Gaps[section]
+	return !gap
 }
 
-// firstVisitDay is the earliest day with visits in Google Analytics rows,
-// whose dates are written 20060102.
-func firstVisitDay(rows []map[string]any) (time.Time, bool) {
-	var first time.Time
-	for _, row := range rows {
-		if deref(rowNumber(row, "sessions")) <= 0 {
-			continue
-		}
-		t, err := time.Parse("20060102", rowText(row, "date"))
-		if err == nil && (first.IsZero() || t.Before(first)) {
-			first = t
+// searchActivity is impressions plus clicks for every day from start to end;
+// a day Google left out counts as empty.
+func searchActivity(days []SearchDay, start, end time.Time) []float64 {
+	byDay := map[string]float64{}
+	for _, d := range days {
+		byDay[d.Date] += d.Impressions + d.Clicks
+	}
+	var out []float64
+	for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
+		out = append(out, byDay[d.Format(day)])
+	}
+	return out
+}
+
+func leadingEmpty(values []float64) int {
+	for i, v := range values {
+		if v > 0 {
+			return i
 		}
 	}
-	return first, !first.IsZero()
+	return len(values)
+}
+
+func longestEmpty(values []float64) int {
+	longest, run := 0, 0
+	for _, v := range values {
+		if v > 0 {
+			run = 0
+			continue
+		}
+		run++
+		longest = max(longest, run)
+	}
+	return longest
 }
 
 // gapText is the caption of a card whose earlier number was dropped.

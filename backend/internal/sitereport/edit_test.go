@@ -139,11 +139,21 @@ func lateTracking(t *testing.T) Snapshot {
 	snap.Period = p
 	site := *snap.Site
 	site.PrevTotals = map[string]*float64{"totalUsers": new(23.0), "sessions": new(25.0)}
-	site.PrevChannelTrend = nil
+	site.PrevChannelTrend, site.ChannelTrend = nil, nil
+	for d := 1; d <= 29; d++ {
+		site.ChannelTrend = append(site.ChannelTrend, map[string]any{"date": time.Date(2026, 11, d, 0, 0, 0, 0, time.UTC).Format("20060102"), "sessionDefaultChannelGroup": "Direct", "sessions": 12.0})
+	}
+	site.PrevChannels = []map[string]any{{"sessionDefaultChannelGroup": "Direct", "sessions": 25.0}}
 	for d := 27; d <= 31; d++ {
 		site.PrevChannelTrend = append(site.PrevChannelTrend, map[string]any{"date": time.Date(2026, 10, d, 0, 0, 0, 0, time.UTC).Format("20060102"), "sessions": 5.0})
 	}
 	snap.Site = &site
+	search := *snap.Search
+	search.Daily = nil
+	for d := 1; d <= 29; d++ {
+		search.Daily = append(search.Daily, SearchDay{Date: time.Date(2026, 11, d, 0, 0, 0, 0, time.UTC).Format(day), Impressions: 100, Clicks: 3})
+	}
+	snap.Search = &search
 	return snap
 }
 
@@ -169,7 +179,7 @@ func TestLateTrackingIsNotComparedAsGrowth(t *testing.T) {
 			t.Errorf("report is missing %q", want)
 		}
 	}
-	for _, bad := range []string{"1,422%", "Website visitors up", ">23<"} {
+	for _, bad := range []string{"1,422%", "Website visitors up", ">23<", "brought the most extra visits", "Landing page that grew most"} {
 		if strings.Contains(html, bad) {
 			t.Errorf("a partly covered window must not be compared: found %q", bad)
 		}
@@ -183,17 +193,17 @@ func TestFullWindowsAndSearchGapsAreHandledApart(t *testing.T) {
 	snap.Site = &site
 	search := *snap.Search
 	search.HasPrevious = true
-	search.PrevDaily = []SearchDay{{Date: "2026-10-01"}, {Date: "2026-10-02"}, {Date: "2026-10-03", Impressions: 40}}
+	search.PrevDaily = []SearchDay{{Date: "2026-10-06", Impressions: 40}}
 	snap.Search = &search
 	markGaps(&snap)
 	if _, ok := snap.Gaps[SectionTraffic]; ok {
 		t.Error("Analytics data from the first day of the window is a full comparison")
 	}
-	if got := snap.Gaps[SectionSearch]; !got.Equal(time.Date(2026, 10, 3, 0, 0, 0, 0, time.UTC)) || snap.Search.HasPrevious || !search.HasPrevious {
+	if got := snap.Gaps[SectionSearch]; !got.Equal(time.Date(2026, 10, 6, 0, 0, 0, 0, time.UTC)) || snap.Search.HasPrevious || !search.HasPrevious {
 		t.Errorf("search gap = %v, hasPrevious = %v (loaded copy %v)", got, snap.Search.HasPrevious, search.HasPrevious)
 	}
 	cards := scorecard(snap, true)
-	if cards[0].Label != "Clicks from Google" || cards[0].Gap != "Data only from 3 Oct" || cards[0].Before != "" || cards[0].Badge.Text != "" {
+	if cards[0].Label != "Clicks from Google" || cards[0].Gap != "Data only from 6 Oct" || cards[0].Before != "" || cards[0].Badge.Text != "" {
 		t.Errorf("clicks card = %+v", cards[0])
 	}
 	if off := scorecard(snap, false); off[0].Gap != "" {
@@ -274,4 +284,44 @@ func mustLayout(t *testing.T, l Layout) Layout {
 		t.Fatal(err)
 	}
 	return got
+}
+
+func TestQuietDaysAreNotMistakenForLateTracking(t *testing.T) {
+	days := func(values ...float64) []float64 { return values }
+	steady := days(5, 5, 5, 5, 5, 5, 5)
+	for _, tc := range []struct {
+		name        string
+		before, now []float64
+		late        bool
+	}{
+		{"data from the first day", days(4, 4, 4, 4, 4, 4, 4), steady, false},
+		{"one quiet day at the start", days(0, 4, 4, 4, 4, 4, 4), steady, false},
+		{"two quiet days at the start", days(0, 0, 4, 4, 4, 4, 4), steady, false},
+		{"tracking added part way", days(0, 0, 0, 0, 0, 4, 4), steady, true},
+		{"a small site with long quiet spells", days(0, 0, 0, 0, 1, 0, 1), days(0, 0, 0, 0, 0, 1, 0), false},
+		{"no data at all in the window", days(0, 0, 0, 0, 0, 0, 0), steady, false},
+	} {
+		if got := startedLate(leadingEmpty(tc.before), tc.before, tc.now); got != tc.late {
+			t.Errorf("%s: startedLate = %v, want %v", tc.name, got, tc.late)
+		}
+	}
+}
+
+func TestChosenPagesAreNotComparedWhenTheWindowIsPartlyCovered(t *testing.T) {
+	snap := lateTracking(t)
+	search := *snap.Search
+	search.PrevDaily = []SearchDay{{Date: "2026-10-20", Impressions: 30}}
+	snap.Search = &search
+	snap.SearchPages = &PageRows{
+		Current:  []Row{{Key: "https://example.com/pricing", Clicks: 40, Impressions: 900}},
+		Previous: []Row{{Key: "https://example.com/pricing", Clicks: 2, Impressions: 50}},
+	}
+	markGaps(&snap)
+	html := renderOne(t, snap, WidgetGSCChosenPages, WidgetOptions{Items: []string{"https://example.com/pricing"}}, true)
+	if strings.Contains(html, "▲") || strings.Contains(html, "1,900%") {
+		t.Errorf("chosen pages compared with a partly covered window: %s", html)
+	}
+	if !strings.Contains(html, "Google Search Console has data only from 20 Oct 2026") {
+		t.Error("the widget must say why it is not compared")
+	}
 }

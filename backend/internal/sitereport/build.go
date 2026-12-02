@@ -17,7 +17,9 @@ func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
 		return v
 	}
 	o := w.Options
-	changes := theme.ShowChanges
+	// A source whose earlier window is only partly covered is shown
+	// without any comparison: tables, charts and cards alike.
+	changes := theme.ShowChanges && snap.compared(section)
 	switch w.Type {
 	case WidgetHeading:
 		v.Kind, v.Title = "heading", o.Text
@@ -123,7 +125,7 @@ func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
 	if v.Kind == "kpis" {
 		v.Block = newKPIBlock(v.KPIs, snap.Period, false)
 	}
-	if changes {
+	if theme.ShowChanges {
 		v.Note = joinNotes(v.Note, gapNote(snap, section))
 	}
 	if s := snap.Search; s != nil && s.CompareUnavailable && changes && section == SectionSearch {
