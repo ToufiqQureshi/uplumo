@@ -207,8 +207,16 @@ func positionDelta(current, previous float64) Delta {
 	if current == 0 || previous == 0 {
 		return Delta{}
 	}
-	diff := current - previous
-	return toned(diff, Position(math.Abs(diff)), true)
+	// A smaller position is a higher place in Google, so the arrow points
+	// the way the site moved, not the way the number moved.
+	d := toned(previous-current, Position(math.Abs(current-previous)), false)
+	switch d.Tone {
+	case "up":
+		d.Text += " higher"
+	case "down":
+		d.Text += " lower"
+	}
+	return d
 }
 
 func pointDelta(current, previous float64) Delta {

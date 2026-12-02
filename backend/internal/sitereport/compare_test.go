@@ -400,3 +400,24 @@ func TestCountriesAreNamedNotShownAsGoogleCodes(t *testing.T) {
 		t.Error("a raw country code is shown")
 	}
 }
+
+func TestPositionBadgePointsTheWayTheSiteMoved(t *testing.T) {
+	tests := []struct {
+		name        string
+		now, before float64
+		text, tone  string
+	}{
+		{"ranked higher", 51.9, 61.5, "▲ 9.6 higher", "up"},
+		{"ranked lower", 18.9, 14.2, "▼ 4.7 lower", "down"},
+		{"no change", 10, 10.01, "No change", "flat"},
+		{"no earlier position", 10, 0, "", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := positionDelta(tt.now, tt.before)
+			if got.Text != tt.text || got.Tone != tt.tone {
+				t.Errorf("positionDelta(%v, %v) = %q %q, want %q %q", tt.now, tt.before, got.Text, got.Tone, tt.text, tt.tone)
+			}
+		})
+	}
+}
