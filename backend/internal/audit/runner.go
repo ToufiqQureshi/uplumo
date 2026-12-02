@@ -157,14 +157,20 @@ func (r *Runner) run(ctx, jobCtx context.Context, job JobPayload) error {
 	if err := r.lighthousePhase(lighthouseCtx, job); err != nil {
 		return err
 	}
-	if err := r.repo.CompleteAudit(ctx, job.AuditID, job.AuditID, pagesCrawled, maxPages); err != nil {
-		return err
-	}
+
+	// Schedule external checks before marking audit complete, so the audit
+	// doesn't appear done while checks are still queued.
 	if r.externalChecks != nil {
 		if err := r.externalChecks.schedule(ctx, job, ai); err != nil {
 			r.logger.WarnContext(ctx, "schedule external audit checks", "audit_id", job.AuditID, "err", err)
 		}
 	}
+
+	// Mark audit as complete after all checks are scheduled
+	if err := r.repo.CompleteAudit(ctx, job.AuditID, job.AuditID, pagesCrawled, maxPages); err != nil {
+		return err
+	}
+
 	if r.progress != nil {
 		_ = r.progress.Clear(ctx, job.AuditID)
 	}
