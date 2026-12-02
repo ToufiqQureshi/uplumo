@@ -23,7 +23,7 @@ import {
 } from "@/client/components/ui/dropdown-menu";
 import { Input } from "@/client/components/ui/input";
 import { Switch } from "@/client/components/ui/switch";
-import { reportsQueryKey } from "./shared";
+import { reportQueryKey, reportsQueryKey } from "./shared";
 import {
   deleteLayout,
   generateReport,
@@ -49,8 +49,11 @@ export function BuilderActions({
   compare,
   disabled,
   onLoad,
+  reportId,
 }: {
   projectId: string;
+  /** Set when editing a saved report: Save updates it in place. */
+  reportId?: string;
   title: string;
   layout: Layout;
   period: ReportPeriod;
@@ -100,10 +103,14 @@ export function BuilderActions({
         title: title.trim(),
         layout,
         share,
+        reportId,
       }),
     onSuccess: (result) => {
       void queryClient.invalidateQueries({
         queryKey: reportsQueryKey(projectId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: reportQueryKey(projectId, result.reportId),
       });
       toast.success(
         result.shareToken
@@ -178,7 +185,7 @@ export function BuilderActions({
           setSaving(true);
         }}
       >
-        Save report
+        {reportId ? "Update report" : "Save report"}
       </Button>
 
       {naming ? (
@@ -228,10 +235,13 @@ export function BuilderActions({
         >
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle>Save report</DialogTitle>
+              <DialogTitle>
+                {reportId ? "Update report" : "Save report"}
+              </DialogTitle>
               <DialogDescription>
-                “{title.trim()}” is saved with today's numbers. It uses no
-                credits.
+                {reportId
+                  ? `“${title.trim()}” is updated with today's numbers and your edits. Its client link stays the same. It uses no credits.`
+                  : `“${title.trim()}” is saved with today's numbers. It uses no credits.`}
               </DialogDescription>
             </DialogHeader>
             <label className="flex items-start justify-between gap-3 text-sm">
@@ -261,7 +271,11 @@ export function BuilderActions({
                 disabled={generate.isPending}
                 onClick={() => generate.mutate()}
               >
-                {generate.isPending ? "Saving…" : "Save report"}
+                {generate.isPending
+                  ? "Saving…"
+                  : reportId
+                    ? "Update report"
+                    : "Save report"}
               </Button>
             </DialogFooter>
           </DialogContent>

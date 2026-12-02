@@ -47,6 +47,12 @@ Reports page -> "Create client report" -> /p/{projectId}/reports/new (builder)
      failed after 10 attempts; the report is never rebuilt
 ```
 
+Editing a saved report ("Edit" on the report page):
+  -> /p/{projectId}/reports/new?edit={reportId}
+  -> POST /reports/load {reportId}   (reads reports.builder_input; no provider call)
+  -> builder opens with that period, comparison and layout; preview as above
+  -> POST /reports/generate {..., reportId}  (updates the same row, keeps the client link)
+
 ## Paid calls per click: 0
 
 - Search Console: exactly 13 reads for the main data (8 for the performance

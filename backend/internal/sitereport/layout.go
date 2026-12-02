@@ -20,6 +20,12 @@ const (
 	maxWidgetItemChars  = 300
 	maxWidgetLimit      = 50
 	defaultWidgetLimit  = 10
+	maxWidgetNoteChars  = 2_000
+	maxPageIntroChars   = 400
+	maxEditedGroups     = 12
+	maxEditedLines      = 30
+	maxEditedTitleChars = 300
+	maxEditedTextChars  = 600
 )
 
 // WidgetType names one kind of block a page can hold.
@@ -141,6 +147,9 @@ type LayoutPage struct {
 	ID      string   `json:"id"`
 	Title   string   `json:"title"`
 	Widgets []Widget `json:"widgets"`
+	// Intro replaces the sentence the report writes under the page title:
+	// nil keeps that sentence, empty hides it.
+	Intro *string `json:"intro,omitempty"`
 }
 
 // Widget is one block on a page.
@@ -162,7 +171,29 @@ type WidgetOptions struct {
 	Limit int      `json:"limit,omitempty"`
 	View  string   `json:"view,omitempty"`
 	Text  string   `json:"text,omitempty"`
+	// Note is the author's comment, shown to the client under the widget.
+	Note string `json:"note,omitempty"`
+	// Edited replaces the lines a summary or wins widget writes from the
+	// numbers with Lines, the author's own wording; no lines hide it.
+	Edited bool          `json:"edited,omitempty"`
+	Lines  []EditedGroup `json:"lines,omitempty"`
 }
+
+// EditedGroup is a heading of a summary or wins widget and its lines.
+type EditedGroup struct {
+	Title string       `json:"title"`
+	Lines []EditedLine `json:"lines"`
+}
+
+// EditedLine is one line the author wrote or kept. Tone is "up", "down",
+// "flat" or "warn".
+type EditedLine struct {
+	Tone   string `json:"tone"`
+	Title  string `json:"title"`
+	Detail string `json:"detail,omitempty"`
+}
+
+var lineTones = []string{"up", "down", "flat", "warn"}
 
 var layoutID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}$`)
 
@@ -189,6 +220,13 @@ func normalizeLayout(l Layout) (Layout, error) {
 		}
 		ids[page.ID] = true
 		page.Title = strings.TrimSpace(page.Title)
+		if page.Intro != nil {
+			intro := strings.TrimSpace(*page.Intro)
+			if utf8.RuneCountInString(intro) > maxPageIntroChars {
+				return Layout{}, invalid(fmt.Sprintf("A page introduction can have up to %d characters.", maxPageIntroChars))
+			}
+			page.Intro = &intro
+		}
 		if page.Title == "" || utf8.RuneCountInString(page.Title) > maxPageTitleChars {
 			return Layout{}, invalid(fmt.Sprintf("Page names need 1 to %d characters.", maxPageTitleChars))
 		}
@@ -298,6 +336,21 @@ func normalizeWidget(w *Widget) error {
 	if (w.Type == WidgetHeading || w.Type == WidgetText) && o.Text == "" {
 		return invalid("Text and heading widgets need some text.")
 	}
+	o.Note = strings.TrimSpace(o.Note)
+	if utf8.RuneCountInString(o.Note) > maxWidgetNoteChars {
+		return invalid(fmt.Sprintf("A comment can have up to %d characters.", maxWidgetNoteChars))
+	}
+	if w.Type != WidgetSummary && w.Type != WidgetWins {
+		o.Edited = false
+	}
+	if !o.Edited {
+		o.Lines = nil
+	}
+	lines, err := normalizeEditedGroups(o.Lines)
+	if err != nil {
+		return err
+	}
+	o.Lines = lines
 	return nil
 }
 
@@ -336,3 +389,43 @@ func layoutHas(l Layout, types ...WidgetType) bool {
 // insightSections are the sources the summary and the wins read: every
 // stored or free one that can say something improved or declined.
 var insightSections = []Section{SectionSearch, SectionTraffic, SectionAnalytics, SectionRankings, SectionAI, SectionAudit, SectionBacklinks}
+
+// normalizeEditedGroups trims the author's lines, drops empty lines and
+// headings left without lines, and checks the limits.
+func normalizeEditedGroups(groups []EditedGroup) ([]EditedGroup, error) {
+	if len(groups) > maxEditedGroups {
+		return nil, invalid(fmt.Sprintf("Use up to %d headings.", maxEditedGroups))
+	}
+	var out []EditedGroup
+	for _, g := range groups {
+		g.Title = strings.TrimSpace(g.Title)
+		if utf8.RuneCountInString(g.Title) > maxWidgetTitleChars {
+			return nil, invalid(fmt.Sprintf("Headings can have up to %d characters.", maxWidgetTitleChars))
+		}
+		if len(g.Lines) > maxEditedLines {
+			return nil, invalid(fmt.Sprintf("Use up to %d lines under one heading.", maxEditedLines))
+		}
+		var lines []EditedLine
+		for _, l := range g.Lines {
+			l.Title, l.Detail = strings.TrimSpace(l.Title), strings.TrimSpace(l.Detail)
+			if l.Title == "" && l.Detail == "" {
+				continue
+			}
+			if utf8.RuneCountInString(l.Title) > maxEditedTitleChars || utf8.RuneCountInString(l.Detail) > maxEditedTextChars {
+				return nil, invalid(fmt.Sprintf("A line can have up to %d characters and its detail up to %d.", maxEditedTitleChars, maxEditedTextChars))
+			}
+			if l.Tone == "" {
+				l.Tone = "flat"
+			}
+			if !slices.Contains(lineTones, l.Tone) {
+				return nil, invalid("Choose up, down, neutral or warning for each line.")
+			}
+			lines = append(lines, l)
+		}
+		if len(lines) > 0 {
+			g.Lines = lines
+			out = append(out, g)
+		}
+	}
+	return out, nil
+}

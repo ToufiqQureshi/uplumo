@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ExternalLink,
+  Pencil,
   FileDown,
   Globe,
   Lock,
@@ -188,6 +189,22 @@ function ReportDetailPage() {
         }
         actions={
           <>
+            {/* Reports made in the builder open there again. */}
+            {report.skill === "Site report" ? (
+              <Button
+                variant="outline"
+                onClick={() =>
+                  void navigate({
+                    to: "/p/$projectId/reports/new",
+                    params: { projectId },
+                    search: { edit: report.id },
+                  })
+                }
+              >
+                <Pencil data-icon="inline-start" />
+                Edit
+              </Button>
+            ) : null}
             {/* The icon carries the state: a globe once a public link is
                 live, a lock while only members can open it. */}
             <Button onClick={() => setShowShare(true)}>

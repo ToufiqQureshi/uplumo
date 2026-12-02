@@ -52,6 +52,7 @@ type RankSource interface {
 type ReportSaver interface {
 	Save(ctx context.Context, in reports.SaveInput) (reports.SaveResult, error)
 	Share(ctx context.Context, projectID, reportID string) (reports.Metadata, error)
+	BuilderInput(ctx context.Context, projectID, reportID string) ([]byte, error)
 }
 
 // Service builds and saves site reports.
@@ -113,9 +114,16 @@ func (s *Service) generate(ctx context.Context, organizationID, projectID string
 	if err != nil {
 		return Result{}, err
 	}
+	// What the report was built from, so it can be opened and edited again.
+	stored := in
+	stored.Share, stored.ReportID = false, ""
+	builder, err := json.Marshal(stored)
+	if err != nil {
+		return Result{}, fmt.Errorf("encode report builder input: %w", err)
+	}
 	saved, err := s.Reports.Save(ctx, reports.SaveInput{
-		ProjectID: projectID, OrganizationID: organizationID, Title: in.Title, Summary: summary(snap, in.Layout),
-		HTML: draft.HTML, Skill: new("Site report"), CreatedBy: author.Name, CreatedByUserID: author.UserID,
+		ProjectID: projectID, OrganizationID: organizationID, ReportID: in.ReportID, Title: in.Title, Summary: summary(snap, in.Layout),
+		HTML: draft.HTML, Skill: new("Site report"), CreatedBy: author.Name, CreatedByUserID: author.UserID, BuilderInput: builder,
 	})
 	if errors.Is(err, reports.ErrTitleTaken) {
 		return Result{}, ErrReportTitleTaken
@@ -169,12 +177,13 @@ func (s *Service) prepare(ctx context.Context, organizationID, projectID string,
 	}
 	snap := Snapshot{Project: project, Period: period, GeneratedAt: now.UTC(), Accent: s.accent(ctx, organizationID), ForClient: forClient}
 	s.collect(ctx, organizationID, projectID, in.Layout, &snap)
+	markGaps(&snap)
 	html, skipped, err := Render(in.Title, in.Layout, snap)
 	if err != nil {
 		return Preview{}, Snapshot{}, err
 	}
 	label := snap.Period.Start.Format("2 Jan 2006") + " – " + snap.Period.End.Format("2 Jan 2006")
-	return Preview{HTML: html, Skipped: skipped, Period: PeriodText{Label: label, Compare: snap.Period.CompareText()}}, snap, nil
+	return Preview{HTML: html, Skipped: skipped, Period: PeriodText{Label: label, Compare: snap.Period.CompareText()}, Text: autoText(in.Layout, snap)}, snap, nil
 }
 
 // collect loads every source the layout reads, in parallel. A source that
@@ -630,4 +639,26 @@ func (s *Service) checksAsOf(p Period) time.Time {
 		return time.Time{}
 	}
 	return p.End.AddDate(0, 0, 1)
+}
+
+// Load returns the builder input a saved site report was made from, so the
+// builder can open it again. Reports written by hand, by an agent or before
+// editing existed cannot be opened in the builder.
+func (s *Service) Load(ctx context.Context, projectID, reportID string) (Input, error) {
+	if s == nil || s.Reports == nil {
+		return Input{}, &Error{Code: "reports_unavailable", Message: "Site reports are not available on this server."}
+	}
+	builder, err := s.Reports.BuilderInput(ctx, projectID, reportID)
+	if err != nil {
+		return Input{}, err
+	}
+	if len(builder) == 0 {
+		return Input{}, &Error{Code: "not_editable", Message: "This report was not made with the report builder, or was made before reports could be edited. Create a new report to edit it."}
+	}
+	var in Input
+	if err := json.Unmarshal(builder, &in); err != nil {
+		return Input{}, fmt.Errorf("decode report builder input: %w", err)
+	}
+	in.ReportID = reportID
+	return in, nil
 }

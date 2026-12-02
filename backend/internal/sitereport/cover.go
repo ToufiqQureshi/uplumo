@@ -23,6 +23,9 @@ type tile struct {
 	Label       string
 	Now, Before float64
 	HasBefore   bool
+	// Gap names the day the source's data starts when the comparison
+	// window is only partly covered (see markGaps).
+	Gap string
 }
 
 // tiles are the headline numbers the report has data for: Google clicks,
@@ -31,18 +34,18 @@ type tile struct {
 func tiles(s Snapshot) []tile {
 	var out []tile
 	if q := s.Search; q != nil {
-		out = append(out, tile{"Clicks from Google", q.Current.Clicks, q.Previous.Clicks, q.HasPrevious})
+		out = append(out, tile{"Clicks from Google", q.Current.Clicks, q.Previous.Clicks, q.HasPrevious, gapCaption(s, SectionSearch)})
 	}
 	if t := s.Site; t != nil && t.Totals["totalUsers"] != nil {
 		before := deref(t.PrevTotals["totalUsers"])
-		out = append(out, tile{"Website visitors", deref(t.Totals["totalUsers"]), before, before > 0})
+		out = append(out, tile{"Website visitors", deref(t.Totals["totalUsers"]), before, before > 0, gapCaption(s, SectionTraffic)})
 	}
 	switch a, t := s.Analytics, s.Site; {
 	case a != nil && a.LeadsConfigured:
-		out = append(out, tile{"Visitors who took a lead action", float64(a.LeadVisitors), float64(a.PreviousLeadVisitors), a.PreviousVisitors > 0})
+		out = append(out, tile{"Visitors who took a lead action", float64(a.LeadVisitors), float64(a.PreviousLeadVisitors), a.PreviousVisitors > 0, ""})
 	case t != nil && t.Totals["keyEvents"] != nil && (deref(t.Totals["keyEvents"]) > 0 || deref(t.PrevTotals["keyEvents"]) > 0):
 		before := deref(t.PrevTotals["keyEvents"])
-		out = append(out, tile{"Key events", deref(t.Totals["keyEvents"]), before, deref(t.PrevTotals["sessions"]) > 0})
+		out = append(out, tile{"Key events", deref(t.Totals["keyEvents"]), before, deref(t.PrevTotals["sessions"]) > 0, gapCaption(s, SectionTraffic)})
 	}
 	if r := s.Rankings; r != nil && r.Total > 0 {
 		before, hasEarlier := 0, false
@@ -54,7 +57,7 @@ func tiles(s Snapshot) []tile {
 				}
 			}
 		}
-		out = append(out, tile{"Keywords in the top 10", float64(r.Top10), float64(before), hasEarlier})
+		out = append(out, tile{"Keywords in the top 10", float64(r.Top10), float64(before), hasEarlier, ""})
 	}
 	return firstN(out, maxScorecard)
 }
@@ -63,7 +66,11 @@ func tiles(s Snapshot) []tile {
 func scorecard(s Snapshot, changes bool) []kpiView {
 	var out []kpiView
 	for _, t := range tiles(s) {
-		out = append(out, countTile(t.Label, t.Now, t.Before, t.HasBefore, changes))
+		k := countTile(t.Label, t.Now, t.Before, t.HasBefore, changes)
+		if changes {
+			k.Gap = t.Gap
+		}
+		out = append(out, k)
 	}
 	return out
 }
@@ -224,6 +231,15 @@ func sectionTakeaway(section Section, s Snapshot, changes bool) string {
 			text += fmt.Sprintf(", was %s on %s", Number(float64(*p.ReferringDomains)), p.CapturedAt.Format("2 Jan 2006"))
 		}
 		return strings.TrimSpace(text) + "."
+	}
+	return ""
+}
+
+// gapCaption is a tile's caption when its source's comparison window is only
+// partly covered, else empty.
+func gapCaption(s Snapshot, section Section) string {
+	if first, ok := s.Gaps[section]; ok {
+		return gapText(first)
 	}
 	return ""
 }

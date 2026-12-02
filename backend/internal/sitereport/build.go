@@ -8,7 +8,7 @@ import (
 // buildWidget turns one widget and the snapshot into a view. It returns a
 // reason when the widget's source has no data.
 func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
-	v := widgetView{ID: w.ID, Width: w.Width, Title: cmp.Or(w.Title, defaultTitles[w.Type])}
+	v := widgetView{ID: w.ID, Width: w.Width, Title: cmp.Or(w.Title, defaultTitles[w.Type]), Comment: paragraphs(w.Options.Note)}
 	section := widgetSources[w.Type]
 	v.Source = sectionSources[section]
 	if section != "" && !hasSection(snap, section) {
@@ -23,19 +23,23 @@ func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
 		v.Kind, v.Title = "heading", o.Text
 	case WidgetText:
 		v.Kind, v.Paragraphs = "text", paragraphs(o.Text)
-	case WidgetSummary:
-		set := Insights(snap)
-		if snap.WinsShown {
-			set.Improved = nil // the wins block lists them
+	case WidgetSummary, WidgetWins:
+		if o.Edited {
+			// The author's own words; with every line removed, the block
+			// is left out.
+			v.Kind, v.Groups = "lines", editedLineGroups(o.Lines)
+			if len(v.Groups) == 0 {
+				v.Kind = "hidden"
+			}
+			break
 		}
-		v.Kind, v.Groups = "lines", set.groups()
-		if len(v.Groups) == 0 {
+		v.Kind, v.Groups = "lines", autoLines(w.Type, snap)
+		switch {
+		case len(v.Groups) > 0:
+		case w.Type == WidgetSummary:
 			v.Kind, v.Empty = "empty", "Connect a data source to see what happened in this period."
-		}
-	case WidgetWins:
-		// Wins come from the numbers only; with none, the block is left out.
-		v.Kind, v.Groups = "lines", winGroups(snap)
-		if len(v.Groups) == 0 {
+		default:
+			// Wins come from the numbers only; with none, the block is left out.
 			v.Kind = "hidden"
 		}
 	case WidgetGSCKPIs:
@@ -119,6 +123,9 @@ func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
 	if v.Kind == "kpis" {
 		v.Block = newKPIBlock(v.KPIs, snap.Period, false)
 	}
+	if changes {
+		v.Note = joinNotes(v.Note, gapNote(snap, section))
+	}
 	if s := snap.Search; s != nil && s.CompareUnavailable && changes && section == SectionSearch {
 		v.Note = joinNotes(v.Note, "Search Console keeps 16 months of data, so "+snap.Period.baseText()+" is not available to compare with.")
 	}
@@ -177,4 +184,28 @@ func backlinksFor(b *Backlinks, changes bool) *Backlinks {
 	c := *b
 	c.Previous = nil
 	return &c
+}
+
+// autoLines are the lines a summary or wins widget writes from the numbers.
+func autoLines(t WidgetType, snap Snapshot) []lineGroup {
+	if t == WidgetWins {
+		return winGroups(snap)
+	}
+	set := Insights(snap)
+	if snap.WinsShown {
+		set.Improved = nil // the wins block lists them
+	}
+	return set.groups()
+}
+
+func editedLineGroups(groups []EditedGroup) []lineGroup {
+	var out []lineGroup
+	for _, g := range groups {
+		lg := lineGroup{Title: g.Title}
+		for _, l := range g.Lines {
+			lg.Lines = append(lg.Lines, Highlight{Tone: l.Tone, Title: l.Title, Detail: l.Detail})
+		}
+		out = append(out, lg)
+	}
+	return out
 }

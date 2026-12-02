@@ -18,8 +18,9 @@ type Store interface {
 	GetHTML(context.Context, string, string) (Metadata, string, error)
 	FindTitle(context.Context, string, string) (string, error)
 	OrganizationBytes(context.Context, string) (int64, error)
-	Insert(context.Context, Metadata, string) error
-	Update(context.Context, Metadata, string) error
+	Insert(context.Context, Metadata, string, []byte) error
+	Update(context.Context, Metadata, string, []byte) error
+	BuilderInput(context.Context, string, string) ([]byte, error)
 	Delete(context.Context, string, string) (bool, error)
 	SetShare(context.Context, string, string, *string, *string) (bool, error)
 	GetShared(context.Context, string) (SharedReport, error)
@@ -141,8 +142,10 @@ func (r Repository) OrganizationBytes(ctx context.Context, organizationID string
 }
 
 // Insert stores a report and its HTML document.
-func (r Repository) Insert(ctx context.Context, item Metadata, html string) error {
-	_, err := r.DB.Exec(ctx, `INSERT INTO reports (`+metadataColumns+`, html) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`, item.ID, item.ProjectID, item.Title, item.Summary, item.Skill, item.TemplateID, item.CreatedBy, item.CreatedByUserID, item.SizeBytes, item.ShareToken, item.SharedAt, item.CreatedAt, item.UpdatedAt, html)
+// Insert stores a new report. builder is the site report builder input it
+// was made from, or nil.
+func (r Repository) Insert(ctx context.Context, item Metadata, html string, builder []byte) error {
+	_, err := r.DB.Exec(ctx, `INSERT INTO reports (`+metadataColumns+`, html, builder_input) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`, item.ID, item.ProjectID, item.Title, item.Summary, item.Skill, item.TemplateID, item.CreatedBy, item.CreatedByUserID, item.SizeBytes, item.ShareToken, item.SharedAt, item.CreatedAt, item.UpdatedAt, html, builder)
 	if err != nil {
 		return fmt.Errorf("insert report: %w", err)
 	}
@@ -150,8 +153,10 @@ func (r Repository) Insert(ctx context.Context, item Metadata, html string) erro
 }
 
 // Update replaces a report and its HTML document.
-func (r Repository) Update(ctx context.Context, item Metadata, html string) error {
-	tag, err := r.DB.Exec(ctx, `UPDATE reports SET title=$3, summary=$4, html=$5, skill=$6, template_id=$7, size_bytes=$8, updated_at=$9 WHERE project_id=$1 AND id=$2`, item.ProjectID, item.ID, item.Title, item.Summary, html, item.Skill, item.TemplateID, item.SizeBytes, item.UpdatedAt)
+// Update replaces a report's content. A nil builder clears the stored
+// builder input: the new HTML was not made by the builder.
+func (r Repository) Update(ctx context.Context, item Metadata, html string, builder []byte) error {
+	tag, err := r.DB.Exec(ctx, `UPDATE reports SET title=$3, summary=$4, html=$5, skill=$6, template_id=$7, size_bytes=$8, updated_at=$9, builder_input=$10 WHERE project_id=$1 AND id=$2`, item.ProjectID, item.ID, item.Title, item.Summary, html, item.Skill, item.TemplateID, item.SizeBytes, item.UpdatedAt, builder)
 	if err != nil {
 		return fmt.Errorf("update report: %w", err)
 	}
@@ -282,4 +287,19 @@ func (r Repository) ReportProject(ctx context.Context, id string) (string, error
 		return "", fmt.Errorf("find report project: %w", err)
 	}
 	return projectID, nil
+}
+
+// BuilderInput is the site report builder input a report was made from:
+// nil for a report written another way, ErrNotFound when there is no such
+// report in the project.
+func (r Repository) BuilderInput(ctx context.Context, projectID, id string) ([]byte, error) {
+	var builder []byte
+	err := r.DB.QueryRow(ctx, `SELECT builder_input FROM reports WHERE project_id=$1 AND id=$2`, projectID, id).Scan(&builder)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get report builder input: %w", err)
+	}
+	return builder, nil
 }

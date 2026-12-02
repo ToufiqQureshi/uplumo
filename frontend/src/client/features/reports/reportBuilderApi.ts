@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { apiRequest } from "@/client/lib/uplumoApi";
-import { WIDGET_TYPES, type Layout } from "./reportLayout";
+import { LINE_TONES, WIDGET_TYPES, type Layout } from "./reportLayout";
 
 /** The report period: a rolling window or exact dates. */
 type PeriodInput = (
@@ -22,11 +22,28 @@ const skippedSchema = z.array(
   z.object({ widgetId: z.string(), section: z.string(), reason: z.string() }),
 );
 
+const editedGroupSchema = z.object({
+  title: z.string(),
+  lines: z.array(
+    z.object({
+      tone: z.enum(LINE_TONES),
+      title: z.string(),
+      detail: z.string().optional(),
+    }),
+  ),
+});
+
 const previewSchema = z.object({
   html: z.string(),
   skipped: skippedSchema,
   period: z.object({ label: z.string(), compare: z.string() }),
+  /** The words the report writes from the numbers, to start an edit from. */
+  text: z.object({
+    widgets: z.record(z.string(), z.array(editedGroupSchema)),
+    pages: z.record(z.string(), z.string()),
+  }),
 });
+export type AutoText = z.infer<typeof previewSchema>["text"];
 
 /** Renders the report with real data. Free: Google reads are not billed and
  *  every other source is stored data; the server reuses reads for 5 minutes. */
@@ -44,10 +61,16 @@ const resultSchema = z.object({
   skipped: skippedSchema,
 });
 
-/** Saves the report (and a client link when asked). 0 credits. */
+/** Saves the report (and a client link when asked). With reportId it
+ *  updates that report and keeps its client link. 0 credits. */
 export function generateReport(
   projectId: string,
-  input: PeriodInput & { title: string; layout: Layout; share: boolean },
+  input: PeriodInput & {
+    title: string;
+    layout: Layout;
+    share: boolean;
+    reportId?: string;
+  },
 ) {
   return apiRequest(path(projectId, "generate"), resultSchema, "POST", input);
 }
@@ -77,6 +100,9 @@ const widgetSchema = z.object({
     limit: z.number().optional(),
     view: z.string().optional(),
     text: z.string().optional(),
+    note: z.string().optional(),
+    edited: z.boolean().optional(),
+    lines: z.array(editedGroupSchema).optional(),
   }),
 });
 const layoutSchema = z.object({
@@ -91,6 +117,7 @@ const layoutSchema = z.object({
       id: z.string(),
       title: z.string(),
       widgets: z.array(widgetSchema),
+      intro: z.string().optional(),
     }),
   ),
 });
@@ -133,4 +160,28 @@ export function deleteLayout(projectId: string, id: string) {
     "POST",
     { id },
   );
+}
+
+const savedInputSchema = z.object({
+  title: z.string(),
+  periodDays: z.number(),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+  compare: z.enum(["previous", "month", "year", "custom"]).optional(),
+  compareStartDate: z.string().optional(),
+  compareEndDate: z.string().optional(),
+  layout: layoutSchema,
+  reportId: z.string(),
+});
+
+/** What a saved report was built from, to open it in the builder again.
+ *  Reads one stored row; no provider call. */
+export async function loadReport(projectId: string, reportId: string) {
+  const out = await apiRequest(
+    path(projectId, "load"),
+    z.object({ input: savedInputSchema }),
+    "POST",
+    { reportId },
+  );
+  return out.input;
 }

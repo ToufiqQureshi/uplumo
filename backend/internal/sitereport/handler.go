@@ -43,7 +43,7 @@ type caller struct {
 // a member only reaches projects (and the workspace) they belong to.
 func Mount(mux *http.ServeMux, d Deps) {
 	routes := map[string]func(http.ResponseWriter, *http.Request, caller){
-		"generate": d.generate, "preview": d.preview, "options": d.options,
+		"generate": d.generate, "preview": d.preview, "options": d.options, "load": d.load,
 		"layouts/list": d.listLayouts, "layouts/save": d.saveLayout, "layouts/delete": d.deleteLayout,
 		"schedule/get": d.getSchedule, "schedule/save": d.saveSchedule, "schedule/delete": d.deleteSchedule,
 	}
@@ -113,6 +113,29 @@ func (d Deps) generate(w http.ResponseWriter, r *http.Request, c caller) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, result)
+}
+
+// load returns what a saved site report was built from, to edit it.
+func (d Deps) load(w http.ResponseWriter, r *http.Request, c caller) {
+	var body struct {
+		ReportID string `json:"reportId"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if strings.TrimSpace(body.ReportID) == "" {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_request", "reportId is required.")
+		return
+	}
+	in, err := d.Service.Load(r.Context(), c.projectID, body.ReportID)
+	if err != nil {
+		d.writeError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	httpx.WriteJSON(w, http.StatusOK, struct {
+		Input Input `json:"input"`
+	}{in})
 }
 
 func (d Deps) options(w http.ResponseWriter, r *http.Request, c caller) {
@@ -185,6 +208,8 @@ func (d Deps) writeError(w http.ResponseWriter, r *http.Request, err error) {
 			status = http.StatusServiceUnavailable
 		case "layout_not_found":
 			status = http.StatusNotFound
+		case "not_editable":
+			status = http.StatusConflict
 		case "plan_required":
 			status = http.StatusForbidden
 		}
@@ -192,7 +217,11 @@ func (d Deps) writeError(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	if typed, ok := errors.AsType[*reports.Error](err); ok {
-		httpx.WriteError(w, http.StatusBadRequest, strings.ToLower(typed.Code), typed.Message)
+		status := http.StatusBadRequest
+		if typed.Code == "NOT_FOUND" {
+			status = http.StatusNotFound
+		}
+		httpx.WriteError(w, status, strings.ToLower(typed.Code), typed.Message)
 		return
 	}
 	if errors.Is(err, ErrProjectNotFound) {

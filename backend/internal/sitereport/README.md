@@ -11,7 +11,7 @@ export, white-label brand bar and public share link.
 
 | File                  | What it does                                                                                       |
 | --------------------- | -------------------------------------------------------------------------------------------------- |
-| `handler.go`          | `POST /api/v1/projects/{projectId}/reports/{preview,generate,options,layouts/list,layouts/save,layouts/delete,schedule/get,schedule/save,schedule/delete}` |
+| `handler.go`          | `POST /api/v1/projects/{projectId}/reports/{preview,generate,load,options,layouts/list,layouts/save,layouts/delete,schedule/get,schedule/save,schedule/delete}` |
 | `layout.go`           | The layout model, widget types, their sources, metrics and views, and validation                   |
 | `service.go`          | Loads only the sources a layout uses (in parallel, cached 30 minutes), renders, saves, shares      |
 | `cache.go`            | Per workspace + project + period cache of source reads; errors are not cached                      |
@@ -25,6 +25,7 @@ export, white-label brand bar and public share link.
 | `insights.go`         | Base takeaways: changes, low-quality growth, traffic spikes, AI and ranking notes                  |
 | `insights_compare.go` | "What happened" groups (Improved, Declined, Why, Next steps) and the Wins block, from numbers only |
 | `why.go`              | "Why clicks fell/grew" (impressions, click-through rate, position, losers) and "Why visits fell"     |
+| `gaps.go`             | Drops a source's earlier numbers when its data starts part way through the comparison window       |
 | `period.go`           | The one place that decides the comparison window (previous, month, year, custom) and its labels    |
 | `compare.go`          | Earlier-value and change columns for tables, backlink and audit comparisons                        |
 | `charts.go`           | Trend charts with totals and a dashed earlier line, the stacked channel chart, sparklines          |
@@ -101,3 +102,12 @@ started from `cmd/server/main.go` only when `LOOPS_API_KEY` and
 answers "not set up on this server" and nothing is built or sent. The Loops
 template takes the data variables `agencyName`, `projectName`, `monthLabel`,
 `compareLabel`, `line1`, `line2`, `line3`, `reportUrl` and `replyTo`.
+
+## Editing a saved report
+
+`generate` stores the builder input (period, comparison, layout with the
+author's comments, edited lines and page sentences) in `reports.builder_input`
+(migration 00066). `load` returns it so the builder opens the report again;
+saving with `reportId` updates the same row and keeps its client link. A save
+from anywhere else (an agent, the hand-written editor) clears the column,
+because the stored input no longer describes the HTML.

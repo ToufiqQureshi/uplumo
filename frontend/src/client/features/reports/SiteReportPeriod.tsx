@@ -414,3 +414,34 @@ export function ReportDateRange({
     />
   );
 }
+
+/** The period and comparison a saved report was built with, back in the
+ *  builder's shape. Exact dates come back as a custom period, so a report
+ *  opened later keeps the dates it was sent with. */
+export function savedPeriod(saved: {
+  periodDays: number;
+  startDate?: string;
+  endDate?: string;
+  compare?: "previous" | "month" | "year" | "custom";
+  compareStartDate?: string;
+  compareEndDate?: string;
+}): { period: ReportPeriod; compare: ReportCompare } {
+  const period: ReportPeriod =
+    saved.startDate && saved.endDate
+      ? { key: "custom", startDate: saved.startDate, endDate: saved.endDate }
+      : { key: isPeriodDays(saved.periodDays) ? saved.periodDays : 28 };
+  const mode = saved.compare ?? "previous";
+  const compare: ReportCompare =
+    mode === "custom"
+      ? {
+          mode,
+          startDate: saved.compareStartDate ?? "",
+          endDate: saved.compareEndDate ?? "",
+        }
+      : { mode };
+  return { period, compare };
+}
+
+function isPeriodDays(days: number): days is PeriodDays {
+  return days === 7 || days === 28 || days === 90;
+}

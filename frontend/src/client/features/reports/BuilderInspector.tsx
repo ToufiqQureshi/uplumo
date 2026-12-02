@@ -4,7 +4,14 @@ import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
 import { Switch } from "@/client/components/ui/switch";
 import type { ReportOptions } from "./reportBuilderApi";
-import { FONTS, SWATCHES, type Theme, type Widget } from "./reportLayout";
+import {
+  FONTS,
+  SWATCHES,
+  type EditedGroup,
+  type Theme,
+  type Widget,
+} from "./reportLayout";
+import { EditableLines, WidgetComment } from "./ReportTextEditors";
 import { catalogEntry } from "./widgetCatalog";
 import { WidgetSettings } from "./WidgetSettings";
 
@@ -175,6 +182,7 @@ export function BuilderInspector({
   widget,
   reason,
   options,
+  autoLines,
   styleOpen,
   onTheme,
   onWidget,
@@ -185,6 +193,8 @@ export function BuilderInspector({
   widget: Widget | null;
   reason: string | null;
   options: ReportOptions | undefined;
+  /** The lines the report writes for a summary or wins widget. */
+  autoLines: EditedGroup[] | undefined;
   styleOpen: boolean;
   onTheme: (theme: Theme) => void;
   onWidget: (widget: Widget) => void;
@@ -222,6 +232,12 @@ export function BuilderInspector({
         </p>
       ) : null}
       <WidgetSettings widget={widget} options={options} onChange={onWidget} />
+      {widget.type === "summary" || widget.type === "wins" ? (
+        <EditableLines widget={widget} auto={autoLines} onChange={onWidget} />
+      ) : null}
+      {widget.type !== "heading" ? (
+        <WidgetComment widget={widget} onChange={onWidget} />
+      ) : null}
     </div>
   );
 }
