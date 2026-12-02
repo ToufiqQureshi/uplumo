@@ -84,7 +84,12 @@ test("builder previews the real report, adds a chosen-pages widget and saves onc
               "compared with 23 Sep 2026 – 20 Oct 2026 (previous period)",
           };
     return route.fulfill({
-      json: { html: reportHtml(body), skipped: [], period },
+      json: {
+        html: reportHtml(body),
+        skipped: [],
+        period,
+        text: { widgets: {}, pages: {} },
+      },
     });
   });
   await page.route(`${path}/generate`, (route) => {
