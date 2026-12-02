@@ -9,7 +9,7 @@ describe("imagesSortComparator", () => {
       { imagesMissingAlt: 1, imagesTotal: 2 },
     ];
 
-    const sorted = [...rows].sort(imagesSortComparator);
+    const sorted = rows.toSorted(imagesSortComparator);
     expect(sorted[0].imagesMissingAlt).toBe(0);
     expect(sorted[1].imagesMissingAlt).toBe(1);
     expect(sorted[2].imagesMissingAlt).toBe(2);
@@ -22,7 +22,7 @@ describe("imagesSortComparator", () => {
       { imagesMissingAlt: 1, imagesTotal: 3 },
     ];
 
-    const sorted = [...rows].sort(imagesSortComparator);
+    const sorted = rows.toSorted(imagesSortComparator);
     expect(sorted[0].imagesTotal).toBe(2);
     expect(sorted[1].imagesTotal).toBe(3);
     expect(sorted[2].imagesTotal).toBe(5);
@@ -35,7 +35,7 @@ describe("imagesSortComparator", () => {
       { imagesMissingAlt: 1, imagesTotal: 3 },
     ];
 
-    const sorted = [...rows].sort(imagesSortComparator).reverse();
+    const sorted = rows.toSorted(imagesSortComparator).toReversed();
     expect(sorted[0].imagesMissingAlt).toBe(2);
     expect(sorted[1].imagesMissingAlt).toBe(1);
     expect(sorted[2].imagesMissingAlt).toBe(0);
