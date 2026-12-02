@@ -210,3 +210,34 @@ export function nullableStringSort(
   if (!b) return -1;
   return a.localeCompare(b);
 }
+
+/**
+ * Cycles the sort order for a column: asc -> desc -> default (URL asc).
+ * Returns the new sorting state.
+ *
+ * @param columnId The column being sorted
+ * @param currentSorting Current sorting state
+ * @param defaultColumnId The default sort column (usually "url")
+ * @returns New sorting state after cycling
+ */
+export function cycleSortOrder(
+  columnId: string,
+  currentSorting: Array<{ id: string; desc: boolean }>,
+  defaultColumnId: string = "url",
+): Array<{ id: string; desc: boolean }> {
+  // Get current sort state for this column
+  const currentSort = currentSorting.find((s) => s.id === columnId);
+
+  if (!currentSort) {
+    // Not sorting this column yet → start with asc
+    return [{ id: columnId, desc: false }];
+  }
+
+  if (!currentSort.desc) {
+    // Currently asc → switch to desc
+    return [{ id: columnId, desc: true }];
+  }
+
+  // Currently desc → reset to default (URL asc)
+  return [{ id: defaultColumnId, desc: false }];
+}

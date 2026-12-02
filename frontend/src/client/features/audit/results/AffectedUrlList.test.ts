@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { formatIssueDetail } from "./AffectedUrlList";
+import { formatIssueDetail, canBeEdited } from "./AffectedUrlList";
+import type { AuditResultsData } from "./types";
 
 describe("formatIssueDetail", () => {
   it("formats imagesMissingAlt and imagesTotal", () => {
@@ -50,5 +51,45 @@ describe("formatIssueDetail", () => {
   it("handles arrays by joining", () => {
     expect(formatIssueDetail("hops", ["a", "b", "c"])).toBe("a → b → c");
     expect(formatIssueDetail("somelist", ["a", "b"])).toBe("a, b");
+  });
+});
+
+describe("canBeEdited", () => {
+  const createPage = (overrides: Partial<AuditResultsData["pages"][number]> = {}) => {
+    return {
+      id: "page-1",
+      url: "https://example.com",
+      statusCode: 200,
+      title: "Example Page",
+      h1Count: 1,
+      wordCount: 100,
+      imagesMissingAlt: 0,
+      imagesTotal: 5,
+      responseTimeMs: 500,
+      isIndexable: true,
+      fetchClass: "ok" as const,
+      redirectUrl: null,
+      ...overrides,
+    } as AuditResultsData["pages"][number];
+  };
+
+  it("returns true for indexable pages with content", () => {
+    const page = createPage({ isIndexable: true, wordCount: 100 });
+    expect(canBeEdited(page)).toBe(true);
+  });
+
+  it("returns false for non-indexable pages", () => {
+    const page = createPage({ isIndexable: false, wordCount: 100 });
+    expect(canBeEdited(page)).toBe(false);
+  });
+
+  it("returns false for pages with zero word count (JavaScript shell)", () => {
+    const page = createPage({ isIndexable: true, wordCount: 0 });
+    expect(canBeEdited(page)).toBe(false);
+  });
+
+  it("returns false when both conditions fail", () => {
+    const page = createPage({ isIndexable: false, wordCount: 0 });
+    expect(canBeEdited(page)).toBe(false);
   });
 });

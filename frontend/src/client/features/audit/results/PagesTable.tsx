@@ -24,6 +24,7 @@ import {
   filterPages,
   nullableNumberSort,
   nullableStringSort,
+  cycleSortOrder,
   type PageRow,
   type PagesFilters,
 } from "@/client/features/audit/results/AuditResultsTableFilterLogic";
@@ -246,11 +247,30 @@ export function PagesTable({
       }),
     [issues, pages, startUrl],
   );
+
+  // Handle sorting with cycling: asc -> desc -> default
+  const handleSortingChange = (newSorting: SortingState | ((prev: SortingState) => SortingState)) => {
+    const resolvedNewSorting = typeof newSorting === "function" ? newSorting(sorting) : newSorting;
+
+    // If the new sorting is the same as current, we're cycling
+    // Find which column was clicked by comparing states
+    if (resolvedNewSorting.length > 0 && sorting.length > 0) {
+      const clickedColumn = resolvedNewSorting[0]?.id;
+      if (clickedColumn) {
+        const cycledSorting = cycleSortOrder(clickedColumn, sorting);
+        setSorting(cycledSorting);
+        return;
+      }
+    }
+
+    setSorting(resolvedNewSorting);
+  };
+
   const table = useDataTable({
     data: filteredPages,
     columns,
     state: { sorting },
-    onSortingChange: setSorting,
+    onSortingChange: handleSortingChange,
     withSorting: true,
   });
 

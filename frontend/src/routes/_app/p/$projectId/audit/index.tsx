@@ -38,11 +38,14 @@ function SiteAuditPage() {
     );
   }
 
+  // Default tab to 'issues' only when viewing an audit detail
+  const defaultedTab = tab ?? "issues";
+
   return (
     <AuditDetail
       projectId={projectId}
       auditId={auditId}
-      tab={tab}
+      tab={defaultedTab}
       onBack={() => setSearchParams({ auditId: undefined, tab: undefined })}
       onTabChange={(nextTab) => setSearchParams({ tab: nextTab })}
     />

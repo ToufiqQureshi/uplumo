@@ -8,10 +8,11 @@ type AuditIssueRow = AuditResultsData["issues"][number];
 export const MAX_RENDERED_URLS = 100;
 
 /**
- * Check if a page can be edited (not marked noindex, etc.)
+ * Check if a page can be edited (not marked noindex, has content, etc.)
+ * JavaScript shell pages (wordCount = 0) cannot be edited.
  */
-function canBeEdited(page: AuditResultsData["pages"][number]): boolean {
-  return page.isIndexable;
+export function canBeEdited(page: AuditResultsData["pages"][number]): boolean {
+  return page.isIndexable && page.wordCount > 0;
 }
 
 /**
