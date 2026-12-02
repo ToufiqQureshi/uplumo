@@ -87,6 +87,10 @@ export function filterPages(rows: PageRow[], filters: PagesFilters) {
     if (filters.fetchClass !== "all" && row.fetchClass !== filters.fetchClass) {
       return false;
     }
+    // "Read" filter should exclude pages with no readable content
+    if (filters.fetchClass === "ok" && row.wordCount === 0) {
+      return false;
+    }
     if (!matchesRange(row.wordCount, filters.minWords, filters.maxWords)) {
       return false;
     }
@@ -168,6 +172,17 @@ function parseFilterNumber(value: string) {
   if (!trimmed) return null;
   const parsed = Number(trimmed);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
+ * Check if min > max in a range filter.
+ * Returns true if both values are set and min is greater than max.
+ */
+export function isMinGreaterThanMax(minRaw: string, maxRaw: string): boolean {
+  const min = parseFilterNumber(minRaw);
+  const max = parseFilterNumber(maxRaw);
+  if (min == null || max == null) return false;
+  return min > max;
 }
 
 export function nullableNumberSort(

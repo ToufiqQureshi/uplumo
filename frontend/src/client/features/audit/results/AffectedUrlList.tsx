@@ -8,10 +8,10 @@ type AuditIssueRow = AuditResultsData["issues"][number];
 export const MAX_RENDERED_URLS = 100;
 
 /**
- * Check if a page has readable content (not JS shell, not noindex, etc.)
+ * Check if a page can be edited (not marked noindex, etc.)
  */
-function hasReadableContent(page: AuditResultsData["pages"][number]): boolean {
-  return page.wordCount > 0 && page.isIndexable;
+function canBeEdited(page: AuditResultsData["pages"][number]): boolean {
+  return page.isIndexable;
 }
 
 /**
@@ -25,7 +25,7 @@ export function AffectedUrlList({
   issues: AuditIssueRow[];
   pages: AuditResultsData["pages"];
 }) {
-  // Only pages that loaded and have readable content can be opened in the editor.
+  // Only pages that loaded and can be edited can be opened in the editor.
   const { projectId } = useParams({ strict: false });
   const editable = new Set(
     pages
@@ -34,7 +34,7 @@ export function AffectedUrlList({
           p.statusCode !== null &&
           p.statusCode >= 200 &&
           p.statusCode < 300 &&
-          hasReadableContent(p),
+          canBeEdited(p),
       )
       .map((p) => p.url),
   );
