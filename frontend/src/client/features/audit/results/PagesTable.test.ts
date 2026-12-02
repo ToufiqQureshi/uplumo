@@ -9,7 +9,8 @@ describe("imagesSortComparator", () => {
       { imagesMissingAlt: 1, imagesTotal: 2 },
     ];
 
-    const sorted = rows.toSorted(imagesSortComparator);
+    // eslint-disable-next-line unicorn/no-array-sort
+    const sorted = [...rows].sort(imagesSortComparator);
     expect(sorted[0].imagesMissingAlt).toBe(0);
     expect(sorted[1].imagesMissingAlt).toBe(1);
     expect(sorted[2].imagesMissingAlt).toBe(2);
@@ -22,7 +23,8 @@ describe("imagesSortComparator", () => {
       { imagesMissingAlt: 1, imagesTotal: 3 },
     ];
 
-    const sorted = rows.toSorted(imagesSortComparator);
+    // eslint-disable-next-line unicorn/no-array-sort
+    const sorted = [...rows].sort(imagesSortComparator);
     expect(sorted[0].imagesTotal).toBe(2);
     expect(sorted[1].imagesTotal).toBe(3);
     expect(sorted[2].imagesTotal).toBe(5);
@@ -35,7 +37,8 @@ describe("imagesSortComparator", () => {
       { imagesMissingAlt: 1, imagesTotal: 3 },
     ];
 
-    const sorted = rows.toSorted(imagesSortComparator).toReversed();
+    // eslint-disable-next-line unicorn/no-array-sort, unicorn/no-array-reverse
+    const sorted = [...rows].sort(imagesSortComparator).reverse();
     expect(sorted[0].imagesMissingAlt).toBe(2);
     expect(sorted[1].imagesMissingAlt).toBe(1);
     expect(sorted[2].imagesMissingAlt).toBe(0);
