@@ -1,6 +1,12 @@
 import { useQueries } from "@tanstack/react-query";
 import { useState } from "react";
-import { ArrowDown, ArrowUp, GitCompareArrows, AlertCircle, ChevronDown } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  GitCompareArrows,
+  AlertCircle,
+  ChevronDown,
+} from "lucide-react";
 import { Button } from "@/client/components/ui/button";
 import {
   Card,
@@ -124,28 +130,34 @@ export function AuditChangeGuard({
                 )}
               </button>
             </div>
-            {expandIssueChanges && diff.issueTypeChanges && diff.issueTypeChanges.length > 0 && (
-              <div className="rounded-md border p-3 bg-muted/30 space-y-1">
-                <p className="text-xs font-medium text-muted-foreground">Issue type changes:</p>
-                <ul className="text-sm space-y-0.5">
-                  {diff.issueTypeChanges.map((change) => (
-                    <li key={change.type} className="text-muted-foreground">
-                      <span className="font-medium capitalize">{change.type}:</span>
-                      {change.added > 0 && (
-                        <span className="text-destructive ml-2">
-                          +{change.added}
+            {expandIssueChanges &&
+              diff.issueTypeChanges &&
+              diff.issueTypeChanges.length > 0 && (
+                <div className="rounded-md border p-3 bg-muted/30 space-y-1">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    Issue type changes:
+                  </p>
+                  <ul className="text-sm space-y-0.5">
+                    {diff.issueTypeChanges.map((change) => (
+                      <li key={change.type} className="text-muted-foreground">
+                        <span className="font-medium capitalize">
+                          {change.type}:
                         </span>
-                      )}
-                      {change.removed > 0 && (
-                        <span className="text-success ml-2">
-                          -{change.removed}
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+                        {change.added > 0 && (
+                          <span className="text-destructive ml-2">
+                            +{change.added}
+                          </span>
+                        )}
+                        {change.removed > 0 && (
+                          <span className="text-success ml-2">
+                            -{change.removed}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             {diff.changes.length ? (
               <ul className="max-h-72 space-y-2 overflow-auto rounded-md border p-3 text-sm">
                 {diff.changes.slice(0, 30).map((change, index) => (

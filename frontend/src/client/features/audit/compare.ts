@@ -30,10 +30,7 @@ export function latestComparablePair(
   projectDomain?: string,
 ) {
   // Group completed audits by normalized start URL
-  const auditsByStartUrl = new Map<
-    string,
-    Array<AuditHistory[number]>
-  >();
+  const auditsByStartUrl = new Map<string, Array<AuditHistory[number]>>();
   for (const audit of history) {
     if (audit.status !== "completed") continue;
     const key = normalizeUrl(audit.startUrl);
@@ -141,10 +138,16 @@ export function compareAuditResults(
   }
 
   // Check for settings differences
-  const settingsDifferent = settingsAreDifferent(older.audit.config, newer.audit.config);
+  const settingsDifferent = settingsAreDifferent(
+    older.audit.config,
+    newer.audit.config,
+  );
 
   // Calculate issue type changes
-  const issueTypeChanges = calculateIssueTypeChanges(older.issues, newer.issues);
+  const issueTypeChanges = calculateIssueTypeChanges(
+    older.issues,
+    newer.issues,
+  );
 
   return {
     changes,
@@ -193,10 +196,16 @@ function calculateIssueTypeChanges(
   const newTypeCounts = new Map<string, number>();
 
   for (const issue of olderIssues) {
-    oldTypeCounts.set(issue.issueType, (oldTypeCounts.get(issue.issueType) ?? 0) + 1);
+    oldTypeCounts.set(
+      issue.issueType,
+      (oldTypeCounts.get(issue.issueType) ?? 0) + 1,
+    );
   }
   for (const issue of newerIssues) {
-    newTypeCounts.set(issue.issueType, (newTypeCounts.get(issue.issueType) ?? 0) + 1);
+    newTypeCounts.set(
+      issue.issueType,
+      (newTypeCounts.get(issue.issueType) ?? 0) + 1,
+    );
   }
 
   const allTypes = new Set([...oldTypeCounts.keys(), ...newTypeCounts.keys()]);
@@ -216,8 +225,8 @@ function calculateIssueTypeChanges(
 
   return changes.sort((a, b) => {
     // Sort by largest changes first
-    const aDelta = Math.abs((a.added - a.removed));
-    const bDelta = Math.abs((b.added - b.removed));
+    const aDelta = Math.abs(a.added - a.removed);
+    const bDelta = Math.abs(b.added - b.removed);
     return bDelta - aDelta;
   });
 }

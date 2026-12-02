@@ -249,8 +249,11 @@ export function PagesTable({
   );
 
   // Handle sorting with cycling: asc -> desc -> default
-  const handleSortingChange = (newSorting: SortingState | ((prev: SortingState) => SortingState)) => {
-    const resolvedNewSorting = typeof newSorting === "function" ? newSorting(sorting) : newSorting;
+  const handleSortingChange = (
+    newSorting: SortingState | ((prev: SortingState) => SortingState),
+  ) => {
+    const resolvedNewSorting =
+      typeof newSorting === "function" ? newSorting(sorting) : newSorting;
 
     // If the new sorting is the same as current, we're cycling
     // Find which column was clicked by comparing states

@@ -55,7 +55,9 @@ describe("formatIssueDetail", () => {
 });
 
 describe("canBeEdited", () => {
-  const createPage = (overrides: Partial<AuditResultsData["pages"][number]> = {}) => {
+  const createPage = (
+    overrides: Partial<AuditResultsData["pages"][number]> = {},
+  ) => {
     return {
       id: "page-1",
       url: "https://example.com",

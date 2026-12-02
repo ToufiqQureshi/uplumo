@@ -20,14 +20,14 @@ describe("cycleSortOrder", () => {
   });
 
   it("starts ascending when no sort is active on the column", () => {
-    const result = cycleSortOrder("responseTimeMs", [{ id: "url", desc: false }]);
+    const result = cycleSortOrder("responseTimeMs", [
+      { id: "url", desc: false },
+    ]);
     expect(result).toEqual([{ id: "responseTimeMs", desc: false }]);
   });
 
   it("cycles back to default when sorting descending", () => {
-    const result = cycleSortOrder("h1Count", [
-      { id: "h1Count", desc: true },
-    ]);
+    const result = cycleSortOrder("h1Count", [{ id: "h1Count", desc: true }]);
     expect(result).toEqual([{ id: "url", desc: false }]);
   });
 });
