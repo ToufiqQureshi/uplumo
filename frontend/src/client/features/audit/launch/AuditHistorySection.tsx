@@ -90,7 +90,7 @@ function AuditHistoryTable({
               <TableCell>
                 <StatusBadge status={audit.status} />
               </TableCell>
-              <TableCell>{audit.pagesTotal || audit.pagesCrawled}</TableCell>
+              <TableCell>{audit.pagesCrawled}</TableCell>
               <TableCell>
                 {audit.ranLighthouse ? (
                   <Badge variant="outline" size="sm">
@@ -123,7 +123,7 @@ function HistoryActions({
   onDelete: (auditId: string) => void;
 }) {
   return (
-    <div className="flex items-center justify-end gap-2 reveal-on-hover">
+    <div className="flex items-center justify-end gap-2">
       <Button
         size="xs"
         nativeButton={false}
@@ -131,7 +131,7 @@ function HistoryActions({
           <Link
             to="/p/$projectId/audit"
             params={{ projectId }}
-            search={{ auditId, tab: "pages" }}
+            search={{ auditId, tab: "issues" }}
           />
         }
       >

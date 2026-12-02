@@ -43,7 +43,7 @@ function SiteAuditPage() {
       projectId={projectId}
       auditId={auditId}
       tab={tab}
-      onBack={() => setSearchParams({ auditId: undefined })}
+      onBack={() => setSearchParams({ auditId: undefined, tab: undefined })}
       onTabChange={(nextTab) => setSearchParams({ tab: nextTab })}
     />
   );
