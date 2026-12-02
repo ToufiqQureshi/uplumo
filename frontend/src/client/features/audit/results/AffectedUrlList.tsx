@@ -8,6 +8,13 @@ type AuditIssueRow = AuditResultsData["issues"][number];
 export const MAX_RENDERED_URLS = 100;
 
 /**
+ * Check if a page has readable content (not JS shell, not noindex, etc.)
+ */
+function hasReadableContent(page: AuditResultsData["pages"][number]): boolean {
+  return page.wordCount > 0 && page.isIndexable;
+}
+
+/**
  * The pages an issue was found on, each with its details and, when the page
  * loaded, a button that opens its text in the Content Editor.
  */
@@ -18,13 +25,16 @@ export function AffectedUrlList({
   issues: AuditIssueRow[];
   pages: AuditResultsData["pages"];
 }) {
-  // Only pages that loaded can be opened in the editor.
+  // Only pages that loaded and have readable content can be opened in the editor.
   const { projectId } = useParams({ strict: false });
   const editable = new Set(
     pages
       .filter(
         (p) =>
-          p.statusCode !== null && p.statusCode >= 200 && p.statusCode < 300,
+          p.statusCode !== null &&
+          p.statusCode >= 200 &&
+          p.statusCode < 300 &&
+          hasReadableContent(p),
       )
       .map((p) => p.url),
   );
@@ -79,6 +89,53 @@ function parseDetails(detailsJson: string): Array<[string, unknown]> | null {
   return null;
 }
 
+/**
+ * Formats an issue detail key-value pair into human-readable text.
+ * Handles special keys and transforms raw data into readable strings.
+ */
+export function formatIssueDetail(key: string, value: unknown): string {
+  // Handle arrays
+  if (Array.isArray(value)) {
+    const joined =
+      key === "hops" ? value.join(" → ") : value.map(String).join(", ");
+    return joined;
+  }
+
+  const stringValue = String(value);
+
+  // Handle specific keys
+  if (key === "imagesMissingAlt") {
+    return `${stringValue} images missing alt`;
+  }
+  if (key === "imagesTotal") {
+    return `${stringValue} total images`;
+  }
+  if (key === "wordCount") {
+    return `${stringValue} ${Number(stringValue) === 1 ? "word" : "words"}`;
+  }
+  if (key === "count") {
+    return `${stringValue} items`;
+  }
+  if (key === "length") {
+    return `${stringValue} characters`;
+  }
+  if (key === "xRobotsTag") {
+    return `X-Robots-Tag: ${stringValue}`;
+  }
+  if (key === "crawlers") {
+    return `Crawlers: ${stringValue}`;
+  }
+
+  // Humanize unknown camelCase keys
+  const humanized = key
+    .replace(/([A-Z])/g, " $1") // Insert space before capitals
+    .toLowerCase()
+    .trim();
+  const capitalized = humanized.charAt(0).toUpperCase() + humanized.slice(1);
+
+  return `${capitalized}: ${stringValue}`;
+}
+
 function IssueDetails({ detailsJson }: { detailsJson: string | null }) {
   const details = useMemo(
     () => (detailsJson ? parseDetails(detailsJson) : null),
@@ -94,15 +151,7 @@ function IssueDetails({ detailsJson }: { detailsJson: string | null }) {
 
   return (
     <span className="text-xs text-muted-foreground truncate">
-      {entries
-        .map(([key, value]) => {
-          // Redirect hops are a path; other lists (blocked AI crawlers) are not.
-          const rendered = Array.isArray(value)
-            ? value.join(key === "hops" ? " → " : ", ")
-            : String(value);
-          return `${key}: ${rendered}`;
-        })
-        .join(" · ")}
+      {entries.map(([key, value]) => formatIssueDetail(key, value)).join(" · ")}
     </span>
   );
 }
