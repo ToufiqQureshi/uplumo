@@ -31,7 +31,7 @@ func highlights(s Snapshot, inWhy bool) []Highlight {
 		action := a.LeadActions[0]
 		out = append(out, Highlight{Tone: "flat", Title: fmt.Sprintf("%s recorded %d times", action.Name, action.Count), Detail: "Configured lead action in Uplumo Analytics.", Anchor: "analytics"})
 	}
-	out = append(out, siteHighlights(s.Site, period)...)
+	out = append(out, siteHighlights(s.Site, period, s.Gaps[SectionTraffic])...)
 	// When clicks changed, "Why clicks fell/grew" carries the clicks total and position.
 	_, _, explained := clicksChanged(s)
 	explained = explained && inWhy
@@ -209,7 +209,9 @@ func trimZero(s string) string { return strings.TrimSuffix(s, ".0") }
 
 // siteHighlights reads Google Analytics for the whole site: visitor change,
 // low-quality growth and an unusual busiest day with the channel behind it.
-func siteHighlights(t *SiteTraffic, period string) []Highlight {
+// dataFrom is the first day of a comparison window whose data starts late
+// (see markGaps), else zero.
+func siteHighlights(t *SiteTraffic, period string, dataFrom time.Time) []Highlight {
 	if t == nil {
 		return nil
 	}
@@ -218,7 +220,11 @@ func siteHighlights(t *SiteTraffic, period string) []Highlight {
 	if prevUsers > 0 {
 		out = append(out, changeHighlight("Website visitors", users, prevUsers, period, "traffic"))
 	} else if users > 0 {
-		out = append(out, Highlight{Tone: "flat", Title: fmt.Sprintf("%s website visitors", Number(users)), Detail: "No visits were recorded in the comparison window.", Anchor: "traffic"})
+		detail := "No visits were recorded in the comparison window."
+		if !dataFrom.IsZero() {
+			detail = "Google Analytics data in the comparison dates starts on " + dataFrom.Format("2 Jan 2006") + ", so visitors are not compared."
+		}
+		out = append(out, Highlight{Tone: "flat", Title: fmt.Sprintf("%s website visitors", Number(users)), Detail: detail, Anchor: "traffic"})
 	}
 	visits, prevVisits := deref(t.Totals["sessions"]), deref(t.PrevTotals["sessions"])
 	length, prevLength := deref(t.Totals["averageSessionDuration"]), deref(t.PrevTotals["averageSessionDuration"])

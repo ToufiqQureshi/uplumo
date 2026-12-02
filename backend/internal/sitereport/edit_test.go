@@ -179,6 +179,10 @@ func TestLateTrackingIsNotComparedAsGrowth(t *testing.T) {
 			t.Errorf("report is missing %q", want)
 		}
 	}
+	summary := renderOne(t, snap, WidgetSummary, WidgetOptions{}, true)
+	if !strings.Contains(summary, "Google Analytics data in the comparison dates starts on 27 Oct 2026") || strings.Contains(summary, "No visits were recorded") {
+		t.Errorf("the summary must say the data started late, not that there were no visits")
+	}
 	for _, bad := range []string{"1,422%", "Website visitors up", ">23<", "brought the most extra visits", "Landing page that grew most"} {
 		if strings.Contains(html, bad) {
 			t.Errorf("a partly covered window must not be compared: found %q", bad)
