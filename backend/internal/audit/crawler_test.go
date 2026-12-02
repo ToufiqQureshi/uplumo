@@ -47,6 +47,20 @@ func crawlerServer(t *testing.T) *httptest.Server {
 	mux.HandleFunc("/limited", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusTooManyRequests)
 	})
+	mux.HandleFunc("/alttext", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(`<html><head>
+			<title>Alt Text Test</title>
+		</head><body>
+			<img src="/meaningful.png" alt="A meaningful image">
+			<img src="/decorative.png" alt="">
+			<img src="/decoration-role.png" role="presentation" alt="">
+			<img src="/decoration-none.png" role="none">
+			<img src="/decoration-hidden.png" aria-hidden="true">
+			<img src="/tracking.png" width="1" height="1" alt="">
+			<img src="/nomissing.png">
+		</body></html>`))
+	})
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 	return server
@@ -89,6 +103,31 @@ func TestCrawlerFetchPageAnalyzesHTML(t *testing.T) {
 	}
 	if result.HTMLBytesRead == 0 {
 		t.Fatal("expected a byte count")
+	}
+}
+
+func TestCrawlerAltTextHandling(t *testing.T) {
+	// Test that alt="" is not counted as missing, images with role="presentation"
+	// are not counted as missing, 1x1 pixels are not counted, and only genuinely
+	// missing alt (no attribute) are counted.
+	crawler := newTestCrawler(crawlerServer(t), 0)
+	result := crawler.FetchPage(context.Background(), "http://audit.test/alttext")
+
+	if result.ImagesTotal != 7 {
+		t.Fatalf("imagesTotal=%d, want 7", result.ImagesTotal)
+	}
+	// Expected missing alt count:
+	// - /meaningful.png: has alt="A meaningful image" -> OK
+	// - /decorative.png: alt="" -> OK (decorative)
+	// - /decoration-role.png: role="presentation" -> OK
+	// - /decoration-none.png: role="none" -> OK
+	// - /decoration-hidden.png: aria-hidden="true" -> OK
+	// - /tracking.png: 1x1 pixel -> OK
+	// - /nomissing.png: has NO alt attribute -> MISSING (count this)
+	//
+	// So we expect ImagesMissingAlt = 1
+	if result.ImagesMissingAlt != 1 {
+		t.Fatalf("ImagesMissingAlt=%d, want 1 (only /nomissing.png should be counted)", result.ImagesMissingAlt)
 	}
 }
 

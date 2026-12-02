@@ -526,9 +526,75 @@ func (r *Runner) lighthousePhase(ctx context.Context, job JobPayload) error {
 	if err := r.repo.InsertLighthouseResults(persistCtx, job.AuditID, results); err != nil {
 		return err
 	}
+
+	// Generate issues from CWV metrics
+	issues := lighthouseIssuesFromMetrics(results)
+	if len(issues) > 0 {
+		if err := r.repo.InsertIssues(persistCtx, job.AuditID, issues); err != nil {
+			r.logger.LogAttrs(persistCtx, slog.LevelError, "failed to insert lighthouse issues", slog.String("auditID", job.AuditID), slog.String("err", err.Error()))
+		}
+	}
+
 	return r.repo.UpdateAuditProgress(persistCtx, job.AuditID, job.AuditID, ProgressUpdate{
 		LighthouseCompleted: &completed, LighthouseFailed: &failed, CurrentPhase: phasePtr("finalizing"),
 	})
+}
+
+// lighthouseIssuesFromMetrics converts Lighthouse metrics to DetectedIssue records
+// for poor/needs-improvement Core Web Vitals using Google's thresholds.
+func lighthouseIssuesFromMetrics(results []LighthouseRecord) []DetectedIssue {
+	issues := []DetectedIssue{}
+
+	for _, result := range results {
+		// Skip failed checks
+		if result.ErrorMessage != nil {
+			continue
+		}
+
+		// LCP > 2.5s is poor/needs-improvement (Google's threshold)
+		if result.LcpMs != nil && *result.LcpMs > 2500 {
+			issues = append(issues, DetectedIssue{
+				IssueType: IssueLargestContentfulPaint,
+				PageURL:   result.URL,
+				Details: map[string]any{
+					"device":  result.Strategy,
+					"lcpMs":   *result.LcpMs,
+					"pageUrl": result.URL,
+				},
+				DedupeKey: result.Strategy, // one per device type
+			})
+		}
+
+		// CLS > 0.1 is poor/needs-improvement (Google's threshold)
+		if result.CLS != nil && *result.CLS > 0.1 {
+			issues = append(issues, DetectedIssue{
+				IssueType: IssueCumulativeLayoutShift,
+				PageURL:   result.URL,
+				Details: map[string]any{
+					"device":  result.Strategy,
+					"cls":     *result.CLS,
+					"pageUrl": result.URL,
+				},
+				DedupeKey: result.Strategy, // one per device type
+			})
+		}
+
+		// INP (TBT replacement) > 300ms is poor/needs-improvement
+		if result.InpMs != nil && *result.InpMs > 300 {
+			issues = append(issues, DetectedIssue{
+				IssueType: IssueTotalBlockingTime,
+				PageURL:   result.URL,
+				Details: map[string]any{
+					"device":  result.Strategy,
+					"inpMs":   *result.InpMs,
+					"pageUrl": result.URL,
+				},
+				DedupeKey: result.Strategy, // one per device type
+			})
+		}
+	}
+
+	return issues
 }
 
 // setPhase records the audit's current phase.

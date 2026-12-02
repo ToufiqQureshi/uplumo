@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -173,12 +174,50 @@ func applyAnalysis(page *CrawledPageResult, analysis PageAnalysis, headers http.
 	page.ImagesTotal = len(analysis.Images)
 	missingAlt := 0
 	for _, image := range analysis.Images {
-		if image.Alt == "" {
+		// Count as missing alt only if:
+		// 1. The alt attribute is not present (AltPresent is false)
+		// 2. AND the image is not explicitly decorative (role="presentation" or role="none")
+		// 3. AND the image is not hidden (aria-hidden="true")
+		// 4. AND the image is not a 1x1 tracking pixel
+		if !image.AltPresent {
+			// Check if it's decorative or should be skipped
+			role := strings.ToLower(image.Role)
+			ariaHidden := strings.ToLower(image.AriaHidden)
+
+			// Skip if role="presentation" or role="none"
+			if role == "presentation" || role == "none" {
+				continue
+			}
+
+			// Skip if aria-hidden="true"
+			if ariaHidden == "true" {
+				continue
+			}
+
+			// Skip if 1x1 tracking pixel (width <= 1 and height <= 1)
+			if isTrackingPixel(image.Width, image.Height) {
+				continue
+			}
+
 			missingAlt++
 		}
 	}
 	page.ImagesMissingAlt = missingAlt
 	page.ContentHash = contentHash(analysis.BodyText)
+}
+
+// isTrackingPixel reports whether an image is likely a 1x1 tracking pixel.
+// Returns true if width and height are both present and both <= 1.
+func isTrackingPixel(width, height string) bool {
+	if width == "" || height == "" {
+		return false
+	}
+	w, errW := strconv.Atoi(width)
+	h, errH := strconv.Atoi(height)
+	if errW != nil || errH != nil {
+		return false
+	}
+	return w <= 1 && h <= 1
 }
 
 // computeIsIndexable reports whether the page allows indexing, from the robots

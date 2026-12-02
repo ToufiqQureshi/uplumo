@@ -103,8 +103,13 @@ type PageLink struct {
 
 // ImageRef is one image found on a page.
 type ImageRef struct {
-	Src string `json:"src"`
-	Alt string `json:"alt"`
+	Src        string `json:"src"`
+	Alt        string `json:"alt"`
+	AltPresent bool   `json:"-"` // true if alt attribute exists (even if empty)
+	Width      string `json:"-"` // width attribute value or empty
+	Height     string `json:"-"` // height attribute value or empty
+	Role       string `json:"-"` // role attribute value or empty
+	AriaHidden string `json:"-"` // aria-hidden attribute value or empty
 }
 
 // PageAnalysis is the SEO-relevant data extracted from one page's HTML.

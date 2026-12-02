@@ -330,7 +330,15 @@ func (s *analyzerState) onOpenTag(name string, attributes map[string]string, alt
 			if altPresent {
 				alt = attributes["alt"]
 			}
-			s.images = append(s.images, ImageRef{Src: attributes["src"], Alt: alt})
+			s.images = append(s.images, ImageRef{
+				Src:        attributes["src"],
+				Alt:        alt,
+				AltPresent: altPresent,
+				Width:      attributes["width"],
+				Height:     attributes["height"],
+				Role:       attributes["role"],
+				AriaHidden: attributes["aria-hidden"],
+			})
 		}
 	case "script":
 		scriptType := strings.ToLower(attributes["type"])

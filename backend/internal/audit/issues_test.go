@@ -135,6 +135,22 @@ func TestRunPageReportersJavaScriptShellSkipsContentChecks(t *testing.T) {
 	}
 }
 
+func TestRunPageReportersJavaScriptShellNoindexSkipsJSIssue(t *testing.T) {
+	page := okPage()
+	page.JavaScriptShell = true
+	page.IsIndexable = false // noindex page
+	page.RobotsMeta = "noindex"
+	page.WordCount = 3
+	set := issueTypes(runPageReporters(page))
+	// Should report IssueNoindexPage but NOT IssueJavaScriptRenderingSuspected
+	if !set[IssueNoindexPage] {
+		t.Fatalf("expected noindex-page issue, got %v", set)
+	}
+	if set[IssueJavaScriptRenderingSuspected] {
+		t.Fatalf("noindex JS shell should not report javascript-rendering-suspected: %v", set)
+	}
+}
+
 func TestRunPageReportersNonHTMLSkipsContentChecks(t *testing.T) {
 	page := okPage()
 	page.IsHTML = false

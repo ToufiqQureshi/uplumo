@@ -74,6 +74,9 @@ const (
 	IssueMissingBusinessSchema        IssueType = "missing-business-schema"
 	IssueNoQuestionAnswers            IssueType = "no-question-answers"
 	IssueSeveralPhoneNumbers          IssueType = "several-phone-numbers"
+	IssueLargestContentfulPaint       IssueType = "poor-largest-contentful-paint"
+	IssueCumulativeLayoutShift        IssueType = "poor-cumulative-layout-shift"
+	IssueTotalBlockingTime            IssueType = "poor-total-blocking-time"
 )
 
 // issueDescriptor is the server-side part of an issue descriptor: the severity
@@ -145,6 +148,9 @@ var issueRegistry = map[IssueType]issueDescriptor{
 	IssueMissingBusinessSchema:        {SeverityWarning, "AI cannot read who the business is"},
 	IssueNoQuestionAnswers:            {SeverityWarning, "No page answers customer questions"},
 	IssueSeveralPhoneNumbers:          {SeverityInfo, "Different phone numbers across pages"},
+	IssueLargestContentfulPaint:       {SeverityWarning, "Largest Contentful Paint is slow"},
+	IssueCumulativeLayoutShift:        {SeverityWarning, "Cumulative Layout Shift is high"},
+	IssueTotalBlockingTime:            {SeverityWarning, "Total Blocking Time is high"},
 }
 
 // severityOf returns the severity for an issue type, defaulting to warning so a
@@ -225,6 +231,9 @@ var issueRemediation = map[IssueType]string{
 	IssueMissingBusinessSchema:                  "Add Organization or LocalBusiness JSON-LD to the home page with your exact business name, address, phone, opening hours, price range and links to your Google Business Profile and social profiles (sameAs). Use one schema.org subtype that fits, such as Hotel, Restaurant or Dentist. Check it with Google's Rich Results Test.",
 	IssueNoQuestionAnswers:                      "Add a short FAQ to your main service pages: real customer questions as H2 or H3 headings, each answered in the first one or two sentences below it (price, location, timing, who it is for). Use the questions from Search Console and the AI Visibility Tracker. FAQPage schema is optional.",
 	IssueSeveralPhoneNumbers:                    "If these are the same business, use one main number everywhere: website, Google Business Profile and listings such as Justdial. AI and Google trust details that match. If they are different departments, label each one clearly.",
+	IssueLargestContentfulPaint:                 "Optimize how the largest element paints: minimize render-blocking resources, reduce JavaScript execution time, improve server response time, or use lazy-loading for images below the fold.",
+	IssueCumulativeLayoutShift:                  "Avoid layout shifts by reserving space for images and ads (use aspect-ratio or width/height), avoiding unsized DOM elements, and not inserting content above existing content.",
+	IssueTotalBlockingTime:                      "Reduce JavaScript execution time: break up long tasks (over 50ms), defer non-critical JavaScript, and use web workers for background processing.",
 }
 
 var issueExplanations = map[IssueType]string{
