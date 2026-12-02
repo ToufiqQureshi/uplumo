@@ -31,6 +31,18 @@ import {
 const pageColumnHelper = createColumnHelper<PageRow>();
 
 /**
+ * Comparator for sorting images column by missing alt count, then total count.
+ */
+export function imagesSortComparator(
+  left: { imagesMissingAlt: number; imagesTotal: number },
+  right: { imagesMissingAlt: number; imagesTotal: number },
+): number {
+  const missingDiff = left.imagesMissingAlt - right.imagesMissingAlt;
+  if (missingDiff !== 0) return missingDiff;
+  return left.imagesTotal - right.imagesTotal;
+}
+
+/**
  * Path shown in the URL/redirect cells. Redirect sources on another host
  * (e.g. the apex domain 301ing to www) would otherwise render identically
  * to their target, so include the host whenever it differs from the
@@ -163,21 +175,25 @@ function buildPagesColumns({
     }),
     pageColumnHelper.display({
       id: "images",
-      header: ({ column }) => <SortableHeader column={column} label="Images" />,
+      header: ({ column }) => (
+        <SortableHeader
+          column={column}
+          label="Images"
+          title="Missing alt / total images"
+        />
+      ),
       cell: ({ row }) => {
         if (!hasAnalyzedContent(row.original)) return <EmptyCell />;
-        return row.original.imagesMissingAlt > 0 ? (
-          <span className="text-warning">
+        const isMissing = row.original.imagesMissingAlt > 0;
+        return (
+          <span className={isMissing ? "text-warning" : ""}>
             {row.original.imagesMissingAlt}/{row.original.imagesTotal}
           </span>
-        ) : (
-          row.original.imagesTotal
         );
       },
       enableSorting: true,
       sortingFn: (left, right) =>
-        left.original.imagesMissingAlt - right.original.imagesMissingAlt ||
-        left.original.imagesTotal - right.original.imagesTotal,
+        imagesSortComparator(left.original, right.original),
     }),
     pageColumnHelper.accessor("responseTimeMs", {
       header: ({ column }) => <SortableHeader column={column} label="Speed" />,
