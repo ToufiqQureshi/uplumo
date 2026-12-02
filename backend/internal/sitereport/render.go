@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"math"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -149,7 +150,7 @@ func Render(title string, layout Layout, snap Snapshot) (string, []SkippedPart, 
 					continue
 				}
 			}
-			if section := widgetSources[w.Type]; wv.Kind != "empty" && (section == SectionSearch || section == SectionTraffic || section == SectionAnalytics) {
+			if wv.Kind != "empty" && slices.ContainsFunc(append(goalSections(w.Options.Goals), widgetSources[w.Type]), periodSection) {
 				v.ShowPeriod = true
 			}
 			pv.Widgets = append(pv.Widgets, wv)
@@ -449,4 +450,10 @@ func winsShown(layout Layout, snap Snapshot) bool {
 		}
 	}
 	return false
+}
+
+// periodSection is true for sources whose numbers cover the report dates;
+// the others are a saved check with its own date.
+func periodSection(s Section) bool {
+	return s == SectionSearch || s == SectionTraffic || s == SectionAnalytics
 }

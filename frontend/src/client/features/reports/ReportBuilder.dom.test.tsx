@@ -18,7 +18,13 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
   useNavigate: () => vi.fn(),
 }));
-vi.mock("./ReportScheduleDialog", () => ({ ReportScheduleButton: () => null }));
+const scheduled = vi.hoisted((): { layout?: Layout } => ({}));
+vi.mock("./ReportScheduleDialog", () => ({
+  ReportScheduleButton: ({ layout }: { layout: Layout }) => {
+    scheduled.layout = layout;
+    return null;
+  },
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("./reportBuilderApi", async (importOriginal) => ({
   ...(await importOriginal<typeof Api>()),
@@ -318,4 +324,10 @@ it("sends goals and chart notes once they are complete", async () => {
   expect(lastPreviewLayout()?.notes).toEqual([
     { date: "2026-11-12", text: "Site moved to the new design" },
   ]);
+  // The monthly email gets the design: whole goals, no one-off notes.
+  expect(scheduled.layout).toMatchObject({ notes: undefined });
+  expect(
+    scheduled.layout?.pages[0].widgets.find((w) => w.type === "goals")?.options
+      .goals,
+  ).toEqual([{ metric: "clicks", target: 1200 }]);
 }, 20_000);

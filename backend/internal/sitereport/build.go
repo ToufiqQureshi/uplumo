@@ -34,7 +34,7 @@ func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
 		case len(o.Goals) == 0:
 			v.Kind, v.Empty = "empty", "Add a goal: pick a number and its target."
 		case !slices.ContainsFunc(v.Goals, func(g goalRow) bool { return g.Missing == "" }):
-			v.Kind, v.Empty = "empty", "None of these goals has data for this period yet."
+			v.Kind, v.Empty = "empty", goalsEmpty(v.Goals)
 		}
 	case WidgetSummary, WidgetWins:
 		if o.Edited {

@@ -166,3 +166,36 @@ func TestUplumoAnalyticsAddedLateIsNotCompared(t *testing.T) {
 		t.Error("a first event on the second day is a quiet day, not late tracking")
 	}
 }
+
+func TestGoalsKeepASourceFailureAndShowThePeriod(t *testing.T) {
+	snap := fullSnapshot()
+	snap.Search = nil
+	snap.Reasons = map[Section]string{SectionSearch: "Could not load Google Search Console data right now." + retryLater}
+	snap.ForClient = true
+	l := mustLayout(t, Layout{Theme: Theme{ShowChanges: true}, Pages: []LayoutPage{{ID: "p", Title: "Goals", Widgets: []Widget{
+		widget("g", WidgetGoals, WidgetOptions{Goals: []Goal{{Metric: "clicks", Target: 2000}}}),
+	}}}})
+	html, _, err := Render("T", l, snap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(html, "Could not load Google Search Console data right now.") {
+		t.Error("a client report keeps a goals widget whose source failed, with the reason")
+	}
+
+	ok := fullSnapshot()
+	ok.ForClient = true
+	html, _, err = Render("T", l, ok)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(html, `class="period"><b>`) || strings.Contains(html, "Prepared <b>") {
+		t.Error("a report of period goals names its dates on the cover")
+	}
+	rankOnly := mustLayout(t, Layout{Pages: []LayoutPage{{ID: "p", Title: "Goals", Widgets: []Widget{
+		widget("g", WidgetGoals, WidgetOptions{Goals: []Goal{{Metric: "top10", Target: 2}}}),
+	}}}})
+	if html, _, err = Render("T", rankOnly, ok); err != nil || !strings.Contains(html, "Prepared <b>") {
+		t.Errorf("a saved-check goal keeps the prepared date: %v", err)
+	}
+}

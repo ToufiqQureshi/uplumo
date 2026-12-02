@@ -411,8 +411,8 @@ func layoutSections(l Layout) []Section {
 			if s := widgetSources[w.Type]; s != "" && !slices.Contains(out, s) {
 				out = append(out, s)
 			}
-			for _, g := range w.Options.Goals {
-				if s := goalMetrics[g.Metric].Section; !slices.Contains(out, s) {
+			for _, s := range goalSections(w.Options.Goals) {
+				if !slices.Contains(out, s) {
 					out = append(out, s)
 				}
 			}

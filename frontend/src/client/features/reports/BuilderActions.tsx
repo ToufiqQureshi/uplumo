@@ -179,7 +179,11 @@ export function BuilderActions({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <ReportScheduleButton projectId={projectId} layout={layout} />
+      {/* Each month's email uses the design; notes belong to one report. */}
+      <ReportScheduleButton
+        projectId={projectId}
+        layout={{ ...readyLayout(layout), notes: undefined }}
+      />
       <Button
         size="sm"
         className="h-9"
