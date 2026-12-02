@@ -125,9 +125,6 @@ func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
 	if v.Kind == "kpis" {
 		v.Block = newKPIBlock(v.KPIs, snap.Period, false)
 	}
-	if theme.ShowChanges {
-		v.Note = joinNotes(v.Note, gapNote(snap, section))
-	}
 	if s := snap.Search; s != nil && s.CompareUnavailable && changes && section == SectionSearch {
 		v.Note = joinNotes(v.Note, "Search Console keeps 16 months of data, so "+snap.Period.baseText()+" is not available to compare with.")
 	}

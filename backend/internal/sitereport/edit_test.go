@@ -168,7 +168,7 @@ func TestLateTrackingIsNotComparedAsGrowth(t *testing.T) {
 		t.Fatal("the loaded value is shared through the cache and must not change")
 	}
 	layout := mustLayout(t, Layout{Theme: Theme{ShowChanges: true}, Pages: []LayoutPage{{ID: "p", Title: "Traffic", Widgets: []Widget{
-		widget("k", WidgetGA4KPIs, WidgetOptions{}), widget("w", WidgetWins, WidgetOptions{}),
+		widget("k", WidgetGA4KPIs, WidgetOptions{}), widget("c", WidgetGA4Channels, WidgetOptions{View: "table"}), widget("w", WidgetWins, WidgetOptions{}),
 	}}}})
 	html, _, err := Render("T", layout, snap)
 	if err != nil {
@@ -182,6 +182,9 @@ func TestLateTrackingIsNotComparedAsGrowth(t *testing.T) {
 	summary := renderOne(t, snap, WidgetSummary, WidgetOptions{}, true)
 	if !strings.Contains(summary, "Google Analytics data in the comparison dates starts on 27 Oct 2026") || strings.Contains(summary, "No visits were recorded") {
 		t.Errorf("the summary must say the data started late, not that there were no visits")
+	}
+	if n := strings.Count(html, "Google Analytics has data only from"); n != 1 {
+		t.Errorf("the page explains the gap once, not under every widget: %d times", n)
 	}
 	for _, bad := range []string{"1,422%", "Website visitors up", ">23<", "brought the most extra visits", "Landing page that grew most"} {
 		if strings.Contains(html, bad) {

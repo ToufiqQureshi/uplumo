@@ -131,8 +131,16 @@ func Render(title string, layout Layout, snap Snapshot) (string, []SkippedPart, 
 		if page.Intro != nil {
 			pv.Takeaway = *page.Intro // the author's words; empty hides the line
 		}
+		noted := map[Section]bool{}
 		for _, w := range page.Widgets {
 			wv := buildWidget(w, snap, layout.Theme)
+			// Why a source is not compared is said once per page, on its
+			// first widget.
+			if section := widgetSources[w.Type]; layout.Theme.ShowChanges && wv.Kind != "empty" && wv.Kind != "hidden" && !noted[section] {
+				if note := gapNote(snap, section); note != "" {
+					wv.Note, noted[section] = joinNotes(wv.Note, note), true
+				}
+			}
 			if wv.Kind == "empty" {
 				skipped = append(skipped, SkippedPart{WidgetID: w.ID, Section: widgetSources[w.Type], Reason: wv.Empty})
 				if snap.ForClient && !strings.HasSuffix(wv.Empty, retryLater) {
