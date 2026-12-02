@@ -202,8 +202,10 @@ func (r repository) summary(ctx context.Context, projectID string, start, end, p
 
 	// The earlier window, for a "compared with" line. Visitor ids rotate
 	// daily, so this is visitor-days too.
-	b.Queue(`SELECT count(DISTINCT visitor_hash), count(*)`+eventsInRange, projectID, previousStart, previousEnd).
-		QueryRow(func(row pgx.Row) error { return row.Scan(&s.PreviousVisitors, &s.PreviousPageviews) })
+	b.Queue(`SELECT count(DISTINCT visitor_hash), count(*), min(occurred_at)`+eventsInRange, projectID, previousStart, previousEnd).
+		QueryRow(func(row pgx.Row) error {
+			return row.Scan(&s.PreviousVisitors, &s.PreviousPageviews, &s.PreviousFirstEvent)
+		})
 	if s.Leads.Configured {
 		b.Queue(`SELECT count(DISTINCT visitor_hash)`+customEventsInRange+`
 			AND name = ANY($4)`, projectID, previousStart, previousEnd, leadNames).

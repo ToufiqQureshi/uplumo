@@ -147,9 +147,23 @@
   report; "Edit" opens it in the builder and Update saves over it with the
   same client link. Reports made before this, or rewritten by an agent, say
   they cannot be opened and offer a new report instead.
-- **A partly covered earlier window is not compared.** When Search Console
-  or Google Analytics data starts after the comparison window starts (for
+- **A partly covered earlier window is not compared.** When Search Console,
+  Google Analytics or Uplumo Analytics data starts after the comparison window starts (for
   example Analytics added on 27 Oct, compared with 1–31 Oct), that source's
   earlier numbers are dropped: no earlier value, no percent, no "grew" line.
   Cards say "Data only from 27 Oct" and the widget explains it. A few days of
   data against a whole month looked like 31,000% growth to clients.
+- **Quiet days are not late tracking.** The earlier window counts as partly
+  covered only when it starts with at least 3 empty days and that run is
+  longer than any empty run in the report period. Uplumo Analytics reads the
+  first event of the earlier window in the same batch as its totals.
+- **Chart notes explain the lines.** The author's dated notes are numbered by
+  date across the report, pinned on that day in every daily chart (Search
+  Console clicks and impressions, Analytics visits by source, Uplumo
+  Analytics) and listed under the chart. Notes outside the report period are
+  not shown. Templates never carry notes: they belong to one report.
+- **Goals use the report's own numbers.** A goal is a target for one headline
+  number (clicks, impressions, visitors, visits, key events, lead actions,
+  keywords in the top 10) in the report period. The bar shows the share of
+  the target, capped at full; a missing source says so instead of showing 0.
+  A goals widget reads only its goals' sources.

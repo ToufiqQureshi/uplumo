@@ -103,6 +103,9 @@ const widgetSchema = z.object({
     note: z.string().optional(),
     edited: z.boolean().optional(),
     lines: z.array(editedGroupSchema).optional(),
+    goals: z
+      .array(z.object({ metric: z.string(), target: z.number() }))
+      .optional(),
   }),
 });
 const layoutSchema = z.object({
@@ -120,6 +123,7 @@ const layoutSchema = z.object({
       intro: z.string().optional(),
     }),
   ),
+  notes: z.array(z.object({ date: z.string(), text: z.string() })).optional(),
 });
 const savedLayoutSchema = z.object({
   id: z.string(),

@@ -5,7 +5,7 @@
 <div class="kpi"><span class="k">Pageviews</span><span class="v">{{count .Pageviews}}</span>{{if .PreviousPageviews}}<span class="p">was {{count .PreviousPageviews}}</span>{{end}}</div>
 {{- if .LeadsConfigured}}<div class="kpi"><span class="k">Visitors who took a lead action</span><span class="v">{{count .LeadVisitors}}</span>{{if .PreviousLeadVisitors}}<span class="p">was {{count .PreviousLeadVisitors}}</span>{{end}}</div>{{end}}
 </div>
-{{- if gt (len .Series) 1}}{{with trafficSeries (siteSeries .)}}{{lineChart "uplumo-pageviews" .Values .Dates "pageviews"}}{{end}}{{end}}
+{{- if gt (len .Series) 1}}{{with trafficSeries (siteSeries .)}}{{notedChart "uplumo-pageviews" .Values .Dates "pageviews" $.Notes}}{{end}}{{end}}
 {{- with .Channels}}
 <h3>Acquisition channels</h3>
 {{template "bar-chart" (analyticsBars .)}}

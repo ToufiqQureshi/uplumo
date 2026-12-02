@@ -88,6 +88,10 @@ type Summary struct {
 	PreviousVisitors int64 `json:"previousVisitors"`
 	// PreviousPageviews is the pageviews of that same earlier window.
 	PreviousPageviews int64 `json:"previousPageviews"`
+	// PreviousFirstEvent is when the earlier window's first event was
+	// recorded, nil when it has none. Client reports use it to tell a site
+	// whose tracking started part way through that window.
+	PreviousFirstEvent *time.Time `json:"-"`
 	// Leads are the custom events the owner chose as leads (LeadEvents).
 	Leads LeadSummary `json:"leads"`
 	// SourceLeads and AILandings tie visits to leads by visit; their lead

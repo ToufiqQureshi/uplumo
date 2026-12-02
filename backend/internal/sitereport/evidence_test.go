@@ -68,6 +68,8 @@ func TestGenerateIncludesDashboardEvidenceInSharedReport(t *testing.T) {
 			o.Text = "Updated the comparison page <script>"
 		case WidgetGSCChosenPages, WidgetGA4ChosenPages:
 			o.Items = []string{"/pricing"}
+		case WidgetGoals:
+			o.Goals = []Goal{{Metric: "clicks", Target: 2000}}
 		}
 		widgets = append(widgets, widget(string(t), t, o))
 	}

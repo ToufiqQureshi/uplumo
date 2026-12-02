@@ -92,6 +92,12 @@ tr.up td:first-child{box-shadow:inset 3px 0 var(--up);padding-left:10px}tr.down 
 .stack .day span{display:block;width:100%}
 .stack .day span:last-child{border-radius:4px 4px 0 0}
 .stack .day:hover{opacity:.75}
+.stack .day{position:relative}.stack .pin{position:absolute;left:50%;top:-4px;transform:translateX(-50%);display:grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--ink);color:#fff;font-size:11px;font-weight:600;font-style:normal;line-height:1}
+.note-mark line{stroke:var(--ink);stroke-width:1.2;stroke-dasharray:4 3;opacity:.55}.note-mark circle{fill:var(--ink)}.note-mark text{fill:#fff;font-size:11px;font-weight:600}
+.cnotes{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:6px;font-size:13.5px}.cnotes li{display:flex;gap:8px;align-items:baseline}.cnotes b{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--ink);color:#fff;font-size:11px}.cnotes span{color:var(--muted)}
+.goals{display:grid;gap:16px}.goal-h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:14px}.goal-h span{color:var(--muted);font-variant-numeric:tabular-nums}.goal-h strong{color:var(--ink);font-size:16px}
+.goal-bar{height:10px;margin-top:6px;border-radius:5px;background:var(--soft);overflow:hidden}.goal-bar i{display:block;height:100%;border-radius:5px;background:var(--accent)}.goal.done .goal-bar i{background:var(--up)}
+.goal-p{display:block;margin-top:4px;font-size:12.5px;color:var(--muted)}.goal.done .goal-p{color:var(--up);font-weight:600}.goal.missing{opacity:.6}
 .axisrow{display:flex;justify-content:space-between;margin-top:8px;font-size:12px;color:var(--muted)}
 .legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px;font-size:13px;color:var(--flat)}
 .legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:10px;height:10px;border-radius:3px}
@@ -229,11 +235,13 @@ footer{margin-top:8px;font-size:12.5px;color:var(--muted);text-align:center}
 {{- else if eq .Kind "donut"}}{{template "donut" .Donut}}
 {{- else if eq .Kind "bars"}}{{with .Bars.Measure}}<p class="measure">Bars show: {{.}}</p>{{end}}<div class="bars">{{range .Bars.Rows}}<div class="bar-row"><b>{{.Label}}</b><span class="bar-line"><span class="bar-track"><i aria-hidden="true" style="{{width .Width}}"></i></span><em>{{.Value}}</em>{{with .Was}}<small>was {{.}}</small>{{end}}{{template "badge" .Badge}}</span></div>{{end}}</div>
 {{- else if eq .Kind "stack"}}{{template "stack" .Stack}}
+{{- else if eq .Kind "goals"}}<div class="goals">{{range .Goals}}<div class="goal{{if .Reached}} done{{end}}{{if .Missing}} missing{{end}}"><div class="goal-h"><b>{{.Label}}</b>{{if .Missing}}<span>Goal {{.Target}}</span>{{else}}<span><strong>{{.Value}}</strong> of {{.Target}}</span>{{end}}</div><div class="goal-bar" role="img" aria-label="{{if .Missing}}No data{{else}}{{.Percent}}{{end}}"><i style="{{width .Width}}"></i></div><span class="goal-p">{{if .Missing}}{{.Missing}}{{else if .Reached}}Goal reached · {{.Percent}}{{else}}{{.Percent}}{{end}}</span></div>{{end}}</div>
 {{- else if eq .Kind "analytics"}}{{template "uplumo-analytics" .Analytics}}
 {{- else if eq .Kind "local"}}{{template "local-evidence" .Local}}
 {{- else if eq .Kind "audit"}}{{template "audit" .Audit}}
 {{- else if eq .Kind "backlinks"}}{{template "backlinks" .Backlinks}}
 {{- end}}
+{{- with .ChartNotes}}<ol class="cnotes" aria-label="Chart notes">{{range .}}<li><b>{{.Number}}</b><span>{{.Date.Format "2 Jan"}}</span>{{.Text}}</li>{{end}}</ol>{{end}}
 {{- if .Note}}<p class="note">{{.Note}}</p>{{end}}
 {{- with .Comment}}<aside class="comment" aria-label="Comment">{{range .}}<p>{{.}}</p>{{end}}</aside>{{end}}
 </section>
@@ -257,7 +265,7 @@ footer{margin-top:8px;font-size:12.5px;color:var(--muted);text-align:center}
 {{template "legend" .Legend}}
 <div class="stackwrap"><div class="yaxis" aria-hidden="true">{{range .Ticks}}<span>{{.}}</span>{{end}}</div>
 <div class="plot"><div class="stack" role="img" aria-label="Visits per day by source, highest day {{.Peak}} visits">
-{{- range .Days}}<div class="day" title="{{.Title}}">{{range .Segments}}<span class="{{.Class}}" style="{{height .Height}}"></span>{{end}}</div>{{end}}
+{{- range .Days}}<div class="day" title="{{.Title}}">{{range .Segments}}<span class="{{.Class}}" style="{{height .Height}}"></span>{{end}}{{range .Pins}}<i class="pin" aria-hidden="true">{{.}}</i>{{end}}</div>{{end}}
 </div>{{.PrevLine}}</div></div>
 {{- with .Days}}<div class="axisrow"><span>{{(index . 0).Label}}</span><span>Visits per day</span><span>{{(index . (sub (len .) 1)).Label}}</span></div>{{end}}
 {{- end}}

@@ -12,6 +12,7 @@ import {
   type Widget,
 } from "./reportLayout";
 import { EditableLines, WidgetComment } from "./ReportTextEditors";
+import { GoalsEditor } from "./ReportGoalsNotes";
 import { catalogEntry } from "./widgetCatalog";
 import { WidgetSettings } from "./WidgetSettings";
 
@@ -232,6 +233,9 @@ export function BuilderInspector({
         </p>
       ) : null}
       <WidgetSettings widget={widget} options={options} onChange={onWidget} />
+      {widget.type === "goals" ? (
+        <GoalsEditor widget={widget} onChange={onWidget} />
+      ) : null}
       {widget.type === "summary" || widget.type === "wins" ? (
         <EditableLines widget={widget} auto={autoLines} onChange={onWidget} />
       ) : null}

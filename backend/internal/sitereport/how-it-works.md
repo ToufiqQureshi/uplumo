@@ -48,6 +48,8 @@ The report is a snapshot: create it again next month to refresh the numbers.
 - On "What happened" or "Wins", **Edit the words** to rewrite, remove or add lines. "Use the numbers' words" goes back.
 - Above the preview, **Sentence under the page** lets you rewrite or hide the line under each page title.
 - A saved report has an **Edit** button. It opens in the builder; **Update report** saves over it and the client link stays the same.
+- **Chart notes** (toolbar): add a date and a note, such as "site moved". Every daily chart shows a numbered pin on that day and the note under the chart.
+- **Goals** (Add widget → Summary and notes): pick a number and its target; the report shows how far the period got, with a bar.
 - If a data source started part way through the comparison dates, its numbers are not compared and the card says from which day its data starts.
 
 ## Email it every month

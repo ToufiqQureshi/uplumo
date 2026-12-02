@@ -339,6 +339,13 @@ export const SOURCES: {
         shape: "Text",
       },
       {
+        type: "goals",
+        label: "Goals",
+        description:
+          "Progress towards targets you set for the period, such as 1,200 clicks or 20 leads",
+        shape: "Numbers",
+      },
+      {
         type: "text",
         label: "Your note",
         description: "Work done, next steps, anything for the client",

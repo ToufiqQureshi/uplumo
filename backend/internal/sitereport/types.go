@@ -157,6 +157,8 @@ type Snapshot struct {
 	// Gaps holds, per source, the first day with data in the comparison
 	// window when its data starts after the window does (see markGaps).
 	Gaps map[Section]time.Time
+	// Notes are the layout's chart notes, numbered (set while rendering).
+	Notes []markedNote
 }
 
 // PageRows are Search Console rows for every page in both periods.

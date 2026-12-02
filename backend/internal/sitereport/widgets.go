@@ -37,11 +37,14 @@ type widgetView struct {
 	Paragraphs []string
 	Note       string
 	// Comment is the author's note to the client, in paragraphs.
-	Comment   []string
-	Analytics *AnalyticsSnapshot
-	Local     *LocalVisibility
-	Audit     *Audit
-	Backlinks *Backlinks
+	Comment []string
+	// ChartNotes are the report's notes dated inside a daily chart.
+	ChartNotes []markedNote
+	Goals      []goalRow
+	Analytics  *AnalyticsSnapshot
+	Local      *LocalVisibility
+	Audit      *Audit
+	Backlinks  *Backlinks
 }
 
 type kpiView struct {
@@ -109,7 +112,7 @@ var sectionSources = map[Section]string{
 }
 
 var defaultTitles = map[WidgetType]string{
-	WidgetSummary: "What happened", WidgetWins: "Wins this period",
+	WidgetSummary: "What happened", WidgetWins: "Wins this period", WidgetGoals: "Goals",
 	WidgetGSCKPIs: "Google Search at a glance", WidgetGSCTrend: "Search clicks and impressions per day",
 	WidgetGSCQueries: "Top searches", WidgetGSCPages: "Top pages in Google", WidgetGSCChosenPages: "Pages we track in Google",
 	WidgetGSCOpportunities: "Close to page one", WidgetGSCMovers: "Searches that rose and fell", WidgetGSCCountries: "Where searchers are",

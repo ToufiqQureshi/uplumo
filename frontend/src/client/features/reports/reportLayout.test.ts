@@ -6,6 +6,7 @@ import {
   findWidget,
   move,
   newWidget,
+  readyLayout,
   removeWidget,
   updateWidget,
   WIDGET_TYPES,
@@ -38,14 +39,14 @@ describe("report layout", () => {
       "Local visibility",
       "Site health and links",
     ]);
-    // Full detail: every widget a source offers, except chosen items and
-    // free-form headings, which need the author's input.
+    // Full detail: every widget a source offers, except chosen items,
+    // free-form headings and goals, which need the author's input.
     const used = new Set(
       layout.pages.flatMap((p) => p.widgets.map((w) => w.type)),
     );
     const missing = WIDGET_TYPES.filter((t) => !used.has(t));
     expect(new Set(missing)).toEqual(
-      new Set(["ga4_chosen_pages", "gsc_chosen_pages", "heading"]),
+      new Set(["ga4_chosen_pages", "gsc_chosen_pages", "heading", "goals"]),
     );
     expect(widgetCount(layout)).toBeLessThanOrEqual(60);
     const ids = layout.pages.flatMap((p) => [
@@ -111,5 +112,31 @@ describe("preview frame", () => {
   it("cannot be used to inject CSS through an id", () => {
     const doc = previewDocument(html, "x}body{display:none", null);
     expect(doc).toContain(".page:not(#page-xbodydisplaynone)");
+  });
+});
+
+describe("readyLayout", () => {
+  it("leaves out notes and goals that are still being typed", () => {
+    const layout = defaultLayout();
+    const goals = newWidget("goals");
+    goals.options.goals = [
+      { metric: "clicks", target: 1200 },
+      { metric: "leads", target: 0 },
+      { metric: "top10", target: Number.NaN },
+    ];
+    layout.pages[0].widgets.push(goals);
+    layout.notes = [
+      { date: "2026-11-12", text: "Site moved" },
+      { date: "", text: "No date yet" },
+      { date: "2026-11-14", text: "   " },
+    ];
+    const ready = readyLayout(layout);
+    expect(ready.notes).toEqual([{ date: "2026-11-12", text: "Site moved" }]);
+    expect(ready.pages[0].widgets.at(-1)?.options.goals).toEqual([
+      { metric: "clicks", target: 1200 },
+    ]);
+    expect(readyLayout(defaultLayout()).notes).toBeUndefined();
+    // The builder's own copy is untouched.
+    expect(layout.notes).toHaveLength(3);
   });
 });

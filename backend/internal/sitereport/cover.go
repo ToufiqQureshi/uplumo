@@ -42,7 +42,7 @@ func tiles(s Snapshot) []tile {
 	}
 	switch a, t := s.Analytics, s.Site; {
 	case a != nil && a.LeadsConfigured:
-		out = append(out, tile{"Visitors who took a lead action", float64(a.LeadVisitors), float64(a.PreviousLeadVisitors), a.PreviousVisitors > 0, ""})
+		out = append(out, tile{"Visitors who took a lead action", float64(a.LeadVisitors), float64(a.PreviousLeadVisitors), a.PreviousVisitors > 0, gapCaption(s, SectionAnalytics)})
 	case t != nil && t.Totals["keyEvents"] != nil && (deref(t.Totals["keyEvents"]) > 0 || deref(t.PrevTotals["keyEvents"]) > 0):
 		before := deref(t.PrevTotals["keyEvents"])
 		out = append(out, tile{"Key events", deref(t.Totals["keyEvents"]), before, deref(t.PrevTotals["sessions"]) > 0, gapCaption(s, SectionTraffic)})

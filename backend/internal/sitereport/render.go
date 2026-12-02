@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"math"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -39,6 +40,7 @@ var reportTemplate = template.Must(template.New("report").Funcs(template.FuncMap
 	"deref":         func(v *int) int { return *v },
 	"deref64":       func(v *int64) int64 { return *v },
 	"lineChart":     lineChart,
+	"notedChart":    notedLineChart,
 	"trafficSeries": trafficSeries,
 	"analyticsBars": analyticsBars,
 	"count":         func(n int64) string { return Number(float64(n)) },
@@ -126,6 +128,7 @@ func Render(title string, layout Layout, snap Snapshot) (string, []SkippedPart, 
 	}
 	skipped := []SkippedPart{}
 	snap.WinsShown = winsShown(layout, snap)
+	snap.Notes = markNotes(layout.Notes)
 	for _, page := range layout.Pages {
 		pv := pageView{ID: page.ID, Title: page.Title, Takeaway: takeaway(page, snap, layout.Theme.ShowChanges)}
 		if page.Intro != nil {
@@ -147,7 +150,7 @@ func Render(title string, layout Layout, snap Snapshot) (string, []SkippedPart, 
 					continue
 				}
 			}
-			if section := widgetSources[w.Type]; wv.Kind != "empty" && (section == SectionSearch || section == SectionTraffic || section == SectionAnalytics) {
+			if wv.Kind != "empty" && slices.ContainsFunc(append(goalSections(w.Options.Goals), widgetSources[w.Type]), periodSection) {
 				v.ShowPeriod = true
 			}
 			pv.Widgets = append(pv.Widgets, wv)
@@ -447,4 +450,10 @@ func winsShown(layout Layout, snap Snapshot) bool {
 		}
 	}
 	return false
+}
+
+// periodSection is true for sources whose numbers cover the report dates;
+// the others are a saved check with its own date.
+func periodSection(s Section) bool {
+	return s == SectionSearch || s == SectionTraffic || s == SectionAnalytics
 }

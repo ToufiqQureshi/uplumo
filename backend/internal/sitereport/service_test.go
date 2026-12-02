@@ -130,6 +130,8 @@ func everyWidget() Layout {
 			o.Items = []string{"https://www.example.com/pricing/"}
 		case WidgetRankCompetitors:
 			o.Items = []string{"other.org", "rival.com"}
+		case WidgetGoals:
+			o.Goals = []Goal{{Metric: "clicks", Target: 2000}, {Metric: "top10", Target: 2}}
 		}
 		widgets = append(widgets, widget(string(t), t, o))
 	}

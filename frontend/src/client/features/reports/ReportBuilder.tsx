@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Loader2, Palette } from "lucide-react";
+import { ArrowLeft, Loader2, Palette, StickyNote } from "lucide-react";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
 import { QueryError } from "@/client/components/QueryState";
@@ -15,9 +15,11 @@ import {
   previewReport,
 } from "./reportBuilderApi";
 import { PageIntroEditor } from "./ReportTextEditors";
+import { ChartNotesPanel } from "./ReportGoalsNotes";
 import {
   defaultLayout,
   findWidget,
+  readyLayout,
   updateWidget,
   type Layout,
 } from "./reportLayout";
@@ -126,6 +128,7 @@ function BuilderScreen({
   );
   const title = typedTitle ?? defaultReportTitle(period, compare);
   const [styleOpen, setStyleOpen] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
   const [layout, setLayout] = useState<Layout>(
     () => draft?.layout ?? defaultLayout(),
   );
@@ -146,7 +149,10 @@ function BuilderScreen({
     staleTime: 5 * 60_000,
     retry: false,
   });
-  const settled = useSettled({ input, title, layout }, PREVIEW_DELAY_MS);
+  const settled = useSettled(
+    { input, title, layout: readyLayout(layout) },
+    PREVIEW_DELAY_MS,
+  );
   const preview = useQuery({
     queryKey: ["reportPreview", projectId, settled],
     queryFn: () =>
@@ -236,11 +242,27 @@ function BuilderScreen({
           aria-pressed={styleOpen && !selected}
           onClick={() => {
             setWidgetId(null);
+            setNotesOpen(false);
             setStyleOpen(true);
           }}
         >
           <Palette data-icon="inline-start" />
           Style
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-pressed={notesOpen && !selected}
+          onClick={() => {
+            setWidgetId(null);
+            setStyleOpen(false);
+            setNotesOpen(true);
+          }}
+        >
+          <StickyNote data-icon="inline-start" />
+          Chart notes
+          {layout.notes?.length ? ` (${layout.notes.length})` : ""}
         </Button>
       </div>
       {error ? (
@@ -262,7 +284,10 @@ function BuilderScreen({
             onSelectPage={setPageId}
             onSelectWidget={(id) => {
               setWidgetId(id);
-              if (id) setStyleOpen(false);
+              if (id) {
+                setStyleOpen(false);
+                setNotesOpen(false);
+              }
             }}
             onAddWidget={() => setPicking(true)}
           />
@@ -336,24 +361,32 @@ function BuilderScreen({
 
         {/* The side panel opens only for a selected widget or the report
             style, so the preview gets the whole width the rest of the time. */}
-        {selected || styleOpen ? (
+        {selected || styleOpen || notesOpen ? (
           <aside className="shrink-0 overflow-y-auto border-t bg-background p-4 lg:w-80 lg:border-l lg:border-t-0">
-            <BuilderInspector
-              theme={layout.theme}
-              widget={selected}
-              reason={reason}
-              options={options.data}
-              autoLines={
-                selected ? preview.data?.text.widgets[selected.id] : undefined
-              }
-              styleOpen={styleOpen}
-              onTheme={(theme) => setLayout({ ...layout, theme })}
-              onWidget={(widget) =>
-                setLayout(updateWidget(layout, widget.id, () => widget))
-              }
-              onClose={() => setWidgetId(null)}
-              onCloseStyle={() => setStyleOpen(false)}
-            />
+            {notesOpen && !selected ? (
+              <ChartNotesPanel
+                notes={layout.notes ?? []}
+                onChange={(notes) => setLayout({ ...layout, notes })}
+                onClose={() => setNotesOpen(false)}
+              />
+            ) : (
+              <BuilderInspector
+                theme={layout.theme}
+                widget={selected}
+                reason={reason}
+                options={options.data}
+                autoLines={
+                  selected ? preview.data?.text.widgets[selected.id] : undefined
+                }
+                styleOpen={styleOpen}
+                onTheme={(theme) => setLayout({ ...layout, theme })}
+                onWidget={(widget) =>
+                  setLayout(updateWidget(layout, widget.id, () => widget))
+                }
+                onClose={() => setWidgetId(null)}
+                onCloseStyle={() => setStyleOpen(false)}
+              />
+            )}
           </aside>
         ) : null}
       </div>
