@@ -19,7 +19,23 @@ import {
   formatDate,
   SeverityBadge,
 } from "@/client/features/audit/shared";
+import { formatIssueDetail } from "@/client/features/audit/results/AffectedUrlList";
 import { ApiError } from "@/client/lib/uplumoApi";
+
+/** One page's details, worded the same way as the issues screen. */
+export function evidenceLine(item: {
+  pageUrl: string;
+  details: Record<string, unknown>;
+}): string {
+  const entries = Object.entries(item.details).filter(
+    ([, value]) => value !== null && value !== undefined,
+  );
+  entries.sort(([a], [b]) => a.localeCompare(b));
+  const details = entries
+    .map(([key, value]) => formatIssueDetail(key, value))
+    .join(" · ");
+  return item.pageUrl ? `${item.pageUrl} - ${details}` : details;
+}
 
 /** The message shown when the report could not be loaded. */
 export function unavailableMessage(error: unknown): string {
@@ -141,9 +157,10 @@ function ReportBody({ report }: { report: RoleReport }) {
                 <div>
                   <h3 className="font-medium">What we found</h3>
                   <ul className="list-disc space-y-1 pl-5 break-words text-muted-foreground">
-                    {issue.evidence.map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
+                    {issue.evidence.map((item) => {
+                      const line = evidenceLine(item);
+                      return <li key={line}>{line}</li>;
+                    })}
                   </ul>
                 </div>
               ) : null}
@@ -171,7 +188,10 @@ function ReportBody({ report }: { report: RoleReport }) {
       {report.passed.length > 0 ? (
         <Card>
           <CardHeader>
-            <CardTitle>Checks that passed</CardTitle>
+            <CardTitle>No problems found</CardTitle>
+            <CardDescription>
+              We checked for these and found none:
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <ul className="grid gap-1 text-sm sm:grid-cols-2">

@@ -1,7 +1,6 @@
 package audit
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 )
@@ -32,15 +31,15 @@ const maxReportEvidence = 5
 
 // RoleReportIssue represents one issue type with affected URLs and evidence.
 type RoleReportIssue struct {
-	Type             string   `json:"type"`
-	Title            string   `json:"title"`
-	Severity         string   `json:"severity"`
-	Explanation      string   `json:"explanation"`
-	HowToFix         string   `json:"howToFix"`
-	Snippet          string   `json:"snippet,omitempty"`
-	Evidence         []string `json:"evidence"`
-	AffectedURLs     []string `json:"affectedUrls"`     // at most maxReportURLs
-	AffectedURLCount int      `json:"affectedUrlCount"` // total count
+	Type             string               `json:"type"`
+	Title            string               `json:"title"`
+	Severity         string               `json:"severity"`
+	Explanation      string               `json:"explanation"`
+	HowToFix         string               `json:"howToFix"`
+	Snippet          string               `json:"snippet,omitempty"`
+	Evidence         []RoleReportEvidence `json:"evidence"`
+	AffectedURLs     []string             `json:"affectedUrls"`     // at most maxReportURLs
+	AffectedURLCount int                  `json:"affectedUrlCount"` // total count
 }
 
 // RoleReport is an audit report filtered and formatted for one role.
@@ -130,37 +129,33 @@ func affectedURLs(issues []IssueRecord) ([]string, int) {
 	return urls, total
 }
 
-// evidenceFor turns the first few stored issue details into readable lines.
-func evidenceFor(issues []IssueRecord) []string {
-	lines := []string{}
+// RoleReportEvidence is one page's stored details; the page formats them the
+// same way the issues screen does.
+type RoleReportEvidence struct {
+	PageURL string         `json:"pageUrl"`
+	Details map[string]any `json:"details"`
+}
+
+// evidenceFor returns the first few issues that carry details. The page URL
+// is the line's own field, so a copy inside the details is dropped.
+func evidenceFor(issues []IssueRecord) []RoleReportEvidence {
+	evidence := []RoleReportEvidence{}
 	for _, issue := range issues {
-		if len(lines) == maxReportEvidence {
+		if len(evidence) == maxReportEvidence {
 			break
 		}
-		keys := make([]string, 0, len(issue.Details))
+		details := map[string]any{}
 		for key, value := range issue.Details {
-			if value != nil {
-				keys = append(keys, key)
+			if value != nil && key != "pageUrl" {
+				details[key] = value
 			}
 		}
-		if len(keys) == 0 {
+		if len(details) == 0 {
 			continue
 		}
-		slices.Sort(keys)
-		parts := make([]string, len(keys))
-		for i, key := range keys {
-			parts[i] = fmt.Sprintf("%s: %v", key, issue.Details[key])
-		}
-		line := strings.Join(parts, ", ")
-		if issue.PageURL != "" {
-			line = issue.PageURL + " - " + line
-		}
-		if r := []rune(line); len(r) > 300 {
-			line = string(r[:299]) + "..."
-		}
-		lines = append(lines, line)
+		evidence = append(evidence, RoleReportEvidence{PageURL: issue.PageURL, Details: details})
 	}
-	return lines
+	return evidence
 }
 
 // passedChecks lists the role's checks that ran in this audit and found

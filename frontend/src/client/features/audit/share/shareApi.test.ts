@@ -26,7 +26,7 @@ const report = {
       explanation: "Mobile browsers zoom out.",
       howToFix: "Add the tag.",
       snippet: "<meta name=viewport>",
-      evidence: [],
+      evidence: [{ pageUrl: "https://example.com/x", details: { count: 2 } }],
       affectedUrls: ["https://example.com/x"],
       affectedUrlCount: 1,
     },
