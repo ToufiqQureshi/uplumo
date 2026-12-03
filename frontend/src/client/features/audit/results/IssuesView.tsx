@@ -9,10 +9,8 @@ import {
 import type { AuditResultsData } from "@/client/features/audit/results/types";
 import { SeverityBadge } from "@/client/features/audit/shared";
 import { EmptyState } from "@/client/components/EmptyState";
-import { Button } from "@/client/components/ui/button";
-import { toast } from "sonner";
-import { getOrphanLinkCandidates } from "@/client/features/audit/orphanLinkCandidates";
-import { AffectedUrlList, MAX_RENDERED_URLS } from "./AffectedUrlList";
+import { AffectedUrlList } from "./AffectedUrlList";
+import { OrphanPageRescue } from "./OrphanPageRescue";
 
 type AuditIssueRow = AuditResultsData["issues"][number];
 
@@ -77,14 +75,34 @@ function groupIssues(issues: AuditIssueRow[]): IssueGroup[] {
 
 export function IssuesView({
   issues,
+  ignoredIssues = [],
   pages,
   tabs,
 }: {
+  /** Issues that still count. Ignored ones come separately in `ignoredIssues`. */
   issues: AuditIssueRow[];
+  ignoredIssues?: AuditIssueRow[];
   pages: AuditResultsData["pages"];
   tabs: ReactNode;
 }) {
   const groups = useMemo(() => groupIssues(issues), [issues]);
+  const ignoredByType = useMemo(() => {
+    const byType = new Map<string, AuditIssueRow[]>();
+    for (const issue of ignoredIssues) {
+      byType.set(issue.issueType, [
+        ...(byType.get(issue.issueType) ?? []),
+        issue,
+      ]);
+    }
+    return byType;
+  }, [ignoredIssues]);
+  // Issue types whose every page was ignored leave the main list.
+  const fullyIgnoredGroups = useMemo(() => {
+    const active = new Set(groups.map((group) => group.issueType));
+    return groupIssues(
+      ignoredIssues.filter((issue) => !active.has(issue.issueType)),
+    );
+  }, [groups, ignoredIssues]);
 
   const sections = useMemo(
     () =>
@@ -100,7 +118,7 @@ export function IssuesView({
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card">
       {tabs}
-      {issues.length === 0 ? (
+      {issues.length === 0 && ignoredIssues.length === 0 ? (
         <EmptyState
           variant="plain"
           title="No issues recorded for this audit."
@@ -114,6 +132,54 @@ export function IssuesView({
               section={section}
               pages={pages}
               allIssues={issues}
+              ignoredByType={ignoredByType}
+            />
+          ))}
+          {fullyIgnoredGroups.length > 0 && (
+            <IgnoredGroups
+              groups={fullyIgnoredGroups}
+              pages={pages}
+              allIssues={issues}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function IgnoredGroups({
+  groups,
+  pages,
+  allIssues,
+}: {
+  groups: IssueGroup[];
+  pages: AuditResultsData["pages"];
+  allIssues: AuditIssueRow[];
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="border-t border-border">
+      <button
+        type="button"
+        className="w-full flex items-center gap-2 bg-muted/50 px-4 py-1.5 text-left text-sm text-muted-foreground"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <ChevronRight
+          className={`size-4 shrink-0 transition-transform ${open ? "rotate-90" : ""}`}
+        />
+        Ignored issues ({groups.length})
+      </button>
+      {open && (
+        <div className="divide-y divide-border">
+          {groups.map((group) => (
+            <IssueRow
+              key={group.issueType}
+              group={{ ...group, issues: [] }}
+              ignoredIssues={group.issues}
+              pages={pages}
+              allIssues={allIssues}
             />
           ))}
         </div>
@@ -126,10 +192,12 @@ function IssueSection({
   section,
   pages,
   allIssues,
+  ignoredByType,
 }: {
   section: { severity: IssueSeverity; groups: IssueGroup[] };
   pages: AuditResultsData["pages"];
   allIssues: AuditIssueRow[];
+  ignoredByType: Map<string, AuditIssueRow[]>;
 }) {
   const issueCount = section.groups.reduce(
     (sum, group) => sum + group.issues.length,
@@ -149,6 +217,7 @@ function IssueSection({
           <IssueRow
             key={group.issueType}
             group={group}
+            ignoredIssues={ignoredByType.get(group.issueType) ?? []}
             pages={pages}
             allIssues={allIssues}
           />
@@ -160,10 +229,12 @@ function IssueSection({
 
 function IssueRow({
   group,
+  ignoredIssues,
   pages,
   allIssues,
 }: {
   group: IssueGroup;
+  ignoredIssues: AuditIssueRow[];
   pages: AuditResultsData["pages"];
   allIssues: AuditIssueRow[];
 }) {
@@ -187,7 +258,9 @@ function IssueRow({
           {group.title}
         </span>
         <span className="text-xs tabular-nums text-muted-foreground shrink-0">
-          {group.issues.length} {group.issues.length === 1 ? "page" : "pages"}
+          {group.issues.length === 0
+            ? `${ignoredIssues.length} ignored`
+            : `${group.issues.length} ${group.issues.length === 1 ? "page" : "pages"}`}
         </span>
         <ChevronRight
           className={`size-4 shrink-0 text-muted-foreground transition-transform ${
@@ -216,144 +289,13 @@ function IssueRow({
               allIssues={allIssues}
             />
           ) : null}
-          <AffectedUrlList issues={group.issues} pages={pages} />
+          <AffectedUrlList
+            issues={group.issues}
+            ignoredIssues={ignoredIssues}
+            pages={pages}
+          />
         </div>
       )}
     </div>
   );
-}
-
-function OrphanPageRescue({
-  issues,
-  pages,
-  allIssues,
-}: {
-  issues: AuditIssueRow[];
-  pages: AuditResultsData["pages"];
-  allIssues: AuditIssueRow[];
-}) {
-  const orphanIssues = issues.slice(0, MAX_RENDERED_URLS);
-  return (
-    <div className="space-y-2 rounded-md border border-border bg-card p-3">
-      <div>
-        <p className="text-sm font-medium">Suggested pages to link from</p>
-        <p className="text-xs text-muted-foreground">
-          Matched from titles and URLs in this crawl. Review page context before
-          adding a link.
-        </p>
-      </div>
-      {orphanIssues.map((issue) => (
-        <OrphanPageSuggestion
-          key={issue.id}
-          issue={issue}
-          pages={pages}
-          allIssues={allIssues}
-        />
-      ))}
-      {issues.length > orphanIssues.length ? (
-        <p className="text-xs text-muted-foreground">
-          Suggestions shown for the first {orphanIssues.length} orphan pages.
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-function OrphanPageSuggestion({
-  issue,
-  pages,
-  allIssues,
-}: {
-  issue: AuditIssueRow;
-  pages: AuditResultsData["pages"];
-  allIssues: AuditIssueRow[];
-}) {
-  const [open, setOpen] = useState(false);
-  const candidates = open
-    ? getOrphanLinkCandidates(issue.pageUrl, pages, allIssues)
-    : [];
-
-  return (
-    <div className="space-y-1.5 border-t border-border pt-2 first:border-t-0 first:pt-0">
-      <p className="break-all text-xs font-medium">Orphan: {issue.pageUrl}</p>
-      <Button
-        type="button"
-        size="xs"
-        variant="ghost"
-        aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
-      >
-        {open ? "Hide suggestions" : "Show suggested pages"}
-      </Button>
-      {open ? (
-        candidates.length ? (
-          <ul className="space-y-1.5">
-            {candidates.map((candidate) => (
-              <li
-                key={candidate.sourceUrl}
-                className="flex flex-wrap items-center gap-2 text-xs"
-              >
-                <a
-                  href={candidate.sourceUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="min-w-0 flex-1 break-all underline underline-offset-4"
-                >
-                  {candidate.sourceTitle}
-                </a>
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  onClick={() =>
-                    void copyLinkSnippet(
-                      candidate.targetUrl,
-                      candidate.targetTitle,
-                    )
-                  }
-                >
-                  Copy link snippet
-                </Button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-xs text-muted-foreground">
-            No closely related source page was found in this crawl.
-          </p>
-        )
-      ) : null}
-    </div>
-  );
-}
-
-async function copyLinkSnippet(targetUrl: string, targetTitle: string) {
-  if (!navigator.clipboard?.writeText) {
-    toast.error("Clipboard access is not available in this browser");
-    return;
-  }
-  const snippet = `<a href="${escapeHtml(targetUrl)}">${escapeHtml(targetTitle)}</a>`;
-  try {
-    await navigator.clipboard.writeText(snippet);
-    toast.success("Link snippet copied");
-  } catch {
-    toast.error("Could not copy link snippet");
-  }
-}
-
-function escapeHtml(value: string) {
-  return value.replace(/[&<>"']/g, (character) => {
-    switch (character) {
-      case "&":
-        return "&amp;";
-      case "<":
-        return "&lt;";
-      case ">":
-        return "&gt;";
-      case '"':
-        return "&quot;";
-      default:
-        return "&#39;";
-    }
-  });
 }

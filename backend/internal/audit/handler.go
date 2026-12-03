@@ -336,7 +336,15 @@ type ignoredIssueRequest struct {
 	PageURL   string `json:"pageUrl"`
 }
 
-// ignoredIssuesHandler handles POST to ignore and DELETE to unignore issues.
+// Bounds on one ignore request, so a caller cannot store unbounded text.
+const (
+	maxIgnoredIssueTypeLen = 64
+	maxIgnoredPageURLLen   = 2048
+)
+
+// ignoredIssuesHandler handles POST to ignore, DELETE to restore and GET to
+// list ignored issues. Every call is scoped to the project that the
+// project-access middleware already checked for the signed-in user.
 func ignoredIssuesHandler(d Deps) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if d.Service == nil {
@@ -350,44 +358,46 @@ func ignoredIssuesHandler(d Deps) http.Handler {
 		}
 		projectID := r.PathValue("projectId")
 
-		if r.Method == http.MethodPost {
-			var req ignoredIssueRequest
-			if err := decode(w, r, &req); err != nil {
-				writeError(r.Context(), d.Logger, w, err)
-				return
-			}
-			if req.IssueType == "" || req.PageURL == "" {
-				writeError(r.Context(), d.Logger, w, badRequest("issueType and pageUrl required"))
-				return
-			}
-			if err := d.Service.IgnoreIssue(r.Context(), projectID, IssueType(req.IssueType), req.PageURL, nil); err != nil {
-				writeError(r.Context(), d.Logger, w, err)
-				return
-			}
-			httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ignored"})
-		} else if r.Method == http.MethodDelete {
-			var req ignoredIssueRequest
-			if err := decode(w, r, &req); err != nil {
-				writeError(r.Context(), d.Logger, w, err)
-				return
-			}
-			if req.IssueType == "" || req.PageURL == "" {
-				writeError(r.Context(), d.Logger, w, badRequest("issueType and pageUrl required"))
-				return
-			}
-			if err := d.Service.UnignoreIssue(r.Context(), projectID, IssueType(req.IssueType), req.PageURL); err != nil {
-				writeError(r.Context(), d.Logger, w, err)
-				return
-			}
-			httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "restored"})
-		} else if r.Method == http.MethodGet {
+		switch r.Method {
+		case http.MethodGet:
 			ignored, err := d.Service.ListIgnoredIssues(r.Context(), projectID)
 			if err != nil {
 				writeError(r.Context(), d.Logger, w, err)
 				return
 			}
-			httpx.WriteJSON(w, http.StatusOK, map[string]interface{}{"ignored": ignored})
-		} else {
+			httpx.WriteJSON(w, http.StatusOK, map[string]any{"ignored": ignored})
+		case http.MethodPost, http.MethodDelete:
+			var req ignoredIssueRequest
+			if err := decode(w, r, &req); err != nil {
+				writeError(r.Context(), d.Logger, w, err)
+				return
+			}
+			if req.IssueType == "" || req.PageURL == "" {
+				writeError(r.Context(), d.Logger, w, badRequest("issueType and pageUrl required"))
+				return
+			}
+			if len(req.IssueType) > maxIgnoredIssueTypeLen || len(req.PageURL) > maxIgnoredPageURLLen {
+				writeError(r.Context(), d.Logger, w, badRequest("issueType or pageUrl is too long"))
+				return
+			}
+			if r.Method == http.MethodDelete {
+				if err := d.Service.UnignoreIssue(r.Context(), projectID, IssueType(req.IssueType), req.PageURL); err != nil {
+					writeError(r.Context(), d.Logger, w, err)
+					return
+				}
+				httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "restored"})
+				return
+			}
+			var userID *string
+			if user, ok := auth.UserFromContext(r.Context()); ok && user.ID != "" {
+				userID = &user.ID
+			}
+			if err := d.Service.IgnoreIssue(r.Context(), projectID, IssueType(req.IssueType), req.PageURL, userID); err != nil {
+				writeError(r.Context(), d.Logger, w, err)
+				return
+			}
+			httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ignored"})
+		default:
 			httpx.WriteError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Method not allowed")
 		}
 	})

@@ -1,11 +1,13 @@
 package audit
 
 import (
+	"cmp"
 	"context"
 	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -31,6 +33,8 @@ type Runner struct {
 	resolver       CrawlerAccessResolver
 	// minCheckTime is minLighthouseCheckTime; tests shorten it.
 	minCheckTime time.Duration
+	// backoffFirst and backoffMax shape the pause after a 429.
+	backoffFirst, backoffMax time.Duration
 }
 
 // RunnerConfig configures a Runner.
@@ -49,6 +53,9 @@ type RunnerConfig struct {
 	Logger         *slog.Logger
 	Now            func() time.Time
 	Resolver       CrawlerAccessResolver
+	// BackoffFirstDelay and BackoffMaxPause shape the pause after a 429;
+	// zero uses crawlBackoffFirst and crawlBackoffMax.
+	BackoffFirstDelay, BackoffMaxPause time.Duration
 }
 
 // NewRunner builds a Runner.
@@ -75,6 +82,8 @@ func NewRunner(config RunnerConfig) *Runner {
 		rendering: config.Rendering, externalChecks: config.ExternalChecks, logger: logger, now: now,
 		minCheckTime: minLighthouseCheckTime,
 		resolver:     config.Resolver,
+		backoffFirst: cmp.Or(config.BackoffFirstDelay, crawlBackoffFirst),
+		backoffMax:   cmp.Or(config.BackoffMaxPause, crawlBackoffMax),
 	}
 }
 
@@ -92,6 +101,13 @@ const (
 	// persistTimeout bounds the writes that save finished work after the
 	// phase's own deadline has passed.
 	persistTimeout = 30 * time.Second
+	// crawlBackoffFirst is the pause after a first 429 that sends no
+	// Retry-After; it doubles per consecutive 429 (5 s, 10 s, 20 s).
+	crawlBackoffFirst = 5 * time.Second
+	// crawlBackoffMax is the longest pause the crawl sleeps through. A site
+	// that asks for more ends the crawl with the rate-limit notice, because a
+	// silent multi-minute wait looks like a stuck audit.
+	crawlBackoffMax = 30 * time.Second
 )
 
 // Run executes the audit. A returned error means the audit failed and was
@@ -317,6 +333,7 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 	}
 
 	throttle := NewCrawlThrottle(r.now().Add(auditDeadline), nil, nil)
+	throttle.SetBackoff(r.backoffFirst, r.backoffMax)
 	window := CrawlWindow.Initial
 	pagesCrawled := 0
 	stoppedEarly := false
@@ -346,14 +363,22 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 		}
 
 		fetchStart := r.now()
+		// The batch is the fetch window: its pages load side by side, so one
+		// slow URL delays the batch by its own time, not the sum of them.
 		results := make([]CrawlResult, len(batch))
+		var fetches sync.WaitGroup
 		for i, item := range batch {
 			if _, seen := visited[item.url]; seen {
 				continue
 			}
 			visited[item.url] = struct{}{}
-			results[i] = r.fetchWithRetry(ctx, throttle, job, item.url)
+			fetches.Add(1)
+			go func() {
+				defer fetches.Done()
+				results[i] = r.fetchWithRetry(ctx, throttle, job, item.url)
+			}()
 		}
+		fetches.Wait()
 		fetchMs := r.now().Sub(fetchStart).Milliseconds()
 
 		processStart := r.now()
@@ -474,8 +499,7 @@ func (r *Runner) fetchWithRetry(ctx context.Context, throttle *CrawlThrottle, jo
 			result.RateLimited = attempt > 0
 			return result
 		}
-		retryAfter := ""
-		allowed, err := throttle.Backoff(ctx, attempt, retryAfter)
+		allowed, err := throttle.Backoff(ctx, attempt, result.RetryAfter)
 		if err != nil || !allowed {
 			result.RateLimited = true
 			return result

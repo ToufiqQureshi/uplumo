@@ -1,7 +1,9 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useParams } from "@tanstack/react-router";
 import { EditPageButton } from "@/client/features/content-editor/EditPageButton";
 import type { AuditResultsData } from "@/client/features/audit/results/types";
+import { useIgnoreActions } from "@/client/features/audit/results/useIgnoredIssues";
+import { Button } from "@/client/components/ui/button";
 
 type AuditIssueRow = AuditResultsData["issues"][number];
 
@@ -31,13 +33,18 @@ export function canBeEdited(page: AuditResultsData["pages"][number]): boolean {
  */
 export function AffectedUrlList({
   issues,
+  ignoredIssues = [],
   pages,
 }: {
   issues: AuditIssueRow[];
+  /** Rows of this issue type the user ignored; listed apart, with Restore. */
+  ignoredIssues?: AuditIssueRow[];
   pages: AuditResultsData["pages"];
 }) {
   // Only pages that loaded and can be edited can be opened in the editor.
   const { projectId } = useParams({ strict: false });
+  const { ignore, restore } = useIgnoreActions(projectId);
+  const [showIgnored, setShowIgnored] = useState(false);
   const editable = new Set(
     pages
       .filter(
@@ -52,38 +59,83 @@ export function AffectedUrlList({
   const rendered = issues.slice(0, MAX_RENDERED_URLS);
   const remaining = issues.length - rendered.length;
 
-  return (
-    <div className="max-h-[320px] overflow-y-auto rounded border border-border bg-card">
-      {rendered.map((issue) => (
-        <div
-          key={issue.id}
-          className="px-3 py-1.5 text-sm flex flex-col gap-0.5 border-b border-border last:border-b-0"
+  const row = (issue: AuditIssueRow, isIgnored: boolean) => (
+    <div
+      key={issue.id}
+      className="px-3 py-1.5 text-sm flex flex-col gap-0.5 border-b border-border last:border-b-0"
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <a
+          className="min-w-0 flex-1 truncate text-foreground/80 hover:underline"
+          href={issue.pageUrl}
+          target="_blank"
+          rel="noreferrer"
+          title={issue.pageUrl}
         >
-          <div className="flex min-w-0 items-center gap-2">
-            <a
-              className="min-w-0 flex-1 truncate text-foreground/80 hover:underline"
-              href={issue.pageUrl}
-              target="_blank"
-              rel="noreferrer"
-              title={issue.pageUrl}
-            >
-              {issue.pageUrl}
-            </a>
-            {projectId && editable.has(issue.pageUrl) ? (
-              <EditPageButton
-                projectId={projectId}
-                url={issue.pageUrl}
-                variant="ghost"
-                label="Edit"
-              />
-            ) : null}
-          </div>
-          <IssueDetails detailsJson={issue.detailsJson} />
+          {issue.pageUrl}
+        </a>
+        {!isIgnored && projectId && editable.has(issue.pageUrl) ? (
+          <EditPageButton
+            projectId={projectId}
+            url={issue.pageUrl}
+            variant="ghost"
+            label="Edit"
+          />
+        ) : null}
+        {projectId ? (
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            aria-label={`${isIgnored ? "Restore" : "Ignore"}: ${issue.pageUrl}`}
+            disabled={ignore.isPending || restore.isPending}
+            onClick={() => {
+              const pair = {
+                issueType: issue.issueType,
+                pageUrl: issue.pageUrl,
+              };
+              if (isIgnored) restore.mutate(pair);
+              else ignore.mutate(pair);
+            }}
+          >
+            {isIgnored ? "Restore" : "Ignore"}
+          </Button>
+        ) : null}
+      </div>
+      <IssueDetails detailsJson={issue.detailsJson} />
+    </div>
+  );
+
+  return (
+    <div className="space-y-2">
+      {rendered.length > 0 && (
+        <div className="max-h-[320px] overflow-y-auto rounded border border-border bg-card">
+          {rendered.map((issue) => row(issue, false))}
+          {remaining > 0 && (
+            <div className="px-3 py-2 text-xs text-muted-foreground">
+              …and {remaining} more — export the issues CSV for the full list.
+            </div>
+          )}
         </div>
-      ))}
-      {remaining > 0 && (
-        <div className="px-3 py-2 text-xs text-muted-foreground">
-          …and {remaining} more — export the issues CSV for the full list.
+      )}
+      {ignoredIssues.length > 0 && (
+        <div>
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            aria-expanded={showIgnored}
+            onClick={() => setShowIgnored((value) => !value)}
+          >
+            Ignored ({ignoredIssues.length})
+          </Button>
+          {showIgnored && (
+            <div className="mt-1 max-h-[320px] overflow-y-auto rounded border border-border bg-card">
+              {ignoredIssues
+                .slice(0, MAX_RENDERED_URLS)
+                .map((issue) => row(issue, true))}
+            </div>
+          )}
         </div>
       )}
     </div>

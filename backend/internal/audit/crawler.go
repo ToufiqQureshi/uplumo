@@ -20,7 +20,13 @@ type Crawler struct {
 	access *CrawlerAccess
 	// maxHTMLBytes bounds the HTML read per page.
 	maxHTMLBytes int
+	// requestTimeout bounds one page fetch, redirects and body included.
+	requestTimeout time.Duration
 }
+
+// defaultRequestTimeout is how long one page may take before the crawl gives
+// up on it. A hanging URL otherwise holds its batch for the whole time.
+const defaultRequestTimeout = 15 * time.Second
 
 // CrawlerOptions configures a Crawler. Zero values select safe defaults.
 type CrawlerOptions struct {
@@ -28,6 +34,8 @@ type CrawlerOptions struct {
 	Client       *http.Client
 	Access       *CrawlerAccess
 	MaxHTMLBytes int
+	// RequestTimeout bounds one page fetch; zero uses defaultRequestTimeout.
+	RequestTimeout time.Duration
 }
 
 // NewCrawler builds a crawler. A nil guard uses the default SSRF guard.
@@ -36,15 +44,19 @@ func NewCrawler(options CrawlerOptions) *Crawler {
 	if guard == nil {
 		guard = NewGuard()
 	}
+	requestTimeout := options.RequestTimeout
+	if requestTimeout <= 0 {
+		requestTimeout = defaultRequestTimeout
+	}
 	client := options.Client
 	if client == nil {
-		client = guard.NewClient(30 * time.Second)
+		client = guard.NewClient(requestTimeout)
 	}
 	maxHTMLBytes := options.MaxHTMLBytes
 	if maxHTMLBytes <= 0 {
 		maxHTMLBytes = MaxHTMLBytes
 	}
-	return &Crawler{guard: guard, client: client, access: options.Access, maxHTMLBytes: maxHTMLBytes}
+	return &Crawler{guard: guard, client: client, access: options.Access, maxHTMLBytes: maxHTMLBytes, requestTimeout: requestTimeout}
 }
 
 // CrawlResult is one page's fetch outcome.
@@ -54,6 +66,8 @@ type CrawlResult struct {
 	CrawledPageResult
 	// HTMLBytesRead is how many bytes of HTML were read (approximate).
 	HTMLBytesRead int
+	// RetryAfter is the response's Retry-After header, for a 429 backoff.
+	RetryAfter string
 }
 
 // FetchPage fetches and analyzes one page. A non-2xx status is still analyzed
@@ -74,7 +88,7 @@ func (c *Crawler) fetchAnalyzed(ctx context.Context, rawURL string) (CrawlResult
 	if !isCrawlableURL(rawURL) {
 		return result, nil
 	}
-	requestCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	requestCtx, cancel := context.WithTimeout(ctx, c.requestTimeout)
 	defer cancel()
 	request, err := http.NewRequestWithContext(requestCtx, http.MethodGet, rawURL, nil)
 	if err != nil {
@@ -96,6 +110,7 @@ func (c *Crawler) fetchAnalyzed(ctx context.Context, rawURL string) (CrawlResult
 
 	result.ResponseTimeMs = time.Since(started).Milliseconds()
 	result.StatusCode = response.StatusCode
+	result.RetryAfter = response.Header.Get("Retry-After")
 	if response.StatusCode >= 300 && response.StatusCode < 400 {
 		if location := response.Header.Get("Location"); location != "" {
 			base, baseErr := url.Parse(rawURL)

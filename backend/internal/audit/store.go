@@ -28,7 +28,6 @@ type Store interface {
 	IgnoreIssue(ctx context.Context, projectID string, issueType IssueType, pageURL string, userID *string) error
 	UnignoreIssue(ctx context.Context, projectID string, issueType IssueType, pageURL string) error
 	ListIgnoredIssues(ctx context.Context, projectID string) ([]IgnoredIssue, error)
-	IsIgnoredIssue(ctx context.Context, projectID string, issueType IssueType, pageURL string) (bool, error)
 }
 
 // compile-time assertion that *Repository satisfies Store.

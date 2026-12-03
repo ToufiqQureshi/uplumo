@@ -409,3 +409,43 @@ func TestRepositoryGetLighthouseForProject(t *testing.T) {
 		}
 	}
 }
+
+// TestRepositoryIgnoredIssuesAreScopedToProject proves one project's ignore
+// list never shows, restores or collides with another project's.
+func TestRepositoryIgnoredIssuesAreScopedToProject(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	pool := auditTestPool(ctx, t)
+	repo := NewRepository(pool)
+	organizationID := "org-" + suffix(t)
+	first := seedProject(ctx, t, pool, organizationID)
+	second := seedProject(ctx, t, pool, organizationID)
+	page := "https://example.com/a?x=1:2|3"
+
+	for range 2 { // ignoring twice is idempotent
+		if err := repo.IgnoreIssue(ctx, first, IssueMissingH1, page, nil); err != nil {
+			t.Fatalf("ignore: %v", err)
+		}
+	}
+	got, err := repo.ListIgnoredIssues(ctx, first)
+	if err != nil || len(got) != 1 || got[0].PageURL != page || got[0].IssueType != IssueMissingH1 {
+		t.Fatalf("first project list = %+v, %v", got, err)
+	}
+	other, err := repo.ListIgnoredIssues(ctx, second)
+	if err != nil || len(other) != 0 {
+		t.Fatalf("second project must see nothing, got %+v, %v", other, err)
+	}
+	// Restoring from the wrong project leaves the first project's ignore.
+	if err := repo.UnignoreIssue(ctx, second, IssueMissingH1, page); err != nil {
+		t.Fatalf("unignore other: %v", err)
+	}
+	if got, _ = repo.ListIgnoredIssues(ctx, first); len(got) != 1 {
+		t.Fatalf("other project's restore removed the ignore: %+v", got)
+	}
+	if err := repo.UnignoreIssue(ctx, first, IssueMissingH1, page); err != nil {
+		t.Fatalf("unignore: %v", err)
+	}
+	if got, _ = repo.ListIgnoredIssues(ctx, first); len(got) != 0 {
+		t.Fatalf("restore left %+v", got)
+	}
+}

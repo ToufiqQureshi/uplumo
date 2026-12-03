@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 )
@@ -36,6 +35,7 @@ type memoryStore struct {
 	failInsert     bool
 	completedCalls int
 	failedCalls    int
+	ignored        map[string]map[IgnoredIssue]bool
 }
 
 func newMemoryStore() *memoryStore {
@@ -376,18 +376,19 @@ func (m *memoryStore) CountPagesByFetchClass(_ context.Context, auditID string, 
 	return count, nil
 }
 
-// ignored tracks ignored issues for projects: map[projectID]map[key]bool where key="issueType:pageURL"
-var ignoredIssuesMemory = make(map[string]map[string]bool)
-
 func (m *memoryStore) IgnoreIssue(_ context.Context, projectID string, issueType IssueType, pageURL string, _ *string) error {
 	if projectID == "" || pageURL == "" {
 		return errors.New("project_id and page_url required")
 	}
-	if ignoredIssuesMemory[projectID] == nil {
-		ignoredIssuesMemory[projectID] = make(map[string]bool)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.ignored == nil {
+		m.ignored = map[string]map[IgnoredIssue]bool{}
 	}
-	key := string(issueType) + ":" + pageURL
-	ignoredIssuesMemory[projectID][key] = true
+	if m.ignored[projectID] == nil {
+		m.ignored[projectID] = map[IgnoredIssue]bool{}
+	}
+	m.ignored[projectID][IgnoredIssue{IssueType: issueType, PageURL: pageURL}] = true
 	return nil
 }
 
@@ -395,10 +396,9 @@ func (m *memoryStore) UnignoreIssue(_ context.Context, projectID string, issueTy
 	if projectID == "" || pageURL == "" {
 		return errors.New("project_id and page_url required")
 	}
-	if ignoredIssuesMemory[projectID] != nil {
-		key := string(issueType) + ":" + pageURL
-		delete(ignoredIssuesMemory[projectID], key)
-	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.ignored[projectID], IgnoredIssue{IssueType: issueType, PageURL: pageURL})
 	return nil
 }
 
@@ -406,28 +406,13 @@ func (m *memoryStore) ListIgnoredIssues(_ context.Context, projectID string) ([]
 	if projectID == "" {
 		return nil, errors.New("project_id required")
 	}
-	var ignored []IgnoredIssue
-	for key := range ignoredIssuesMemory[projectID] {
-		parts := strings.Split(key, ":")
-		if len(parts) == 2 {
-			ignored = append(ignored, IgnoredIssue{
-				IssueType: IssueType(parts[0]),
-				PageURL:   parts[1],
-			})
-		}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	ignored := []IgnoredIssue{}
+	for item := range m.ignored[projectID] {
+		ignored = append(ignored, item)
 	}
 	return ignored, nil
-}
-
-func (m *memoryStore) IsIgnoredIssue(_ context.Context, projectID string, issueType IssueType, pageURL string) (bool, error) {
-	if projectID == "" {
-		return false, nil
-	}
-	if ignoredIssuesMemory[projectID] == nil {
-		return false, nil
-	}
-	key := string(issueType) + ":" + pageURL
-	return ignoredIssuesMemory[projectID][key], nil
 }
 
 // recordingScheduler records enqueued and terminated audits.

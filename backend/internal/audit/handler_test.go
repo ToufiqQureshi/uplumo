@@ -288,3 +288,79 @@ func TestHandlerIgnoredIssuesEndpoints(t *testing.T) {
 		t.Fatalf("POST with missing pageUrl status = %d (want 400), body = %s", badRecorder.Code, badRecorder.Body)
 	}
 }
+
+func TestHandlerIgnoredIssuesListShape(t *testing.T) {
+	store := newMemoryStore()
+	mux := testMux(newTestService(store, nil, nil, nil, nil, false, nil))
+
+	empty := httptest.NewRecorder()
+	mux.ServeHTTP(empty, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/projects/proj-1/audit/ignored-issues", nil))
+	if got := strings.TrimSpace(empty.Body.String()); got != `{"ignored":[]}` {
+		t.Fatalf("empty list body = %s", got)
+	}
+
+	if rec := doJSON(t, mux, "/api/v1/projects/proj-1/audit/ignored-issues", `{"issueType":"missing-h1","pageUrl":"https://example.com/a?x=1:2"}`); rec.Code != http.StatusOK {
+		t.Fatalf("ignore status = %d", rec.Code)
+	}
+	list := httptest.NewRecorder()
+	mux.ServeHTTP(list, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/projects/proj-1/audit/ignored-issues", nil))
+	want := `{"ignored":[{"issueType":"missing-h1","pageUrl":"https://example.com/a?x=1:2"}]}`
+	if got := strings.TrimSpace(list.Body.String()); got != want {
+		t.Fatalf("list body = %s, want %s", got, want)
+	}
+}
+
+// TestHandlerIgnoredIssuesRejectsOtherWorkspace mounts the routes behind a
+// project-access check that denies the caller, as the real one does for a
+// project in another workspace, and proves no method reaches the store.
+func TestHandlerIgnoredIssuesRejectsOtherWorkspace(t *testing.T) {
+	store := newMemoryStore()
+	mux := http.NewServeMux()
+	Mount(mux, Deps{
+		Logger:  discardLogger(),
+		Service: newTestService(store, nil, nil, nil, nil, false, nil),
+		WithSession: func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				next.ServeHTTP(w, r.WithContext(auth.WithUser(r.Context(), auth.User{ID: "intruder"})))
+			})
+		},
+		WithProjectAccess: func(http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				http.Error(w, "project not found", http.StatusNotFound)
+			})
+		},
+	})
+	body := `{"issueType":"missing-h1","pageUrl":"https://example.com/"}`
+	for _, method := range []string{http.MethodPost, http.MethodDelete, http.MethodGet} {
+		request := httptest.NewRequestWithContext(context.Background(), method, "/api/v1/projects/victim/audit/ignored-issues", strings.NewReader(body))
+		recorder := httptest.NewRecorder()
+		mux.ServeHTTP(recorder, request)
+		if recorder.Code != http.StatusNotFound {
+			t.Fatalf("%s status = %d, want 404", method, recorder.Code)
+		}
+	}
+	if len(store.ignored) != 0 {
+		t.Fatalf("store was written: %v", store.ignored)
+	}
+}
+
+func TestHandlerIgnoredIssuesRejectsOversized(t *testing.T) {
+	store := newMemoryStore()
+	mux := testMux(newTestService(store, nil, nil, nil, nil, false, nil))
+	long := strings.Repeat("a", maxIgnoredPageURLLen+1)
+	if rec := doJSON(t, mux, "/api/v1/projects/proj-1/audit/ignored-issues", `{"issueType":"missing-h1","pageUrl":"`+long+`"}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("oversized pageUrl status = %d, want 400", rec.Code)
+	}
+	longType := strings.Repeat("t", maxIgnoredIssueTypeLen+1)
+	if rec := doJSON(t, mux, "/api/v1/projects/proj-1/audit/ignored-issues", `{"issueType":"`+longType+`","pageUrl":"https://example.com/"}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("oversized issueType status = %d, want 400", rec.Code)
+	}
+	if len(store.ignored) != 0 {
+		t.Fatalf("rejected requests were stored: %v", store.ignored)
+	}
+	put := httptest.NewRecorder()
+	mux.ServeHTTP(put, httptest.NewRequestWithContext(context.Background(), http.MethodPut, "/api/v1/projects/proj-1/audit/ignored-issues", nil))
+	if put.Code != http.StatusMethodNotAllowed && put.Code != http.StatusNotFound {
+		t.Fatalf("PUT status = %d", put.Code)
+	}
+}

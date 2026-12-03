@@ -23,7 +23,11 @@ vi.mock(
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-function auditPage(url: string, statusCode: number | null, wordCount: number = 0) {
+function auditPage(
+  url: string,
+  statusCode: number | null,
+  wordCount: number = 0,
+) {
   return {
     id: url,
     url,

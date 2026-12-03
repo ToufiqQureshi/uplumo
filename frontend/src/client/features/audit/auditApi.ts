@@ -253,6 +253,10 @@ const ignoredIssueSchema = z.object({
   issueType: z.string(),
   pageUrl: z.string(),
 });
+const ignoredIssuesListSchema = z.object({
+  ignored: z.array(ignoredIssueSchema),
+});
+const ignoredIssueMutationSchema = z.object({ status: z.string() });
 
 export type IgnoredIssue = z.infer<typeof ignoredIssueSchema>;
 
@@ -380,7 +384,7 @@ export function exportAuditLighthouseIssues(input: {
 export function listIgnoredIssues(input: { data: { projectId: string } }) {
   return apiRequest(
     auditPath(input.data.projectId, "ignored-issues"),
-    z.array(ignoredIssueSchema),
+    ignoredIssuesListSchema,
     "GET",
   );
 }
@@ -392,7 +396,7 @@ export function ignoreIssue(input: {
   const { projectId, ...body } = input.data;
   return apiRequest(
     auditPath(projectId, "ignored-issues"),
-    z.object({ success: z.boolean() }),
+    ignoredIssueMutationSchema,
     "POST",
     body,
   );
@@ -405,7 +409,7 @@ export function unignoreIssue(input: {
   const { projectId, ...body } = input.data;
   return apiRequest(
     auditPath(projectId, "ignored-issues"),
-    z.object({ success: z.boolean() }),
+    ignoredIssueMutationSchema,
     "DELETE",
     body,
   );

@@ -930,27 +930,10 @@ func (r *Repository) UnignoreIssue(ctx context.Context, projectID string, issueT
 	return err
 }
 
-// IsIgnoredIssue checks if an issue is ignored for a project.
-func (r *Repository) IsIgnoredIssue(ctx context.Context, projectID string, issueType IssueType, pageURL string) (bool, error) {
-	if projectID == "" {
-		return false, nil
-	}
-	var count int
-	err := r.pool.QueryRow(ctx, `
-		SELECT 1 FROM go_audit_issues_ignored
-		WHERE project_id = $1 AND issue_type = $2 AND page_url = $3
-		LIMIT 1`,
-		projectID, string(issueType), pageURL).Scan(&count)
-	if err != nil && err != pgx.ErrNoRows {
-		return false, err
-	}
-	return count > 0, nil
-}
-
 // IgnoredIssue represents an ignored issue.
 type IgnoredIssue struct {
-	IssueType IssueType
-	PageURL   string
+	IssueType IssueType `json:"issueType"`
+	PageURL   string    `json:"pageUrl"`
 }
 
 // ListIgnoredIssues returns all ignored issues for a project.
@@ -968,7 +951,7 @@ func (r *Repository) ListIgnoredIssues(ctx context.Context, projectID string) ([
 	}
 	defer rows.Close()
 
-	var ignored []IgnoredIssue
+	ignored := []IgnoredIssue{}
 	for rows.Next() {
 		var issueType string
 		var pageURL string
