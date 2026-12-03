@@ -8,6 +8,8 @@ const bodySchema = z.object({
   endDate: z.string().optional(),
   compare: z.enum(["previous", "month", "year"]).optional(),
   share: z.boolean().optional(),
+  editContent: z.boolean().optional(),
+  contentEdits: z.record(z.string(), z.string()).optional(),
   layout: z.object({
     theme: z.object({ accent: z.string() }),
     pages: z.array(
@@ -25,13 +27,15 @@ const bodySchema = z.object({
   }),
 });
 type Body = z.infer<typeof bodySchema>;
+const takeawayId = "716b32f50bb3aab569f478b298a19877";
+const takeaway = "Clicks increased on branded searches.";
 
 /** A tiny stand-in for the server's document: one section per page. */
 function reportHtml(body: Body) {
   const pages = body.layout.pages
     .map(
-      (p) =>
-        `<section class="page" id="page-${p.id}"><h2>${p.title}</h2><p>${p.widgets.length} widgets on ${p.title}</p></section>`,
+      (p, index) =>
+        `<section class="page" id="page-${p.id}"><h2>${p.title}</h2><p>${p.widgets.length} widgets on ${p.title}</p>${index === 0 ? `<p>${body.contentEdits?.[takeawayId] ?? takeaway}</p>` : ""}</section>`,
     )
     .join("");
   return `<!doctype html><html lang="en"><head><title>Report</title></head><body><main>${pages}</main></body></html>`;
@@ -89,6 +93,20 @@ test("builder previews the real report, adds a chosen-pages widget and saves onc
         skipped: [],
         period,
         text: { widgets: {}, pages: {} },
+        content: {
+          missing: [],
+          fields: body.editContent
+            ? [
+                {
+                  id: takeawayId,
+                  pageId: body.layout.pages[0].id,
+                  label: "Page introduction",
+                  kind: "text",
+                  value: takeaway,
+                },
+              ]
+            : [],
+        },
       },
     });
   });
@@ -175,6 +193,25 @@ test("builder previews the real report, adds a chosen-pages widget and saves onc
   ).toBeVisible();
   await page.keyboard.press("Escape");
 
+  await page.getByRole("button", { name: "Edit content", exact: true }).click();
+  const editor = page.getByRole("region", { name: "Report content editor" });
+  const openTakeaway = () =>
+    editor.getByRole("button", { name: /Page introduction/ }).click();
+  await openTakeaway();
+  const editedTakeaway = "Branded search led this month’s growth.";
+  await editor
+    .getByRole("textbox", { name: "Report field value" })
+    .fill(editedTakeaway);
+  await editor.getByRole("button", { name: "Apply edit" }).click();
+  await expect(frame.getByText(editedTakeaway)).toBeVisible();
+  await editor.getByRole("button", { name: "Restore original" }).click();
+  await expect(frame.getByText(takeaway)).toBeVisible();
+  await editor
+    .getByRole("textbox", { name: "Report field value" })
+    .fill(editedTakeaway);
+  await editor.getByRole("button", { name: "Apply edit" }).click();
+  await expect(frame.getByText(editedTakeaway)).toBeVisible();
+
   const saveDialog = page.getByRole("dialog");
   const openSave = () =>
     page.getByRole("button", { name: "Save report", exact: true }).click();
@@ -195,6 +232,7 @@ test("builder previews the real report, adds a chosen-pages widget and saves onc
     share: false,
     startDate: "2026-10-01",
     compare: "month",
+    contentEdits: { [takeawayId]: editedTakeaway },
   });
   await expect(page).toHaveURL(/\/reports\/r1$/);
   expect(paid).toEqual([]);

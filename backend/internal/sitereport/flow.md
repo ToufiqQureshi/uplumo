@@ -26,9 +26,13 @@ Reports page -> "Create client report" -> /p/{projectId}/reports/new (builder)
        Render (html/template, inline SVG and CSS bars; KPI cards with the earlier value and
        its dates under the current one when there are earlier values; "Why clicks fell" computed from the same snapshot)
   <- {html, skipped[{widgetId, section, reason}]}
+  Edit content -> POST /reports/preview with editContent:true and contentEdits
+     chart values redraw during rendering; text and links apply to the generated document
+     <- content{fields[], missing[]} so the author can restore or resolve edits
   Save report:
-  -> POST /reports/generate {title, period, layout, share}
+  -> POST /reports/generate {title, period, layout, share, contentEdits}
      same path, then reports.Service.Save (+ Share when asked)
+     stores the edits with builder input and their rendered output in report HTML
   -> app opens /p/{projectId}/reports/{reportId}; client opens /s/{token}
   Templates:
   -> POST /reports/layouts/{list,save,delete} (go_report_layouts, per workspace)
@@ -75,6 +79,8 @@ Editing a saved report ("Edit" on the report page):
   card rows and the "Why" blocks are computed from data already read.
 - Editing the layout re-renders from the cache: three previews in a row read
   Search Console once (`TestPreviewReusesReadsButRetriesFailures`).
+- Opening Edit content, applying a correction and saving use the same read
+  cache and incur zero paid provider calls or credits.
 - The remaining sources read stored rows. No DataForSEO or OpenRouter call is
   made, so nothing goes through the spend guard and no credit moves.
 - Opening the report or the public link reads the saved HTML only.

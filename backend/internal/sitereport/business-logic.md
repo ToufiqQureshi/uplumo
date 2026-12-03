@@ -6,6 +6,11 @@
 - **The agency decides what the client sees.** Pages, widgets, metrics,
   chosen pages, keywords, competitors and prompts, order, width, colour, font
   and cover are the user's choice. Nothing is fixed except the limits below.
+- **Content edits belong to one report.** Source data, reusable layouts and
+  scheduled reports keep their own values. A saved report with content edits
+  retains its exact date window. The renderer validates links and prints
+  text as text. If an edited field no longer matches, the author resolves
+  it before saving.
 - **Editing costs no extra reads.** Each source is read once per workspace,
   project and period and reused for 30 minutes, so dragging widgets around
   does not hammer Google. A failed read is not cached: the next edit retries.

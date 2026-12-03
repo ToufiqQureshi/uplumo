@@ -91,7 +91,7 @@ func TestGoalsShowProgressFromTheReportsNumbers(t *testing.T) {
 			t.Errorf("goals are missing %q", want)
 		}
 	}
-	over := goalRows([]Goal{{Metric: "visitors", Target: 100}}, snap)[0]
+	over := goalRows([]Goal{{Metric: "visitors", Target: 100}}, snap, chartContent{})[0]
 	if over.Width != 100 || !over.Reached || over.Percent != "350% of the goal" {
 		t.Errorf("a goal passed 3.5 times = %+v", over)
 	}

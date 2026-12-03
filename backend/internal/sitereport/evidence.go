@@ -32,8 +32,6 @@ type AnalyticsSnapshot struct {
 	// PreviousFirstDay is the first day with an event in the comparison
 	// window; zero when it has none.
 	PreviousFirstDay time.Time
-	// Notes are the report's chart notes, drawn on the daily chart.
-	Notes []markedNote
 }
 
 // UplumoAnalytics reads the same project aggregates as the Analytics screen.

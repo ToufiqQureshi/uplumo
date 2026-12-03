@@ -51,7 +51,7 @@ type donutSlice struct {
 // donutCircumference is 2πr for the donut's r=60 ring.
 const donutCircumference = 2 * math.Pi * 60
 
-func channelDonut(t *SiteTraffic, changes bool) *donutView {
+func channelDonut(t *SiteTraffic, changes bool, edit chartContent) *donutView {
 	type part struct {
 		name           string
 		visits, before float64
@@ -83,14 +83,29 @@ func channelDonut(t *SiteTraffic, changes bool) *donutView {
 		parts = append(parts[:5], other)
 	}
 	comparing := changes && prevTotal > 0
+	for i := range parts {
+		p := &parts[i]
+		now := edit.number("donut/"+p.name, p.name+" visits", p.visits)
+		total += now - p.visits
+		p.visits = now
+		if comparing {
+			earlier := edit.number("donut-before/"+p.name, p.name+" visits (comparison)", p.before)
+			prevTotal += earlier - p.before
+			p.before = earlier
+		}
+	}
 	out := &donutView{Total: Number(total)}
 	if comparing {
 		out.Was, out.Badge = "was "+Number(prevTotal), countChange(total, prevTotal)
 	}
 	offset := 0.0
 	for i, p := range parts {
-		dash := donutCircumference * p.visits / total
-		s := donutSlice{Label: p.name, Value: Number(p.visits), Share: Percent(p.visits / total * 100), Class: fmt.Sprintf("d%d", i), Dash: dash, Offset: -offset}
+		share := 0.0
+		if total > 0 {
+			share = p.visits / total
+		}
+		dash := donutCircumference * share
+		s := donutSlice{Label: p.name, Value: Number(p.visits), Share: Percent(share * 100), Class: fmt.Sprintf("d%d", i), Dash: dash, Offset: -offset}
 		if comparing {
 			s.Was, s.Badge = Number(p.before), countChange(p.visits, p.before)
 		}
@@ -105,8 +120,8 @@ type splitView struct {
 	Width                    float64
 }
 
-func audienceSplit(t *SiteTraffic, changes bool) []splitView {
-	share := func(rows []map[string]any) (newShare, returningShare float64, ok bool) {
+func audienceSplit(t *SiteTraffic, changes bool, edit chartContent) []splitView {
+	share := func(rows []map[string]any, key, period string) (newShare, returningShare float64, ok bool) {
 		users := map[string]float64{}
 		for _, row := range rows {
 			users[rowText(row, "newVsReturning")] += deref(rowNumber(row, "activeUsers"))
@@ -115,9 +130,14 @@ func audienceSplit(t *SiteTraffic, changes bool) []splitView {
 		if total == 0 {
 			return 0, 0, false
 		}
-		return users["new"] / total * 100, users["returning"] / total * 100, true
+		n := edit.number(key+"/new", "New visitors · "+period, users["new"])
+		r := edit.number(key+"/returning", "Returning visitors · "+period, users["returning"])
+		if n+r == 0 {
+			return 0, 0, true
+		}
+		return n / (n + r) * 100, r / (n + r) * 100, true
 	}
-	newNow, returningNow, ok := share(t.Audience)
+	newNow, returningNow, ok := share(t.Audience, "audience", "This period")
 	if !ok {
 		return nil
 	}
@@ -125,8 +145,10 @@ func audienceSplit(t *SiteTraffic, changes bool) []splitView {
 		{Label: "New", Share: Percent(newNow), Class: "d0", Width: newNow},
 		{Label: "Returning", Share: Percent(returningNow), Class: "d3", Width: returningNow},
 	}
-	if newBefore, returningBefore, ok := share(t.PrevAudience); changes && ok {
-		out[0].Was, out[1].Was = Percent(newBefore), Percent(returningBefore)
+	if changes {
+		if newBefore, returningBefore, ok := share(t.PrevAudience, "audience-before", "Comparison"); ok {
+			out[0].Was, out[1].Was = Percent(newBefore), Percent(returningBefore)
+		}
 	}
 	return out
 }

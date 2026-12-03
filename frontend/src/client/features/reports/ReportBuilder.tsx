@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Loader2, Palette, StickyNote } from "lucide-react";
+import { ArrowLeft, Palette, Pencil, StickyNote } from "lucide-react";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
 import { QueryError } from "@/client/components/QueryState";
@@ -12,23 +12,21 @@ import { BuilderActions } from "./BuilderActions";
 import {
   getReportOptions,
   loadReport,
-  previewReport,
+  type ContentEdits,
 } from "./reportBuilderApi";
-import { PageIntroEditor } from "./ReportTextEditors";
+import { ReportContentEditor } from "./ReportContentEditor";
 import { ChartNotesPanel } from "./ReportGoalsNotes";
 import {
   defaultLayout,
   findWidget,
-  readyLayout,
   updateWidget,
   type Layout,
 } from "./reportLayout";
-import { ReportPreviewFrame } from "./ReportPreviewFrame";
+import { PreviewCanvas, useReportPreview } from "./ReportPreviewFrame";
 import {
   compareError,
   defaultReportTitle,
   periodInput,
-  reportInput,
   reportPeriodError,
   ReportDateRange,
   savedPeriod,
@@ -37,18 +35,6 @@ import {
 } from "./SiteReportPeriod";
 import { WidgetPicker } from "./WidgetPicker";
 
-const PREVIEW_DELAY_MS = 700;
-
-/** Waits until edits stop before the preview reads again. */
-function useSettled<T>(value: T, delay: number) {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return settled;
-}
-
 /** A saved report opened again: its id and everything it was built from. */
 type Draft = {
   reportId: string;
@@ -56,6 +42,7 @@ type Draft = {
   layout: Layout;
   period: ReportPeriod;
   compare: ReportCompare;
+  contentEdits?: ContentEdits;
 };
 
 /** The client report builder. With `editReportId` it first loads that saved
@@ -102,6 +89,7 @@ export function ReportBuilder({
         layout: saved.data.layout,
         period,
         compare,
+        contentEdits: saved.data.contentEdits,
       }}
     />
   );
@@ -127,8 +115,14 @@ function BuilderScreen({
     draft?.title ?? null,
   );
   const title = typedTitle ?? defaultReportTitle(period, compare);
-  const [styleOpen, setStyleOpen] = useState(false);
-  const [notesOpen, setNotesOpen] = useState(false);
+  const [panel, setPanel] = useState<"style" | "notes" | "content" | null>(
+    null,
+  );
+  const contentOpen = panel === "content";
+  const [coverOnly, setCoverOnly] = useState(false);
+  const [contentEdits, setContentEdits] = useState<ContentEdits>(
+    () => draft?.contentEdits ?? {},
+  );
   const [layout, setLayout] = useState<Layout>(
     () => draft?.layout ?? defaultLayout(),
   );
@@ -141,7 +135,6 @@ function BuilderScreen({
   const error = periodError ?? compareError(period, compare);
   // Suggestions do not depend on the comparison, so changing it reads nothing.
   const optionsInput = periodInput(period);
-  const input = reportInput(period, compare);
   const options = useQuery({
     queryKey: ["reportOptions", projectId, optionsInput],
     queryFn: () => getReportOptions(projectId, optionsInput),
@@ -149,40 +142,27 @@ function BuilderScreen({
     staleTime: 5 * 60_000,
     retry: false,
   });
-  const settled = useSettled(
-    { input, title, layout: readyLayout(layout) },
-    PREVIEW_DELAY_MS,
-  );
-  const preview = useQuery({
-    queryKey: ["reportPreview", projectId, settled],
-    queryFn: () =>
-      previewReport(projectId, {
-        ...settled.input,
-        title: settled.title,
-        layout: settled.layout,
-      }),
-    enabled: !error && settled.layout.pages.length > 0,
-    placeholderData: keepPreviousData,
-    staleTime: 60_000,
-    retry: false,
-  });
+  const { preview, content, previewCurrent, sentence, contentBlocksSave } =
+    useReportPreview({
+      projectId,
+      period,
+      compare,
+      title,
+      layout,
+      contentEdits,
+      contentOpen,
+      error,
+    });
 
   const page = layout.pages.find((p) => p.id === pageId) ?? layout.pages[0];
   const selected = findWidget(layout, widgetId)?.widget ?? null;
   const skipped = preview.data?.skipped ?? [];
   const reason = skipped.find((s) => s.widgetId === widgetId)?.reason ?? null;
-
-  // The server decides the comparison window; show its words, not a copy
-  // of its date math. A range it cannot compare comes back as an error.
-  const sentence =
-    error || !preview.data || preview.isPlaceholderData
-      ? ""
-      : `${preview.data.period.label}, ${preview.data.period.compare}`;
-
   const loadLayout = (next: Layout) => {
     setLayout(next);
     setPageId(next.pages[0].id);
     setWidgetId(null);
+    setCoverOnly(false);
   };
 
   return (
@@ -207,9 +187,15 @@ function BuilderScreen({
           projectId={projectId}
           title={title}
           layout={layout}
+          contentEdits={contentEdits}
           period={period}
           compare={compare}
-          disabled={Boolean(error) || preview.isError || !title.trim()}
+          disabled={
+            Boolean(error) ||
+            preview.isError ||
+            !title.trim() ||
+            contentBlocksSave
+          }
           onLoad={loadLayout}
           reportId={draft?.reportId}
         />
@@ -239,11 +225,10 @@ function BuilderScreen({
           type="button"
           variant="outline"
           size="sm"
-          aria-pressed={styleOpen && !selected}
+          aria-pressed={panel === "style"}
           onClick={() => {
             setWidgetId(null);
-            setNotesOpen(false);
-            setStyleOpen(true);
+            setPanel("style");
           }}
         >
           <Palette data-icon="inline-start" />
@@ -253,16 +238,30 @@ function BuilderScreen({
           type="button"
           variant="outline"
           size="sm"
-          aria-pressed={notesOpen && !selected}
+          aria-pressed={panel === "notes"}
           onClick={() => {
             setWidgetId(null);
-            setStyleOpen(false);
-            setNotesOpen(true);
+            setPanel("notes");
           }}
         >
           <StickyNote data-icon="inline-start" />
           Chart notes
           {layout.notes?.length ? ` (${layout.notes.length})` : ""}
+        </Button>
+        <Button
+          type="button"
+          variant={contentOpen ? "secondary" : "outline"}
+          size="sm"
+          aria-pressed={contentOpen}
+          onClick={() => {
+            setPanel(contentOpen ? null : "content");
+          }}
+        >
+          <Pencil data-icon="inline-start" />
+          Edit content
+          {Object.keys(contentEdits).length
+            ? ` (${Object.keys(contentEdits).length})`
+            : ""}
         </Button>
       </div>
       {error ? (
@@ -281,93 +280,66 @@ function BuilderScreen({
             pageId={page.id}
             widgetId={widgetId}
             onChange={setLayout}
-            onSelectPage={setPageId}
+            onSelectPage={(id) => {
+              setPageId(id);
+              setCoverOnly(false);
+            }}
             onSelectWidget={(id) => {
               setWidgetId(id);
               if (id) {
-                setStyleOpen(false);
-                setNotesOpen(false);
+                setCoverOnly(false);
+                setPanel((current) => (current === "content" ? current : null));
               }
             }}
             onAddWidget={() => setPicking(true)}
           />
         </aside>
 
-        <main className="min-w-0 flex-1 overflow-y-auto bg-muted/40 p-4">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>
-              Live preview of “{page.title}” with this project's data
-              {preview.isFetching ? (
-                <Loader2 className="ml-2 inline size-3.5 animate-spin" />
-              ) : null}
-            </span>
-            {skipped.length > 0 ? (
-              <details className="relative">
-                <summary className="cursor-pointer">
-                  {skipped.length} widgets have no data yet
-                </summary>
-                <ul className="absolute right-0 z-10 mt-1 w-80 space-y-1 rounded-lg border bg-popover p-3 text-xs shadow-lg">
-                  {skipped.map((s) => (
-                    <li key={s.widgetId}>
-                      <button
-                        type="button"
-                        className="text-left hover:underline"
-                        onClick={() => {
-                          const at = findWidget(layout, s.widgetId);
-                          if (at) {
-                            setPageId(at.page.id);
-                            setWidgetId(s.widgetId);
-                          }
-                        }}
-                      >
-                        {s.reason}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            ) : null}
-          </div>
-          <PageIntroEditor
-            key={page.id}
-            page={page}
-            auto={preview.data?.text.pages[page.id]}
-            onChange={(intro) =>
-              setLayout({
-                ...layout,
-                pages: layout.pages.map((p) =>
-                  p.id === page.id ? { ...p, intro } : p,
-                ),
-              })
-            }
-          />
-          {preview.data ? (
-            <ReportPreviewFrame
-              html={preview.data.html}
-              pageId={page.id}
-              widgetId={widgetId}
-            />
-          ) : preview.isError ? (
-            <QueryError
-              error={preview.error}
-              fallback="Could not build the preview"
-              onRetry={() => void preview.refetch()}
-              isRetrying={preview.isFetching}
-            />
-          ) : (
-            <Skeleton className="h-[70vh] rounded-xl" />
-          )}
-        </main>
+        <PreviewCanvas
+          page={page}
+          widgetId={widgetId}
+          coverOnly={coverOnly}
+          preview={preview}
+          onCoverChange={setCoverOnly}
+          onShowWidget={(id) => {
+            const at = findWidget(layout, id);
+            if (!at) return;
+            setPageId(at.page.id);
+            setWidgetId(id);
+            setCoverOnly(false);
+          }}
+          onIntro={(intro) =>
+            setLayout((current) => ({
+              ...current,
+              pages: current.pages.map((p) =>
+                p.id === page.id ? { ...p, intro } : p,
+              ),
+            }))
+          }
+        />
 
         {/* The side panel opens only for a selected widget or the report
             style, so the preview gets the whole width the rest of the time. */}
-        {selected || styleOpen || notesOpen ? (
-          <aside className="shrink-0 overflow-y-auto border-t bg-background p-4 lg:w-80 lg:border-l lg:border-t-0">
-            {notesOpen && !selected ? (
+        {selected || panel ? (
+          <aside className="shrink-0 overflow-y-auto border-t bg-background p-4 lg:w-96 lg:border-l lg:border-t-0">
+            {contentOpen ? (
+              <ReportContentEditor
+                key={`${page.id}/${widgetId ?? ""}`}
+                content={content}
+                loading={!previewCurrent || preview.isFetching}
+                coverOnly={coverOnly}
+                page={page}
+                widgetId={widgetId}
+                edits={contentEdits}
+                onChange={setContentEdits}
+                onScopeChange={setCoverOnly}
+                onClose={() => setPanel(null)}
+              />
+            ) : panel === "notes" ? (
               <ChartNotesPanel
                 notes={layout.notes ?? []}
                 onChange={(notes) => setLayout({ ...layout, notes })}
-                onClose={() => setNotesOpen(false)}
+                onClose={() => setPanel(null)}
               />
             ) : (
               <BuilderInspector
@@ -378,13 +350,13 @@ function BuilderScreen({
                 autoLines={
                   selected ? preview.data?.text.widgets[selected.id] : undefined
                 }
-                styleOpen={styleOpen}
+                styleOpen={panel === "style"}
                 onTheme={(theme) => setLayout({ ...layout, theme })}
                 onWidget={(widget) =>
                   setLayout(updateWidget(layout, widget.id, () => widget))
                 }
                 onClose={() => setWidgetId(null)}
-                onCloseStyle={() => setStyleOpen(false)}
+                onCloseStyle={() => setPanel(null)}
               />
             )}
           </aside>

@@ -33,6 +33,23 @@ const editedGroupSchema = z.object({
   ),
 });
 
+const contentSchema = z.object({
+  fields: z.array(
+    z.object({
+      id: z.string(),
+      pageId: z.string().optional(),
+      widgetId: z.string().optional(),
+      label: z.string(),
+      kind: z.enum(["text", "url", "number"]),
+      value: z.string(),
+      max: z.number().optional(),
+    }),
+  ),
+  missing: z.array(z.string()),
+});
+export type ReportContent = z.infer<typeof contentSchema>;
+export type ContentEdits = Record<string, string>;
+
 const previewSchema = z.object({
   html: z.string(),
   skipped: skippedSchema,
@@ -42,6 +59,7 @@ const previewSchema = z.object({
     widgets: z.record(z.string(), z.array(editedGroupSchema)),
     pages: z.record(z.string(), z.string()),
   }),
+  content: contentSchema.optional(),
 });
 export type AutoText = z.infer<typeof previewSchema>["text"];
 
@@ -49,7 +67,12 @@ export type AutoText = z.infer<typeof previewSchema>["text"];
  *  every other source is stored data; the server reuses reads for 5 minutes. */
 export function previewReport(
   projectId: string,
-  input: PeriodInput & { title: string; layout: Layout },
+  input: PeriodInput & {
+    title: string;
+    layout: Layout;
+    editContent?: boolean;
+    contentEdits?: ContentEdits;
+  },
 ) {
   return apiRequest(path(projectId, "preview"), previewSchema, "POST", input);
 }
@@ -70,6 +93,7 @@ export function generateReport(
     layout: Layout;
     share: boolean;
     reportId?: string;
+    contentEdits?: ContentEdits;
   },
 ) {
   return apiRequest(path(projectId, "generate"), resultSchema, "POST", input);
@@ -112,7 +136,7 @@ const layoutSchema = z.object({
   theme: z.object({
     accent: z.string(),
     font: z.enum(["sans", "serif", "system", "mono"]),
-    cover: z.enum(["simple", "color"]),
+    cover: z.enum(["simple", "color", "presentation"]),
     showChanges: z.boolean(),
   }),
   pages: z.array(
@@ -176,6 +200,7 @@ const savedInputSchema = z.object({
   compareEndDate: z.string().optional(),
   layout: layoutSchema,
   reportId: z.string(),
+  contentEdits: z.record(z.string(), z.string()).optional(),
 });
 
 /** What a saved report was built from, to open it in the builder again.

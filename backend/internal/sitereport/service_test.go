@@ -243,7 +243,7 @@ func TestVisualsSkipNothingToDraw(t *testing.T) {
 			t.Errorf("positionTone(%v) = %q, want %q", position, got, want)
 		}
 	}
-	if channelDonut(&SiteTraffic{}, true) != nil || audienceSplit(&SiteTraffic{}, true) != nil {
+	if channelDonut(&SiteTraffic{}, true, chartContent{}) != nil || audienceSplit(&SiteTraffic{}, true, chartContent{}) != nil {
 		t.Error("no visits should draw nothing")
 	}
 }

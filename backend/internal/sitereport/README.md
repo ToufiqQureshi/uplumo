@@ -34,13 +34,14 @@ export, white-label brand bar and public share link.
 | `cover.go`            | Cover scorecard (up to 4 headline numbers) and the one-sentence takeaway under each page title     |
 | `build.go`            | Turns one widget and the data into a view                                                          |
 | `render.go`           | Template functions, inline SVG charts and the document view                                        |
+| `content.go`          | Editable fields in generated content, with per-report overrides for display text, links and chart values |
 | `visuals.go`          | Sparklines under headline numbers, position colours, channel donut, AI share ring, new vs returning bar |
 | `layout.html.tmpl`    | The report document: cover, page menu, widget grid (no scripts)                                    |
 | `evidence.html.tmpl`  | Uplumo Analytics and Local Visibility blocks reused inside widgets                                 |
 
 Frontend: `frontend/src/client/features/reports/ReportBuilder.tsx` (route
 `/p/$projectId/reports/new`), `BuilderOutline.tsx`, `WidgetPicker.tsx`,
-`WidgetSettings.tsx`, `BuilderInspector.tsx`, `BuilderActions.tsx`, `ReportScheduleDialog.tsx` (the "Email every month" dialog and the line on the Reports page), `reportScheduleApi.ts`,
+`WidgetSettings.tsx`, `BuilderInspector.tsx`, `BuilderActions.tsx`, `ReportContentEditor.tsx`, `ReportScheduleDialog.tsx` (the "Email every month" dialog and the line on the Reports page), `reportScheduleApi.ts`,
 `reportLayout.ts`, `widgetCatalog.ts`, `reportBuilderApi.ts`.
 
 Tables: `reports` (through `reports.Service.Save` and `Share`) and

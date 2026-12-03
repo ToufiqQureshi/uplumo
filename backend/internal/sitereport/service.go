@@ -117,6 +117,11 @@ func (s *Service) generate(ctx context.Context, organizationID, projectID string
 	// What the report was built from, so it can be opened and edited again.
 	stored := in
 	stored.Share, stored.ReportID = false, ""
+	stored.EditContent = false
+	if len(stored.ContentEdits) > 0 && stored.PeriodDays != 0 {
+		stored.StartDate, stored.EndDate = snap.Period.Start.Format(day), snap.Period.End.Format(day)
+		stored.PeriodDays = 0
+	}
 	builder, err := json.Marshal(stored)
 	if err != nil {
 		return Result{}, fmt.Errorf("encode report builder input: %w", err)
@@ -178,12 +183,25 @@ func (s *Service) prepare(ctx context.Context, organizationID, projectID string,
 	snap := Snapshot{Project: project, Period: period, GeneratedAt: now.UTC(), Accent: s.accent(ctx, organizationID), ForClient: forClient}
 	s.collect(ctx, organizationID, projectID, in.Layout, &snap)
 	markGaps(&snap)
+	var edits *contentEditor
+	if len(in.ContentEdits) > 0 || (in.EditContent && !forClient) {
+		edits = &contentEditor{edits: in.ContentEdits, used: map[string]bool{}, preview: in.EditContent && !forClient}
+		snap.content = edits
+	}
 	html, skipped, err := Render(in.Title, in.Layout, snap)
 	if err != nil {
 		return Preview{}, Snapshot{}, err
 	}
 	label := snap.Period.Start.Format("2 Jan 2006") + " – " + snap.Period.End.Format("2 Jan 2006")
-	return Preview{HTML: html, Skipped: skipped, Period: PeriodText{Label: label, Compare: snap.Period.CompareText()}, Text: autoText(in.Layout, snap)}, snap, nil
+	out := Preview{HTML: html, Skipped: skipped, Period: PeriodText{Label: label, Compare: snap.Period.CompareText()}, Text: autoText(in.Layout, snap)}
+	if edits != nil {
+		content := edits.result()
+		if forClient && len(content.Missing) > 0 {
+			return Preview{}, Snapshot{}, invalid("Some edited fields are unavailable in this report. Review them in Edit content before saving.")
+		}
+		out.Content = &content
+	}
+	return out, snap, nil
 }
 
 // collect loads every source the layout reads, in parallel. A source that
@@ -413,6 +431,12 @@ func setSection(snap *Snapshot, section Section, value any) {
 func notConnected(source string) string { return source + " is not connected for this project." }
 
 func normalize(in Input, needTitle bool) (Input, error) {
+	if needTitle {
+		in.EditContent = false
+	}
+	if err := validateContentEdits(in.ContentEdits); err != nil {
+		return in, err
+	}
 	in.Title = strings.TrimSpace(in.Title)
 	switch {
 	case needTitle && in.Title == "":

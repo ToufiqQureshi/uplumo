@@ -18,6 +18,8 @@ func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
 		return v
 	}
 	o := w.Options
+	edit := chartContent{editor: snap.content, page: snap.contentPage, widget: w.ID}
+	v.content = edit
 	// Notes dated in the report period, for the daily charts.
 	notes := notesBetween(snap.Notes, snap.Period.Start, snap.Period.End)
 	// A source whose earlier window is only partly covered is shown
@@ -29,7 +31,7 @@ func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
 	case WidgetText:
 		v.Kind, v.Paragraphs = "text", paragraphs(o.Text)
 	case WidgetGoals:
-		v.Kind, v.Goals = "goals", goalRows(o.Goals, snap)
+		v.Kind, v.Goals = "goals", goalRows(o.Goals, snap, edit)
 		switch {
 		case len(o.Goals) == 0:
 			v.Kind, v.Empty = "empty", "Add a goal: pick a number and its target."
@@ -59,7 +61,7 @@ func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
 		v.Kind, v.KPIs = "kpis", searchKPIs(snap.Search, o.Metrics, changes)
 	case WidgetGSCTrend:
 		v.Kind = "charts"
-		v.Charts, v.Legend = searchTrendCharts(w.ID, snap.Search, snap.Period, o.Metrics, changes, notes)
+		v.Charts, v.Legend = searchTrendCharts(w.ID, snap.Search, snap.Period, o.Metrics, changes, notes, edit)
 	case WidgetGSCQueries:
 		v.setRows(searchRows(snap.Search.TopQueries, "Search", o, false, snap.Period, changes && snap.Search.HasPrevious), o)
 	case WidgetGSCPages:
@@ -74,16 +76,16 @@ func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
 		v.setRows(chosenSearchPages(snap.SearchPages, o, snap.Period, changes), o)
 	case WidgetGSCOpportunities:
 		v.Kind, v.Table = "table", opportunityTable(snap.Search.Opportunities, o.Limit)
-		v.Note = "Searches where the site already shows on page one or two: moving up a few places brings the most new clicks."
+		v.Note = "Searches where the site already shows on page one or two."
 	case WidgetGSCMovers:
 		v.Kind, v.Table = "table", moverTable(snap.Search, o.Limit)
 	case WidgetGA4KPIs:
 		v.Kind, v.KPIs = "kpis", siteKPIs(snap.Site, o.Metrics, changes)
 	case WidgetGA4SourcesTrend:
-		v.Kind, v.Stack = "stack", channelStack(snap.Site, snap.Period, changes, notes)
+		v.Kind, v.Stack = "stack", channelStack(snap.Site, snap.Period, changes, notes, edit)
 	case WidgetGA4Channels:
 		if o.View == "donut" {
-			v.Kind, v.Donut = "donut", channelDonut(snap.Site, changes)
+			v.Kind, v.Donut = "donut", channelDonut(snap.Site, changes, edit)
 		} else {
 			v.setRows(channelRows(snap.Site, snap.Period, changes), o)
 		}
@@ -93,7 +95,7 @@ func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
 		v.setRows(chosenSitePages(snap.SitePages, o, snap.Period, changes), o)
 	case WidgetGA4Audience:
 		v.setRows(audienceRows(snap.Site, snap.Period, changes), WidgetOptions{View: "table"})
-		v.Split = audienceSplit(snap.Site, changes)
+		v.Split = audienceSplit(snap.Site, changes, edit)
 	case WidgetAISummary:
 		v.Kind, v.KPIs = "kpis", aiKPIs(snap.AI, changes)
 		v.Note = fmt.Sprintf("Latest saved check on %s.", snap.AI.CheckedAt.Format("2 Jan 2006"))
@@ -119,12 +121,15 @@ func buildWidget(w Widget, snap Snapshot, theme Theme) widgetView {
 		v.Note = rankNote(snap.Rankings)
 	case WidgetSiteAnalytics:
 		a := *analyticsFor(snap.Analytics, changes)
-		a.Notes = notes
 		v.Kind, v.Analytics = "analytics", &a
+		series := trafficSeries(analyticsSeries(&a))
+		edit.series("pageviews", "Pageviews", series.Values, series.Dates)
+		v.AnalyticsChart = notedLineChart(w.ID+"-pageviews", series.Values, series.Dates, "pageviews", notes)
+		v.AnalyticsBars = analyticsBars(a.Channels, edit)
 	case WidgetLocal:
 		v.Kind, v.Local = "local", snap.Local
 	case WidgetAudit:
-		v.Kind, v.Audit = "audit", auditFor(snap.Audit, changes)
+		v.Kind, v.Audit = "audit", auditFor(snap.Audit, changes, edit)
 	case WidgetBacklinks:
 		v.Kind, v.Backlinks = "backlinks", backlinksFor(snap.Backlinks, changes)
 	}
@@ -183,12 +188,30 @@ func analyticsFor(a *AnalyticsSnapshot, changes bool) *AnalyticsSnapshot {
 	return &c
 }
 
-func auditFor(a *Audit, changes bool) *Audit {
-	if changes {
+func auditFor(a *Audit, changes bool, edit chartContent) *Audit {
+	if changes && edit.editor == nil {
 		return a
 	}
 	c := *a
-	c.Previous = nil
+	if !changes {
+		c.Previous = nil
+	}
+	if c.Lighthouse != nil && edit.editor != nil {
+		v := *c.Lighthouse
+		for _, score := range []struct {
+			label string
+			value **int
+		}{
+			{"Performance", &v.Performance}, {"Accessibility", &v.Accessibility},
+			{"Best practices", &v.BestPractices}, {"SEO", &v.SEO},
+		} {
+			if *score.value != nil {
+				n := edit.editor.numberUpTo(edit.page, edit.widget, "audit/"+score.label, score.label+" score", float64(**score.value), 100)
+				*score.value = new(int(n + 0.5))
+			}
+		}
+		c.Lighthouse = &v
+	}
 	return &c
 }
 

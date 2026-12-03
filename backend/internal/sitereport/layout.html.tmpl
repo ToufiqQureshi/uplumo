@@ -10,6 +10,7 @@
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--font);-webkit-font-smoothing:antialiased}
 a{color:inherit}
+[data-manual-text]{white-space:pre-wrap;overflow-wrap:anywhere}
 .wrap{max-width:1180px;margin:0 auto;padding:0 28px}
 .cover{padding:48px 0 64px;background:var(--surface);border-bottom:1px solid var(--line)}
 .cover.color{background:var(--accent);color:#fff;border-bottom:0}
@@ -192,15 +193,59 @@ footer{margin-top:8px;font-size:12.5px;color:var(--muted);text-align:center}
 @media screen and (max-width:900px){.grid{grid-template-columns:1fr}.w.half{grid-column:1/-1}}
 @media (max-width:720px){.wrap{padding:0 16px}.cover{padding:32px 0 52px}.w{padding:18px}.sev{grid-template-columns:1fr}.page>h2{font-size:24px}}
 @media print{.kpi,.tile{break-inside:avoid}body{background:#fff}.toc{display:none}.page{break-before:page}.page:first-of-type{break-before:auto}.w{box-shadow:none;border:1px solid var(--line);break-inside:avoid-page}details ul{display:block}.stack .day:hover{opacity:1}}
+.presentation{--ink:#142239;--muted:#52627a;--bg:#f4f6f8;--soft:#f8fafc;--line:#d9e1e8}
+.presentation .cover{background:#111e35;color:#fff;border:0;border-left:clamp(8px,1.65vw,24px) solid var(--accent);padding:clamp(68px,11vw,160px) 0}
+.presentation .cover .wrap{max-width:1180px;padding-inline:clamp(24px,7vw,108px)}
+.presentation .cover .eyebrow{display:block;color:#f1d79f;margin:0 0 18px;font-size:clamp(13px,1.7vw,20px);letter-spacing:.045em}
+.presentation .cover .eyebrow::before{content:"";display:block;width:clamp(48px,9vw,120px);height:5px;background:var(--accent);margin-bottom:22px}
+.presentation .cover .eyebrow i{display:none}
+.presentation .cover h1{font-size:clamp(34px,5.6vw,65px);max-width:1000px}
+.presentation .cover .period{margin-top:20px;color:#d7e1f0;font-size:clamp(14px,1.7vw,20px)}
+.presentation .cover-meta{margin:clamp(28px,6vw,68px) 0 0;padding:12px 18px;width:fit-content;border:1px solid #385073;border-radius:6px;background:#192b49;color:#e7edf6;font-size:14px}
+.presentation .page{position:relative;border-top:4px solid var(--accent);padding:22px 24px 28px;background:var(--bg)}
+.presentation .page>h2{font-size:clamp(23px,3vw,32px);margin-bottom:6px}
+.presentation .page>h2 span{order:1;margin-left:auto}
+.presentation .takeaway{margin:0 0 16px;padding:0 0 12px;border-bottom:2px solid var(--line)}
+.presentation .grid{gap:12px}
+.presentation .widget-row{grid-column:1/-1;display:grid;grid-template-columns:inherit;gap:inherit}
+.presentation .widget-row>.w:only-child{grid-column:1/-1}
+.presentation .w{padding:16px;border:1px solid var(--line);border-radius:6px;box-shadow:0 2px 3px #14223912}
+.presentation .w>header{margin-bottom:12px}
+.presentation .w>header h3{font-size:16px}
+.presentation .headline-strip{margin:12px 0 16px}
+.presentation .headline-strip .tile,.presentation .kpi{padding:12px 14px;border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:6px;background:#fff}
+.presentation .headline-strip .v,.presentation .kpi .v{font-size:clamp(21px,3vw,32px)}
+.presentation table th{background:#111e35;color:#fff}
+.presentation table td,.presentation table th{padding:7px 9px;border-color:#dce3ea}
+.presentation table tbody tr:nth-child(even){background:#eef3f7}
+.presentation tr{break-inside:avoid}
+.presentation thead{display:table-header-group}
+@page report-presentation{size:13.333in 7.5in;margin:.24in}
+@page report-presentation-cover{size:13.333in 7.5in;margin:0}
+@media print{
+ .presentation{page:report-presentation;font-size:11px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .presentation .cover{page:report-presentation-cover;min-height:7.48in;padding:1.55in 0 .5in;break-after:page}
+ .presentation .wrap{max-width:none;padding:0}
+ .presentation .page{margin:0;padding:12px 18px;background:var(--bg)}
+ .presentation .page>h2,.presentation .takeaway{break-after:avoid}
+ .presentation .grid,.presentation .widget-row{display:block}
+ .presentation .widget-row:not(.print-pair)>.w{margin-bottom:9px}
+ .presentation .widget-row.print-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:9px;break-inside:avoid}
+ .presentation .w{box-shadow:none;break-inside:auto}
+ .presentation .w>header,.presentation h3{break-after:avoid}
+ .presentation .rank-grid,.presentation .chart,.presentation .kpis,.presentation .lines li{break-inside:avoid}
+ .presentation table{min-width:0}
+ .presentation .table{overflow:visible}
+}
 </style>
 </head>
-<body>
+<body{{if eq .Cover "presentation"}} class="presentation"{{end}}>
 <header class="cover{{if eq .Cover "color"}} color{{end}}">
 <div class="wrap">
-<p class="eyebrow"><i></i>Report for {{.Where}}</p>
+<p class="eyebrow"><i></i>{{if eq .Cover "presentation"}}Digital performance &amp; SEO report{{else}}Report for {{.Where}}{{end}}</p>
 <h1>{{.Title}}</h1>
 {{if .ShowPeriod}}<p class="period"><b>{{date .Period.Start}} – {{date .Period.End}}</b> · {{.Period.Days}} days{{if .ShowCompare}}, {{.Period.CompareText}}{{end}}</p>{{else}}<p class="period">Prepared <b>{{date .GeneratedAt}}</b></p>{{end}}
-{{- if .Scorecard.Cards}}<div aria-label="Headline numbers">{{template "kpiblock" .Scorecard}}</div>{{end}}
+{{- if eq .Cover "presentation"}}<p class="cover-meta">Domain: {{.Where}} · Report generated: <span data-content-key="cover-date">{{date .GeneratedAt}}</span></p>{{else if .Scorecard.Cards}}<div aria-label="Headline numbers">{{template "kpiblock" .Scorecard}}</div>{{end}}
 </div>
 </header>
 {{- if gt (len .Pages) 1}}
@@ -211,12 +256,15 @@ footer{margin-top:8px;font-size:12.5px;color:var(--muted);text-align:center}
 <section class="page" id="page-{{$p.ID}}">
 <h2><span>{{pageno $i}}</span>{{$p.Title}}</h2>
 {{- with $p.Takeaway}}<p class="takeaway">{{.}}</p>{{end}}
+{{- if and (eq $.Cover "presentation") (eq $i 0) $.Scorecard.Cards}}<div class="headline-strip" aria-label="Headline numbers">{{template "kpiblock" $.Scorecard}}</div>{{end}}
 <div class="grid">
-{{- range $p.Widgets}}{{template "widget" .}}{{end}}
+{{- if eq $.Cover "presentation"}}
+{{- range widgetRows $p.Widgets}}<div class="widget-row{{if .PairInPrint}} print-pair{{end}}">{{range .Widgets}}{{template "widget" .}}{{end}}</div>{{end}}
+{{- else}}{{range $p.Widgets}}{{template "widget" .}}{{end}}{{end}}
 </div>
 </section>
 {{- end}}
-<footer>Report generated {{date .GeneratedAt}}. Numbers come straight from the connected data sources for the dates shown.</footer>
+<footer><span data-content-key="generated-date">Report generated {{date .GeneratedAt}}.</span>{{if .ManualEdits}} <span data-content-fixed>This report includes manual edits.</span>{{end}}</footer>
 </main>
 </body>
 </html>
@@ -236,7 +284,7 @@ footer{margin-top:8px;font-size:12.5px;color:var(--muted);text-align:center}
 {{- else if eq .Kind "bars"}}{{with .Bars.Measure}}<p class="measure">Bars show: {{.}}</p>{{end}}<div class="bars">{{range .Bars.Rows}}<div class="bar-row"><b>{{.Label}}</b><span class="bar-line"><span class="bar-track"><i aria-hidden="true" style="{{width .Width}}"></i></span><em>{{.Value}}</em>{{with .Was}}<small>was {{.}}</small>{{end}}{{template "badge" .Badge}}</span></div>{{end}}</div>
 {{- else if eq .Kind "stack"}}{{template "stack" .Stack}}
 {{- else if eq .Kind "goals"}}<div class="goals">{{range .Goals}}<div class="goal{{if .Reached}} done{{end}}{{if .Missing}} missing{{end}}"><div class="goal-h"><b>{{.Label}}</b>{{if .Missing}}<span>Goal {{.Target}}</span>{{else}}<span><strong>{{.Value}}</strong> of {{.Target}}</span>{{end}}</div><div class="goal-bar" role="img" aria-label="{{if .Missing}}No data{{else}}{{.Percent}}{{end}}"><i style="{{width .Width}}"></i></div><span class="goal-p">{{if .Missing}}{{.Missing}}{{else if .Reached}}Goal reached · {{.Percent}}{{else}}{{.Percent}}{{end}}</span></div>{{end}}</div>
-{{- else if eq .Kind "analytics"}}{{template "uplumo-analytics" .Analytics}}
+{{- else if eq .Kind "analytics"}}{{template "uplumo-analytics" .}}
 {{- else if eq .Kind "local"}}{{template "local-evidence" .Local}}
 {{- else if eq .Kind "audit"}}{{template "audit" .Audit}}
 {{- else if eq .Kind "backlinks"}}{{template "backlinks" .Backlinks}}
