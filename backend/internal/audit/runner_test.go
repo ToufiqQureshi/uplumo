@@ -439,3 +439,51 @@ func TestRegressionLighthouseDeadlineKeepsCompletedChecks(t *testing.T) {
 		t.Fatalf("last check = %+v, want it skipped once the budget is spent instead of started", last)
 	}
 }
+
+func TestCrawlerCompletesQuicklyOnSmallSite(t *testing.T) {
+	// Create a 3-page test server using audit.test like other tests
+	mux := http.NewServeMux()
+	mux.HandleFunc("/robots.txt", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("User-agent: *\nAllow: /\n"))
+	})
+	mux.HandleFunc("/page2", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(`<!doctype html><html><head><title>Page 2</title></head><body><h1>Page 2</h1><a href="/page3">Go to page 3</a>` + auditFiller + `</body></html>`))
+	})
+	mux.HandleFunc("/page3", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(`<!doctype html><html><head><title>Page 3</title></head><body><h1>Page 3</h1>` + auditFiller + `</body></html>`))
+	})
+	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(`<!doctype html><html><head><title>Home</title></head><body><h1>Home</h1><a href="/page2">Go to page 2</a>` + auditFiller + `</body></html>`))
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	store := newMemoryStore()
+	config := Config{MaxPages: 50, LighthouseStrategy: LighthouseNone}
+	seedAudit(t, store, config)
+	runner := newTestRunner(store, server, nil, nil)
+	job := JobPayload{AuditID: "audit-1", ProjectID: "proj-1", StartURL: "http://audit.test/", OrganizationID: "org-1", Config: config}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := runner.Run(ctx, job); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+
+	// Verify completion
+	audit, err := store.GetAuditForProject(context.Background(), "audit-1", "proj-1")
+	if err != nil {
+		t.Fatalf("load audit: %v", err)
+	}
+	if audit.Status != "completed" {
+		t.Fatalf("status = %q, want completed", audit.Status)
+	}
+
+	// Should have crawled all 3 pages
+	if len(store.pages["audit-1"]) != 3 {
+		t.Fatalf("expected 3 pages, got %d", len(store.pages["audit-1"]))
+	}
+}

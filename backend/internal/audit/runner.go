@@ -141,6 +141,9 @@ func (r *Runner) run(ctx, jobCtx context.Context, job JobPayload) error {
 	// The crawl may have used its whole deadline. Optional paid rendering and
 	// final checks run on the job's clock, so a full crawl is still finalized.
 	ctx = jobCtx
+	if err := r.setPhase(ctx, job, "finishing"); err != nil {
+		return err
+	}
 	if job.Config.RenderJavaScript && r.renderer != nil {
 		if err := r.renderJavaScriptPages(ctx, job, ai); err != nil {
 			r.logger.WarnContext(ctx, "render app-shell pages for Site Audit", "audit_id", job.AuditID, "err", err)
