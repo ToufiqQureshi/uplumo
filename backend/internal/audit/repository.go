@@ -946,3 +946,39 @@ func (r *Repository) IsIgnoredIssue(ctx context.Context, projectID string, issue
 	}
 	return count > 0, nil
 }
+
+// IgnoredIssue represents an ignored issue.
+type IgnoredIssue struct {
+	IssueType IssueType
+	PageURL   string
+}
+
+// ListIgnoredIssues returns all ignored issues for a project.
+func (r *Repository) ListIgnoredIssues(ctx context.Context, projectID string) ([]IgnoredIssue, error) {
+	if projectID == "" {
+		return nil, errors.New("project_id required")
+	}
+	rows, err := r.pool.Query(ctx, `
+		SELECT issue_type, page_url FROM go_audit_issues_ignored
+		WHERE project_id = $1
+		ORDER BY issue_type, page_url`,
+		projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var ignored []IgnoredIssue
+	for rows.Next() {
+		var issueType string
+		var pageURL string
+		if err := rows.Scan(&issueType, &pageURL); err != nil {
+			return nil, err
+		}
+		ignored = append(ignored, IgnoredIssue{
+			IssueType: IssueType(issueType),
+			PageURL:   pageURL,
+		})
+	}
+	return ignored, rows.Err()
+}

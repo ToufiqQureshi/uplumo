@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -373,6 +374,60 @@ func (m *memoryStore) CountPagesByFetchClass(_ context.Context, auditID string, 
 		}
 	}
 	return count, nil
+}
+
+// ignored tracks ignored issues for projects: map[projectID]map[key]bool where key="issueType:pageURL"
+var ignoredIssuesMemory = make(map[string]map[string]bool)
+
+func (m *memoryStore) IgnoreIssue(_ context.Context, projectID string, issueType IssueType, pageURL string, _ *string) error {
+	if projectID == "" || pageURL == "" {
+		return errors.New("project_id and page_url required")
+	}
+	if ignoredIssuesMemory[projectID] == nil {
+		ignoredIssuesMemory[projectID] = make(map[string]bool)
+	}
+	key := string(issueType) + ":" + pageURL
+	ignoredIssuesMemory[projectID][key] = true
+	return nil
+}
+
+func (m *memoryStore) UnignoreIssue(_ context.Context, projectID string, issueType IssueType, pageURL string) error {
+	if projectID == "" || pageURL == "" {
+		return errors.New("project_id and page_url required")
+	}
+	if ignoredIssuesMemory[projectID] != nil {
+		key := string(issueType) + ":" + pageURL
+		delete(ignoredIssuesMemory[projectID], key)
+	}
+	return nil
+}
+
+func (m *memoryStore) ListIgnoredIssues(_ context.Context, projectID string) ([]IgnoredIssue, error) {
+	if projectID == "" {
+		return nil, errors.New("project_id required")
+	}
+	var ignored []IgnoredIssue
+	for key := range ignoredIssuesMemory[projectID] {
+		parts := strings.Split(key, ":")
+		if len(parts) == 2 {
+			ignored = append(ignored, IgnoredIssue{
+				IssueType: IssueType(parts[0]),
+				PageURL:   parts[1],
+			})
+		}
+	}
+	return ignored, nil
+}
+
+func (m *memoryStore) IsIgnoredIssue(_ context.Context, projectID string, issueType IssueType, pageURL string) (bool, error) {
+	if projectID == "" {
+		return false, nil
+	}
+	if ignoredIssuesMemory[projectID] == nil {
+		return false, nil
+	}
+	key := string(issueType) + ":" + pageURL
+	return ignoredIssuesMemory[projectID][key], nil
 }
 
 // recordingScheduler records enqueued and terminated audits.

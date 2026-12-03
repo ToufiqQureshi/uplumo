@@ -499,6 +499,30 @@ func (s *Service) Capabilities() CapabilitiesResult {
 	return CapabilitiesResult{CanRenderJavaScript: true, MaxRenderedPages: MaxRenderedPagesPerAudit, MaxJavaScriptCredits: s.rendererMaxCredits}
 }
 
+// IgnoreIssue marks an issue as ignored for a project.
+func (s *Service) IgnoreIssue(ctx context.Context, projectID string, issueType IssueType, pageURL string, userID *string) error {
+	if projectID == "" || pageURL == "" {
+		return errors.New("project_id and page_url required")
+	}
+	return s.repo.IgnoreIssue(ctx, projectID, issueType, pageURL, userID)
+}
+
+// UnignoreIssue removes the ignored mark from an issue for a project.
+func (s *Service) UnignoreIssue(ctx context.Context, projectID string, issueType IssueType, pageURL string) error {
+	if projectID == "" || pageURL == "" {
+		return errors.New("project_id and page_url required")
+	}
+	return s.repo.UnignoreIssue(ctx, projectID, issueType, pageURL)
+}
+
+// ListIgnoredIssues returns all ignored issues for a project.
+func (s *Service) ListIgnoredIssues(ctx context.Context, projectID string) ([]IgnoredIssue, error) {
+	if projectID == "" {
+		return nil, errors.New("project_id required")
+	}
+	return s.repo.ListIgnoredIssues(ctx, projectID)
+}
+
 // formatISO renders a time the way JavaScript's Date.toISOString does.
 func formatISO(value time.Time) string {
 	return value.UTC().Format("2006-01-02T15:04:05.000Z")
