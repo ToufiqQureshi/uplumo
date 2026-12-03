@@ -107,7 +107,8 @@ func runPageReporters(page CrawledPageResult) []DetectedIssue {
 
 	// The initial app shell cannot establish what the rendered page is missing,
 	// so report the coverage gap instead of thin-content/missing-heading claims.
-	if page.JavaScriptShell {
+	// But skip this check for noindex pages (they're not meant for public indexing).
+	if page.JavaScriptShell && page.IsIndexable {
 		report(IssueJavaScriptRenderingSuspected, map[string]any{"wordCount": page.WordCount})
 		return issues
 	}

@@ -902,3 +902,66 @@ func decodeDetails(raw *string) map[string]any {
 	}
 	return details
 }
+
+// IgnoreIssue marks an issue as ignored for a project.
+// Ignored issues will be excluded from future audits of the same project.
+func (r *Repository) IgnoreIssue(ctx context.Context, projectID string, issueType IssueType, pageURL string, userID *string) error {
+	if projectID == "" {
+		return errors.New("project_id required")
+	}
+	id := fmt.Sprintf("%s:%s:%s", projectID, issueType, pageURL)
+	_, err := r.pool.Exec(ctx, `
+		INSERT INTO go_audit_issues_ignored (id, project_id, issue_type, page_url, created_by)
+		VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (project_id, issue_type, page_url) DO UPDATE SET created_at = now(), created_by = $5`,
+		id, projectID, string(issueType), pageURL, userID)
+	return err
+}
+
+// UnignoreIssue removes the ignored mark from an issue for a project.
+func (r *Repository) UnignoreIssue(ctx context.Context, projectID string, issueType IssueType, pageURL string) error {
+	if projectID == "" {
+		return errors.New("project_id required")
+	}
+	_, err := r.pool.Exec(ctx, `
+		DELETE FROM go_audit_issues_ignored
+		WHERE project_id = $1 AND issue_type = $2 AND page_url = $3`,
+		projectID, string(issueType), pageURL)
+	return err
+}
+
+// IgnoredIssue represents an ignored issue.
+type IgnoredIssue struct {
+	IssueType IssueType `json:"issueType"`
+	PageURL   string    `json:"pageUrl"`
+}
+
+// ListIgnoredIssues returns all ignored issues for a project.
+func (r *Repository) ListIgnoredIssues(ctx context.Context, projectID string) ([]IgnoredIssue, error) {
+	if projectID == "" {
+		return nil, errors.New("project_id required")
+	}
+	rows, err := r.pool.Query(ctx, `
+		SELECT issue_type, page_url FROM go_audit_issues_ignored
+		WHERE project_id = $1
+		ORDER BY issue_type, page_url`,
+		projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	ignored := []IgnoredIssue{}
+	for rows.Next() {
+		var issueType string
+		var pageURL string
+		if err := rows.Scan(&issueType, &pageURL); err != nil {
+			return nil, err
+		}
+		ignored = append(ignored, IgnoredIssue{
+			IssueType: IssueType(issueType),
+			PageURL:   pageURL,
+		})
+	}
+	return ignored, rows.Err()
+}

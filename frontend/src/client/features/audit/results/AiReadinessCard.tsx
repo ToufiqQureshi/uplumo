@@ -43,7 +43,7 @@ export function AiReadinessCard({
           <p className="text-xs text-background/70">
             {result.fixes.length === 0
               ? "Nothing to fix"
-              : `${result.fixes.length} fixes below`}
+              : `${result.fixes.length} ${result.fixes.length === 1 ? "fix" : "fixes"} below`}
           </p>
         </div>
         {result.groups.map((group) => (

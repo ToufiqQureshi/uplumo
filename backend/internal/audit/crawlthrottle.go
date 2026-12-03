@@ -43,6 +43,12 @@ type CrawlThrottle struct {
 	persist          func(context.Context, CrawlThrottleState) error
 	checkpointFailed bool
 	now              func() time.Time
+	// firstDelayMs is the first backoff after a 429 without Retry-After.
+	firstDelayMs int64
+	// maxPauseMs, when positive, is the longest pause the throttle sleeps
+	// through. A site that asks for more ends the crawl at once instead of
+	// leaving the audit idle for minutes with no progress.
+	maxPauseMs int64
 }
 
 // NewCrawlThrottle creates a throttle that refuses to start a request after
@@ -52,7 +58,7 @@ func NewCrawlThrottle(deadlineAt time.Time, previous *CrawlThrottleState, persis
 	if previous != nil {
 		state = *previous
 	}
-	return &CrawlThrottle{state: state, deadline: deadlineAt, persist: persist, now: time.Now}
+	return &CrawlThrottle{state: state, deadline: deadlineAt, persist: persist, now: time.Now, firstDelayMs: throttleFirstDelayMs}
 }
 
 // SetClock replaces the throttle's clock. Test-only.
@@ -63,6 +69,15 @@ func (t *CrawlThrottle) SetClock(now func() time.Time) {
 		now = time.Now
 	}
 	t.now = now
+}
+
+// SetBackoff sets the first backoff after a 429 without Retry-After and the
+// longest pause worth sleeping through (zero keeps no limit).
+func (t *CrawlThrottle) SetBackoff(firstDelay, maxPause time.Duration) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.firstDelayMs = firstDelay.Milliseconds()
+	t.maxPauseMs = maxPause.Milliseconds()
 }
 
 // CheckpointFailed reports whether persisting state failed.
@@ -135,7 +150,16 @@ func (t *CrawlThrottle) Backoff(ctx context.Context, attempt int, retryAfter str
 	if retryAfterDelay, ok := parseRetryAfterMs(retryAfter, t.now()); ok {
 		delayMs = max(delayMs, retryAfterDelay)
 	} else {
-		delayMs = max(delayMs, throttleFirstDelayMs*int64(math.Pow(2, float64(t.state.ConsecutiveRateLimits-1))))
+		delayMs = max(delayMs, t.firstDelayMs*int64(math.Pow(2, float64(t.state.ConsecutiveRateLimits-1))))
+	}
+	if t.maxPauseMs > 0 && delayMs > t.maxPauseMs {
+		// Too long to wait for: stop now, with the pause not taken.
+		t.state.ConsecutiveRateLimits = throttleMaxRetries + 1
+		t.mu.Unlock()
+		if err := t.save(ctx); err != nil {
+			return false, err
+		}
+		return false, nil
 	}
 	now := t.now()
 	pausedUntil := max(t.state.PausedUntilMs, now.Add(time.Duration(delayMs)*time.Millisecond).UnixMilli())

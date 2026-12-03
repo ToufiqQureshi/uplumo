@@ -1,11 +1,13 @@
 package audit
 
 import (
+	"cmp"
 	"context"
 	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -31,6 +33,8 @@ type Runner struct {
 	resolver       CrawlerAccessResolver
 	// minCheckTime is minLighthouseCheckTime; tests shorten it.
 	minCheckTime time.Duration
+	// backoffFirst and backoffMax shape the pause after a 429.
+	backoffFirst, backoffMax time.Duration
 }
 
 // RunnerConfig configures a Runner.
@@ -49,6 +53,9 @@ type RunnerConfig struct {
 	Logger         *slog.Logger
 	Now            func() time.Time
 	Resolver       CrawlerAccessResolver
+	// BackoffFirstDelay and BackoffMaxPause shape the pause after a 429;
+	// zero uses crawlBackoffFirst and crawlBackoffMax.
+	BackoffFirstDelay, BackoffMaxPause time.Duration
 }
 
 // NewRunner builds a Runner.
@@ -75,6 +82,8 @@ func NewRunner(config RunnerConfig) *Runner {
 		rendering: config.Rendering, externalChecks: config.ExternalChecks, logger: logger, now: now,
 		minCheckTime: minLighthouseCheckTime,
 		resolver:     config.Resolver,
+		backoffFirst: cmp.Or(config.BackoffFirstDelay, crawlBackoffFirst),
+		backoffMax:   cmp.Or(config.BackoffMaxPause, crawlBackoffMax),
 	}
 }
 
@@ -92,6 +101,13 @@ const (
 	// persistTimeout bounds the writes that save finished work after the
 	// phase's own deadline has passed.
 	persistTimeout = 30 * time.Second
+	// crawlBackoffFirst is the pause after a first 429 that sends no
+	// Retry-After; it doubles per consecutive 429 (5 s, 10 s, 20 s).
+	crawlBackoffFirst = 5 * time.Second
+	// crawlBackoffMax is the longest pause the crawl sleeps through. A site
+	// that asks for more ends the crawl with the rate-limit notice, because a
+	// silent multi-minute wait looks like a stuck audit.
+	crawlBackoffMax = 30 * time.Second
 )
 
 // Run executes the audit. A returned error means the audit failed and was
@@ -123,6 +139,7 @@ func (r *Runner) run(ctx, jobCtx context.Context, job JobPayload) error {
 		return ErrStartURLInvalid
 	}
 
+	phaseStart := r.now()
 	access := r.resolveCrawlerAccess(ctx, job, origin)
 	discoverer := discoverer{guard: r.guard, client: r.guard.NewClient(0), access: access, now: r.now}
 	seedURLs, robotsText := discoverer.DiscoverURLs(ctx, origin, maxPages, access)
@@ -131,40 +148,72 @@ func (r *Runner) run(ctx, jobCtx context.Context, job JobPayload) error {
 	if err := r.repo.InsertIssues(ctx, job.AuditID, aiIssues); err != nil {
 		return err
 	}
+	r.logger.InfoContext(ctx, "audit discovery complete", "audit_id", job.AuditID, "duration_ms", r.now().Sub(phaseStart).Milliseconds())
 
+	phaseStart = r.now()
 	ai := &aiSiteSignals{}
 	pagesCrawled, err := r.crawl(ctx, job, origin, seedURLs, robots, maxPages, ai)
 	if err != nil {
 		return err
 	}
+	r.logger.InfoContext(ctx, "audit crawl complete", "audit_id", job.AuditID, "pages_crawled", pagesCrawled, "duration_ms", r.now().Sub(phaseStart).Milliseconds())
 
 	// The crawl may have used its whole deadline. Optional paid rendering and
 	// final checks run on the job's clock, so a full crawl is still finalized.
 	ctx = jobCtx
+	if err := r.setPhase(ctx, job, "finishing"); err != nil {
+		return err
+	}
+
+	phaseStart = r.now()
 	if job.Config.RenderJavaScript && r.renderer != nil {
 		if err := r.renderJavaScriptPages(ctx, job, ai); err != nil {
 			r.logger.WarnContext(ctx, "render app-shell pages for Site Audit", "audit_id", job.AuditID, "err", err)
 		}
 	}
+	renderDuration := r.now().Sub(phaseStart).Milliseconds()
+
+	phaseStart = r.now()
 	if err := r.finalizeChecks(ctx, job); err != nil {
 		return err
 	}
+	finalizeChecksDuration := r.now().Sub(phaseStart).Milliseconds()
+
+	phaseStart = r.now()
 	if err := r.repo.InsertIssues(ctx, job.AuditID, ai.issues(job.StartURL)); err != nil {
 		return err
 	}
+	aiIssuesDuration := r.now().Sub(phaseStart).Milliseconds()
+
+	if renderDuration > 0 {
+		r.logger.InfoContext(ctx, "audit rendering complete", "audit_id", job.AuditID, "duration_ms", renderDuration)
+	}
+	r.logger.InfoContext(ctx, "audit finalizeChecks complete", "audit_id", job.AuditID, "duration_ms", finalizeChecksDuration)
+	r.logger.InfoContext(ctx, "audit ai.issues complete", "audit_id", job.AuditID, "duration_ms", aiIssuesDuration)
+
+	phaseStart = r.now()
 	lighthouseCtx, cancelLighthouse := context.WithTimeout(ctx, lighthouseBudget)
 	defer cancelLighthouse()
 	if err := r.lighthousePhase(lighthouseCtx, job); err != nil {
 		return err
 	}
-	if err := r.repo.CompleteAudit(ctx, job.AuditID, job.AuditID, pagesCrawled, maxPages); err != nil {
-		return err
-	}
+	r.logger.InfoContext(ctx, "audit lighthouse complete", "audit_id", job.AuditID, "duration_ms", r.now().Sub(phaseStart).Milliseconds())
+
+	// Schedule external checks before marking audit complete, so the audit
+	// doesn't appear done while checks are still queued.
+	phaseStart = r.now()
 	if r.externalChecks != nil {
 		if err := r.externalChecks.schedule(ctx, job, ai); err != nil {
 			r.logger.WarnContext(ctx, "schedule external audit checks", "audit_id", job.AuditID, "err", err)
 		}
 	}
+	r.logger.InfoContext(ctx, "audit externalChecks.schedule complete", "audit_id", job.AuditID, "duration_ms", r.now().Sub(phaseStart).Milliseconds())
+
+	// Mark audit as complete after all checks are scheduled
+	if err := r.repo.CompleteAudit(ctx, job.AuditID, job.AuditID, pagesCrawled, maxPages); err != nil {
+		return err
+	}
+
 	if r.progress != nil {
 		_ = r.progress.Clear(ctx, job.AuditID)
 	}
@@ -255,6 +304,7 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 		return 0, ErrStartURLInvalid
 	}
 	visited := map[string]struct{}{}
+	queued := map[string]struct{}{} // Track URLs already added to queue to avoid duplicates
 	seeds := map[string]bool{}
 	var blockedSitemap []DetectedIssue
 	for _, seed := range seedURLs {
@@ -271,45 +321,67 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 	queue := []crawlQueueItem{}
 	if robots.IsAllowed(startNormalized) {
 		queue = append(queue, crawlQueueItem{url: startNormalized, depth: 0, inSitemap: seeds[startNormalized]})
+		queued[startNormalized] = struct{}{}
 	}
 	for _, seed := range seedURLs {
 		if normalized, ok := normalizeURL(seed, ""); ok && robots.IsAllowed(normalized) {
-			queue = append(queue, crawlQueueItem{url: normalized, inSitemap: true})
+			if _, alreadyQueued := queued[normalized]; !alreadyQueued {
+				queue = append(queue, crawlQueueItem{url: normalized, inSitemap: true})
+				queued[normalized] = struct{}{}
+			}
 		}
 	}
 
 	throttle := NewCrawlThrottle(r.now().Add(auditDeadline), nil, nil)
+	throttle.SetBackoff(r.backoffFirst, r.backoffMax)
 	window := CrawlWindow.Initial
 	pagesCrawled := 0
 	stoppedEarly := false
+	batchNum := 0
 
 	for len(queue) > 0 && pagesCrawled < maxPages {
 		if ctx.Err() != nil {
 			return pagesCrawled, ctx.Err()
 		}
+		batchNum++
 		batchSize := min(window, len(queue))
 		batchSize = min(batchSize, maxPages-pagesCrawled)
 		batch := queue[:batchSize]
 		queue = queue[batchSize:]
+		queueRemainingAfter := len(queue)
 
+		batchStart := r.now()
 		ready, err := throttle.Ready(ctx)
 		if err != nil {
 			return pagesCrawled, err
 		}
+		throttleWaitMs := r.now().Sub(batchStart).Milliseconds()
 		if !ready {
+			r.logger.InfoContext(ctx, "crawl batch throttled", "audit_id", job.AuditID, "batch", batchNum, "batch_size", batchSize, "queue_remaining", queueRemainingAfter, "pages_crawled", pagesCrawled)
 			stoppedEarly = true
 			break
 		}
 
+		fetchStart := r.now()
+		// The batch is the fetch window: its pages load side by side, so one
+		// slow URL delays the batch by its own time, not the sum of them.
 		results := make([]CrawlResult, len(batch))
+		var fetches sync.WaitGroup
 		for i, item := range batch {
 			if _, seen := visited[item.url]; seen {
 				continue
 			}
 			visited[item.url] = struct{}{}
-			results[i] = r.fetchWithRetry(ctx, throttle, job, item.url)
+			fetches.Add(1)
+			go func() {
+				defer fetches.Done()
+				results[i] = r.fetchWithRetry(ctx, throttle, job, item.url)
+			}()
 		}
+		fetches.Wait()
+		fetchMs := r.now().Sub(fetchStart).Milliseconds()
 
+		processStart := r.now()
 		pages := make([]CrawledPageResult, 0, len(batch))
 		issues := make([]DetectedIssue, 0, len(batch))
 		progressEntries := make([]ProgressEntry, 0, len(batch))
@@ -333,6 +405,7 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 				URL: page.URL, StatusCode: page.StatusCode, Title: page.Title, CrawledAt: r.now().UnixMilli(),
 			})
 		}
+		processMs := r.now().Sub(processStart).Milliseconds()
 
 		if err := r.repo.InsertCrawledBatch(ctx, job.AuditID, pages, issues); err != nil {
 			return pagesCrawled, err
@@ -349,6 +422,8 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 		}); err != nil {
 			return pagesCrawled, err
 		}
+
+		r.logger.InfoContext(ctx, "crawl batch complete", "audit_id", job.AuditID, "batch", batchNum, "batch_size", batchSize, "pages_fetched", len(pages), "pages_total", pagesCrawled, "queue_size", len(queue), "throttle_wait_ms", throttleWaitMs, "fetch_ms", fetchMs, "process_ms", processMs)
 
 		window = AdjustCrawlWindow(window, pages, CrawlWindow)
 
@@ -383,6 +458,9 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 				if _, seen := visited[next]; seen {
 					continue
 				}
+				if _, alreadyQueued := queued[next]; alreadyQueued {
+					continue // Already queued, skip
+				}
 				if !isCrawlableURL(next) || !robots.IsAllowed(next) {
 					continue
 				}
@@ -393,6 +471,7 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 					depth = 1
 				}
 				queue = append(queue, crawlQueueItem{url: next, depth: depth})
+				queued[next] = struct{}{}
 			}
 		}
 	}
@@ -420,8 +499,7 @@ func (r *Runner) fetchWithRetry(ctx context.Context, throttle *CrawlThrottle, jo
 			result.RateLimited = attempt > 0
 			return result
 		}
-		retryAfter := ""
-		allowed, err := throttle.Backoff(ctx, attempt, retryAfter)
+		allowed, err := throttle.Backoff(ctx, attempt, result.RetryAfter)
 		if err != nil || !allowed {
 			result.RateLimited = true
 			return result
@@ -526,9 +604,75 @@ func (r *Runner) lighthousePhase(ctx context.Context, job JobPayload) error {
 	if err := r.repo.InsertLighthouseResults(persistCtx, job.AuditID, results); err != nil {
 		return err
 	}
+
+	// Generate issues from CWV metrics
+	issues := lighthouseIssuesFromMetrics(results)
+	if len(issues) > 0 {
+		if err := r.repo.InsertIssues(persistCtx, job.AuditID, issues); err != nil {
+			r.logger.LogAttrs(persistCtx, slog.LevelError, "failed to insert lighthouse issues", slog.String("auditID", job.AuditID), slog.String("err", err.Error()))
+		}
+	}
+
 	return r.repo.UpdateAuditProgress(persistCtx, job.AuditID, job.AuditID, ProgressUpdate{
 		LighthouseCompleted: &completed, LighthouseFailed: &failed, CurrentPhase: phasePtr("finalizing"),
 	})
+}
+
+// lighthouseIssuesFromMetrics converts Lighthouse metrics to DetectedIssue records
+// for poor/needs-improvement Core Web Vitals using Google's thresholds.
+func lighthouseIssuesFromMetrics(results []LighthouseRecord) []DetectedIssue {
+	issues := []DetectedIssue{}
+
+	for _, result := range results {
+		// Skip failed checks
+		if result.ErrorMessage != nil {
+			continue
+		}
+
+		// LCP > 2.5s is poor/needs-improvement (Google's threshold)
+		if result.LcpMs != nil && *result.LcpMs > 2500 {
+			issues = append(issues, DetectedIssue{
+				IssueType: IssueLargestContentfulPaint,
+				PageURL:   result.URL,
+				Details: map[string]any{
+					"device":  result.Strategy,
+					"lcpMs":   *result.LcpMs,
+					"pageUrl": result.URL,
+				},
+				DedupeKey: result.Strategy, // one per device type
+			})
+		}
+
+		// CLS > 0.1 is poor/needs-improvement (Google's threshold)
+		if result.CLS != nil && *result.CLS > 0.1 {
+			issues = append(issues, DetectedIssue{
+				IssueType: IssueCumulativeLayoutShift,
+				PageURL:   result.URL,
+				Details: map[string]any{
+					"device":  result.Strategy,
+					"cls":     *result.CLS,
+					"pageUrl": result.URL,
+				},
+				DedupeKey: result.Strategy, // one per device type
+			})
+		}
+
+		// INP (TBT replacement) > 300ms is poor/needs-improvement
+		if result.InpMs != nil && *result.InpMs > 300 {
+			issues = append(issues, DetectedIssue{
+				IssueType: IssueTotalBlockingTime,
+				PageURL:   result.URL,
+				Details: map[string]any{
+					"device":  result.Strategy,
+					"inpMs":   *result.InpMs,
+					"pageUrl": result.URL,
+				},
+				DedupeKey: result.Strategy, // one per device type
+			})
+		}
+	}
+
+	return issues
 }
 
 // setPhase records the audit's current phase.

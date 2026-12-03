@@ -123,7 +123,7 @@ function announceCreditsUsed(response: Response) {
 export async function apiRequest<T>(
   path: string,
   schema: z.ZodType<T>,
-  method: "GET" | "POST" = "GET",
+  method: "GET" | "POST" | "DELETE" = "GET",
   jsonBody?: unknown,
   /** cachedOnly: answer from cache or fail with 409 refresh_required; never buy. */
   options: { cachedOnly?: boolean } = {},
@@ -132,7 +132,7 @@ export async function apiRequest<T>(
     throw new TypeError("GET requests cannot include a JSON body");
   }
   const requestBody =
-    method === "POST" && jsonBody !== undefined
+    method !== "GET" && jsonBody !== undefined
       ? JSON.stringify(jsonBody)
       : undefined;
   const idempotency =

@@ -43,7 +43,7 @@ const auditStatusSchema = z.object({
   completedAt: nullableString,
 });
 
-const auditPageSchema = z.object({
+export const auditPageSchema = z.object({
   id: z.string(),
   url: z.string(),
   statusCode: nullableNumber,
@@ -249,6 +249,17 @@ const capabilitiesSchema = z.object({
   maxJavaScriptCredits: z.number().int().nonnegative().optional(),
 });
 
+const ignoredIssueSchema = z.object({
+  issueType: z.string(),
+  pageUrl: z.string(),
+});
+const ignoredIssuesListSchema = z.object({
+  ignored: z.array(ignoredIssueSchema),
+});
+const ignoredIssueMutationSchema = z.object({ status: z.string() });
+
+export type IgnoredIssue = z.infer<typeof ignoredIssueSchema>;
+
 function auditPath(projectId: string, endpoint: string) {
   return `/api/v1/projects/${encodeURIComponent(projectId)}/audit/${endpoint}`;
 }
@@ -365,6 +376,41 @@ export function exportAuditLighthouseIssues(input: {
     auditPath(projectId, "lighthouse/export"),
     lighthouseExportSchema,
     "POST",
+    body,
+  );
+}
+
+/** Returns all ignored issues for a project. */
+export function listIgnoredIssues(input: { data: { projectId: string } }) {
+  return apiRequest(
+    auditPath(input.data.projectId, "ignored-issues"),
+    ignoredIssuesListSchema,
+    "GET",
+  );
+}
+
+/** Marks an issue as ignored for a project. */
+export function ignoreIssue(input: {
+  data: { projectId: string; issueType: string; pageUrl: string };
+}) {
+  const { projectId, ...body } = input.data;
+  return apiRequest(
+    auditPath(projectId, "ignored-issues"),
+    ignoredIssueMutationSchema,
+    "POST",
+    body,
+  );
+}
+
+/** Removes the ignored mark from an issue. */
+export function unignoreIssue(input: {
+  data: { projectId: string; issueType: string; pageUrl: string };
+}) {
+  const { projectId, ...body } = input.data;
+  return apiRequest(
+    auditPath(projectId, "ignored-issues"),
+    ignoredIssueMutationSchema,
+    "DELETE",
     body,
   );
 }

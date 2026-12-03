@@ -122,6 +122,77 @@ describe("compareAuditResults", () => {
     expect(diff.removedPages).toBe(1);
     expect(diff.changes).toEqual([]);
   });
+
+  it("detects when audit settings differ", () => {
+    const before = results([]);
+    const after = results([]);
+    after.audit.config.renderJavaScript = !after.audit.config.renderJavaScript;
+
+    const diff = compareAuditResults(before, after);
+    expect(diff.settingsDifferent).toBe(true);
+  });
+
+  it("detects when audit settings are the same", () => {
+    const before = results([]);
+    const after = results([]);
+
+    const diff = compareAuditResults(before, after);
+    expect(diff.settingsDifferent).toBe(false);
+  });
+
+  it("calculates issue type changes", () => {
+    const before = results([]);
+    before.issues = [
+      {
+        id: "i1",
+        pageId: null,
+        pageUrl: "https://example.com",
+        issueType: "missing-title",
+        severity: "warning",
+        detailsJson: null,
+      },
+      {
+        id: "i2",
+        pageId: null,
+        pageUrl: "https://example.com",
+        issueType: "missing-title",
+        severity: "warning",
+        detailsJson: null,
+      },
+    ];
+
+    const after = results([]);
+    after.issues = [
+      {
+        id: "i3",
+        pageId: null,
+        pageUrl: "https://example.com",
+        issueType: "missing-title",
+        severity: "warning",
+        detailsJson: null,
+      },
+      {
+        id: "i4",
+        pageId: null,
+        pageUrl: "https://example.com",
+        issueType: "missing-meta",
+        severity: "warning",
+        detailsJson: null,
+      },
+    ];
+
+    const diff = compareAuditResults(before, after);
+    expect(diff.issueTypeChanges).toContainEqual({
+      type: "missing-title",
+      added: 0,
+      removed: 1,
+    });
+    expect(diff.issueTypeChanges).toContainEqual({
+      type: "missing-meta",
+      added: 1,
+      removed: 0,
+    });
+  });
   it("finds the latest matching pair when a newer crawl used another start URL", () => {
     const pair = latestComparablePair([
       auditItem("latest-other", "https://other.example/"),
@@ -132,5 +203,56 @@ describe("compareAuditResults", () => {
       "newer-example",
       "older-example",
     ]);
+  });
+
+  it("selects the most recent pair for each domain and prefers project domain match", () => {
+    // This matches the bug scenario: before Dec2 existed, it was comparing caliwmace.pl Nov9→Nov10
+    // instead of uplumo.com Oct29→Nov21
+    const pair = latestComparablePair(
+      [
+        auditItem("dec2", "https://uplumo.com/"),
+        auditItem("nov21", "https://uplumo.com/"),
+        auditItem("nov10", "https://caliwmace.pl/"),
+        auditItem("nov9", "https://caliwmace.pl/"),
+        auditItem("oct29-1", "https://uplumo.com/"),
+        auditItem("oct29-2", "https://uplumo.com/"),
+      ],
+      "uplumo.com",
+    );
+    // Should return the two most recent uplumo.com audits
+    expect(pair.map((audit) => audit.id)).toEqual(["dec2", "nov21"]);
+  });
+
+  it("falls back to any domain pair if project domain has fewer than 2 audits", () => {
+    const pair = latestComparablePair(
+      [
+        auditItem("only-one", "https://uplumo.com/"),
+        auditItem("other-2", "https://other.example/"),
+        auditItem("other-1", "https://other.example/"),
+      ],
+      "uplumo.com",
+    );
+    // Should return the other.example pair since uplumo.com has only 1
+    expect(pair.map((audit) => audit.id)).toEqual(["other-2", "other-1"]);
+  });
+
+  it("filters out incomplete audits", () => {
+    const pair = latestComparablePair([
+      { ...auditItem("running", "https://example.com/"), status: "running" },
+      auditItem("completed-2", "https://example.com/"),
+      auditItem("completed-1", "https://example.com/"),
+    ]);
+    expect(pair.map((audit) => audit.id)).toEqual([
+      "completed-2",
+      "completed-1",
+    ]);
+  });
+
+  it("returns empty array if less than 2 completed audits with same start URL", () => {
+    const pair = latestComparablePair([
+      auditItem("only-one", "https://example.com/"),
+      auditItem("other", "https://other.example/"),
+    ]);
+    expect(pair).toEqual([]);
   });
 });

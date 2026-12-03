@@ -17,6 +17,7 @@ import type {
   PagesFilters,
   PerformanceFilters,
 } from "@/client/features/audit/results/AuditResultsTableFilterLogic";
+import { isMinGreaterThanMax } from "@/client/features/audit/results/AuditResultsTableFilterLogic";
 
 export function PagesFilterBar({
   filters,
@@ -245,12 +246,30 @@ function RangeFilter({
   onMinChange: (value: string) => void;
   onMaxChange: (value: string) => void;
 }) {
+  const hasInvalidRange = isMinGreaterThanMax(min, max);
   return (
-    <DataTableRangeFilter
-      label={label}
-      min={{ value: min, onChange: (event) => onMinChange(event.target.value) }}
-      max={{ value: max, onChange: (event) => onMaxChange(event.target.value) }}
-    />
+    <div className="space-y-1">
+      <DataTableRangeFilter
+        label={label}
+        min={{
+          value: min,
+          onChange: (event) => onMinChange(event.target.value),
+          placeholder: "Min",
+          "aria-label": `${label} minimum`,
+          min: "0",
+        }}
+        max={{
+          value: max,
+          onChange: (event) => onMaxChange(event.target.value),
+          placeholder: "Max",
+          "aria-label": `${label} maximum`,
+          min: "0",
+        }}
+      />
+      {hasInvalidRange && (
+        <p className="text-xs text-destructive">Min is greater than max</p>
+      )}
+    </div>
   );
 }
 

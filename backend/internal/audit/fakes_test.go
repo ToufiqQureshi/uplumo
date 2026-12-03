@@ -35,6 +35,7 @@ type memoryStore struct {
 	failInsert     bool
 	completedCalls int
 	failedCalls    int
+	ignored        map[string]map[IgnoredIssue]bool
 }
 
 func newMemoryStore() *memoryStore {
@@ -373,6 +374,45 @@ func (m *memoryStore) CountPagesByFetchClass(_ context.Context, auditID string, 
 		}
 	}
 	return count, nil
+}
+
+func (m *memoryStore) IgnoreIssue(_ context.Context, projectID string, issueType IssueType, pageURL string, _ *string) error {
+	if projectID == "" || pageURL == "" {
+		return errors.New("project_id and page_url required")
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.ignored == nil {
+		m.ignored = map[string]map[IgnoredIssue]bool{}
+	}
+	if m.ignored[projectID] == nil {
+		m.ignored[projectID] = map[IgnoredIssue]bool{}
+	}
+	m.ignored[projectID][IgnoredIssue{IssueType: issueType, PageURL: pageURL}] = true
+	return nil
+}
+
+func (m *memoryStore) UnignoreIssue(_ context.Context, projectID string, issueType IssueType, pageURL string) error {
+	if projectID == "" || pageURL == "" {
+		return errors.New("project_id and page_url required")
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.ignored[projectID], IgnoredIssue{IssueType: issueType, PageURL: pageURL})
+	return nil
+}
+
+func (m *memoryStore) ListIgnoredIssues(_ context.Context, projectID string) ([]IgnoredIssue, error) {
+	if projectID == "" {
+		return nil, errors.New("project_id required")
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	ignored := []IgnoredIssue{}
+	for item := range m.ignored[projectID] {
+		ignored = append(ignored, item)
+	}
+	return ignored, nil
 }
 
 // recordingScheduler records enqueued and terminated audits.

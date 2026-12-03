@@ -44,6 +44,10 @@ func Mount(mux *http.ServeMux, d Deps) {
 	} {
 		mux.Handle("POST /api/v1/projects/{projectId}/audit/"+route.path, protect(route.fn(d)))
 	}
+	// Register ignored-issues endpoint for POST, DELETE, and GET
+	mux.Handle("POST /api/v1/projects/{projectId}/audit/ignored-issues", protect(ignoredIssuesHandler(d)))
+	mux.Handle("DELETE /api/v1/projects/{projectId}/audit/ignored-issues", protect(ignoredIssuesHandler(d)))
+	mux.Handle("GET /api/v1/projects/{projectId}/audit/ignored-issues", protect(ignoredIssuesHandler(d)))
 }
 
 type badRequest string
@@ -324,5 +328,77 @@ func lighthouseExportHandler(d Deps) http.HandlerFunc {
 			return nil, err
 		}
 		return d.Service.ExportLighthouse(r.Context(), req.ResultID, projectID, req.Mode, req.Category)
+	})
+}
+
+type ignoredIssueRequest struct {
+	IssueType string `json:"issueType"`
+	PageURL   string `json:"pageUrl"`
+}
+
+// Bounds on one ignore request, so a caller cannot store unbounded text.
+const (
+	maxIgnoredIssueTypeLen = 64
+	maxIgnoredPageURLLen   = 2048
+)
+
+// ignoredIssuesHandler handles POST to ignore, DELETE to restore and GET to
+// list ignored issues. Every call is scoped to the project that the
+// project-access middleware already checked for the signed-in user.
+func ignoredIssuesHandler(d Deps) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if d.Service == nil {
+			httpx.WriteError(w, http.StatusServiceUnavailable, "audit_unavailable", "Site audits are not set up on this server.")
+			return
+		}
+		if _, ok := auth.ProjectOrganizationFromContext(r.Context()); !ok {
+			d.Logger.ErrorContext(r.Context(), "audit request without project organization")
+			httpx.WriteError(w, http.StatusInternalServerError, "internal", "Something went wrong. Please try again.")
+			return
+		}
+		projectID := r.PathValue("projectId")
+
+		switch r.Method {
+		case http.MethodGet:
+			ignored, err := d.Service.ListIgnoredIssues(r.Context(), projectID)
+			if err != nil {
+				writeError(r.Context(), d.Logger, w, err)
+				return
+			}
+			httpx.WriteJSON(w, http.StatusOK, map[string]any{"ignored": ignored})
+		case http.MethodPost, http.MethodDelete:
+			var req ignoredIssueRequest
+			if err := decode(w, r, &req); err != nil {
+				writeError(r.Context(), d.Logger, w, err)
+				return
+			}
+			if req.IssueType == "" || req.PageURL == "" {
+				writeError(r.Context(), d.Logger, w, badRequest("issueType and pageUrl required"))
+				return
+			}
+			if len(req.IssueType) > maxIgnoredIssueTypeLen || len(req.PageURL) > maxIgnoredPageURLLen {
+				writeError(r.Context(), d.Logger, w, badRequest("issueType or pageUrl is too long"))
+				return
+			}
+			if r.Method == http.MethodDelete {
+				if err := d.Service.UnignoreIssue(r.Context(), projectID, IssueType(req.IssueType), req.PageURL); err != nil {
+					writeError(r.Context(), d.Logger, w, err)
+					return
+				}
+				httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "restored"})
+				return
+			}
+			var userID *string
+			if user, ok := auth.UserFromContext(r.Context()); ok && user.ID != "" {
+				userID = &user.ID
+			}
+			if err := d.Service.IgnoreIssue(r.Context(), projectID, IssueType(req.IssueType), req.PageURL, userID); err != nil {
+				writeError(r.Context(), d.Logger, w, err)
+				return
+			}
+			httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ignored"})
+		default:
+			httpx.WriteError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Method not allowed")
+		}
 	})
 }

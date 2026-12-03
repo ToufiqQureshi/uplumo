@@ -24,11 +24,24 @@ import {
   filterPages,
   nullableNumberSort,
   nullableStringSort,
+  cycleSortOrder,
   type PageRow,
   type PagesFilters,
 } from "@/client/features/audit/results/AuditResultsTableFilterLogic";
 
 const pageColumnHelper = createColumnHelper<PageRow>();
+
+/**
+ * Comparator for sorting images column by missing alt count, then total count.
+ */
+export function imagesSortComparator(
+  left: { imagesMissingAlt: number; imagesTotal: number },
+  right: { imagesMissingAlt: number; imagesTotal: number },
+): number {
+  const missingDiff = left.imagesMissingAlt - right.imagesMissingAlt;
+  if (missingDiff !== 0) return missingDiff;
+  return left.imagesTotal - right.imagesTotal;
+}
 
 /**
  * Path shown in the URL/redirect cells. Redirect sources on another host
@@ -163,21 +176,25 @@ function buildPagesColumns({
     }),
     pageColumnHelper.display({
       id: "images",
-      header: ({ column }) => <SortableHeader column={column} label="Images" />,
+      header: ({ column }) => (
+        <SortableHeader
+          column={column}
+          label="Images"
+          title="Missing alt / total images"
+        />
+      ),
       cell: ({ row }) => {
         if (!hasAnalyzedContent(row.original)) return <EmptyCell />;
-        return row.original.imagesMissingAlt > 0 ? (
-          <span className="text-warning">
+        const isMissing = row.original.imagesMissingAlt > 0;
+        return (
+          <span className={isMissing ? "text-warning" : ""}>
             {row.original.imagesMissingAlt}/{row.original.imagesTotal}
           </span>
-        ) : (
-          row.original.imagesTotal
         );
       },
       enableSorting: true,
       sortingFn: (left, right) =>
-        left.original.imagesMissingAlt - right.original.imagesMissingAlt ||
-        left.original.imagesTotal - right.original.imagesTotal,
+        imagesSortComparator(left.original, right.original),
     }),
     pageColumnHelper.accessor("responseTimeMs", {
       header: ({ column }) => <SortableHeader column={column} label="Speed" />,
@@ -230,11 +247,33 @@ export function PagesTable({
       }),
     [issues, pages, startUrl],
   );
+
+  // Handle sorting with cycling: asc -> desc -> default
+  const handleSortingChange = (
+    newSorting: SortingState | ((prev: SortingState) => SortingState),
+  ) => {
+    const resolvedNewSorting =
+      typeof newSorting === "function" ? newSorting(sorting) : newSorting;
+
+    // If the new sorting is the same as current, we're cycling
+    // Find which column was clicked by comparing states
+    if (resolvedNewSorting.length > 0 && sorting.length > 0) {
+      const clickedColumn = resolvedNewSorting[0]?.id;
+      if (clickedColumn) {
+        const cycledSorting = cycleSortOrder(clickedColumn, sorting);
+        setSorting(cycledSorting);
+        return;
+      }
+    }
+
+    setSorting(resolvedNewSorting);
+  };
+
   const table = useDataTable({
     data: filteredPages,
     columns,
     state: { sorting },
-    onSortingChange: setSorting,
+    onSortingChange: handleSortingChange,
     withSorting: true,
   });
 

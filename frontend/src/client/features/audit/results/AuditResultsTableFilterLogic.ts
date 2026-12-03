@@ -87,6 +87,10 @@ export function filterPages(rows: PageRow[], filters: PagesFilters) {
     if (filters.fetchClass !== "all" && row.fetchClass !== filters.fetchClass) {
       return false;
     }
+    // "Read" filter should exclude pages with no readable content
+    if (filters.fetchClass === "ok" && row.wordCount === 0) {
+      return false;
+    }
     if (!matchesRange(row.wordCount, filters.minWords, filters.maxWords)) {
       return false;
     }
@@ -170,6 +174,17 @@ function parseFilterNumber(value: string) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+/**
+ * Check if min > max in a range filter.
+ * Returns true if both values are set and min is greater than max.
+ */
+export function isMinGreaterThanMax(minRaw: string, maxRaw: string): boolean {
+  const min = parseFilterNumber(minRaw);
+  const max = parseFilterNumber(maxRaw);
+  if (min == null || max == null) return false;
+  return min > max;
+}
+
 export function nullableNumberSort(
   left: { getValue: (columnId: string) => number | null },
   right: { getValue: (columnId: string) => number | null },
@@ -194,4 +209,35 @@ export function nullableStringSort(
   if (!a) return 1;
   if (!b) return -1;
   return a.localeCompare(b);
+}
+
+/**
+ * Cycles the sort order for a column: asc -> desc -> default (URL asc).
+ * Returns the new sorting state.
+ *
+ * @param columnId The column being sorted
+ * @param currentSorting Current sorting state
+ * @param defaultColumnId The default sort column (usually "url")
+ * @returns New sorting state after cycling
+ */
+export function cycleSortOrder(
+  columnId: string,
+  currentSorting: Array<{ id: string; desc: boolean }>,
+  defaultColumnId: string = "url",
+): Array<{ id: string; desc: boolean }> {
+  // Get current sort state for this column
+  const currentSort = currentSorting.find((s) => s.id === columnId);
+
+  if (!currentSort) {
+    // Not sorting this column yet → start with asc
+    return [{ id: columnId, desc: false }];
+  }
+
+  if (!currentSort.desc) {
+    // Currently asc → switch to desc
+    return [{ id: columnId, desc: true }];
+  }
+
+  // Currently desc → reset to default (URL asc)
+  return [{ id: defaultColumnId, desc: false }];
 }

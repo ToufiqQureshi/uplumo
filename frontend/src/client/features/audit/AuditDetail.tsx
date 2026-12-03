@@ -238,16 +238,19 @@ function ProgressCard({
       ? Math.round((lighthouseDone / status.lighthouseTotal) * 100)
       : 0;
   const isLighthousePhase = status.currentPhase === "lighthouse";
+  const isFinishingPhase = status.currentPhase === "finishing";
   const phaseLabel =
     status.currentPhase === "discovery"
       ? "Discovery"
       : status.currentPhase === "crawling"
         ? "Crawling"
-        : status.currentPhase === "lighthouse"
-          ? "Lighthouse"
-          : status.currentPhase === "finalizing"
-            ? "Finalizing"
-            : "Running";
+        : status.currentPhase === "finishing"
+          ? "Finishing"
+          : status.currentPhase === "lighthouse"
+            ? "Lighthouse"
+            : status.currentPhase === "finalizing"
+              ? "Finalizing"
+              : "Running";
   const progress = isLighthousePhase ? lighthouseProgress : crawlProgress;
 
   const crawlProgressQuery = useQuery({
@@ -266,7 +269,11 @@ function ProgressCard({
         <CardHeader>
           <CardTitle className="flex items-center gap-2 font-medium">
             <Spinner className="text-primary" aria-hidden />
-            {isLighthousePhase ? "Running Lighthouse checks" : "Crawling pages"}
+            {isLighthousePhase
+              ? "Running Lighthouse checks"
+              : isFinishingPhase
+                ? "No more pages found — finishing checks"
+                : "Crawling pages"}
           </CardTitle>
           <CardAction>
             <Badge variant="secondary">{phaseLabel}</Badge>

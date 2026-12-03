@@ -11,5 +11,7 @@ export const auditSearchSchema = z.object({
   auditId: z.string().optional().catch(undefined),
   // Pre-fills the launch form (the dashboard's "Audit your site" step).
   url: z.string().optional().catch(undefined),
-  tab: z.enum(auditTabs).catch("issues").default("issues"),
+  // Tab is only relevant when viewing an audit detail (auditId present).
+  // The default is set in the route logic, not here.
+  tab: z.enum(auditTabs).optional().catch(undefined),
 });

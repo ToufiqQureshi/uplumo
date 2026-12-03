@@ -11,6 +11,8 @@ import {
   IssuesView,
   resolveIssueSeverity,
 } from "@/client/features/audit/results/IssuesView";
+import { partitionIgnoredIssues } from "@/client/features/audit/results/ignoredIssues";
+import { useIgnoredIssues } from "@/client/features/audit/results/useIgnoredIssues";
 import { PagesTable } from "@/client/features/audit/results/PagesTable";
 import { ShopifyCrawlWarning } from "@/client/features/audit/results/ShopifyCrawlWarning";
 import { RenderingWarnings } from "@/client/features/audit/results/RenderingWarnings";
@@ -47,7 +49,14 @@ export function ResultsView({
   /** The page already says bot protection blocked the whole site. */
   siteBlocked: boolean;
 }) {
-  const { audit, pages, lighthouse, issues } = data;
+  const { audit, pages, lighthouse } = data;
+  const ignoredPairs = useIgnoredIssues(projectId);
+  // Ignored (issue type, page) pairs leave every count; the Issues tab lists
+  // them apart so they can be restored.
+  const { active: issues, ignored: ignoredIssues } = useMemo(
+    () => partitionIgnoredIssues(data.issues, ignoredPairs),
+    [data.issues, ignoredPairs],
+  );
   const crawlStopped = issues.some(
     (issue) => issue.issueType === "crawl-rate-limited",
   );
@@ -156,7 +165,12 @@ export function ResultsView({
       />
 
       {activeTab === "issues" && (
-        <IssuesView issues={issues} pages={pages} tabs={tabs} />
+        <IssuesView
+          issues={issues}
+          ignoredIssues={ignoredIssues}
+          pages={pages}
+          tabs={tabs}
+        />
       )}
       {activeTab === "pages" && (
         <PagesTable

@@ -25,6 +25,9 @@ type Store interface {
 	MarkJavaScriptRenderFailed(ctx context.Context, auditID, pageURL string) error
 	RunMultipageChecks(ctx context.Context, auditID string) ([]DetectedIssue, bool, error)
 	CountPagesByFetchClass(ctx context.Context, auditID string, class PageFetchClass) (int, error)
+	IgnoreIssue(ctx context.Context, projectID string, issueType IssueType, pageURL string, userID *string) error
+	UnignoreIssue(ctx context.Context, projectID string, issueType IssueType, pageURL string) error
+	ListIgnoredIssues(ctx context.Context, projectID string) ([]IgnoredIssue, error)
 }
 
 // compile-time assertion that *Repository satisfies Store.

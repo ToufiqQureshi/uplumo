@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -19,7 +20,13 @@ type Crawler struct {
 	access *CrawlerAccess
 	// maxHTMLBytes bounds the HTML read per page.
 	maxHTMLBytes int
+	// requestTimeout bounds one page fetch, redirects and body included.
+	requestTimeout time.Duration
 }
+
+// defaultRequestTimeout is how long one page may take before the crawl gives
+// up on it. A hanging URL otherwise holds its batch for the whole time.
+const defaultRequestTimeout = 15 * time.Second
 
 // CrawlerOptions configures a Crawler. Zero values select safe defaults.
 type CrawlerOptions struct {
@@ -27,6 +34,8 @@ type CrawlerOptions struct {
 	Client       *http.Client
 	Access       *CrawlerAccess
 	MaxHTMLBytes int
+	// RequestTimeout bounds one page fetch; zero uses defaultRequestTimeout.
+	RequestTimeout time.Duration
 }
 
 // NewCrawler builds a crawler. A nil guard uses the default SSRF guard.
@@ -35,15 +44,19 @@ func NewCrawler(options CrawlerOptions) *Crawler {
 	if guard == nil {
 		guard = NewGuard()
 	}
+	requestTimeout := options.RequestTimeout
+	if requestTimeout <= 0 {
+		requestTimeout = defaultRequestTimeout
+	}
 	client := options.Client
 	if client == nil {
-		client = guard.NewClient(30 * time.Second)
+		client = guard.NewClient(requestTimeout)
 	}
 	maxHTMLBytes := options.MaxHTMLBytes
 	if maxHTMLBytes <= 0 {
 		maxHTMLBytes = MaxHTMLBytes
 	}
-	return &Crawler{guard: guard, client: client, access: options.Access, maxHTMLBytes: maxHTMLBytes}
+	return &Crawler{guard: guard, client: client, access: options.Access, maxHTMLBytes: maxHTMLBytes, requestTimeout: requestTimeout}
 }
 
 // CrawlResult is one page's fetch outcome.
@@ -53,6 +66,8 @@ type CrawlResult struct {
 	CrawledPageResult
 	// HTMLBytesRead is how many bytes of HTML were read (approximate).
 	HTMLBytesRead int
+	// RetryAfter is the response's Retry-After header, for a 429 backoff.
+	RetryAfter string
 }
 
 // FetchPage fetches and analyzes one page. A non-2xx status is still analyzed
@@ -73,7 +88,7 @@ func (c *Crawler) fetchAnalyzed(ctx context.Context, rawURL string) (CrawlResult
 	if !isCrawlableURL(rawURL) {
 		return result, nil
 	}
-	requestCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	requestCtx, cancel := context.WithTimeout(ctx, c.requestTimeout)
 	defer cancel()
 	request, err := http.NewRequestWithContext(requestCtx, http.MethodGet, rawURL, nil)
 	if err != nil {
@@ -95,6 +110,7 @@ func (c *Crawler) fetchAnalyzed(ctx context.Context, rawURL string) (CrawlResult
 
 	result.ResponseTimeMs = time.Since(started).Milliseconds()
 	result.StatusCode = response.StatusCode
+	result.RetryAfter = response.Header.Get("Retry-After")
 	if response.StatusCode >= 300 && response.StatusCode < 400 {
 		if location := response.Header.Get("Location"); location != "" {
 			base, baseErr := url.Parse(rawURL)
@@ -173,12 +189,50 @@ func applyAnalysis(page *CrawledPageResult, analysis PageAnalysis, headers http.
 	page.ImagesTotal = len(analysis.Images)
 	missingAlt := 0
 	for _, image := range analysis.Images {
-		if image.Alt == "" {
+		// Count as missing alt only if:
+		// 1. The alt attribute is not present (AltPresent is false)
+		// 2. AND the image is not explicitly decorative (role="presentation" or role="none")
+		// 3. AND the image is not hidden (aria-hidden="true")
+		// 4. AND the image is not a 1x1 tracking pixel
+		if !image.AltPresent {
+			// Check if it's decorative or should be skipped
+			role := strings.ToLower(image.Role)
+			ariaHidden := strings.ToLower(image.AriaHidden)
+
+			// Skip if role="presentation" or role="none"
+			if role == "presentation" || role == "none" {
+				continue
+			}
+
+			// Skip if aria-hidden="true"
+			if ariaHidden == "true" {
+				continue
+			}
+
+			// Skip if 1x1 tracking pixel (width <= 1 and height <= 1)
+			if isTrackingPixel(image.Width, image.Height) {
+				continue
+			}
+
 			missingAlt++
 		}
 	}
 	page.ImagesMissingAlt = missingAlt
 	page.ContentHash = contentHash(analysis.BodyText)
+}
+
+// isTrackingPixel reports whether an image is likely a 1x1 tracking pixel.
+// Returns true if width and height are both present and both <= 1.
+func isTrackingPixel(width, height string) bool {
+	if width == "" || height == "" {
+		return false
+	}
+	w, errW := strconv.Atoi(width)
+	h, errH := strconv.Atoi(height)
+	if errW != nil || errH != nil {
+		return false
+	}
+	return w <= 1 && h <= 1
 }
 
 // computeIsIndexable reports whether the page allows indexing, from the robots
