@@ -201,6 +201,25 @@ func TestSPAShellIsNotIndexed(t *testing.T) {
 	}
 }
 
+// A shared audit report link holds its token in the path, so the shell it
+// loads must not be indexed or leak the URL through a Referer header.
+func TestSharedAuditReportShellKeepsTheTokenPrivate(t *testing.T) {
+	handler := newTestHandler(t, nil, healthy, healthy)
+	for target, want := range map[string]string{"/r/audit/abc123": "no-referrer", "/dashboard": ""} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodGet, target, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s status = %d, want 200", target, rec.Code)
+		}
+		if got := rec.Header().Get("Referrer-Policy"); got != want {
+			t.Errorf("%s Referrer-Policy = %q, want %q", target, got, want)
+		}
+		if got := rec.Header().Get("X-Robots-Tag"); got != "noindex" {
+			t.Errorf("%s X-Robots-Tag = %q, want noindex", target, got)
+		}
+	}
+}
+
 func TestSPAWithoutABuildAnswers503(t *testing.T) {
 	pages, err := site.New(&url.URL{Scheme: "https", Host: "uplumo.com"})
 	if err != nil {

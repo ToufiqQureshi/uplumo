@@ -28,6 +28,7 @@ import {
   getAuditStatus,
   getCrawlProgress,
 } from "@/client/features/audit/auditApi";
+import { ShareReportDialog } from "@/client/features/audit/share/ShareReportDialog";
 import { ResultsView } from "@/client/features/audit/results/ResultsView";
 import {
   BotProtectionAdvice,
@@ -121,16 +122,21 @@ export function AuditDetail({
       <div className="mx-auto max-w-7xl space-y-4">
         <div className="space-y-3">
           <BackButton onClick={onBack}>All audits</BackButton>
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h1 className="text-2xl font-semibold tracking-tight">
-                {extractHostname(status.startUrl)}
-              </h1>
-              {!isRunning && <StatusBadge status={status.status} />}
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h1 className="text-2xl font-semibold tracking-tight">
+                  {extractHostname(status.startUrl)}
+                </h1>
+                {!isRunning && <StatusBadge status={status.status} />}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Site audit &middot; Started {formatStartedAt(status.startedAt)}
+              </p>
             </div>
-            <p className="text-sm text-muted-foreground">
-              Site audit &middot; Started {formatStartedAt(status.startedAt)}
-            </p>
+            {isComplete && (
+              <ShareReportDialog projectId={projectId} auditId={auditId} />
+            )}
           </div>
         </div>
 

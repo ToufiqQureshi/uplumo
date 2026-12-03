@@ -119,6 +119,9 @@ type Deps struct {
 	// Audit is nil when the audit engine is not configured; its routes then
 	// answer 503.
 	Audit *audit.Service
+	// AuditShares and AuditLimiter back the shareable role reports; nil answers 503.
+	AuditShares  audit.ShareRepository
+	AuditLimiter audit.RateLimiter
 	// KeywordResearch is nil when no DataForSEO key is configured; research,
 	// SERP and refresh routes then answer 503.
 	KeywordResearch *keywords.ResearchService
@@ -443,6 +446,8 @@ func NewHandler(d Deps) http.Handler {
 	onboarding.Mount(mux, onboarding.Deps{Logger: d.Logger, Service: d.Onboarding, WithSession: withSession})
 	audit.Mount(mux, audit.Deps{
 		Logger: d.Logger, Service: d.Audit, WithSession: withSession,
+		Shares: d.AuditShares, PublicURL: d.PublicURL, Limiter: d.AuditLimiter,
+		ClientIP:          func(r *http.Request) string { return httpx.ClientIP(r, d.TrustedProxyCIDRs) },
 		WithProjectAccess: func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) },
 	})
 	google.MountAccounts(mux, google.AccountDeps{

@@ -49,6 +49,10 @@ func spaHandler(dir string) http.Handler {
 			return
 		}
 		setIndexHeaders(w)
+		if strings.HasPrefix(r.URL.Path, "/r/audit/") {
+			// A shared audit report link carries its access token in the path.
+			w.Header().Set("Referrer-Policy", "no-referrer")
+		}
 		http.ServeFileFS(w, r, files, "index.html")
 	})
 }

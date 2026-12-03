@@ -476,6 +476,8 @@ func run(logger *slog.Logger) (err error) {
 			ProjectMarkets:      domain.ProjectMarketRepository{DB: db},
 			Locations:           locationSvc,
 			Audit:               auditSvc,
+			AuditShares:         audit.NewShareStore(db, nil),
+			AuditLimiter:        emailauth.RedisLimiter{Client: rdb},
 			RankTracking:        rankTrackingService,
 			RankChecks:          rankChecks,
 			Projects:            &projects.Service{Store: projects.Repository{DB: db}, Plans: billingRoutes},
