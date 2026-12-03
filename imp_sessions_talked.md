@@ -1,3 +1,12 @@
+## 3 Dec 2026 — Site audit QA fixes, ignore issues, role-wise share reports
+
+- Owner: "dono PR review karke merge kar do if koi kaam bacha ha to vo bhi dekhlo and also content editor scoring ka dekhle"; then "branch delete kar de aur imp sessions entry bhi daal de or jo jo ha merge and deploy kar and un cheezo ka qa test analysis chala".
+- Both PRs had been left half-done by earlier agents (uncommitted work, red CI: new tables without RLS, lint, prettier). Finished and merged: #362 (alt="" decorative, noindex pages skip the JS/AI penalty, crawl not marked Done early, poor CWV become issues, Ignore/Restore per affected URL; crawl: 15 s request timeout, batch fetched in parallel (window max 2), Retry-After honoured, >30 s pause stops with the rate-limit notice) and #363 (Share report: developer / SEO / content link, 1-90 days, revoke, public page `/r/audit/<token>`, noindex, no-referrer, 60 reads/min per IP; ignored issues stay out of shared reports; CWV issues map to the developer report). 0 paid calls.
+- `content-editor-scoring` was already merged as #349; stale branch deleted.
+- Live QA on uplumo.com: share create -> public page logged out -> ignore one URL (app 104->103, shared report 53->52) -> restore -> revoke ("Report unavailable") all worked; fresh 50-page audit with page speed (free PageSpeed API) run.
+- Open for the owner: shared reports show affected URLs and up to 5 evidence lines per issue to anyone with the link (keep or trim?); old open PRs #331 (non-GST receipts/refund totals), #328 (draft, public SEO/AEO audits), #325 (PostHog, frontend CI failing) are 10+ days old and need a rebase and review before merge.
+- uplumo.com itself has no HSTS header on 35 pages (audit finding).
+
 ## 2 Dec 2026 — Report chart notes, goals, Uplumo Analytics late data
 
 - Owner: "okay kar ache se, agla agla kuch mat rakhna, karna ha to ek hi baar me sab khatam kar" (the leftovers from the editable-report PR).
