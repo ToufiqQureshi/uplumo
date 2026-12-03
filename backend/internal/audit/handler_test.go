@@ -249,3 +249,80 @@ func TestHandlerRejectsUnwiredRenderingWithEnvironmentHint(t *testing.T) {
 		t.Fatal("unsupported rendering persisted or dispatched work")
 	}
 }
+
+func TestHandlerIgnoredIssuesOperations(t *testing.T) {
+	store := newMemoryStore()
+	service := newTestService(store, nil, nil, nil, nil, false, nil)
+	mux := testMux(service)
+
+	// Test: Ignore an issue
+	ignoreBody := `{"issueType":"missing-h1","pageUrl":"http://example.com/"}`
+	recorder := doJSON(t, mux, "/api/v1/projects/proj-1/audit/ignored-issues", ignoreBody)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("ignore status = %d body = %s", recorder.Code, recorder.Body)
+	}
+	var ignoreResult map[string]string
+	if err := json.Unmarshal(recorder.Body.Bytes(), &ignoreResult); err != nil {
+		t.Fatalf("ignore response parsing failed: err=%v body=%s", err, recorder.Body)
+	}
+	if ignoreResult["status"] != "ignored" {
+		t.Fatalf("ignore response has wrong status: %+v", ignoreResult)
+	}
+
+	// Test: List ignored issues
+	listRequest := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/projects/proj-1/audit/ignored-issues", nil)
+	listRequest.Header.Set("Content-Type", "application/json")
+	listRecorder := httptest.NewRecorder()
+	mux.ServeHTTP(listRecorder, listRequest)
+	if listRecorder.Code != http.StatusOK {
+		t.Fatalf("list status = %d body = %s", listRecorder.Code, listRecorder.Body)
+	}
+
+	var listResult struct {
+		Ignored []struct {
+			IssueType string `json:"issueType"`
+			PageURL   string `json:"pageUrl"`
+		} `json:"ignored"`
+	}
+	if err := json.Unmarshal(listRecorder.Body.Bytes(), &listResult); err != nil {
+		t.Fatalf("list response parsing failed: err=%v body=%s", err, listRecorder.Body)
+	}
+	if len(listResult.Ignored) != 1 {
+		t.Fatalf("list response has wrong length: got %d, want 1", len(listResult.Ignored))
+	}
+	if listResult.Ignored[0].IssueType != "missing-h1" || listResult.Ignored[0].PageURL != "http://example.com/" {
+		t.Fatalf("list response has wrong values: %+v", listResult.Ignored[0])
+	}
+
+	// Test: Unignore the issue
+	unignoreBody := `{"issueType":"missing-h1","pageUrl":"http://example.com/"}`
+	unignoreRequest := httptest.NewRequestWithContext(context.Background(), http.MethodDelete, "/api/v1/projects/proj-1/audit/ignored-issues", strings.NewReader(unignoreBody))
+	unignoreRequest.Header.Set("Content-Type", "application/json")
+	unignoreRecorder := httptest.NewRecorder()
+	mux.ServeHTTP(unignoreRecorder, unignoreRequest)
+	if unignoreRecorder.Code != http.StatusOK {
+		t.Fatalf("unignore status = %d body = %s", unignoreRecorder.Code, unignoreRecorder.Body)
+	}
+
+	// Test: List should be empty after unignore
+	listRequest2 := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/projects/proj-1/audit/ignored-issues", nil)
+	listRequest2.Header.Set("Content-Type", "application/json")
+	listRecorder2 := httptest.NewRecorder()
+	mux.ServeHTTP(listRecorder2, listRequest2)
+	if listRecorder2.Code != http.StatusOK {
+		t.Fatalf("list after unignore status = %d body = %s", listRecorder2.Code, listRecorder2.Body)
+	}
+
+	var listResult2 struct {
+		Ignored []struct {
+			IssueType string `json:"issueType"`
+			PageURL   string `json:"pageUrl"`
+		} `json:"ignored"`
+	}
+	if err := json.Unmarshal(listRecorder2.Body.Bytes(), &listResult2); err != nil {
+		t.Fatalf("list after unignore parsing failed: err=%v body=%s", err, listRecorder2.Body)
+	}
+	if len(listResult2.Ignored) != 0 {
+		t.Fatalf("list after unignore should be empty, got %d items", len(listResult2.Ignored))
+	}
+}
