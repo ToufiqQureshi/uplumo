@@ -30,6 +30,7 @@ import {
   layoutsQueryKey,
   listLayouts,
   saveLayout,
+  type ContentEdits,
 } from "./reportBuilderApi";
 import { defaultLayout, readyLayout, type Layout } from "./reportLayout";
 import { ReportScheduleButton } from "./ReportScheduleDialog";
@@ -50,6 +51,7 @@ export function BuilderActions({
   disabled,
   onLoad,
   reportId,
+  contentEdits,
 }: {
   projectId: string;
   /** Set when editing a saved report: Save updates it in place. */
@@ -59,6 +61,7 @@ export function BuilderActions({
   period: ReportPeriod;
   compare: ReportCompare;
   disabled: boolean;
+  contentEdits: ContentEdits;
   onLoad: (layout: Layout) => void;
 }) {
   const queryClient = useQueryClient();
@@ -108,6 +111,7 @@ export function BuilderActions({
         layout: readyLayout(layout),
         share,
         reportId,
+        contentEdits,
       }),
     onSuccess: (result) => {
       void queryClient.invalidateQueries({
@@ -248,8 +252,8 @@ export function BuilderActions({
               </DialogTitle>
               <DialogDescription>
                 {reportId
-                  ? `“${title.trim()}” is updated with today's numbers and your edits. Its client link stays the same. It uses no credits.`
-                  : `“${title.trim()}” is saved with today's numbers. It uses no credits.`}
+                  ? `“${title.trim()}” is updated with your edits. Its client link stays the same. It uses no credits.`
+                  : `“${title.trim()}” is saved with your edits. It uses no credits.`}
               </DialogDescription>
             </DialogHeader>
             <label className="flex items-start justify-between gap-3 text-sm">

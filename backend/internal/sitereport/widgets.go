@@ -39,12 +39,15 @@ type widgetView struct {
 	// Comment is the author's note to the client, in paragraphs.
 	Comment []string
 	// ChartNotes are the report's notes dated inside a daily chart.
-	ChartNotes []markedNote
-	Goals      []goalRow
-	Analytics  *AnalyticsSnapshot
-	Local      *LocalVisibility
-	Audit      *Audit
-	Backlinks  *Backlinks
+	ChartNotes     []markedNote
+	Goals          []goalRow
+	Analytics      *AnalyticsSnapshot
+	AnalyticsChart template.HTML
+	AnalyticsBars  []barRow
+	Local          *LocalVisibility
+	Audit          *Audit
+	Backlinks      *Backlinks
+	content        chartContent
 }
 
 type kpiView struct {
@@ -164,7 +167,11 @@ func (v *widgetView) setRows(t *tableView, o WidgetOptions) {
 	peak := 0.0
 	values := make([]float64, len(t.Rows))
 	for i, row := range t.Rows {
-		values[i] = parseCount(row.Cells[col].Text)
+		text := row.Cells[col].Text
+		values[i] = parseCount(text)
+		if text != "" && text != "—" {
+			values[i] = v.content.number("bar/"+t.Head[col].Label+"/"+row.Cells[0].Text, row.Cells[0].Text+" · "+t.Head[col].Label, values[i])
+		}
 		peak = math.Max(peak, values[i])
 	}
 	for i, row := range t.Rows {
@@ -173,6 +180,16 @@ func (v *widgetView) setRows(t *tableView, o WidgetOptions) {
 			width = values[i] / peak * 100
 		}
 		bar := barView{Label: row.Cells[0].Text, Value: row.Cells[col].Text, Width: width}
+		if values[i] != parseCount(bar.Value) {
+			switch {
+			case strings.Contains(bar.Value, "%"):
+				bar.Value = Percent(values[i])
+			case strings.Contains(bar.Value, "."):
+				bar.Value = trimZero(fmt.Sprintf("%.2f", values[i]))
+			default:
+				bar.Value = Number(values[i])
+			}
+		}
 		if before >= 0 && change >= 0 {
 			bar.Was, bar.Badge = row.Cells[before].Text, row.Cells[change].Badge
 		}

@@ -1,14 +1,15 @@
 {{- define "uplumo-analytics"}}
+{{- $widget := .}}{{with .Analytics}}
 <div class="kpis">
 <div class="kpi"><span class="k">Visitors (each day's visitors added up)</span><span class="v">{{count .Visitors}}</span>{{if .PreviousVisitors}}<span class="p">was {{count .PreviousVisitors}}</span>{{end}}</div>
 <div class="kpi"><span class="k">Sessions</span><span class="v">{{count .Sessions}}</span></div>
 <div class="kpi"><span class="k">Pageviews</span><span class="v">{{count .Pageviews}}</span>{{if .PreviousPageviews}}<span class="p">was {{count .PreviousPageviews}}</span>{{end}}</div>
 {{- if .LeadsConfigured}}<div class="kpi"><span class="k">Visitors who took a lead action</span><span class="v">{{count .LeadVisitors}}</span>{{if .PreviousLeadVisitors}}<span class="p">was {{count .PreviousLeadVisitors}}</span>{{end}}</div>{{end}}
 </div>
-{{- if gt (len .Series) 1}}{{with trafficSeries (siteSeries .)}}{{notedChart "uplumo-pageviews" .Values .Dates "pageviews" $.Notes}}{{end}}{{end}}
-{{- with .Channels}}
+{{- $widget.AnalyticsChart}}
+{{- with $widget.AnalyticsBars}}
 <h3>Acquisition channels</h3>
-{{template "bar-chart" (analyticsBars .)}}
+{{template "bar-chart" .}}
 {{- end}}
 {{- with .Entries}}
 <h3>Top entry pages</h3>
@@ -31,6 +32,7 @@
 {{- end}}
 {{- with .LeadActions}}{{template "tracked-events" dict "Title" "Configured lead actions" "Rows" .}}{{end}}
 {{- with .Events}}{{template "tracked-events" dict "Title" "Tracked actions" "Rows" .}}{{end}}
+{{- end}}
 {{- end}}
 
 {{- define "tracked-events"}}

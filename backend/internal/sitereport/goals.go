@@ -18,7 +18,7 @@ type goalRow struct {
 }
 
 // goalRows measures each goal against the report period's numbers.
-func goalRows(goals []Goal, snap Snapshot) []goalRow {
+func goalRows(goals []Goal, snap Snapshot, edit chartContent) []goalRow {
 	var out []goalRow
 	for _, g := range goals {
 		m := goalMetrics[g.Metric]
@@ -30,6 +30,7 @@ func goalRows(goals []Goal, snap Snapshot) []goalRow {
 			out = append(out, row)
 			continue
 		}
+		value = edit.number("goal/"+g.Metric, m.Label+" · Actual value", value)
 		share := value / g.Target * 100
 		row.Value, row.Width, row.Reached = Number(value), math.Min(share, 100), value >= g.Target
 		row.Percent = Percent(math.Floor(share)) + " of the goal"

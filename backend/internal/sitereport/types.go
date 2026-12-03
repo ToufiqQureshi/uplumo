@@ -62,11 +62,13 @@ type Input struct {
 	EndDate    string `json:"endDate,omitempty"`
 	// Compare picks the earlier window: "previous" (default), "month", "year"
 	// or "custom". Custom needs CompareStartDate and CompareEndDate.
-	Compare          string `json:"compare,omitempty"`
-	CompareStartDate string `json:"compareStartDate,omitempty"`
-	CompareEndDate   string `json:"compareEndDate,omitempty"`
-	Layout           Layout `json:"layout"`
-	Share            bool   `json:"share"`
+	Compare          string            `json:"compare,omitempty"`
+	CompareStartDate string            `json:"compareStartDate,omitempty"`
+	CompareEndDate   string            `json:"compareEndDate,omitempty"`
+	Layout           Layout            `json:"layout"`
+	ContentEdits     map[string]string `json:"contentEdits,omitempty"`
+	EditContent      bool              `json:"editContent,omitempty"`
+	Share            bool              `json:"share"`
 	// ReportID, on save, updates that report (its client link stays the
 	// same) instead of creating a new one.
 	ReportID string `json:"reportId,omitempty"`
@@ -91,7 +93,8 @@ type Preview struct {
 	Period PeriodText `json:"period"`
 	// Text is what the report writes from the numbers, so the builder can
 	// start the author's edit from it.
-	Text AutoText `json:"text"`
+	Text    AutoText        `json:"text"`
+	Content *contentPreview `json:"content,omitempty"`
 }
 
 // AutoText is the wording the report writes from the numbers: the lines of
@@ -158,7 +161,9 @@ type Snapshot struct {
 	// window when its data starts after the window does (see markGaps).
 	Gaps map[Section]time.Time
 	// Notes are the layout's chart notes, numbered (set while rendering).
-	Notes []markedNote
+	Notes       []markedNote
+	content     *contentEditor
+	contentPage string
 }
 
 // PageRows are Search Console rows for every page in both periods.

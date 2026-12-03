@@ -1,3 +1,10 @@
+## 3 Dec 2026 — Edit report content and Presentation style
+
+- Owner asked for editing throughout the client report, with all generated wording editable. The Local visibility screenshot was an example. Owner approved implementation and shared the Shalimar Hotel PDF as the visual reference.
+- Added a searchable editor for generated report text, links and chart values, with per-field restore and saved report overrides. The report keeps its original dates when saved with overrides. Presentation style is the default for new reports and selectable on existing reports.
+- Edits use the existing report read cache and cost 0 paid calls and 0 credits.
+- Owner asked to open a PR for these changes.
+
 ## 3 Dec 2026 — Site audit QA fixes, ignore issues, role-wise share reports
 
 - Owner: "dono PR review karke merge kar do if koi kaam bacha ha to vo bhi dekhlo and also content editor scoring ka dekhle"; then "branch delete kar de aur imp sessions entry bhi daal de or jo jo ha merge and deploy kar and un cheezo ka qa test analysis chala".

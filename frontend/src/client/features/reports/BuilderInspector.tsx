@@ -127,9 +127,23 @@ function ThemePanel({
           ))}
         </div>
       </Section>
-      <Section title="Cover">
-        <div className="grid grid-cols-2 gap-2">
-          {(["simple", "color"] as const).map((cover) => (
+      <Section title="Layout style">
+        <div className="grid grid-cols-3 gap-2">
+          {(
+            [
+              {
+                id: "presentation",
+                label: "Presentation",
+                background: `linear-gradient(90deg, ${theme.accent} 12%, #111e35 12%)`,
+              },
+              {
+                id: "simple",
+                label: "Light",
+                background: `linear-gradient(160deg, ${theme.accent}33, transparent 70%)`,
+              },
+              { id: "color", label: "Full colour", background: theme.accent },
+            ] as const
+          ).map(({ id: cover, label, background }) => (
             <button
               key={cover}
               type="button"
@@ -142,18 +156,8 @@ function ThemePanel({
                   : "hover:bg-muted",
               )}
             >
-              <span
-                className="block h-10"
-                style={{
-                  background:
-                    cover === "color"
-                      ? theme.accent
-                      : `linear-gradient(160deg, ${theme.accent}33, transparent 70%)`,
-                }}
-              />
-              <span className="block px-2 py-1.5">
-                {cover === "color" ? "Full colour" : "Light"}
-              </span>
+              <span className="block h-10" style={{ background }} />
+              <span className="block px-2 py-1.5">{label}</span>
             </button>
           ))}
         </div>

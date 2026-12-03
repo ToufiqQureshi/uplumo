@@ -142,7 +142,7 @@ var themeFonts = map[string]string{
 	"system": `system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif`,
 }
 
-var themeCovers = []string{"simple", "color"}
+var themeCovers = []string{"simple", "color", "presentation"}
 
 // Layout is the whole report design.
 type Layout struct {

@@ -33,9 +33,10 @@
 5. The middle shows the real report for the open page, refreshed a moment
    after each change. A widget without data says why (not connected, nothing
    saved yet), and the list above the preview links to each one.
-6. Click a widget to edit it on the right. With nothing selected the right
-   side is the report style: brand colour, font, cover and whether to show
-   change badges.
+6. Click a widget to configure it on the right. **Style** changes colour,
+   font, layout and comparison badges. New reports open in Presentation style,
+   which prints as a landscape deck. For an existing report, choose
+   **Style → Presentation**.
 7. **Templates** saves the design for every project in the workspace, or
    starts from one. **Save report** stores today's numbers, optionally with a
    client link, and opens the saved report.
@@ -43,6 +44,14 @@
 The report is a snapshot: create it again next month to refresh the numbers.
 
 ## Edit it in your own words
+
+- Click **Edit content** to find a heading, sentence, table cell, chart value,
+  link or caption on the current page. Narrow the list to a widget or choose
+  **Cover and footer**. Select the field and click **Apply edit** to see the
+  change, or **Restore original** to use the generated value again.
+- **Save report** applies your edits to the saved report, its client link and
+  PDF. If a field disappeared after changing the layout or its data, the
+  editor shows the affected edit so you can resolve it before saving.
 
 - Select a widget to add a **comment for the client**; it shows under the widget.
 - On "What happened" or "Wins", **Edit the words** to rewrite, remove or add lines. "Use the numbers' words" goes back.

@@ -36,15 +36,11 @@ var reportTemplate = template.Must(template.New("report").Funcs(template.FuncMap
 	"height": func(p float64) template.CSS {
 		return template.CSS(fmt.Sprintf("height:%.2f%%", math.Max(0, math.Min(100, p))))
 	}, // #nosec G203 -- a formatted number.
-	"ring":          scoreRing,
-	"deref":         func(v *int) int { return *v },
-	"deref64":       func(v *int64) int64 { return *v },
-	"lineChart":     lineChart,
-	"notedChart":    notedLineChart,
-	"trafficSeries": trafficSeries,
-	"analyticsBars": analyticsBars,
-	"count":         func(n int64) string { return Number(float64(n)) },
-	"siteSeries":    analyticsSeries,
+	"ring":      scoreRing,
+	"deref":     func(v *int) int { return *v },
+	"deref64":   func(v *int64) int64 { return *v },
+	"lineChart": lineChart,
+	"count":     func(n int64) string { return Number(float64(n)) },
 	"rating": func(value *float64) string {
 		if value == nil {
 			return "—"
@@ -60,6 +56,7 @@ var reportTemplate = template.Must(template.New("report").Funcs(template.FuncMap
 	"float":      func(n int64) float64 { return float64(n) },
 	"str":        func(u template.URL) string { return string(u) },
 	"dict":       dict,
+	"widgetRows": widgetRows,
 	"auditFixed": auditFixed, "auditNew": auditNew, "backlinkCompare": backlinkCompare,
 }).Parse(layoutTemplateText + evidenceTemplateText))
 
@@ -91,6 +88,7 @@ type docView struct {
 	FontCSS     template.CSS
 	Cover       string
 	Pages       []pageView
+	ManualEdits bool
 }
 
 type pageView struct {
@@ -98,6 +96,46 @@ type pageView struct {
 	// Takeaway is one sentence from the page's own numbers, or empty.
 	Takeaway string
 	Widgets  []widgetView
+}
+
+// In print, keep short pairs together and let longer widgets flow through
+// the page independently so a tall table can continue below its heading.
+type widgetRow struct {
+	Widgets     []widgetView
+	PairInPrint bool
+}
+
+func widgetRows(widgets []widgetView) []widgetRow {
+	var rows []widgetRow
+	for i := 0; i < len(widgets); i++ {
+		if widgets[i].Kind == "hidden" {
+			continue
+		}
+		end := i + 1
+		pair := end < len(widgets) && widgets[i].Width == "half" && widgets[end].Width == "half" && widgets[end].Kind != "hidden"
+		if pair {
+			end++
+		}
+		rows = append(rows, widgetRow{Widgets: widgets[i:end],
+			PairInPrint: pair && shortPrintWidget(widgets[i]) && shortPrintWidget(widgets[i+1])})
+		i = end - 1
+	}
+	return rows
+}
+
+func shortPrintWidget(w widgetView) bool {
+	switch w.Kind {
+	case "table":
+		return len(w.Table.Rows) <= 12
+	case "lines":
+		lines := 0
+		for _, group := range w.Groups {
+			lines += len(group.Lines)
+		}
+		return lines <= 5
+	default:
+		return false
+	}
 }
 
 // Render turns a layout and its data into one self-contained HTML document.
@@ -117,6 +155,7 @@ func Render(title string, layout Layout, snap Snapshot) (string, []SkippedPart, 
 		where = snap.Project.Name
 	}
 	v := docView{Title: title, Where: where, Period: snap.Period, GeneratedAt: snap.GeneratedAt, Cover: layout.Theme.Cover,
+		ManualEdits: snap.content != nil && len(snap.content.edits) > 0,
 		// #nosec G203 -- accent is a validated hex colour and fonts come from a fixed list.
 		AccentCSS: template.CSS(accent), FontCSS: template.CSS(themeFonts[layout.Theme.Font])}
 	if v.Title == "" {
@@ -130,6 +169,7 @@ func Render(title string, layout Layout, snap Snapshot) (string, []SkippedPart, 
 	snap.WinsShown = winsShown(layout, snap)
 	snap.Notes = markNotes(layout.Notes)
 	for _, page := range layout.Pages {
+		snap.contentPage = page.ID
 		pv := pageView{ID: page.ID, Title: page.Title, Takeaway: takeaway(page, snap, layout.Theme.ShowChanges)}
 		if page.Intro != nil {
 			pv.Takeaway = *page.Intro // the author's words; empty hides the line
@@ -166,9 +206,24 @@ func Render(title string, layout Layout, snap Snapshot) (string, []SkippedPart, 
 		return "", nil, fmt.Errorf("render site report: %w", err)
 	}
 	if buf.Len() > reports.MaxHTMLBytes {
-		return "", nil, invalid("This report is too large. Remove some widgets or show fewer rows and try again.")
+		return "", nil, reportSizeError()
 	}
-	return buf.String(), skipped, nil
+	doc := buf.String()
+	if snap.content != nil {
+		var err error
+		doc, err = snap.content.editDocument(doc, skipped)
+		if err != nil {
+			return "", nil, err
+		}
+	}
+	if len(doc) > reports.MaxHTMLBytes {
+		return "", nil, reportSizeError()
+	}
+	return doc, skipped, nil
+}
+
+func reportSizeError() error {
+	return invalid("This report is too large. Remove some widgets or show fewer rows and try again.")
 }
 
 type barRow struct {
@@ -179,10 +234,11 @@ type barRow struct {
 	Other, OtherWidth float64
 }
 
-func analyticsBars(rows []analytics.AcquisitionCount) []barRow {
+func analyticsBars(rows []analytics.AcquisitionCount, edit chartContent) []barRow {
 	var bars []barRow
 	for _, row := range rows {
-		bars = append(bars, barRow{Key: row.Channel, Label: row.Channel, Value: float64(row.Sessions)})
+		value := edit.number("acquisition/"+row.Channel, row.Channel+" sessions", float64(row.Sessions))
+		bars = append(bars, barRow{Key: row.Channel, Label: row.Channel, Value: value})
 	}
 	return scaleBars(bars)
 }

@@ -187,7 +187,7 @@ func legendPair(p Period, withPrevious bool) []legendItem {
 
 // searchTrendCharts draws clicks and impressions as separate charts, each
 // with its total, the total in the comparison window and the change.
-func searchTrendCharts(id string, s *Search, p Period, metrics []string, changes bool, notes []markedNote) ([]chartView, []legendItem) {
+func searchTrendCharts(id string, s *Search, p Period, metrics []string, changes bool, notes []markedNote, edit chartContent) ([]chartView, []legendItem) {
 	var out []chartView
 	withPrev := changes && s.HasPrevious && len(s.PrevDaily) > 0
 	for _, metric := range metrics {
@@ -205,6 +205,11 @@ func searchTrendCharts(id string, s *Search, p Period, metrics []string, changes
 		view := chartView{Label: label + " in total", Total: Number(total)}
 		if withPrev {
 			o.Prev, o.PrevDates = before.Values, before.Dates
+		}
+		total += edit.series(metric, label, o.Values, o.Dates)
+		prevTotal += edit.series(metric+"-previous", label+" (comparison)", o.Prev, o.PrevDates)
+		view.Total = Number(total)
+		if withPrev {
 			view.Was, view.Badge = p.legendLabel()+": "+Number(prevTotal), countChange(total, prevTotal)
 		}
 		if view.SVG = lineChartOpts(id+"-"+metric, o); view.SVG != "" {
@@ -212,6 +217,28 @@ func searchTrendCharts(id string, s *Search, p Period, metrics []string, changes
 		}
 	}
 	return out, legendPair(p, withPrev && len(out) > 0)
+}
+
+type chartContent struct {
+	editor       *contentEditor
+	page, widget string
+}
+
+func (c chartContent) series(key, label string, values []float64, dates []string) float64 {
+	if c.editor == nil || len(values) < 2 {
+		return 0
+	}
+	difference := 0.0
+	for i, date := range dates[:min(len(values), len(dates))] {
+		value := c.number(key+"/"+date, label+" · "+date, values[i])
+		difference += value - values[i]
+		values[i] = value
+	}
+	return difference
+}
+
+func (c chartContent) number(key, label string, value float64) float64 {
+	return c.editor.number(c.page, c.widget, key, label, value)
 }
 
 // stackView is visits per day stacked by channel, with the legend (totals
@@ -240,7 +267,7 @@ type stackSegment struct {
 
 // channelStack draws visits per day stacked by channel: the four biggest
 // channels and Other, so a spike shows where it came from.
-func channelStack(t *SiteTraffic, p Period, changes bool, notes []markedNote) *stackView {
+func channelStack(t *SiteTraffic, p Period, changes bool, notes []markedNote, edit chartContent) *stackView {
 	totals := channelSessions(t.ChannelTrend)
 	names := make([]string, 0, len(totals))
 	for name, v := range totals {
@@ -276,15 +303,29 @@ func channelStack(t *SiteTraffic, p Period, changes bool, notes []markedNote) *s
 	}
 	peak := 0.0
 	dayTotal := make([]float64, len(days))
+	editedTotals := make(map[string]float64, len(legendNames))
+	hasSourceValues := false
 	for i, date := range days {
-		for _, v := range byDay[date] {
-			dayTotal[i] += v
+		values := byDay[date]
+		if values == nil && edit.editor != nil {
+			values = make([]float64, len(legendNames))
+			byDay[date] = values
+		}
+		for j, v := range values {
+			hasSourceValues = hasSourceValues || v > 0
+			name := legendNames[j]
+			day := date[:4] + "-" + date[4:6] + "-" + date[6:]
+			value := edit.number("channel/"+date+"/"+name, name+" visits · "+day, v)
+			values[j] = value
+			editedTotals[name] += value - v
+			dayTotal[i] += value
 		}
 		peak = math.Max(peak, dayTotal[i])
 	}
-	if peak == 0 {
+	if peak == 0 && !hasSourceValues {
 		return nil
 	}
+	highestDay := peak
 	var prevDays []float64
 	withPrev := changes && len(t.PrevChannelTrend) > 0
 	if withPrev {
@@ -293,16 +334,16 @@ func channelStack(t *SiteTraffic, p Period, changes bool, notes []markedNote) *s
 			prevDaily[rowText(row, "date")] += deref(rowNumber(row, "sessions"))
 		}
 		prevStart, err := parseDay(t.Range.Previous.StartDate)
-		for d := prevStart; err == nil && d.Format(day) <= t.Range.Previous.EndDate; d = d.AddDate(0, 0, 1) {
-			prevDays = append(prevDays, prevDaily[d.Format("20060102")])
+		for d := prevStart; err == nil && d.Format(day) <= t.Range.Previous.EndDate && len(prevDays) < len(days); d = d.AddDate(0, 0, 1) {
+			date := d.Format(day)
+			prevDays = append(prevDays, edit.number("comparison-visits/"+date, "Visits (comparison) · "+date, prevDaily[d.Format("20060102")]))
 		}
-		prevDays = prevDays[:min(len(prevDays), len(days))]
 		for _, v := range prevDays {
 			peak = math.Max(peak, v)
 		}
 	}
 	peak = 4 * niceStep(peak/4)
-	out := &stackView{Peak: Number(peak)}
+	out := &stackView{Peak: Number(highestDay)}
 	for i := 4; i >= 0; i-- {
 		out.Ticks = append(out.Ticks, Compact(peak*float64(i)/4))
 	}
@@ -324,6 +365,7 @@ func channelStack(t *SiteTraffic, p Period, changes bool, notes []markedNote) *s
 				now += totals[n]
 			}
 		}
+		now += editedTotals[name]
 		item := legendItem{Class: fmt.Sprintf("c%d", i), Label: name, Value: Number(now)}
 		if withPrev {
 			item.Was, item.Badge = Number(prevTotals[name]), countChange(now, prevTotals[name])

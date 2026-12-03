@@ -101,7 +101,7 @@ export type LayoutPage = {
 export type Theme = {
   accent: string;
   font: "sans" | "serif" | "system" | "mono";
-  cover: "simple" | "color";
+  cover: "simple" | "color" | "presentation";
   showChanges: boolean;
 };
 
@@ -190,21 +190,21 @@ function half(widget: Widget): Widget {
 /** The starting report: every source in full detail. Widgets whose source
  *  has no data are left out of the client's copy, so one layout fits every
  *  client. */
-export function defaultLayout(accent = SWATCHES[0]): Layout {
+export function defaultLayout(accent = "#bf9954"): Layout {
   return {
-    theme: { accent, font: "sans", cover: "simple", showChanges: true },
+    theme: { accent, font: "sans", cover: "presentation", showChanges: true },
     pages: [
       page("Summary", [
-        newWidget("summary"),
-        newWidget("wins"),
+        half(newWidget("summary")),
+        half(newWidget("wins")),
         newWidget("text", "What we worked on this month, and what comes next."),
       ]),
       page("Google Search", [
         newWidget("gsc_kpis"),
         newWidget("gsc_trend"),
-        newWidget("gsc_queries"),
+        half(newWidget("gsc_queries")),
+        half(newWidget("gsc_movers")),
         newWidget("gsc_pages"),
-        newWidget("gsc_movers"),
         newWidget("gsc_opportunities"),
         newWidget("gsc_countries"),
       ]),

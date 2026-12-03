@@ -26,7 +26,7 @@ describe("report layout", () => {
     expect(layout.theme).toEqual({
       accent: "#0b6bcb",
       font: "sans",
-      cover: "simple",
+      cover: "presentation",
       showChanges: true,
     });
     expect(layout.pages.map((p) => p.title)).toEqual([
