@@ -288,7 +288,7 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 		return 0, ErrStartURLInvalid
 	}
 	visited := map[string]struct{}{}
-	queued := map[string]struct{}{}  // Track URLs already added to queue to avoid duplicates
+	queued := map[string]struct{}{} // Track URLs already added to queue to avoid duplicates
 	seeds := map[string]bool{}
 	var blockedSitemap []DetectedIssue
 	for _, seed := range seedURLs {
@@ -434,7 +434,7 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 					continue
 				}
 				if _, alreadyQueued := queued[next]; alreadyQueued {
-					continue  // Already queued, skip
+					continue // Already queued, skip
 				}
 				if !isCrawlableURL(next) || !robots.IsAllowed(next) {
 					continue
