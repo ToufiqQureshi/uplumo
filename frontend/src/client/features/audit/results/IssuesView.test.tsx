@@ -23,7 +23,7 @@ vi.mock(
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-function auditPage(url: string, statusCode: number | null) {
+function auditPage(url: string, statusCode: number | null, wordCount: number = 0) {
   return {
     id: url,
     url,
@@ -46,7 +46,7 @@ function auditPage(url: string, statusCode: number | null) {
     h5Count: 0,
     h6Count: 0,
     headingOrder: [],
-    wordCount: 0,
+    wordCount,
     contentHash: null,
     imagesTotal: 0,
     imagesMissingAlt: 0,
@@ -65,7 +65,7 @@ function auditPage(url: string, statusCode: number | null) {
 const live = "https://example.com/guide";
 const gone = "https://example.com/old";
 const pages: AuditResultsData["pages"] = [
-  auditPage(live, 200),
+  auditPage(live, 200, 100),
   auditPage(gone, 404),
 ];
 const issues = [live, gone].map((pageUrl) => ({

@@ -8,13 +8,21 @@ type AuditIssueRow = AuditResultsData["issues"][number];
 export const MAX_RENDERED_URLS = 100;
 
 /**
- * Check if a page can be edited (must be indexable).
- * We hide Edit only when we positively know the page is unreadable (isIndexable === false).
- * When status code shows the page loaded (checked by caller), we allow editing even if
- * wordCount is 0, since we can't be certain it's a JavaScript shell without other signals.
+ * Check if a page can be edited (must be indexable and have content).
+ * We hide Edit only when we positively know the page is unreadable (isIndexable === false)
+ * or when we know it has no content (wordCount === 0).
+ * If wordCount is null/undefined, we assume editable since we don't have definitive proof of emptiness.
  */
 export function canBeEdited(page: AuditResultsData["pages"][number]): boolean {
-  return page.isIndexable;
+  if (!page.isIndexable) {
+    return false;
+  }
+  // If wordCount is null/undefined, treat as editable (we don't know for sure it's empty)
+  if (page.wordCount === null || page.wordCount === undefined) {
+    return true;
+  }
+  // Only block editing if we know wordCount is 0
+  return page.wordCount !== 0;
 }
 
 /**

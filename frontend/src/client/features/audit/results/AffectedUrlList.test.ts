@@ -98,14 +98,14 @@ describe("canBeEdited", () => {
     });
   };
 
-  it("returns true for indexable pages", () => {
+  it("returns true for indexable pages with words", () => {
     const page = createPage({ isIndexable: true, wordCount: 100 });
     expect(canBeEdited(page)).toBe(true);
   });
 
-  it("returns true for indexable pages even with zero word count", () => {
+  it("returns false for indexable pages with zero word count", () => {
     const page = createPage({ isIndexable: true, wordCount: 0 });
-    expect(canBeEdited(page)).toBe(true);
+    expect(canBeEdited(page)).toBe(false);
   });
 
   it("returns false for non-indexable pages", () => {
