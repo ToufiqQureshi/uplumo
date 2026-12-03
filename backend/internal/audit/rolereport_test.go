@@ -186,7 +186,20 @@ func TestEvidenceFromDetails(t *testing.T) {
 		t.Fatalf("issues = %d", len(report.Issues))
 	}
 	evidence := report.Issues[0].Evidence
-	if len(evidence) != maxReportEvidence || evidence[0] != "https://example.com/slow - responseTimeMs: 3200" {
+	if len(evidence) != maxReportEvidence || evidence[0].PageURL != "https://example.com/slow" || evidence[0].Details["responseTimeMs"] != 3200 {
 		t.Errorf("evidence = %v", evidence)
+	}
+}
+
+func TestEvidenceDropsRepeatedPageURL(t *testing.T) {
+	evidence := evidenceFor([]IssueRecord{{
+		IssueType: string(IssueLargestContentfulPaint), PageURL: "https://example.com/blog",
+		Details: map[string]any{"device": "mobile", "lcpMs": 4111.2, "pageUrl": "https://example.com/blog"},
+	}})
+	if len(evidence) != 1 || evidence[0].PageURL != "https://example.com/blog" {
+		t.Fatalf("evidence = %v", evidence)
+	}
+	if _, repeated := evidence[0].Details["pageUrl"]; repeated || evidence[0].Details["device"] != "mobile" {
+		t.Errorf("details = %v, want device and lcpMs only", evidence[0].Details)
 	}
 }

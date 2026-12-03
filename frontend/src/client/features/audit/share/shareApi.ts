@@ -65,7 +65,12 @@ const roleReportSchema = z.object({
       explanation: z.string(),
       howToFix: z.string(),
       snippet: z.string().optional(),
-      evidence: z.array(z.string()),
+      evidence: z.array(
+        z.object({
+          pageUrl: z.string(),
+          details: z.record(z.string(), z.unknown()),
+        }),
+      ),
       affectedUrls: z.array(z.string()),
       affectedUrlCount: z.number(),
     }),
