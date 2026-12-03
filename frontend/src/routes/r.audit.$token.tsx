@@ -9,5 +9,11 @@ export const Route = createFileRoute("/r/audit/$token")({
 
 function ReportRoute() {
   const { token } = Route.useParams();
-  return <PublicRoleReportPage token={token} />;
+  // html and body never scroll (app.css), so a page outside the app shell
+  // needs its own scroll container, as AuthPage does.
+  return (
+    <div className="h-[100dvh] overflow-y-auto bg-background">
+      <PublicRoleReportPage token={token} />
+    </div>
+  );
 }
