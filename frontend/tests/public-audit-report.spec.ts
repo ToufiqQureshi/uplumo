@@ -10,7 +10,7 @@ const issues = Array.from({ length: 12 }, (_, i) => ({
   evidence: [],
   affectedUrls: Array.from(
     { length: 20 },
-    (_, j) => `https://example.com/p${i}-${j}`,
+    (__, j) => `https://example.com/p${i}-${j}`,
   ),
   affectedUrlCount: 20,
 }));
