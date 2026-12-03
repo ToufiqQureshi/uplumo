@@ -27,6 +27,12 @@ describe("sanitizePostHogUrl", () => {
     });
   });
 
+  it("never sends a shared audit report token to analytics", () => {
+    expect(
+      sanitizePostHogUrl("https://app.example.test/r/audit/tok-SECRET_1?x=1"),
+    ).toBe("https://app.example.test/r/audit/:token");
+  });
+
   it("preserves ordinary query data while removing email", () => {
     expect(
       sanitizePostHogUrl(

@@ -1,4 +1,6 @@
 const OAUTH_CONSENT_PATH = "/oauth-consent";
+// A shared audit report link carries its access token in the path.
+const SHARED_AUDIT_REPORT_PATH = /^\/r\/audit\/[^/]+/;
 
 export const POSTHOG_PERSONAL_DATA_QUERY_PARAMETERS = [
   "email",
@@ -20,6 +22,14 @@ export function sanitizePostHogUrl(value: string): string {
     // only the route identity in analytics so current URLs, session-entry URLs,
     // referrers, and replay metadata cannot expose present or future params.
     if (url.pathname === OAUTH_CONSENT_PATH) {
+      url.search = "";
+      return url.toString();
+    }
+
+    // Anyone holding the token can read the report, so analytics keeps only
+    // the route identity.
+    if (SHARED_AUDIT_REPORT_PATH.test(url.pathname)) {
+      url.pathname = "/r/audit/:token";
       url.search = "";
       return url.toString();
     }

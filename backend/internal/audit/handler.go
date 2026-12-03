@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 	"unicode/utf16"
 
@@ -18,8 +19,15 @@ const maxBody = 32 << 10
 
 // Deps contains the middleware and service the audit routes need.
 type Deps struct {
-	Logger            *slog.Logger
-	Service           *Service
+	Logger  *slog.Logger
+	Service *Service
+	// Shares stores report share links; nil answers 503 on the share routes.
+	Shares ShareRepository
+	// PublicURL is the site origin used to build share links.
+	PublicURL *url.URL
+	// Limiter and ClientIP rate limit the public report route per IP.
+	Limiter           RateLimiter
+	ClientIP          func(*http.Request) string
 	WithSession       func(http.Handler) http.Handler
 	WithProjectAccess func(http.Handler) http.Handler
 }
@@ -48,6 +56,10 @@ func Mount(mux *http.ServeMux, d Deps) {
 	mux.Handle("POST /api/v1/projects/{projectId}/audit/ignored-issues", protect(ignoredIssuesHandler(d)))
 	mux.Handle("DELETE /api/v1/projects/{projectId}/audit/ignored-issues", protect(ignoredIssuesHandler(d)))
 	mux.Handle("GET /api/v1/projects/{projectId}/audit/ignored-issues", protect(ignoredIssuesHandler(d)))
+	mux.Handle("POST /api/v1/projects/{projectId}/audit/shares/create", protect(createShareHandler(d)))
+	mux.Handle("POST /api/v1/projects/{projectId}/audit/shares/list", protect(listSharesHandler(d)))
+	mux.Handle("POST /api/v1/projects/{projectId}/audit/shares/revoke", protect(deleteShareHandler(d)))
+	mux.Handle("GET /api/v1/public/audit-reports/{token}", publicReportHandler(d))
 }
 
 type badRequest string

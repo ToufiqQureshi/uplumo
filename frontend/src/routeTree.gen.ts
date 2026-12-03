@@ -41,6 +41,7 @@ import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/ind
 import { Route as AppSettingsBrandingRouteImport } from './routes/_app/settings/branding'
 import { Route as AppSettingsOrganizationRouteImport } from './routes/_app/settings/organization'
 import { Route as AuthenticatedOnboardingIndexRouteImport } from './routes/_authenticated.onboarding.index'
+import { Route as RAuditTokenRouteImport } from './routes/r.audit.$token'
 import { Route as AppBillingReceiptsPaymentIdRouteImport } from './routes/_app/billing_.receipts.$paymentId'
 import { Route as AppPProjectIdIndexRouteImport } from './routes/_app/p/$projectId/index'
 import { Route as AppPProjectIdAiOpportunitiesRouteImport } from './routes/_app/p/$projectId/ai-opportunities'
@@ -242,6 +243,11 @@ const AuthenticatedOnboardingIndexRoute =
     path: '/onboarding/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const RAuditTokenRoute = RAuditTokenRouteImport.update({
+  id: '/r/audit/$token',
+  path: '/r/audit/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppBillingReceiptsPaymentIdRoute =
   AppBillingReceiptsPaymentIdRouteImport.update({
     id: '/billing_/receipts/$paymentId',
@@ -506,6 +512,7 @@ export interface FileRoutesByFullPath {
   '/billing/plan': typeof AppBillingPlanRoute
   '/settings/branding': typeof AppSettingsBrandingRoute
   '/settings/organization': typeof AppSettingsOrganizationRoute
+  '/r/audit/$token': typeof RAuditTokenRoute
   '/settings/': typeof AppSettingsIndexRoute
   '/onboarding/': typeof AuthenticatedOnboardingIndexRoute
   '/billing/receipts/$paymentId': typeof AppBillingReceiptsPaymentIdRoute
@@ -575,6 +582,7 @@ export interface FileRoutesByTo {
   '/billing/plan': typeof AppBillingPlanRoute
   '/settings/branding': typeof AppSettingsBrandingRoute
   '/settings/organization': typeof AppSettingsOrganizationRoute
+  '/r/audit/$token': typeof RAuditTokenRoute
   '/settings': typeof AppSettingsIndexRoute
   '/onboarding': typeof AuthenticatedOnboardingIndexRoute
   '/billing/receipts/$paymentId': typeof AppBillingReceiptsPaymentIdRoute
@@ -648,6 +656,7 @@ export interface FileRoutesById {
   '/_app/billing_/plan': typeof AppBillingPlanRoute
   '/_app/settings/branding': typeof AppSettingsBrandingRoute
   '/_app/settings/organization': typeof AppSettingsOrganizationRoute
+  '/r/audit/$token': typeof RAuditTokenRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
   '/_authenticated/onboarding/': typeof AuthenticatedOnboardingIndexRoute
   '/_app/billing_/receipts/$paymentId': typeof AppBillingReceiptsPaymentIdRoute
@@ -722,6 +731,7 @@ export interface FileRouteTypes {
     | '/billing/plan'
     | '/settings/branding'
     | '/settings/organization'
+    | '/r/audit/$token'
     | '/settings/'
     | '/onboarding/'
     | '/billing/receipts/$paymentId'
@@ -791,6 +801,7 @@ export interface FileRouteTypes {
     | '/billing/plan'
     | '/settings/branding'
     | '/settings/organization'
+    | '/r/audit/$token'
     | '/settings'
     | '/onboarding'
     | '/billing/receipts/$paymentId'
@@ -863,6 +874,7 @@ export interface FileRouteTypes {
     | '/_app/billing_/plan'
     | '/_app/settings/branding'
     | '/_app/settings/organization'
+    | '/r/audit/$token'
     | '/_app/settings/'
     | '/_authenticated/onboarding/'
     | '/_app/billing_/receipts/$paymentId'
@@ -918,6 +930,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
   AcceptInvitationIdRoute: typeof AcceptInvitationIdRoute
+  RAuditTokenRoute: typeof RAuditTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1145,6 +1158,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/onboarding/'
       preLoaderRoute: typeof AuthenticatedOnboardingIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
+    }
+    '/r/audit/$token': {
+      id: '/r/audit/$token'
+      path: '/r/audit/$token'
+      fullPath: '/r/audit/$token'
+      preLoaderRoute: typeof RAuditTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_app/billing_/receipts/$paymentId': {
       id: '/_app/billing_/receipts/$paymentId'
@@ -1672,6 +1692,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   VerifyEmailRoute: VerifyEmailRoute,
   AcceptInvitationIdRoute: AcceptInvitationIdRoute,
+  RAuditTokenRoute: RAuditTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
