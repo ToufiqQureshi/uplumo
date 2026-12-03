@@ -185,6 +185,18 @@ export function formatIssueDetail(key: string, value: unknown): string {
   if (key === "xRobotsTag") {
     return `X-Robots-Tag: ${stringValue}`;
   }
+  if (key === "device") {
+    return stringValue.charAt(0).toUpperCase() + stringValue.slice(1);
+  }
+  if (key === "lcpMs") {
+    return `LCP ${(Number(stringValue) / 1000).toFixed(1)} s`;
+  }
+  if (key === "cls") {
+    return `CLS ${Number(stringValue).toFixed(2)}`;
+  }
+  if (key === "inpMs") {
+    return `INP ${Math.round(Number(stringValue))} ms`;
+  }
   if (key === "crawlers") {
     return `Crawlers: ${stringValue}`;
   }

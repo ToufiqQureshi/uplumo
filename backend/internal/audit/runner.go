@@ -635,9 +635,8 @@ func lighthouseIssuesFromMetrics(results []LighthouseRecord) []DetectedIssue {
 				IssueType: IssueLargestContentfulPaint,
 				PageURL:   result.URL,
 				Details: map[string]any{
-					"device":  result.Strategy,
-					"lcpMs":   *result.LcpMs,
-					"pageUrl": result.URL,
+					"device": result.Strategy,
+					"lcpMs":  *result.LcpMs,
 				},
 				DedupeKey: result.Strategy, // one per device type
 			})
@@ -649,9 +648,8 @@ func lighthouseIssuesFromMetrics(results []LighthouseRecord) []DetectedIssue {
 				IssueType: IssueCumulativeLayoutShift,
 				PageURL:   result.URL,
 				Details: map[string]any{
-					"device":  result.Strategy,
-					"cls":     *result.CLS,
-					"pageUrl": result.URL,
+					"device": result.Strategy,
+					"cls":    *result.CLS,
 				},
 				DedupeKey: result.Strategy, // one per device type
 			})
@@ -663,9 +661,8 @@ func lighthouseIssuesFromMetrics(results []LighthouseRecord) []DetectedIssue {
 				IssueType: IssueTotalBlockingTime,
 				PageURL:   result.URL,
 				Details: map[string]any{
-					"device":  result.Strategy,
-					"inpMs":   *result.InpMs,
-					"pageUrl": result.URL,
+					"device": result.Strategy,
+					"inpMs":  *result.InpMs,
 				},
 				DedupeKey: result.Strategy, // one per device type
 			})

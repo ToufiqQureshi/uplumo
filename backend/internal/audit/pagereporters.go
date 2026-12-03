@@ -167,6 +167,12 @@ func runPageReporters(page CrawledPageResult) []DetectedIssue {
 		report(IssueInternalNofollow, map[string]any{"targets": nofollow})
 	}
 
+	// Title, description and heading checks are about how the page shows in
+	// search. A noindex page never shows there, so they would only be noise.
+	if !page.IsIndexable {
+		return issues
+	}
+
 	switch {
 	case page.Title == "":
 		report(IssueMissingTitle, nil)

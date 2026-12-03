@@ -13,6 +13,13 @@ describe("formatIssueDetail", () => {
     );
   });
 
+  it("formats Core Web Vitals details", () => {
+    expect(formatIssueDetail("device", "mobile")).toBe("Mobile");
+    expect(formatIssueDetail("lcpMs", 4111.209255963038)).toBe("LCP 4.1 s");
+    expect(formatIssueDetail("cls", 0.2345)).toBe("CLS 0.23");
+    expect(formatIssueDetail("inpMs", 349.6)).toBe("INP 350 ms");
+  });
+
   it("formats imagesTotal", () => {
     expect(formatIssueDetail("imagesTotal", 5)).toBe("5 total images");
   });
