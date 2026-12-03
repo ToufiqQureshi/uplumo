@@ -1,5 +1,7 @@
 package audit
 
+import "slices"
+
 // Role identifies the audience for an audit report section.
 type Role string
 
@@ -34,6 +36,9 @@ var roleMap = map[IssueType][]Role{
 	IssueCrawlRateLimited:             {RoleDeveloper},
 	IssueServerError:                  {RoleDeveloper},
 	IssueSlowResponse:                 {RoleDeveloper},
+	IssueLargestContentfulPaint:       {RoleDeveloper},
+	IssueCumulativeLayoutShift:        {RoleDeveloper},
+	IssueTotalBlockingTime:            {RoleDeveloper},
 	IssueRedirectChain:                {RoleDeveloper, RoleSEO},
 	IssueRedirectLoop:                 {RoleDeveloper, RoleSEO},
 	IssueBrokenPage:                   {RoleDeveloper},
@@ -94,10 +99,5 @@ func rolesForIssue(issueType IssueType) []Role {
 
 // hasRole checks whether the given issue type belongs to the specified role.
 func hasRole(issueType IssueType, role Role) bool {
-	for _, r := range rolesForIssue(issueType) {
-		if r == role {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(rolesForIssue(issueType), role)
 }

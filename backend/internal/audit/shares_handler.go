@@ -255,6 +255,14 @@ func publicReportHandler(d Deps) http.HandlerFunc {
 			httpx.WriteError(w, http.StatusInternalServerError, "internal", "Something went wrong.")
 			return
 		}
+		// Issues the team ignored stay out of the shared report too.
+		ignored, err := d.Service.ListIgnoredIssues(r.Context(), share.ProjectID)
+		if err != nil {
+			d.Logger.ErrorContext(r.Context(), "load ignored issues for public report", "err", err)
+			httpx.WriteError(w, http.StatusInternalServerError, "internal", "Something went wrong.")
+			return
+		}
+		results.Issues = withoutIgnored(results.Issues, ignored)
 		httpx.WriteJSON(w, http.StatusOK, BuildRoleReport(results, share.Role))
 	}
 }

@@ -392,3 +392,22 @@ func TestShareRoutesUnavailableWithoutStore(t *testing.T) {
 		t.Errorf("public without store = %d, want 404", rec.Code)
 	}
 }
+
+func TestPublicReportLeavesOutIgnoredIssues(t *testing.T) {
+	env := newShareEnv(t)
+	if err := env.store.IgnoreIssue(t.Context(), "proj-1", IssueMissingViewport, "https://a.example.com/x", nil); err != nil {
+		t.Fatal(err)
+	}
+	created := env.create(t, "proj-1", "audit-a", "developer", 30)
+	rec := env.public(tokenOf(t, created.URL))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("public = %d %s", rec.Code, rec.Body)
+	}
+	var report RoleReport
+	if err := json.Unmarshal(rec.Body.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Issues) != 0 || report.Summary.Total != 0 {
+		t.Fatalf("ignored issue still shared: %+v", report.Issues)
+	}
+}

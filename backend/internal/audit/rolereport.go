@@ -249,3 +249,18 @@ func (c coverage) ran(it IssueType) bool {
 	}
 	return true
 }
+
+// withoutIgnored drops the (issue type, page) pairs the project ignored.
+func withoutIgnored(issues []IssueRecord, ignored []IgnoredIssue) []IssueRecord {
+	if len(ignored) == 0 {
+		return issues
+	}
+	skip := make(map[IgnoredIssue]struct{}, len(ignored))
+	for _, item := range ignored {
+		skip[item] = struct{}{}
+	}
+	return slices.DeleteFunc(slices.Clone(issues), func(issue IssueRecord) bool {
+		_, found := skip[IgnoredIssue{IssueType: IssueType(issue.IssueType), PageURL: issue.PageURL}]
+		return found
+	})
+}
