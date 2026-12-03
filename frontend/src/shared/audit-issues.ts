@@ -227,6 +227,30 @@ export const AUDIT_ISSUE_TYPES = {
     howToFix:
       "Adjust heading levels so they descend one step at a time (H1 → H2 → H3) without skipping.",
   },
+  "poor-largest-contentful-paint": {
+    severity: "warning",
+    title: "Largest Contentful Paint is slow",
+    explanation:
+      "The main content appears late (over 2.5 seconds), so visitors wait and Google counts the page as slow in Core Web Vitals.",
+    howToFix:
+      "Optimize how the largest element paints: minimize render-blocking resources, reduce JavaScript execution time, improve server response time, or use lazy-loading for images below the fold.",
+  },
+  "poor-cumulative-layout-shift": {
+    severity: "warning",
+    title: "Cumulative Layout Shift is high",
+    explanation:
+      "Content jumps while the page loads (layout shift over 0.1), so visitors click the wrong thing and Google counts it against Core Web Vitals.",
+    howToFix:
+      "Avoid layout shifts by reserving space for images and ads (use aspect-ratio or width/height), avoiding unsized DOM elements, and not inserting content above existing content.",
+  },
+  "poor-total-blocking-time": {
+    severity: "warning",
+    title: "Interaction to Next Paint is slow",
+    explanation:
+      "The page reacts slowly to taps and clicks (over 300 ms), so it feels broken and Google counts it against Core Web Vitals.",
+    howToFix:
+      "Reduce JavaScript execution time: break up long tasks (over 50ms), defer non-critical JavaScript, and use web workers for background processing.",
+  },
   "slow-response": {
     severity: "info",
     title: "Slow server response",

@@ -151,6 +151,24 @@ func TestRunPageReportersJavaScriptShellNoindexSkipsJSIssue(t *testing.T) {
 	}
 }
 
+func TestRunPageReportersNoindexSkipsSearchSnippetChecks(t *testing.T) {
+	page := okPage()
+	page.IsIndexable = false
+	page.RobotsMeta = "noindex"
+	page.Title = "Sign in"
+	page.MetaDescription = "x"
+	page.H1Count = 0
+	set := issueTypes(runPageReporters(page))
+	if !set[IssueNoindexPage] {
+		t.Fatalf("expected noindex-page issue, got %v", set)
+	}
+	for _, it := range []IssueType{IssueTitleTooShort, IssueMetaDescriptionTooShort, IssueMissingH1} {
+		if set[it] {
+			t.Errorf("noindex page reported %s: %v", it, set)
+		}
+	}
+}
+
 func TestRunPageReportersNonHTMLSkipsContentChecks(t *testing.T) {
 	page := okPage()
 	page.IsHTML = false

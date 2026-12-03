@@ -150,7 +150,7 @@ var issueRegistry = map[IssueType]issueDescriptor{
 	IssueSeveralPhoneNumbers:          {SeverityInfo, "Different phone numbers across pages"},
 	IssueLargestContentfulPaint:       {SeverityWarning, "Largest Contentful Paint is slow"},
 	IssueCumulativeLayoutShift:        {SeverityWarning, "Cumulative Layout Shift is high"},
-	IssueTotalBlockingTime:            {SeverityWarning, "Total Blocking Time is high"},
+	IssueTotalBlockingTime:            {SeverityWarning, "Interaction to Next Paint is slow"},
 }
 
 // severityOf returns the severity for an issue type, defaulting to warning so a
@@ -295,7 +295,7 @@ var issueExplanations = map[IssueType]string{
 	IssueSlowResponse:                 "A slow server delays everything else on the page and frustrates visitors.",
 	IssueLargestContentfulPaint:       "The main content appears late, so visitors wait and Google counts the page as slow in Core Web Vitals.",
 	IssueCumulativeLayoutShift:        "Content jumps while the page loads, so visitors click the wrong thing and Google counts it against Core Web Vitals.",
-	IssueTotalBlockingTime:            "Long scripts freeze the page, so taps and clicks feel slow and responsiveness scores drop.",
+	IssueTotalBlockingTime:            "The page reacts slowly to taps and clicks, so it feels broken and Google counts it against Core Web Vitals.",
 	IssueThinContent:                  "Pages with very little text rarely satisfy a searcher's question and may rank poorly.",
 	IssueTitleTooLong:                 "Search engines cut long titles short, which can hide the key words.",
 	IssueTitleTooShort:                "A very short title wastes space that could describe what the page offers.",
