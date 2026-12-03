@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { formatIssueDetail, canBeEdited } from "./AffectedUrlList";
 import type { AuditResultsData } from "./types";
+import { auditPageSchema } from "@/client/features/audit/auditApi";
 
 describe("formatIssueDetail", () => {
   it("formats imagesMissingAlt and imagesTotal", () => {
@@ -57,26 +58,53 @@ describe("formatIssueDetail", () => {
 describe("canBeEdited", () => {
   const createPage = (
     overrides: Partial<AuditResultsData["pages"][number]> = {},
-  ) => {
-    return {
+  ): AuditResultsData["pages"][number] => {
+    return auditPageSchema.parse({
       id: "page-1",
       url: "https://example.com",
       statusCode: 200,
       title: "Example Page",
       h1Count: 1,
+      h2Count: 0,
+      h3Count: 0,
+      h4Count: 0,
+      h5Count: 0,
+      h6Count: 0,
+      headingOrder: [],
       wordCount: 100,
       imagesMissingAlt: 0,
       imagesTotal: 5,
-      responseTimeMs: 500,
+      images: [],
+      internalLinkCount: 0,
+      externalLinkCount: 0,
+      hasStructuredData: false,
+      hreflangTags: [],
       isIndexable: true,
+      inSitemap: false,
       fetchClass: "ok" as const,
       redirectUrl: null,
+      metaDescription: null,
+      canonicalUrl: null,
+      robotsMeta: null,
+      xRobotsTag: null,
+      headerCanonicalUrl: null,
+      ogTitle: null,
+      ogDescription: null,
+      ogImage: null,
+      contentHash: null,
+      crawlDepth: null,
+      responseTimeMs: 500,
       ...overrides,
-    } as AuditResultsData["pages"][number];
+    });
   };
 
-  it("returns true for indexable pages with content", () => {
+  it("returns true for indexable pages", () => {
     const page = createPage({ isIndexable: true, wordCount: 100 });
+    expect(canBeEdited(page)).toBe(true);
+  });
+
+  it("returns true for indexable pages even with zero word count", () => {
+    const page = createPage({ isIndexable: true, wordCount: 0 });
     expect(canBeEdited(page)).toBe(true);
   });
 
@@ -85,12 +113,7 @@ describe("canBeEdited", () => {
     expect(canBeEdited(page)).toBe(false);
   });
 
-  it("returns false for pages with zero word count (JavaScript shell)", () => {
-    const page = createPage({ isIndexable: true, wordCount: 0 });
-    expect(canBeEdited(page)).toBe(false);
-  });
-
-  it("returns false when both conditions fail", () => {
+  it("returns false for non-indexable pages regardless of word count", () => {
     const page = createPage({ isIndexable: false, wordCount: 0 });
     expect(canBeEdited(page)).toBe(false);
   });

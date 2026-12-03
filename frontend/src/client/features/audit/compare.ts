@@ -1,3 +1,4 @@
+import { sort } from "remeda";
 import type {
   AuditHistory,
   AuditResultsData,
@@ -13,11 +14,6 @@ type AuditChange = {
     | "HTTP status";
   before: string;
   after: string;
-};
-
-type IssueTypeCount = {
-  type: string;
-  count: number;
 };
 
 /**
@@ -58,13 +54,13 @@ export function latestComparablePair(
       pairHost === `www.${projectDomain}`;
 
     // Update best pair if:
-    // 1. We found a project domain match and this one is too
-    // 2. We haven't found any pair yet
-    // 3. We haven't found a project domain match, so update with any pair
-    if (isMatch && !bestPair.length) {
+    // 1. We found a project domain match and don't have any pair yet
+    // 2. We found a project domain match to replace a non-matched pair
+    // 3. We don't have any pair yet (accept even if not domain-matched)
+    if (!bestPair.length) {
       bestPair = pair;
       isProjectDomainMatch = isMatch;
-    } else if (!isProjectDomainMatch && isMatch && bestPair.length) {
+    } else if (isMatch && !isProjectDomainMatch) {
       // Replace non-domain-matched pair with domain-matched pair
       bestPair = pair;
       isProjectDomainMatch = true;
@@ -223,7 +219,7 @@ function calculateIssueTypeChanges(
     }
   }
 
-  return changes.sort((a, b) => {
+  return sort(changes, (a, b) => {
     // Sort by largest changes first
     const aDelta = Math.abs(a.added - a.removed);
     const bDelta = Math.abs(b.added - b.removed);

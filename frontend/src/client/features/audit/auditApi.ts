@@ -43,7 +43,7 @@ const auditStatusSchema = z.object({
   completedAt: nullableString,
 });
 
-const auditPageSchema = z.object({
+export const auditPageSchema = z.object({
   id: z.string(),
   url: z.string(),
   statusCode: nullableNumber,
