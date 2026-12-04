@@ -658,6 +658,9 @@ func planLimits(plan planCatalog.Definition, currency string) []string {
 	if plan.MaxSerpDepth > 0 {
 		limits = append(limits, fmt.Sprintf("Rank checks cover the top %d results", plan.MaxSerpDepth))
 	}
+	if plan.WeeklyOpportunities > 0 {
+		limits = append(limits, planCatalog.OpportunitiesHighlight(plan.WeeklyOpportunities))
+	}
 	return limits
 }
 

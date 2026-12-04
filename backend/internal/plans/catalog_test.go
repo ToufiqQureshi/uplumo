@@ -245,7 +245,7 @@ func TestWeeklyOpportunitiesPerPlan(t *testing.T) {
 		if !ok || plan.WeeklyOpportunities != n {
 			t.Errorf("%s weekly opportunities = %d, want %d", id, plan.WeeklyOpportunities, n)
 		}
-		line := opportunitiesHighlight(n)
+		line := OpportunitiesHighlight(n)
 		if got := slices.Contains(plan.Highlights, line); got != (n > 0) {
 			t.Errorf("%s card has the opportunities line %q = %v, want %v", id, line, got, n > 0)
 		}
@@ -260,7 +260,7 @@ func TestWeeklyOpportunitiesPerPlan(t *testing.T) {
 	if Unlimited.WeeklyOpportunities != 10 {
 		t.Errorf("Unlimited opportunities = %d, want the Business number", Unlimited.WeeklyOpportunities)
 	}
-	if opportunitiesHighlight(1) != "1 weekly SEO opportunity per website" {
+	if OpportunitiesHighlight(1) != "1 weekly SEO opportunity per website" {
 		t.Error("the singular line is wrong")
 	}
 }
