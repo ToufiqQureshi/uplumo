@@ -294,6 +294,23 @@ function patchOverview(
   );
 }
 
+function withRun(overview: Overview, run: Run): Overview {
+  const savedEvidence = { ...overview.savedEvidence };
+  if (run.kind !== "watch") {
+    const previous = overview.runs[run.kind];
+    if (run.status === "done") {
+      delete savedEvidence[run.kind];
+    } else if (previous?.status === "done") {
+      savedEvidence[run.kind] = previous;
+    }
+  }
+  return {
+    ...overview,
+    savedEvidence,
+    runs: { ...overview.runs, [run.kind]: run },
+  };
+}
+
 export function useFindBusiness(projectId: string) {
   const client = useQueryClient();
   const mutationKey = ["local-find", projectId];
@@ -334,11 +351,12 @@ export function useStartRun(projectId: string) {
         spacingKm: input.spacingKm ?? 0,
       }),
     retry: false,
-    onSuccess: (run) =>
-      patchOverview(client, projectId, (overview) => ({
-        ...overview,
-        runs: { ...overview.runs, [run.kind]: run },
-      })),
+    onSuccess: (run) => {
+      patchOverview(client, projectId, (overview) => withRun(overview, run));
+      if (run.status !== "running") {
+        return client.invalidateQueries({ queryKey: overviewKey(projectId) });
+      }
+    },
   });
   return once(client, mutationKey, mutation);
 }
@@ -359,13 +377,12 @@ export function useRunPolling(projectId: string, run: Run | undefined) {
         { runId: run?.id },
       );
       if (next.status !== "running") {
-        patchOverview(client, projectId, (overview) => ({
-          ...overview,
-          runs: { ...overview.runs, [next.kind]: next },
-        }));
-        if (next.kind === "check" || next.kind === "watch") {
-          void client.invalidateQueries({ queryKey: overviewKey(projectId) });
-        }
+        patchOverview(client, projectId, (overview) =>
+          overview.runs[next.kind]?.id === next.id
+            ? withRun(overview, next)
+            : overview,
+        );
+        void client.invalidateQueries({ queryKey: overviewKey(projectId) });
       }
       return next;
     },

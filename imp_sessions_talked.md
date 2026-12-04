@@ -4,6 +4,7 @@
 - Built a saved-data overview and evidence links with zero additional paid calls. Profile checks ask for verification when public evidence is uncertain. Malformed Maps and posts results are treated as unavailable.
 - Readiness review fixed the evidence tabs so they retain the last saved result when a refresh runs or fails.
 - Owner asked to open a PR for the Local Visibility overview.
+- Owner asked to merge, deploy and verify in Chrome. Before merge, fixed the review finding that a finished refresh could leave older grid or review evidence on screen.
 
 ## 3 Dec 2026 — Edit report content and Presentation style
 
