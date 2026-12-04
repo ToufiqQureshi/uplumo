@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkedEdits } from "./ReportContentEditor";
+import { linkedEdits } from "./linkedEdits";
 
 type Field = Parameters<typeof linkedEdits>[0][number];
 
@@ -75,5 +75,42 @@ describe("linkedEdits", () => {
   it("skips replacements that would exceed the character limit", () => {
     const fields = [field("a", "372"), field("b", `372 ${"x".repeat(3997)}`)];
     expect(linkedEdits(fields, {}, "a", "372", "4000")).toEqual([]);
+  });
+});
+
+describe("linkedEdits review fixes", () => {
+  it("matches before sentence punctuation but not inside numbers", () => {
+    const fields = [
+      field("a", "Acme"),
+      field("b", "Prepared by Acme. Acme, Inc. and Acme.5"),
+      field("c", "372"),
+      field(
+        "d",
+        "We had 372. Then 372, and 372.5 and 3,372 and 1.372 and $.372",
+      ),
+    ];
+    expect(values(linkedEdits(fields, {}, "a", "Acme", "Bolt"))).toEqual([
+      ["b", "Prepared by Bolt. Bolt, Inc. and Acme.5"],
+    ]);
+    expect(values(linkedEdits(fields, {}, "c", "372", "400"))).toEqual([
+      ["d", "We had 400. Then 400, and 372.5 and 3,372 and 1.372 and $.372"],
+    ]);
+  });
+
+  it("changes chart numbers only to a valid number within their limit", () => {
+    const fields = [
+      field("t", "50"),
+      field("n", "50", "number"),
+      { ...field("m", "50", "number"), max: 100 },
+    ];
+    expect(values(linkedEdits(fields, {}, "t", "50", "fifty"))).toEqual([]);
+    expect(values(linkedEdits(fields, {}, "t", "50", "200"))).toEqual([
+      ["n", "200"],
+    ]);
+    expect(values(linkedEdits(fields, {}, "t", "50", " "))).toEqual([]);
+    expect(values(linkedEdits(fields, {}, "t", "50", "60"))).toEqual([
+      ["n", "60"],
+      ["m", "60"],
+    ]);
   });
 });
