@@ -21,8 +21,9 @@
   site's address, so deleting and re-creating the website does not give
   another. It goes through the spend guard like any run (our cost is recorded
   in `go_provider_spend` and `go_dataforseo_usage`) and charges the customer
-  0. A run that buys nothing (no connection, no data, no credits) gives the
-  free run back.
+  0, and needs no credit balance (sponsored work reserves nothing). A run that
+  buys nothing (no connection, no data) gives the free run back, and so does
+  one a restart cut short before it saved any card.
 - **No automatic retry of paid calls.** One overview task, one SERP task per
   keyword, one read per page; a failure loses only itself.
 - **Cache before buying.** Same website + search + market within 7 days is

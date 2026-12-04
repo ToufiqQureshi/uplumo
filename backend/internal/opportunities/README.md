@@ -35,6 +35,7 @@ Business 10) and is the hard upper bound of what is enriched and billed.
 | `.../schedule` | `{enabled, weekday}`; turning it on needs a plan with opportunities |
 | `.../run-free` | The website's one free run; answers at once, the run continues in the background |
 | `.../status` | `{id, status: new\|done\|ignored}`; done reads the search once (free) as the "before" |
+| `.../draft` | `{id}`; the Content Editor draft for a "Write new article" card: made once (the card's row is locked while it is made), reopened on later clicks, made again only if the customer deleted it |
 | `.../proof` | Done cards at least four weeks old, with Search Console now (up to 10 free reads) |
 
 ## Tables (migration `00069_gsc_opportunities.sql`)

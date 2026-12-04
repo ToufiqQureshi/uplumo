@@ -178,6 +178,8 @@ type Opportunity struct {
 	StatusAt   *time.Time  `json:"statusAt"`
 	CreatedAt  time.Time   `json:"createdAt"`
 	RunID      string      `json:"runId"`
+	// DraftID is the Content Editor draft started for this card, or "".
+	DraftID string `json:"draftId"`
 }
 
 // Baseline is a search's numbers when it was marked done.

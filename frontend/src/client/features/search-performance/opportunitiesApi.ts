@@ -74,6 +74,7 @@ export const opportunitySchema = z.object({
   status: z.enum(["new", "done", "ignored"]),
   statusAt: z.string().nullable(),
   createdAt: z.string(),
+  draftId: z.string().default(""),
 });
 export type Opportunity = z.infer<typeof opportunitySchema>;
 
@@ -204,4 +205,16 @@ export function opportunityProofOptions(projectId: string, enabled: boolean) {
     retry: false,
     refetchOnWindowFocus: false,
   });
+}
+
+/** The Content Editor draft for a "Write new article" card. The server makes
+ *  it the first time and returns the same one after, so clicking again (or from
+ *  two tabs) reopens it. Free: it saves a draft and calls no provider. */
+export function openOpportunityDraft(projectId: string, id: string) {
+  return apiRequest(
+    path(projectId, "draft"),
+    z.object({ draftId: z.string().min(1) }),
+    "POST",
+    { id },
+  );
 }

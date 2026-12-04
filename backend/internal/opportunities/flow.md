@@ -53,7 +53,10 @@ schedule on (or moving its day) on or after that day this week sets
      re-bought).
    - **Hold B** (`DoBudgeted`, ceiling = the page reads): one
      `on_page/content_parsing/live` per top-3 organic result that is not the
-     customer's own site (3 per keyword).
+     customer's own site (3 per keyword), sent in parallel (at most 5 at
+     once) inside the same hold; the operation waits for all of them before it
+     settles, so the charge and the usage rows are exactly those of a serial
+     run.
 7. Free: read each existing page's own headings (SSRF-guarded fetch).
 8. Write the cards with steps, close the run with the credits charged.
 
@@ -81,10 +84,18 @@ the run cheaper, never dearer: the guard settles at the provider's real cost
 and never above the hold. A market DataForSEO does not serve for SERPs
 (`SupportsSerp`) makes no paid call at all.
 
-The first run of a website is free: `DoBudgetedWithDelivery` settles the
-customer's side at 0, so no credits are charged, while the provider cost still
-lands in `go_provider_spend` and `go_dataforseo_usage`. The holds still need
-the credits to be there (they are released at once).
+The first run of a website is free and sponsored (`spend.WithSponsored`): the
+spend guard reserves no credits for it (a paid-plan workspace with 0 credits
+still gets it) and never charges the customer, while the provider cost still
+lands in `go_provider_spend` and `go_dataforseo_usage`, still counts against
+the global daily limit, and is logged at Info (a real unrecovered cost stays an
+Error). A free run that a restart cut short before it saved any card gives the
+free run back.
+
+"Write new article" (`.../draft`) saves a Content Editor draft once per card
+(0 paid calls); later clicks reopen it. The Billing forecast
+(`Service.ScheduledCredits`) counts each switched-on schedule's exact maximum
+times the runs in the period, minus the site's unused free run.
 
 Nothing is retried: a failed overview, a failed SERP or an unreadable page
 loses only itself and is not requested again in the run. A failed keyword is

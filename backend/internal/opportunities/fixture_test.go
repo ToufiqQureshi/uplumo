@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/billing"
+	"github.com/toufiqqureshi/uplumo/backend/internal/contenteditor"
 	"github.com/toufiqqureshi/uplumo/backend/internal/database"
 	"github.com/toufiqqureshi/uplumo/backend/internal/gsc"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/dataforseo"
@@ -57,6 +58,9 @@ type fakeDFS struct {
 	paidTasks              int // tasks the provider billed
 	labsKeywords           [][]string
 	parsed                 []string
+
+	parseDelay            time.Duration // how long a page read takes
+	inflight, maxInflight int
 
 	failLabs    bool
 	failSerpFor map[string]bool
@@ -148,6 +152,13 @@ func (f *fakeDFS) serve(w http.ResponseWriter, r *http.Request) {
 		_ = json.Unmarshal(body, &in)
 		f.parsed = append(f.parsed, in[0].URL)
 		f.paidTasks++
+		f.inflight++
+		f.maxInflight = max(f.maxInflight, f.inflight)
+		delay := f.parseDelay
+		f.mu.Unlock()
+		time.Sleep(delay)
+		f.mu.Lock()
+		f.inflight--
 		path := []string{"v3", "on_page", "content_parsing", "live"}
 		if f.failParse {
 			reply(w, map[string]any{"status_code": 40501, "path": path, "cost": 0.0})
@@ -277,7 +288,7 @@ func newFixture(t *testing.T, o fixtureOptions) *fixture {
 		t.Fatal(err)
 	}
 	fx.svc = &Service{Store: Store{DB: pool}, Source: fx.src, Connections: connected{}, Plans: fx.plan, Credits: fx.ledger,
-		Pages: pages{}, Logger: logger, Now: func() time.Time { return fx.now }}
+		Pages: pages{}, Drafts: contenteditor.Repository{DB: pool}, Logger: logger, Now: func() time.Time { return fx.now }}
 	if !o.noDFS {
 		fx.svc.Enricher = &Enricher{Client: client, Logger: logger, PollWaits: []time.Duration{time.Millisecond, time.Millisecond},
 			Sleep: func(context.Context, time.Duration) error { return nil }}

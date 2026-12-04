@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/auth"
+	"github.com/toufiqqureshi/uplumo/backend/internal/contenteditor"
 	"github.com/toufiqqureshi/uplumo/backend/internal/gsc"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/httpx"
 )
@@ -64,6 +65,19 @@ func Mount(mux *http.ServeMux, d Deps) {
 		}
 		return r.svc.SetStatus(r.ctx, r.org, r.project, in.ID, in.Status)
 	})))
+	mux.Handle(base+"draft", protect(handle(d, func(r request) (any, error) {
+		var in struct {
+			ID string `json:"id"`
+		}
+		if err := r.decode(&in); err != nil {
+			return nil, err
+		}
+		if in.ID == "" || len(in.ID) > 64 {
+			return nil, ValidationError("Choose an opportunity.")
+		}
+		draftID, err := r.svc.OpenDraft(r.ctx, r.org, r.project, in.ID)
+		return map[string]string{"draftId": draftID}, err
+	})))
 	mux.Handle(base+"proof", protect(handle(d, func(r request) (any, error) {
 		proofs, err := r.svc.Proofs(r.ctx, r.org, r.project)
 		return map[string]any{"proofs": proofs}, err
@@ -111,6 +125,10 @@ func writeResult(logger *slog.Logger, w http.ResponseWriter, r *http.Request, re
 		httpx.WriteError(w, http.StatusConflict, "already_ran_this_week", "This website already had its run this week.")
 	case errors.Is(err, ErrNotConnected), gsc.IsNotConnected(err):
 		httpx.WriteError(w, http.StatusConflict, "gsc_not_connected", "Connect Google Search Console for this website first.")
+	case errors.Is(err, contenteditor.ErrDraftLimit):
+		httpx.WriteError(w, http.StatusConflict, "draft_limit", "This project already has the most drafts it can hold. Delete one to start another article.")
+	case errors.Is(err, ErrUnavailable):
+		httpx.WriteError(w, http.StatusServiceUnavailable, "opportunities_unavailable", "Weekly opportunities are not set up on this server.")
 	case errors.Is(err, ErrNotFound):
 		httpx.WriteError(w, http.StatusNotFound, "not_found", "Not found.")
 	case r.Context().Err() != nil:

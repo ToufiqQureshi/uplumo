@@ -4,7 +4,6 @@ import {
   formatRunDate,
   groupByKind,
   lacksCreditsForNextRun,
-  newArticleDraft,
   nextRunLine,
   runNotice,
   weekdayLabel,
@@ -34,6 +33,7 @@ function card(overrides: Partial<Opportunity> = {}): Opportunity {
     status: "new",
     statusAt: null,
     createdAt: "2026-12-09T10:00:00Z",
+    draftId: "",
     ...overrides,
   };
 }
@@ -115,72 +115,5 @@ describe("schedule text", () => {
   it("shows one decimal for small click gains", () => {
     expect(formatClicks(4.26)).toBe("4.3");
     expect(formatClicks(1234.6)).toBe("1,235");
-  });
-});
-
-describe("newArticleDraft", () => {
-  it("builds the outline from questions and shared sections, free", () => {
-    const draft = newArticleDraft(
-      card({
-        kind: "content_gap",
-        action: "new_article",
-        page: "",
-        query: "how to clean suede shoes",
-        enrichment: {
-          volume: null,
-          difficulty: null,
-          cpc: null,
-          labsStatus: "ok",
-          serpStatus: "ok",
-          topResults: [],
-          features: {
-            peopleAlsoAsk: true,
-            featuredSnippet: false,
-            aiOverview: false,
-          },
-          questions: ["Can you wash suede?", "can you wash suede?"],
-          competitors: [
-            { url: "a", title: "A", headings: ["Tools you need", "Steps"] },
-            {
-              url: "b",
-              title: "B",
-              headings: ["Tools  you need", "Aftercare"],
-            },
-          ],
-        },
-      }),
-    );
-    expect(draft.title).toBe("How to clean suede shoes");
-    expect(draft.targetKeyword).toBe("how to clean suede shoes");
-    expect(draft.slug).toBe("how-to-clean-suede-shoes");
-    expect(draft.content).toBe(
-      "## Can you wash suede?\n\n## Tools you need\n\n",
-    );
-  });
-
-  it("handles unicode, no enrichment and the heading cap", () => {
-    const hindi = newArticleDraft(card({ query: "जूते कैसे चुनें" }));
-    expect(hindi.slug).toBe("जूते-कैसे-चुनें");
-    expect(hindi.content).toBe("");
-    const many = newArticleDraft(
-      card({
-        enrichment: {
-          volume: null,
-          difficulty: null,
-          cpc: null,
-          labsStatus: "ok",
-          serpStatus: "ok",
-          topResults: [],
-          features: {
-            peopleAlsoAsk: false,
-            featuredSnippet: false,
-            aiOverview: false,
-          },
-          questions: Array.from({ length: 30 }, (_, i) => `Question ${i}?`),
-          competitors: [],
-        },
-      }),
-    );
-    expect(many.content.match(/^## /gm)).toHaveLength(8);
   });
 });

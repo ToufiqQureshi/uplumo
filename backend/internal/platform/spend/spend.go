@@ -52,6 +52,22 @@ func CachedOnly(ctx context.Context) bool {
 	return only
 }
 
+type sponsoredContextKey struct{}
+
+// WithSponsored marks work Uplumo pays for on purpose, such as a free first
+// run: the guard reserves no credits for it (so a workspace with none can still
+// have it), never charges the customer, and still records the provider cost
+// for the daily limit and the books. Only code that owns such a rule sets it.
+func WithSponsored(ctx context.Context) context.Context {
+	return context.WithValue(ctx, sponsoredContextKey{}, true)
+}
+
+// Sponsored reports whether ctx carries WithSponsored.
+func Sponsored(ctx context.Context) bool {
+	sponsored, _ := ctx.Value(sponsoredContextKey{}).(bool)
+	return sponsored
+}
+
 // Feature names what the money is spent on. It labels the spend in the
 // ledger, so the Billing screen can show where credits went.
 type Feature string

@@ -355,13 +355,23 @@ func run(logger *slog.Logger) (err error) {
 	if err != nil {
 		return err
 	}
+	var opportunitiesSvc *opportunities.Service // built once Search Console is
 	billingRoutes.Forecast = func(ctx context.Context, org string, until time.Time) (int64, error) {
 		rank, err := (ranktracking.Store{DB: db}).ScheduledCredits(ctx, org, until)
 		if err != nil {
 			return 0, err
 		}
 		ai, err := aiTracking.ScheduledCredits(ctx, org, until)
-		return rank + ai, err
+		if err != nil {
+			return 0, err
+		}
+		var weekly int64
+		if opportunitiesSvc != nil {
+			if weekly, err = opportunitiesSvc.ScheduledCredits(ctx, org, until); err != nil {
+				return 0, err
+			}
+		}
+		return rank + ai + weekly, nil
 	}
 	reportsSvc := &reports.Service{Store: reports.Repository{DB: db}}
 	brandingSvc := branding.NewService(db)
@@ -378,7 +388,7 @@ func run(logger *slog.Logger) (err error) {
 	authService := auth.NewService(db, cfg.BetterAuthSecret)
 	savedKeywordsSvc := &keywords.SavedService{Store: keywords.SavedRepository{DB: db}}
 	gscService := buildGSCService(db, rdb, googleAPIClient)
-	opportunitiesSvc := buildOpportunities(ctx, logger, db, gscService, gateSvc, credits, billingRoutes, dfClient)
+	opportunitiesSvc = buildOpportunities(ctx, logger, db, gscService, gateSvc, credits, billingRoutes, dfClient)
 	if ga4Svc != nil && gscService != nil {
 		go func() {
 			timer := time.NewTicker(time.Minute)
@@ -672,6 +682,7 @@ func buildOpportunities(ctx context.Context, logger *slog.Logger, db *pgxpool.Po
 	svc := &opportunities.Service{
 		Store: opportunities.Store{DB: db}, Source: gscSvc, Connections: gsc.ConnectionRepository{DB: db},
 		// The SSRF guard refuses private and internal addresses at dial time.
+		Drafts:  contenteditor.Repository{DB: db},
 		Pages:   &contenteditor.PageImporter{Client: audit.NewGuard().NewClient(10 * time.Second), Logger: logger},
 		Logger:  logger,
 		Context: ctx,

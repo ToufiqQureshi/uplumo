@@ -240,13 +240,13 @@ func (c *Client) doBudgeted(ctx context.Context, organizationID string, feature 
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrBillingIssue, err)
 	}
-	// The requests of one operation run one after another, so without a cap a
-	// slow provider could keep the customer waiting for minutes, past what the
-	// HTTP server lets a response take. Work not started in time fails and the
-	// finished part is still settled below.
+	// Without a cap a slow provider could keep the customer waiting for
+	// minutes, past what the HTTP server lets a response take. Work not
+	// started in time fails and the finished part is still settled below.
 	workCtx, cancelWork := context.WithTimeout(ctx, 2*c.timeout)
 	defer cancelWork()
 	var mu sync.Mutex
+	var inflight sync.WaitGroup
 	var providerCost, customerCost float64
 	var uncertain error
 	var endpoints []string
@@ -268,7 +268,14 @@ func (c *Client) doBudgeted(ctx context.Context, organizationID string, feature 
 			endpointSet[path] = struct{}{}
 			endpoints = append(endpoints, path)
 		}
+		// The lock is not held across the network call, so work may send
+		// requests in parallel; the operation waits for every one of them
+		// before it settles.
+		inflight.Add(1)
+		defer inflight.Done()
+		mu.Unlock()
 		payload, cost, requestErr := c.do(workCtx, organizationID, true, method, path, body, retrySafe)
+		mu.Lock()
 		if errors.Is(requestErr, ErrOutcomeUnknown) {
 			uncertain = requestErr
 		}
@@ -280,6 +287,7 @@ func (c *Client) doBudgeted(ctx context.Context, organizationID string, feature 
 	}
 	defer func() {
 		if recovered := recover(); recovered != nil {
+			inflight.Wait()
 			mu.Lock()
 			open = false
 			providerTotal, customerTotal := providerCost, customerCost
@@ -296,6 +304,7 @@ func (c *Client) doBudgeted(ctx context.Context, organizationID string, feature 
 		}
 	}()
 	deliveredUSD, hasDeliveryCost, workErr := work(request)
+	inflight.Wait()
 	mu.Lock()
 	open = false
 	providerTotal, customerTotal := providerCost, customerCost

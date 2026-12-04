@@ -124,6 +124,38 @@ func TestOneRunBuysExactlyTheCountedCalls(t *testing.T) {
 	}
 }
 
+// Business reads 30 pages inside one hold. They go in parallel (at most five at
+// once) so a slow provider does not cut the last ones short, and the counted
+// calls, usage rows and charge stay exactly those of a serial run.
+func TestPageReadsRunInParallelAndStayExact(t *testing.T) {
+	fx := newFixture(t, fixtureOptions{limit: 10, credits: 5000})
+	fx.useFree()
+	fx.dfs.parseDelay = 150 * time.Millisecond
+	start := time.Now()
+	run := fx.runScheduled()
+	elapsed := time.Since(start)
+
+	_, _, _, parse, paid := fx.dfs.counts()
+	if parse != 30 || paid != 41 || fx.usageRows() != 41 {
+		t.Fatalf("page reads %d, billed tasks %d, usage rows %d; want 30, 41, 41", parse, paid, fx.usageRows())
+	}
+	if fx.dfs.maxInflight < 2 || fx.dfs.maxInflight > parseConcurrency {
+		t.Fatalf("most reads at once = %d, want 2 to %d", fx.dfs.maxInflight, parseConcurrency)
+	}
+	if elapsed > 30*150*time.Millisecond/2 {
+		t.Fatalf("30 reads of 150 ms took %v: they did not run in parallel", elapsed)
+	}
+	a, b := expectedCredits(10)
+	if run.Status != RunCompleted || int64(run.CreditsCharged) != a+b || run.CreditsCharged != 31 {
+		t.Fatalf("run = %+v, want 31 credits", run)
+	}
+	for _, c := range fx.opportunities() {
+		if len(c.Enrichment.Competitors) != 3 {
+			t.Fatalf("%s has %d competitor pages, want all 3 read", c.Query, len(c.Enrichment.Competitors))
+		}
+	}
+}
+
 func TestTheFirstRunIsFreeOnceEver(t *testing.T) {
 	fx := newFixture(t, fixtureOptions{limit: 5, credits: 5000})
 	ctx := t.Context()
@@ -183,6 +215,32 @@ func TestTheFirstRunIsFreeOnceEver(t *testing.T) {
 	other.svc.Wait()
 }
 
+// A customer on a paid plan with no credits left still gets the free run: it
+// reserves nothing and charges nothing, and our cost is still recorded.
+func TestTheFreeRunNeedsNoCredits(t *testing.T) {
+	fx := newFixture(t, fixtureOptions{limit: 5, credits: 0})
+	run, err := fx.svc.StartFreeRun(t.Context(), fx.org, fx.project, "u")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fx.svc.Wait()
+	done, _ := fx.svc.Store.Run(t.Context(), fx.org, fx.project, run.ID)
+	if done.Status != RunCompleted || done.CreditsCharged != 0 || done.Opportunities != 5 || !done.Free {
+		t.Fatalf("free run with 0 credits = %+v", done)
+	}
+	if fx.balance() != 0 || fx.usageRows() != 21 || math.Abs(fx.providerSpendUSD()-0.01785) > 1e-6 {
+		t.Fatalf("balance %d, usage rows %d, spend $%v", fx.balance(), fx.usageRows(), fx.providerSpendUSD())
+	}
+	// The same workspace's next, paid, run is skipped for lack of credits.
+	fx.now = wednesday.AddDate(0, 0, 7)
+	if _, err := fx.pool.Exec(t.Context(), `DELETE FROM go_opportunity_enrichment_cache WHERE project_id = $1`, fx.project); err != nil {
+		t.Fatal(err)
+	}
+	if next := fx.runScheduled(); next.Status != RunSkipped || next.SkipReason != SkipNotEnoughCredits {
+		t.Fatalf("paid run with 0 credits = %+v", next)
+	}
+}
+
 func TestDoubleClickAndTwoServersMakeOneRun(t *testing.T) {
 	fx := newFixture(t, fixtureOptions{limit: 5, credits: 5000})
 	var wins, lost atomic.Int32
@@ -236,6 +294,41 @@ func TestDoubleClickAndTwoServersMakeOneRun(t *testing.T) {
 	var runs int
 	if err := fx2.pool.QueryRow(t.Context(), `SELECT count(*) FROM go_opportunity_runs WHERE project_id = $1`, fx2.project).Scan(&runs); err != nil || runs != 1 {
 		t.Fatalf("run rows = %d, %v", runs, err)
+	}
+}
+
+// The Billing forecast counts switched-on schedules: the exact maximum per run
+// times the runs in the period, minus the website's free run.
+func TestScheduledCreditsForecast(t *testing.T) {
+	fx := newFixture(t, fixtureOptions{limit: 5, credits: 5000})
+	ctx := t.Context()
+	until := time.Date(2027, 1, 6, 0, 0, 0, 0, time.UTC) // runs on Dec 10, 17, 24, 31
+	got, err := fx.svc.ScheduledCredits(ctx, fx.org, until)
+	if err != nil || got != 0 {
+		t.Fatalf("no schedule = %d, %v; want 0", got, err)
+	}
+	if _, err := fx.svc.SetSchedule(ctx, fx.org, fx.project, true, int(time.Thursday)); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := fx.svc.ScheduledCredits(ctx, fx.org, until); got != 3*23 {
+		t.Fatalf("free run unused: %d credits, want 3 runs x 23 (the first is free)", got)
+	}
+	fx.useFree()
+	if got, _ := fx.svc.ScheduledCredits(ctx, fx.org, until); got != 4*23 {
+		t.Fatalf("free run used: %d credits, want 4 runs x 23", got)
+	}
+	if got, _ := fx.svc.ScheduledCredits(ctx, fx.org, wednesday.Add(time.Hour)); got != 0 {
+		t.Fatalf("before the first run: %d credits, want 0", got)
+	}
+	other := newFixture(t, fixtureOptions{limit: 5})
+	if got, _ := other.svc.ScheduledCredits(ctx, other.org, until); got != 0 {
+		t.Fatalf("another workspace's forecast = %d, want 0", got)
+	}
+	if _, err := fx.svc.SetSchedule(ctx, fx.org, fx.project, false, int(time.Thursday)); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := fx.svc.ScheduledCredits(ctx, fx.org, until); got != 0 {
+		t.Fatalf("switched off = %d, want 0", got)
 	}
 }
 
@@ -307,9 +400,9 @@ func TestARunWithoutEnoughCreditsIsSkippedWholeAndFree(t *testing.T) {
 	if o.LatestRun == nil || o.LatestRun.SkipReason != SkipNotEnoughCredits {
 		t.Fatalf("the tab must say the run was skipped: %+v", o.LatestRun)
 	}
-	// The free run is not wasted by a skip, and the hold is also checked by the
-	// spend guard itself (a balance that falls between the check and the hold).
+	// The free run is not wasted by a skip (here: nothing to suggest yet).
 	fx2 := newFixture(t, fixtureOptions{limit: 5, credits: 3})
+	fx2.src.inputs = strikingInputs(0)
 	if _, err := fx2.svc.StartFreeRun(t.Context(), fx2.org, fx2.project, ""); err != nil {
 		t.Fatal(err)
 	}
@@ -662,6 +755,35 @@ func TestAnotherWorkspaceSeesAndChangesNothing(t *testing.T) {
 	}
 	if got, _ := svc.Store.CachedEnrichment(ctx, a.org, a.project, []string{"kw0"}, 2840, "en", cacheTTL); got["kw0"] != nil && got["kw0"].SerpStatus == "" {
 		t.Fatal("B wrote into A's cache")
+	}
+}
+
+// A free run a restart cut short before it saved anything cost the customer
+// nothing, so the free run comes back; one that saved cards keeps it used.
+func TestAnInterruptedFreeRunGivesTheFreeRunBack(t *testing.T) {
+	for _, saved := range []bool{false, true} {
+		fx := newFixture(t, fixtureOptions{limit: 2, credits: 5000})
+		ctx := t.Context()
+		run, err := fx.svc.Store.ClaimRun(ctx, ClaimInput{Org: fx.org, ProjectID: fx.project, Week: Week(fx.now), Trigger: TriggerFreeButton, SiteKey: "example.com"})
+		if err != nil || !run.Free {
+			t.Fatalf("claim = %+v, %v", run, err)
+		}
+		if saved {
+			if err := fx.svc.Store.SaveOpportunities(ctx, fx.org, fx.project, run.ID, []NewOpportunity{{Candidate: Candidate{Kind: KindStriking, Query: "q", DedupeKey: "q:q", Impact: 1}, Steps: []string{"x"}}}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := fx.pool.Exec(ctx, `UPDATE go_opportunity_runs SET started_at = now() - interval '3 hours' WHERE id = $1`, run.ID); err != nil {
+			t.Fatal(err)
+		}
+		sum, err := (&Ticker{Service: fx.svc, Logger: fx.svc.Logger}).Tick(ctx)
+		if err != nil || sum.Interrupt != 1 {
+			t.Fatalf("tick = %+v, %v", sum, err)
+		}
+		used, _ := fx.svc.Store.FreeRunUsed(ctx, fx.org, "example.com")
+		if used == !saved {
+			t.Fatalf("saved cards = %v but free run used = %v", saved, used)
+		}
 	}
 }
 

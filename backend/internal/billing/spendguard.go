@@ -80,7 +80,7 @@ func (g *SpendGuard) Hold(ctx context.Context, req spend.Request) (spend.Hold, e
 	if len(req.IdempotencyKey) > 128 || strings.TrimSpace(req.IdempotencyKey) != req.IdempotencyKey {
 		return nil, errors.New("invalid spend idempotency key")
 	}
-	h := &creditHold{guard: g, org: req.OrganizationID, feature: req.Feature, endpoint: req.Endpoint}
+	h := &creditHold{guard: g, org: req.OrganizationID, feature: req.Feature, endpoint: req.Endpoint, sponsored: spend.Sponsored(ctx)}
 	if g.chargeCredits && g.WithinPlanLimits != nil {
 		within, err := g.WithinPlanLimits(ctx, req.OrganizationID)
 		if err != nil {
@@ -91,7 +91,7 @@ func (g *SpendGuard) Hold(ctx context.Context, req spend.Request) (spend.Hold, e
 		}
 	}
 	credits := CreditsForUSD(req.EstimateUSD)
-	if !g.chargeCredits || credits == 0 {
+	if !g.chargeCredits || credits == 0 || h.sponsored {
 		// Nothing is reserved, so there is nothing to make atomic.
 		if err := g.checkDaily(ctx, g.db, req.EstimateUSD); err != nil {
 			return nil, err
@@ -211,6 +211,9 @@ type creditHold struct {
 	endpoint      string
 	reservationID string
 	reserved      int64
+	// sponsored work is paid by Uplumo (a free run): nothing is reserved from
+	// the workspace and the customer is never charged.
+	sponsored bool
 
 	mu             sync.Mutex
 	settled        bool
@@ -282,7 +285,12 @@ func (h *creditHold) SettleProviderCost(ctx context.Context, providerCostUSD, cu
 	if endpoint == "" {
 		endpoint = h.endpoint
 	}
-	if h.guard.chargeCredits && providerCostUSD > customerCostUSD+1e-9 {
+	if h.sponsored {
+		// Uplumo pays for this work on purpose: record it, never charge it.
+		customerCostUSD = 0
+		h.guard.logger.InfoContext(ctx, "provider cost paid by Uplumo for sponsored work",
+			"organization", h.org, "feature", h.feature, "endpoint", endpoint, "provider_cost_usd", providerCostUSD)
+	} else if h.guard.chargeCredits && providerCostUSD > customerCostUSD+1e-9 {
 		// DataForSEO also bills some failed tasks. Keep that customer refund,
 		// but make the unrecovered spend visible so validation can be fixed.
 		h.guard.logger.ErrorContext(ctx, "provider billed work that was not charged to the customer",

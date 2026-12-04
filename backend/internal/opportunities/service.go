@@ -75,8 +75,10 @@ type Service struct {
 	// data only and cost nothing.
 	Enricher *Enricher
 	Pages    PageReader
-	Logger   *slog.Logger
-	Now      func() time.Time
+	// Drafts is where "Write new article" makes its draft; nil answers 503.
+	Drafts Drafts
+	Logger *slog.Logger
+	Now    func() time.Time
 	// Context outlives requests: background runs use it. Nil means Background.
 	Context context.Context
 
@@ -491,7 +493,7 @@ func (s *Service) enrich(ctx context.Context, org string, p Project, run Run, ca
 	}
 	labs := SupportsLabs(p.LocationCode, p.LanguageCode)
 	// Not enough credits for the whole run: skipped whole, nothing charged.
-	if s.Credits != nil && !s.unlimited(ctx, org) {
+	if s.Credits != nil && !run.Free && !s.unlimited(ctx, org) {
 		balance, err := s.Credits.GetBalance(ctx, org)
 		if err != nil {
 			return nil, "", fmt.Errorf("read credits: %w", err)
@@ -527,6 +529,34 @@ func allUnbought(m map[string]*Enrichment) bool {
 		}
 	}
 	return true
+}
+
+// ScheduledCredits is the most the workspace's switched-on schedules can charge
+// before until: each website's maximum per run times the runs that fall in the
+// period. A website's free run is not counted. It feeds the Billing forecast.
+func (s *Service) ScheduledCredits(ctx context.Context, org string, until time.Time) (int64, error) {
+	schedules, err := s.Store.OrgSchedules(ctx, org)
+	if err != nil {
+		return 0, err
+	}
+	limit, err := s.limit(ctx, org)
+	if err != nil {
+		return 0, fmt.Errorf("read plan limit: %w", err)
+	}
+	now := s.now()
+	var total int64
+	for _, sc := range schedules {
+		perRun := int64(s.MaxCredits(limit, sc.Project))
+		free := !sc.FreeUsed
+		for n, next := 0, nextRun(now, sc.Weekday, sc.SkipWeek, sc.RanWeek); next.Before(until) && n < 60; n, next = n+1, next.AddDate(0, 0, 7) {
+			if free {
+				free = false // the first run of a website is free
+				continue
+			}
+			total += perRun
+		}
+	}
+	return total, nil
 }
 
 // SetStatus marks a card done, ignored or new again. Done reads the search's

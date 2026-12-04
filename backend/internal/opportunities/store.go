@@ -108,6 +108,44 @@ func (s Store) EnabledSchedules(ctx context.Context, week string, limit int) ([]
 	})
 }
 
+// ForecastSchedule is an enabled schedule with what the forecast needs.
+type ForecastSchedule struct {
+	DueSchedule
+	// RanWeek is the website's latest run week ("" for none).
+	RanWeek string
+	// FreeUsed says whether the site's free run is gone.
+	FreeUsed bool
+}
+
+// OrgSchedules lists a workspace's enabled schedules for the credit forecast.
+func (s Store) OrgSchedules(ctx context.Context, org string) ([]ForecastSchedule, error) {
+	rows, err := s.DB.Query(ctx, `SELECT sc.project_id, sc.organization_id, sc.weekday, COALESCE(sc.skip_week, ''),
+			p.name, COALESCE(NULLIF(p.domain, ''), ''), p.location_code, p.language_code,
+			COALESCE((SELECT r.week FROM go_opportunity_runs r WHERE r.project_id = sc.project_id ORDER BY r.started_at DESC LIMIT 1), '')
+		FROM go_opportunity_schedules sc
+		JOIN projects p ON p.id = sc.project_id AND p.organization_id = sc.organization_id AND p.archived_at IS NULL
+		WHERE sc.organization_id = $1 AND sc.enabled ORDER BY sc.project_id`, org)
+	if err != nil {
+		return nil, fmt.Errorf("list organization opportunity schedules: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (ForecastSchedule, error) {
+		var f ForecastSchedule
+		f.Enabled = true
+		err := r.Scan(&f.ProjectID, &f.OrgID, &f.Weekday, &f.SkipWeek, &f.Project.Name, &f.Project.Domain, &f.Project.LocationCode, &f.Project.LanguageCode, &f.RanWeek)
+		f.Project.ID = f.ProjectID
+		return f, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read organization opportunity schedules: %w", err)
+	}
+	for i := range out {
+		if out[i].FreeUsed, err = s.FreeRunUsed(ctx, org, SiteKey(out[i].Project)); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
 // ClaimInput starts a run.
 type ClaimInput struct {
 	Org, ProjectID, Week, Trigger, SiteKey string
@@ -223,15 +261,35 @@ func (s Store) FinishRun(ctx context.Context, org, runID, status, skipReason, er
 	return nil
 }
 
-// FailStale closes runs a restart left running. The week stays used: the
-// provider may already have been paid, so it is never started again.
+// FailStale closes runs a restart left running. The week stays used (the
+// provider may already have been paid, so the run is never started again), but
+// a free run that saved no opportunities charged the customer nothing, so its
+// free run is given back.
 func (s Store) FailStale(ctx context.Context, olderThan time.Time) (int64, error) {
-	tag, err := s.DB.Exec(ctx, `UPDATE go_opportunity_runs SET status = 'failed', error = 'The run was interrupted before it finished.', finished_at = now()
-		WHERE status = 'running' AND started_at < $1`, olderThan)
+	tx, err := s.DB.Begin(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("begin fail stale opportunity runs: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	rows, err := tx.Query(ctx, `UPDATE go_opportunity_runs SET status = 'failed', error = 'The run was interrupted before it finished.', finished_at = now()
+		WHERE status = 'running' AND started_at < $1 RETURNING id`, olderThan)
 	if err != nil {
 		return 0, fmt.Errorf("fail stale opportunity runs: %w", err)
 	}
-	return tag.RowsAffected(), nil
+	failed, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return 0, fmt.Errorf("read stale opportunity runs: %w", err)
+	}
+	if len(failed) > 0 {
+		if _, err := tx.Exec(ctx, `DELETE FROM go_opportunity_free_runs f
+			WHERE f.run_id = ANY($1) AND NOT EXISTS (SELECT 1 FROM go_opportunities o WHERE o.run_id = f.run_id)`, failed); err != nil {
+			return 0, fmt.Errorf("give back free opportunity runs: %w", err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, fmt.Errorf("commit fail stale opportunity runs: %w", err)
+	}
+	return int64(len(failed)), nil
 }
 
 // NewOpportunity is a card to store.
@@ -270,13 +328,13 @@ func (s Store) SaveOpportunities(ctx context.Context, org, projectID, runID stri
 	return nil
 }
 
-const opportunityColumns = `id, run_id, kind, query, page, impact_clicks, metrics, enrichment, steps, status, status_at, created_at`
+const opportunityColumns = `id, run_id, kind, query, page, impact_clicks, metrics, enrichment, steps, status, status_at, created_at, COALESCE(draft_id, '')`
 
 func scanOpportunity(r pgx.Row) (Opportunity, error) {
 	var o Opportunity
 	var metrics, enrichment, steps []byte
 	var kind string
-	if err := r.Scan(&o.ID, &o.RunID, &kind, &o.Query, &o.Page, &o.Impact, &metrics, &enrichment, &steps, &o.Status, &o.StatusAt, &o.CreatedAt); err != nil {
+	if err := r.Scan(&o.ID, &o.RunID, &kind, &o.Query, &o.Page, &o.Impact, &metrics, &enrichment, &steps, &o.Status, &o.StatusAt, &o.CreatedAt, &o.DraftID); err != nil {
 		return Opportunity{}, err
 	}
 	o.Kind = Kind(kind)
@@ -391,7 +449,7 @@ func (s Store) DoneBefore(ctx context.Context, org, projectID string, cutoff tim
 		var metrics, enrichment, steps, baseline []byte
 		var kind string
 		if err := r.Scan(&item.ID, &item.RunID, &kind, &item.Query, &item.Page, &item.Impact, &metrics, &enrichment, &steps,
-			&item.Status, &item.StatusAt, &item.CreatedAt, &baseline); err != nil {
+			&item.Status, &item.StatusAt, &item.CreatedAt, &item.DraftID, &baseline); err != nil {
 			return DoneItem{}, err
 		}
 		item.Kind = Kind(kind)

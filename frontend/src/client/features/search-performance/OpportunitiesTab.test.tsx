@@ -6,13 +6,15 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { apiRequest } from "@/client/lib/uplumoApi";
 import { OpportunitiesTab } from "./OpportunitiesTab";
 
+const navigate = vi.hoisted(() => vi.fn());
+
 vi.mock("@/client/lib/uplumoApi", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   apiRequest: vi.fn(),
 }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: ReactNode }) => <a href="/x">{children}</a>,
-  useNavigate: () => vi.fn(),
+  useNavigate: () => navigate,
 }));
 vi.mock("@/client/features/integrations/GoogleConnectionCard", () => ({
   GoogleConnectionCard: () => <div>connect-google-card</div>,
@@ -110,6 +112,9 @@ beforeEach(async () => {
   vi.mocked(apiRequest).mockImplementation((path, schema) => {
     if (String(path).endsWith("/overview")) {
       return Promise.resolve(schema.parse(overview));
+    }
+    if (String(path).endsWith("/draft")) {
+      return Promise.resolve(schema.parse({ draftId: "draft-1" }));
     }
     if (String(path).endsWith("/run-free")) {
       return Promise.resolve(
@@ -224,6 +229,33 @@ it("offers the free run once, and one click makes one request", async () => {
   await vi.waitFor(() =>
     expect(host.textContent).not.toContain("Run now (free)"),
   );
+});
+
+it("Write new article asks the server for the card's draft once per click and opens it", async () => {
+  overview = { ...base, opportunities: [gap] };
+  navigate.mockClear();
+  await show();
+  const button = [...host.querySelectorAll("button")].find((b) =>
+    b.textContent?.includes("Write new article"),
+  );
+  await act(async () => {
+    button?.click();
+    button?.click();
+  });
+  const drafts = calls().filter((path) =>
+    path.endsWith("/opportunities/draft"),
+  );
+  expect(drafts).toEqual(["/api/v1/projects/p1/opportunities/draft"]);
+  expect(vi.mocked(apiRequest).mock.calls.at(-1)?.[3]).toEqual({ id: "o2" });
+  await vi.waitFor(() =>
+    expect(navigate).toHaveBeenCalledWith({
+      to: "/p/$projectId/content-editor",
+      params: { projectId: "p1" },
+      search: { draft: "draft-1", keyword: "how to clean suede" },
+    }),
+  );
+  // No draft is saved from the browser: the server owns it.
+  expect(calls().some((path) => path.includes("/content/drafts"))).toBe(false);
 });
 
 it("hides the free run once it was used", async () => {

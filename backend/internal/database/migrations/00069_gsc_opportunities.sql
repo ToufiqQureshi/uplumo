@@ -69,6 +69,9 @@ CREATE TABLE go_opportunities (
     status text NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'done', 'ignored')),
     status_at timestamptz,
     baseline jsonb,
+    -- The Content Editor draft "Write new article" made for this card, so later
+    -- clicks reopen it instead of making another.
+    draft_id text,
     created_at timestamptz NOT NULL DEFAULT now()
 );
 

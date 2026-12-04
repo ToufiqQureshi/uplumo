@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -35,6 +36,8 @@ const (
 	// MaxKeywordRunes is the longest search that is enriched.
 	MaxKeywordRunes = 120
 	taskCreated     = 20100
+	// parseConcurrency bounds the page reads sent at once inside one hold.
+	parseConcurrency = 5
 )
 
 // DefaultPollWaits is the wait before each look at the queued SERPs. Standard
@@ -49,7 +52,6 @@ var operator = regexp.MustCompile(`(?i)(allinanchor|allintext|allintitle|allinur
 // Budgeter is the DataForSEO client's budgeted and free reads.
 type Budgeter interface {
 	DoBudgeted(ctx context.Context, organizationID string, feature spend.Feature, ceilingUSD float64, work func(dataforseo.DoBudgetedRequest) error) error
-	DoBudgetedWithDelivery(ctx context.Context, organizationID string, feature spend.Feature, ceilingUSD float64, work func(dataforseo.DoBudgetedRequest) (float64, error)) error
 	DoUnmetered(ctx context.Context, method, path string, body []byte, retrySafe bool) (json.RawMessage, error)
 }
 
@@ -165,35 +167,49 @@ func (e *Enricher) Enrich(ctx context.Context, req EnrichRequest) (map[string]*E
 		return out, firstErr
 	}
 	phaseTwo := func(request dataforseo.DoBudgetedRequest) error {
-		for _, t := range targets {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			body, _ := json.Marshal([]map[string]any{{"url": t.url, "enable_javascript": false}})
-			payload, err := request(http.MethodPost, parsePath, body, false)
-			if err != nil {
-				continue // one unreadable page loses only that page
-			}
-			if page, ok := parseHeadings(payload, t.url); ok {
-				out[t.keyword].Competitors = append(out[t.keyword].Competitors, page)
+		// Page reads go in parallel (bounded) inside the one hold; each lands
+		// in its own slot so the order stays that of the SERP.
+		pages := make([]*CompetitorPage, len(targets))
+		var wg sync.WaitGroup
+		sem := make(chan struct{}, parseConcurrency)
+		for i, t := range targets {
+			wg.Go(func() {
+				sem <- struct{}{}
+				defer func() { <-sem }()
+				if ctx.Err() != nil {
+					return
+				}
+				body, _ := json.Marshal([]map[string]any{{"url": t.url, "enable_javascript": false}})
+				payload, err := request(http.MethodPost, parsePath, body, false)
+				if err != nil {
+					return // one unreadable page loses only that page
+				}
+				if page, ok := parseHeadings(payload, t.url); ok {
+					pages[i] = &page
+				}
+			})
+		}
+		wg.Wait()
+		for i, page := range pages {
+			if page != nil {
+				out[targets[i].keyword].Competitors = append(out[targets[i].keyword].Competitors, *page)
 			}
 		}
-		return nil
+		return ctx.Err()
 	}
 	note(e.budgeted(spend.WithStableIdempotencyKey(ctx, "opportunities:"+req.RunID+":b"), req, parseUSD, phaseTwo))
 	return out, firstErr
 }
 
-// budgeted runs work under one hold. A free run settles the customer's side at
-// zero: the provider cost is still recorded, but no credits are charged.
+// budgeted runs work under one hold. A free run is sponsored: Uplumo pays, so
+// no credits are reserved (a workspace with none still gets it) or charged;
+// the provider cost is still recorded.
 func (e *Enricher) budgeted(ctx context.Context, req EnrichRequest, ceilingUSD float64, work func(dataforseo.DoBudgetedRequest) error) error {
 	if ceilingUSD <= 0 {
 		return nil
 	}
 	if req.Free {
-		return e.Client.DoBudgetedWithDelivery(ctx, req.Org, spend.KeywordResearch, ceilingUSD, func(r dataforseo.DoBudgetedRequest) (float64, error) {
-			return 0, work(r)
-		})
+		ctx = spend.WithSponsored(ctx)
 	}
 	return e.Client.DoBudgeted(ctx, req.Org, spend.KeywordResearch, ceilingUSD, work)
 }

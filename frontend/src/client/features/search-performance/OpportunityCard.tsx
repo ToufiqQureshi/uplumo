@@ -1,10 +1,10 @@
+import { useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Check, EyeOff, FilePlus2, Undo2 } from "lucide-react";
 import { Badge } from "@/client/components/ui/badge";
 import { Button } from "@/client/components/ui/button";
 import { EditPageButton } from "@/client/features/content-editor/EditPageButton";
-import { saveContentDraft } from "@/client/features/content-editor/contentEditorApi";
 import {
   formatClicks,
   formatCount,
@@ -12,18 +12,19 @@ import {
   formatPosition,
   KIND_HINTS,
   KIND_LABELS,
-  newArticleDraft,
 } from "@/client/features/search-performance/opportunities";
 import {
   opportunitiesQueryKey,
+  openOpportunityDraft,
   setOpportunityStatus,
   type OpportunitiesOverview,
   type Opportunity,
 } from "@/client/features/search-performance/opportunitiesApi";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 
-/** Starts a new draft from what the run bought and opens it. It saves a draft
- *  only: no brief or AI action runs, so it costs nothing. */
+/** Opens the card's draft, which the server makes the first time only: a
+ *  second click, or a second tab, reopens the same one. It saves a draft and
+ *  nothing else: no brief or AI action runs, so it costs nothing. */
 function WriteNewArticleButton({
   projectId,
   item,
@@ -32,14 +33,18 @@ function WriteNewArticleButton({
   item: Opportunity;
 }) {
   const navigate = useNavigate();
+  // Two clicks in one tick are one request (the server also returns one draft).
+  const opening = useRef(false);
   const create = useMutation({
-    mutationFn: () =>
-      saveContentDraft({ data: { projectId, ...newArticleDraft(item) } }),
-    onSuccess: (draft) =>
+    mutationFn: () => openOpportunityDraft(projectId, item.id),
+    onSettled: () => {
+      opening.current = false;
+    },
+    onSuccess: ({ draftId }) =>
       navigate({
         to: "/p/$projectId/content-editor",
         params: { projectId },
-        search: { draft: draft.id, keyword: item.query },
+        search: { draft: draftId, keyword: item.query },
       }),
   });
   return (
@@ -47,7 +52,11 @@ function WriteNewArticleButton({
       <Button
         size="sm"
         disabled={create.isPending}
-        onClick={() => create.mutate()}
+        onClick={() => {
+          if (opening.current) return;
+          opening.current = true;
+          create.mutate();
+        }}
       >
         <FilePlus2 data-icon="inline-start" aria-hidden />
         {create.isPending ? "Opening…" : "Write new article"}
