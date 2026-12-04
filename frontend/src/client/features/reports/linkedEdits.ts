@@ -10,7 +10,7 @@ const escapeRegExp = (text: string) =>
 /**
  * Other fields in the report that still show `oldValue` after a field changed
  * from it to `newValue`, with the text they would have once changed. Only whole
- * tokens match, so 372 never matches inside 1372, 372.5 or 3,372, but does
+ * tokens match, so 372 never matches inside 1372, 372.5, 3,372 or $.372, but does
  * before sentence punctuation ("372."). Chart numbers change only to a valid number.
  */
 export function linkedEdits(
@@ -23,7 +23,7 @@ export function linkedEdits(
   const from = oldValue.trim();
   if (!from || oldValue === newValue) return [];
   const token = new RegExp(
-    `(?<![\\p{L}\\p{N}]|\\p{N}[.,])${escapeRegExp(from)}(?![\\p{L}\\p{N}]|[.,]\\p{N})`,
+    `(?<![\\p{L}\\p{N}.,])${escapeRegExp(from)}(?![\\p{L}\\p{N}]|[.,]\\p{N})`,
     "gu",
   );
   const n = newValue.trim() === "" ? Number.NaN : Number(newValue);

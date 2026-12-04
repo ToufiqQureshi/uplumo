@@ -84,13 +84,16 @@ describe("linkedEdits review fixes", () => {
       field("a", "Acme"),
       field("b", "Prepared by Acme. Acme, Inc. and Acme.5"),
       field("c", "372"),
-      field("d", "We had 372. Then 372, and 372.5 and 3,372 and 1.372"),
+      field(
+        "d",
+        "We had 372. Then 372, and 372.5 and 3,372 and 1.372 and $.372",
+      ),
     ];
     expect(values(linkedEdits(fields, {}, "a", "Acme", "Bolt"))).toEqual([
       ["b", "Prepared by Bolt. Bolt, Inc. and Acme.5"],
     ]);
     expect(values(linkedEdits(fields, {}, "c", "372", "400"))).toEqual([
-      ["d", "We had 400. Then 400, and 372.5 and 3,372 and 1.372"],
+      ["d", "We had 400. Then 400, and 372.5 and 3,372 and 1.372 and $.372"],
     ]);
   });
 
