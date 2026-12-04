@@ -218,24 +218,25 @@ it("a double click starts one check, then polls the free status until it is done
   expect(host.textContent).toContain("Add the category “Cosmetic dentist”");
 });
 
+const grid = (rank: number, summary: string) => ({
+  searchTerm: "dentist",
+  size: 3,
+  spacingKm: 1,
+  summary,
+  points: [
+    {
+      rank,
+      row: 0,
+      col: 0,
+      latitude: 18.5,
+      longitude: 73.9,
+      top: [],
+      missing: false,
+    },
+  ],
+});
+
 it("a completed grid refresh replaces saved evidence and updates the owner overview", async () => {
-  const grid = (rank: number, summary: string) => ({
-    searchTerm: "dentist",
-    size: 3,
-    spacingKm: 1,
-    summary,
-    points: [
-      {
-        rank,
-        row: 0,
-        col: 0,
-        latitude: 18.5,
-        longitude: 73.9,
-        top: [],
-        missing: false,
-      },
-    ],
-  });
   const old = run("grid", "done", grid(6, "Previous saved scan"));
   const fresh = run("grid", "done", grid(2, "Latest saved scan"));
   overview.runs = { grid: run("grid", "failed") };
