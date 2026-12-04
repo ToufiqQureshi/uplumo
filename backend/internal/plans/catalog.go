@@ -251,7 +251,7 @@ var catalog = []Definition{
 			"4,000 credits every month",
 			"Rank tracking for 100 keywords, checked weekly",
 			clientReportHighlight,
-			opportunitiesHighlight(2),
+			OpportunitiesHighlight(2),
 		}),
 		features: basicFeatures,
 	},
@@ -266,7 +266,7 @@ var catalog = []Definition{
 			creditPackHighlight,
 			"Rank tracking for 500 keywords, checked weekly",
 			clientReportHighlight,
-			opportunitiesHighlight(5),
+			OpportunitiesHighlight(5),
 		}, researchHighlights),
 		features: proFeatures,
 	},
@@ -281,7 +281,7 @@ var catalog = []Definition{
 			creditPackHighlight,
 			"Rank tracking for 1,000 keywords, checked weekly",
 			clientReportHighlight,
-			opportunitiesHighlight(10),
+			OpportunitiesHighlight(10),
 			"White-label reports with your name, logo and colour",
 		}, researchHighlights),
 		features: businessFeatures,
@@ -297,9 +297,9 @@ func websites(n int) string {
 	return fmt.Sprintf("%d websites", n)
 }
 
-// opportunitiesHighlight is a plan card's weekly SEO opportunities line,
+// OpportunitiesHighlight is a plan card's weekly SEO opportunities line,
 // written from the same number the plan's WeeklyOpportunities field holds.
-func opportunitiesHighlight(n int) string {
+func OpportunitiesHighlight(n int) string {
 	if n == 1 {
 		return "1 weekly SEO opportunity per website"
 	}

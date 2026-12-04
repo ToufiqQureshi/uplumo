@@ -556,9 +556,9 @@ func TestPricingPageShowsWhatThePlanCatalogEnforces(t *testing.T) {
 		plan string
 		want []string
 	}{
-		{"Basic", []string{"4,000 credits / month", "1 website", "1 team member", "100 tracked keywords, checked weekly", "Rank checks cover the top 30 results", "Uplumo Analytics with AI traffic detection", "Keyword research and SERP analysis", "Publish articles to WordPress"}},
-		{"Pro", []string{"10,000 credits / month", "3 websites", "Add more websites for ₹999 a month each", "3 team members", "500 tracked keywords, checked weekly", "Rank checks cover the top 40 results", "Publish articles to WordPress", "Backlink research", "AI Visibility"}},
-		{"Business", []string{"15,000 credits / month", "10 websites", "5 team members", "1,000 tracked keywords, checked weekly", "AI Visibility", "Backlink research", "White-label reports", "Add more websites for ₹999 a month each"}},
+		{"Basic", []string{"4,000 credits / month", "1 website", "1 team member", "100 tracked keywords, checked weekly", "2 weekly SEO opportunities per website", "Rank checks cover the top 30 results", "Uplumo Analytics with AI traffic detection", "Keyword research and SERP analysis", "Publish articles to WordPress"}},
+		{"Pro", []string{"10,000 credits / month", "3 websites", "Add more websites for ₹999 a month each", "3 team members", "500 tracked keywords, checked weekly", "5 weekly SEO opportunities per website", "Rank checks cover the top 40 results", "Publish articles to WordPress", "Backlink research", "AI Visibility"}},
+		{"Business", []string{"15,000 credits / month", "10 websites", "5 team members", "1,000 tracked keywords, checked weekly", "10 weekly SEO opportunities per website", "AI Visibility", "Backlink research", "White-label reports", "Add more websites for ₹999 a month each"}},
 	} {
 		start := strings.Index(body, `<h3 id="plan-`+tc.plan+`">`)
 		if start < 0 {
