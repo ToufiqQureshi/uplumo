@@ -92,9 +92,10 @@ func NewArticleInput(o Opportunity) contenteditor.Input {
 }
 
 // OpenDraft returns the Content Editor draft for a "Write new article" card,
-// making it the first time only. The card's row is locked while the draft is
-// made, so two clicks at once give one draft; a draft the customer deleted is
-// made again.
+// making it the first time only. Clicks at once on one server share one call
+// (singleflight); across servers the draft id is claimed with a compare and
+// set, and a draft that lost the race is deleted, so the card ends with one
+// draft. A draft the customer deleted is made again.
 func (s *Service) OpenDraft(ctx context.Context, org, projectID, id string) (string, error) {
 	if s.Drafts == nil {
 		return "", ErrUnavailable
@@ -102,42 +103,61 @@ func (s *Service) OpenDraft(ctx context.Context, org, projectID, id string) (str
 	if _, err := s.Store.ProjectInfo(ctx, org, projectID); err != nil {
 		return "", err
 	}
-	tx, err := s.Store.DB.Begin(ctx)
+	draftID, err, _ := s.draftFlights.Do(org+"\x00"+projectID+"\x00"+id, func() (any, error) {
+		return s.openDraft(ctx, org, projectID, id)
+	})
 	if err != nil {
-		return "", fmt.Errorf("begin open draft: %w", err)
+		return "", err
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	var existing string
-	err = tx.QueryRow(ctx, `SELECT COALESCE(draft_id, '') FROM go_opportunities
-		WHERE id = $1 AND project_id = $2 AND organization_id = $3 FOR UPDATE`, id, projectID, org).Scan(&existing)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", ErrNotFound
-	}
-	if err != nil {
-		return "", fmt.Errorf("lock opportunity: %w", err)
-	}
-	if existing != "" {
-		if _, err := s.Drafts.Get(ctx, projectID, existing); err == nil {
-			return existing, nil
-		} else if !errors.Is(err, contenteditor.ErrNotFound) {
-			return "", fmt.Errorf("read draft: %w", err)
-		}
-	}
+	return draftID.(string), nil
+}
+
+func (s *Service) openDraft(ctx context.Context, org, projectID, id string) (string, error) {
 	o, err := s.Store.Opportunity(ctx, org, projectID, id)
 	if err != nil {
 		return "", err
+	}
+	if o.DraftID != "" {
+		if _, err := s.Drafts.Get(ctx, projectID, o.DraftID); err == nil {
+			return o.DraftID, nil
+		} else if !errors.Is(err, contenteditor.ErrNotFound) {
+			return "", fmt.Errorf("read draft: %w", err)
+		}
 	}
 	draft, err := s.Drafts.Save(ctx, projectID, NewArticleInput(o))
 	if err != nil {
 		return "", err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE go_opportunities SET draft_id = $4 WHERE id = $1 AND project_id = $2 AND organization_id = $3`, id, projectID, org, draft.ID); err != nil {
+	won, err := s.Store.ClaimDraft(ctx, org, projectID, id, o.DraftID, draft.ID)
+	if err != nil {
 		_ = s.Drafts.Delete(ctx, projectID, draft.ID)
-		return "", fmt.Errorf("save draft id: %w", err)
+		return "", err
 	}
-	if err := tx.Commit(ctx); err != nil {
-		_ = s.Drafts.Delete(ctx, projectID, draft.ID)
-		return "", fmt.Errorf("commit draft id: %w", err)
+	if won {
+		return draft.ID, nil
 	}
-	return draft.ID, nil
+	// Another server made this card's draft first: keep theirs.
+	_ = s.Drafts.Delete(ctx, projectID, draft.ID)
+	current, err := s.Store.Opportunity(ctx, org, projectID, id)
+	if err != nil {
+		return "", err
+	}
+	if current.DraftID == "" {
+		return "", errors.New("the card's draft was not saved")
+	}
+	return current.DraftID, nil
+}
+
+// ClaimDraft sets a card's draft id only if it still holds old (the id this
+// caller read), and reports whether this caller won.
+func (s Store) ClaimDraft(ctx context.Context, org, projectID, id, old, draftID string) (bool, error) {
+	tag, err := s.DB.Exec(ctx, `UPDATE go_opportunities SET draft_id = $5
+		WHERE id = $1 AND project_id = $2 AND organization_id = $3 AND COALESCE(draft_id, '') = $4`, id, projectID, org, old, draftID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("save draft id: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
 }

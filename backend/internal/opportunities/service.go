@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/sync/singleflight"
+
 	"github.com/toufiqqureshi/uplumo/backend/internal/billing"
 	"github.com/toufiqqureshi/uplumo/backend/internal/gsc"
 	"github.com/toufiqqureshi/uplumo/backend/internal/plans"
@@ -82,9 +84,10 @@ type Service struct {
 	// Context outlives requests: background runs use it. Nil means Background.
 	Context context.Context
 
-	sem  chan struct{}
-	once sync.Once
-	wg   sync.WaitGroup
+	draftFlights singleflight.Group
+	sem          chan struct{}
+	once         sync.Once
+	wg           sync.WaitGroup
 }
 
 func (s *Service) now() time.Time {

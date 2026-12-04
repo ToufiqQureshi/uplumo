@@ -89,6 +89,46 @@ func TestWriteNewArticleReusesItsDraftEvenWithConcurrentClicks(t *testing.T) {
 	}
 }
 
+// Two servers (two services, so no shared in-process guard) clicked at once:
+// the compare and set on the card keeps one draft and deletes the loser's.
+func TestWriteNewArticleAcrossTwoServersKeepsOneDraft(t *testing.T) {
+	fx := newFixture(t, fixtureOptions{limit: 2, credits: 5000})
+	fx.useFree()
+	fx.runScheduled()
+	card := fx.opportunities()[0]
+	second := &Service{Store: fx.svc.Store, Source: fx.src, Drafts: fx.svc.Drafts, Logger: fx.svc.Logger, Now: fx.svc.Now}
+	var mu sync.Mutex
+	ids := map[string]bool{}
+	var wg sync.WaitGroup
+	for i := range 12 {
+		svc := fx.svc
+		if i%2 == 1 {
+			svc = second
+		}
+		wg.Go(func() {
+			id, err := svc.OpenDraft(t.Context(), fx.org, fx.project, card.ID)
+			if err != nil {
+				t.Errorf("OpenDraft: %v", err)
+				return
+			}
+			mu.Lock()
+			ids[id] = true
+			mu.Unlock()
+		})
+	}
+	wg.Wait()
+	if draftCount(t, fx) != 1 {
+		t.Fatalf("%d drafts stored after twelve clicks on two servers, want 1 (ids seen %v)", draftCount(t, fx), ids)
+	}
+	final, _ := fx.svc.Store.Opportunity(t.Context(), fx.org, fx.project, card.ID)
+	if final.DraftID == "" {
+		t.Fatal("the card kept no draft id")
+	}
+	if again, err := second.OpenDraft(t.Context(), fx.org, fx.project, card.ID); err != nil || again != final.DraftID {
+		t.Fatalf("later click = %q, %v; want %q", again, err, final.DraftID)
+	}
+}
+
 func TestWriteNewArticleIsScopedAndOptional(t *testing.T) {
 	fx := newFixture(t, fixtureOptions{limit: 2, credits: 5000})
 	fx.useFree()
