@@ -15,8 +15,24 @@ export const BRANDING_DEFAULT_ACCENT = "#2563eb";
 const LOGO_DATA_URL_PATTERN =
   /^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/]+={0,2}$/;
 
+export const BRANDING_NAME_IS_URL_MESSAGE =
+  "Enter your business name, like Acme Digital. Put the web address in the Website field.";
+
+/** A web address ("https://acme.com", "www.acme.com") is not a business name. */
+function isWebAddress(name: string): boolean {
+  const value = name.trim();
+  return value.includes("://") || /^www\./i.test(value);
+}
+
 export const brandingInputSchema = z.object({
-  brandName: z.string().trim().min(1).max(BRANDING_MAX_NAME_CHARS),
+  brandName: z
+    .string()
+    .trim()
+    .min(1)
+    .max(BRANDING_MAX_NAME_CHARS)
+    .refine((name) => !isWebAddress(name), {
+      error: BRANDING_NAME_IS_URL_MESSAGE,
+    }),
   accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   logoDataUrl: z
     .string()

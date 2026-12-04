@@ -12,6 +12,50 @@ const MAX_EDITS = 1000;
 const MAX_CHARS = 4000;
 const MAX_BYTES = 128 * 1024;
 type Field = ReportContent["fields"][number];
+type Linked = { fieldId: string; from: string; to: string; items: Match[] };
+type Match = { field: Field; value: string };
+
+const setEdit = (next: ContentEdits, field: Field, value: string) => {
+  if (value === field.value) delete next[field.id];
+  else next[field.id] = value;
+};
+
+const escapeRegExp = (text: string) =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Other fields in the report that still show `oldValue` after a field changed
+ * from it to `newValue`, with the text they would have once changed. Only whole
+ * tokens match, so 372 never matches inside 1372, 372.5 or 3,372.
+ */
+export function linkedEdits(
+  fields: Field[],
+  edits: ContentEdits,
+  changedId: string,
+  oldValue: string,
+  newValue: string,
+): Match[] {
+  const from = oldValue.trim();
+  if (!from || oldValue === newValue) return [];
+  const token = new RegExp(
+    `(?<![\\p{L}\\p{N}.,])${escapeRegExp(from)}(?![\\p{L}\\p{N}.,])`,
+    "gu",
+  );
+  const matches: Match[] = [];
+  for (const field of fields) {
+    if (field.id === changedId || field.kind === "url") continue;
+    const current = edits[field.id] ?? field.value;
+    const value =
+      field.kind === "number"
+        ? current.trim() === from
+          ? newValue
+          : current
+        : current.replace(token, () => newValue);
+    if (value !== current && value.length <= MAX_CHARS)
+      matches.push({ field, value });
+  }
+  return matches;
+}
 
 export function ReportContentEditor({
   content,
@@ -39,6 +83,8 @@ export function ReportContentEditor({
   const [search, setSearch] = useState("");
   const [visible, setVisible] = useState(PAGE_SIZE);
   const [fieldId, setFieldId] = useState<string>();
+  const [linked, setLinked] = useState<Linked>();
+  const [linkedError, setLinkedError] = useState<string>();
   const query = search.trim().toLocaleLowerCase();
   const filtered = (content?.fields ?? []).filter((field) => {
     const inScope =
@@ -58,10 +104,7 @@ export function ReportContentEditor({
   const selected = filtered.find((field) => field.id === fieldId);
   const missing = content?.missing ?? [];
 
-  const change = (field: Field, value: string) => {
-    const next = { ...edits };
-    if (value === field.value) delete next[field.id];
-    else next[field.id] = value;
+  const commit = (next: ContentEdits) => {
     const entries = Object.entries(next);
     const bytes = entries.reduce(
       (total, [key, text]) =>
@@ -72,6 +115,39 @@ export function ReportContentEditor({
       return "This report has reached its content edit limit. Shorten or restore some edits.";
     }
     onChange(next);
+  };
+
+  const change = (field: Field, value: string) => {
+    const next = { ...edits };
+    setEdit(next, field, value);
+    const error = commit(next);
+    if (error) return error;
+    const items = linkedEdits(
+      content?.fields ?? [],
+      edits,
+      field.id,
+      edits[field.id] ?? field.value,
+      value,
+    );
+    setLinkedError(undefined);
+    setLinked(
+      items.length
+        ? {
+            fieldId: field.id,
+            from: (edits[field.id] ?? field.value).trim(),
+            to: value,
+            items,
+          }
+        : undefined,
+    );
+  };
+
+  const changeAll = (match: Linked) => {
+    const next = { ...edits };
+    for (const item of match.items) setEdit(next, item.field, item.value);
+    const error = commit(next);
+    setLinkedError(error);
+    if (!error) setLinked(undefined);
   };
 
   return (
@@ -104,6 +180,7 @@ export function ReportContentEditor({
               setWidgetScope(event.target.value);
             onScopeChange(event.target.value === ":report");
             setFieldId(undefined);
+            setLinked(undefined);
             setVisible(PAGE_SIZE);
           }}
         >
@@ -154,6 +231,43 @@ export function ReportContentEditor({
         />
       ) : null}
 
+      {linked && selected?.id === linked.fieldId ? (
+        <div className="space-y-2 rounded-lg border bg-muted/40 p-3 text-sm">
+          <p>
+            “{linked.from}” also appears in {linked.items.length} other{" "}
+            {linked.items.length === 1 ? "place" : "places"} in this report.
+          </p>
+          <ul className="space-y-1 text-xs text-muted-foreground">
+            {linked.items.slice(0, 5).map(({ field }) => (
+              <li key={field.id} className="truncate">
+                {field.label}: {edits[field.id] ?? field.value}
+              </li>
+            ))}
+            {linked.items.length > 5 ? (
+              <li>+ {linked.items.length - 5} more</li>
+            ) : null}
+          </ul>
+          {linkedError ? (
+            <p role="alert" className="text-xs text-destructive">
+              {linkedError}
+            </p>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" type="button" onClick={() => changeAll(linked)}>
+              Change all to “{linked.to}”
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              type="button"
+              onClick={() => setLinked(undefined)}
+            >
+              Keep them
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
       <div className="relative">
         <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
         <Input
@@ -175,7 +289,10 @@ export function ReportContentEditor({
                 type="button"
                 className="grid w-full gap-0.5 px-3 py-2.5 text-left text-sm hover:bg-muted aria-pressed:bg-muted"
                 aria-pressed={field.id === fieldId}
-                onClick={() => setFieldId(field.id)}
+                onClick={() => {
+                  setFieldId(field.id);
+                  setLinked(undefined);
+                }}
               >
                 <span className="text-xs font-medium text-muted-foreground">
                   {field.label}

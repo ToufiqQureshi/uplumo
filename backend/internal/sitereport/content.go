@@ -145,13 +145,13 @@ func (e *contentEditor) editDocument(doc string, skipped []SkippedPart) (string,
 		case tag == "footer":
 			at = contentLocation{scope: "footer", heading: "Footer"}
 		case tag == "section" && strings.HasPrefix(id, "page-"):
-			at = contentLocation{scope: id, page: strings.TrimPrefix(id, "page-"), heading: "Page"}
+			at = contentLocation{scope: id, page: strings.TrimPrefix(id, "page-"), heading: titleOf(n, "Page", "h2")}
 		case strings.HasPrefix(id, "w-") && hasClass(n, "w"):
 			widget := strings.TrimPrefix(id, "w-")
 			if skip[widget] {
 				return
 			}
-			at = contentLocation{scope: id, page: at.page, widget: widget, heading: "Widget"}
+			at = contentLocation{scope: id, page: at.page, widget: widget, heading: titleOf(n, at.heading, "h3", "h4", "figcaption")}
 		}
 		if tag == "svg" && attribute(n, "aria-hidden") == "true" {
 			return
@@ -232,7 +232,7 @@ func (e *contentEditor) editDocument(doc string, skipped []SkippedPart) (string,
 				inside.path += "/" + key + strconv.Itoa(positions[key])
 				inside.heading = heading
 				if child.Data == "h3" || child.Data == "h4" || child.Data == "figcaption" {
-					heading = strings.TrimSpace(nodeText(child))
+					heading = shortText(nodeText(child))
 				}
 				visit(child, inside)
 			}
@@ -259,6 +259,28 @@ func (e *contentEditor) editDocument(doc string, skipped []SkippedPart) (string,
 		return "", fmt.Errorf("serialize edited report: %w", err)
 	}
 	return out.String(), nil
+}
+
+// titleOf names a page or widget in field labels by its first matching
+// descendant, so users see "Top pages", not "Widget".
+func titleOf(n *html.Node, fallback string, tags ...string) string {
+	for d := range n.Descendants() {
+		if d.Type == html.ElementNode && slices.Contains(tags, d.Data) {
+			if text := shortText(nodeText(d)); text != "" {
+				return text
+			}
+		}
+	}
+	return fallback
+}
+
+// shortText collapses whitespace and cuts long text to 60 characters for labels.
+func shortText(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > 60 {
+		return string(r[:60]) + "…"
+	}
+	return s
 }
 
 func applyText(n *html.Node, value string) {
