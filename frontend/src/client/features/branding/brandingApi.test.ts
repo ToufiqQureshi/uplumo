@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/client/lib/uplumoApi";
+import {
+  BRANDING_NAME_IS_URL_MESSAGE,
+  brandingInputSchema,
+} from "@/types/schemas/branding";
 import { fetchBranding, resetBranding, saveBranding } from "./brandingApi";
 
 const branding = {
@@ -66,6 +70,36 @@ describe("saveBranding", () => {
     expect(err).toBeInstanceOf(ApiError);
     expect(err).toMatchObject({ status: 403, code: "forbidden" });
   });
+});
+
+describe("brandingInputSchema brand name", () => {
+  const parse = (brandName: string) =>
+    brandingInputSchema.safeParse({
+      brandName,
+      accentColor: "#2563eb",
+      logoDataUrl: null,
+      websiteUrl: null,
+    });
+
+  it.each([
+    "https://uplumo.com/",
+    "http://x.io",
+    "HTTPS://X.IO",
+    "www.acme.com",
+    "WWW.acme.com",
+    "  https://acme.com  ",
+  ])("rejects the web address %s", (name) => {
+    const result = parse(name);
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe(BRANDING_NAME_IS_URL_MESSAGE);
+  });
+
+  it.each(["Uplumo.com", "Acme Digital", "A&B Co.", "Café 東京"])(
+    "accepts the name %s",
+    (name) => {
+      expect(parse(name).success).toBe(true);
+    },
+  );
 });
 
 describe("resetBranding", () => {

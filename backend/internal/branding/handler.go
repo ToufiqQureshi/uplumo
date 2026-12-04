@@ -93,6 +93,9 @@ func (p brandingPayload) validate() (Input, error) {
 	if n := utf16Len(in.BrandName); n < 1 || n > MaxNameChars {
 		return Input{}, fmt.Errorf("brandName must be 1 to %d characters", MaxNameChars)
 	}
+	if isWebAddress(in.BrandName) {
+		return Input{}, errors.New("brandName must be your business name, not a web address")
+	}
 	if p.AccentColor == nil || !accentPattern.MatchString(*p.AccentColor) {
 		return Input{}, errors.New("accentColor must be a hex color like #2563eb")
 	}
@@ -135,6 +138,16 @@ func (p brandingPayload) validate() (Input, error) {
 	in.WebsiteURL = website
 
 	return in, nil
+}
+
+// isWebAddress reports whether a brand name is a URL such as "https://acme.com/"
+// or "www.acme.com". A bare domain like "Acme.com" is a legitimate name.
+func isWebAddress(name string) bool {
+	if strings.Contains(name, "://") || strings.HasPrefix(strings.ToLower(name), "www.") {
+		return true
+	}
+	u, err := url.Parse(name)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https")
 }
 
 // optionalString reads a nullable string field, treating an explicit null as

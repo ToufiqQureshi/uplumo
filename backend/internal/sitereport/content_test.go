@@ -1,6 +1,7 @@
 package sitereport
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -75,5 +76,71 @@ func TestReportContentEditsSurviveSavingAndReopening(t *testing.T) {
 	}
 	if _, err := svc.Generate(t.Context(), "org", "proj", Author{UserID: "u1"}, loaded); err == nil || len(saver.saved) != 1 {
 		t.Fatalf("saving with unavailable edits should preserve the original report, got %v", err)
+	}
+}
+
+const labelDoc = `<html><head><title>x</title></head><body>
+<header class="cover"><h1>Cover title</h1></header>
+<section id="page-p1"><h2>Search traffic</h2><p>372 website visitors</p>
+<div class="w" id="w-top"><h3>Top pages</h3><table><thead><tr><th>Page</th></tr></thead><tbody><tr><td>/home</td><td><a href="https://example.com/home">link</a></td></tr></tbody></table></div>
+<div class="w" id="w-plain"><p>No title here</p></div>
+</section>
+<section id="page-p2"><p>No heading text</p><div class="w" id="w-lonely"><figcaption>Cap</figcaption><svg><title>Tip</title></svg></div></section>
+<footer><p>Thanks</p></footer></body></html>`
+
+func previewFields(t *testing.T, doc string) []contentField {
+	t.Helper()
+	e := &contentEditor{edits: map[string]string{}, used: map[string]bool{}, preview: true}
+	if _, err := e.editDocument(doc, nil); err != nil {
+		t.Fatal(err)
+	}
+	return e.fields
+}
+
+func TestContentFieldIDsDoNotDependOnLabels(t *testing.T) {
+	// Saved reports store edits by ID; these were computed before labels changed.
+	want := []string{
+		"e4cb4db0b7fb54026b85ab595d697997", "39ab812ceaec004e35cf9e9836552225", "8300973c3f2af4cdc22026a8593d1159",
+		"79a5b746e0e401fa512d3d084512e2f6", "f691b894098cd2fe995a4c1d0d085278", "20509d45f100e16031df841698e6124d",
+		"fbcf445d9abfbf362dbf0e11c56a138a", "badb9d834fa6f4622935fe2d4a65d73f", "fc676fa2c6f24967c64db24b471bf3ba",
+		"014e298a7d447988a21b0482c54e45a9", "9ae6a1d741ad5441af5337bc0cd802dd", "5ae3356eacd7cc0ca415aba7de0d1141",
+		"d494890e5fdc71f155616fa6411997e2",
+	}
+	var got []string
+	for _, f := range previewFields(t, labelDoc) {
+		got = append(got, f.ID)
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("field IDs changed: got %v, want %v", got, want)
+	}
+}
+
+func TestContentFieldLabels(t *testing.T) {
+	long := strings.Repeat("a", 200)
+	tests := []struct {
+		name, doc, value, label string
+	}{
+		{"page paragraph", labelDoc, "372 website visitors", "Search traffic"},
+		{"page heading", labelDoc, "Search traffic", "Search traffic · Heading"},
+		{"widget column", labelDoc, "Page", "Top pages · Column heading"},
+		{"widget row", labelDoc, "/home", "Top pages · /home"},
+		{"widget link", labelDoc, "https://example.com/home", "Top pages · /home · Link URL"},
+		{"widget without title", labelDoc, "No title here", "Search traffic"},
+		{"page without h2", labelDoc, "No heading text", "Page"},
+		{"unicode", `<section id="page-a"><h2>  Búsqueda   orgánica 日本語 </h2><p>texto</p></section>`, "texto", "Búsqueda orgánica 日本語"},
+		{"truncated", `<section id="page-a"><h2>` + long + `</h2><p>texto</p></section>`, "texto", strings.Repeat("a", 60) + "…"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, f := range previewFields(t, tt.doc) {
+				if f.Value == tt.value {
+					if f.Label != tt.label {
+						t.Fatalf("label = %q, want %q", f.Label, tt.label)
+					}
+					return
+				}
+			}
+			t.Fatalf("no field with value %q", tt.value)
+		})
 	}
 }
