@@ -65,6 +65,18 @@ describe("linkedEdits", () => {
     ]);
   });
 
+  it("restoring an original only restores places that were edited", () => {
+    const fields = [
+      field("a", "372"),
+      field("b", "372 visitors"),
+      field("c", "400 impressions"),
+    ];
+    const edits = { a: "400", b: "400 visitors" };
+    expect(values(linkedEdits(fields, edits, "a", "400", "372"))).toEqual([
+      ["b", "372 visitors"],
+    ]);
+  });
+
   it("finds nothing for an empty or unchanged value", () => {
     const fields = [field("a", "x"), field("b", "  hello  ")];
     expect(linkedEdits(fields, {}, "a", "", "400")).toEqual([]);
