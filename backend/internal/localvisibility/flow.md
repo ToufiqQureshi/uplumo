@@ -1,7 +1,12 @@
 # Flow
 
 Page load: `overview` reads the business, the newest run of each tab, the
-watch and `PriceList()`. **0 paid calls.** A running run is polled with
+watch and `PriceList()`. The owner overview reads saved results for the
+selected business and search, and compares a grid with its previous run
+only when the scan inputs match and both grids are complete. The detail tabs
+keep showing saved evidence while a new check runs or after it fails.
+**0 paid calls.**
+A running run is polled with
 `runs/get` (a database read, 0 paid calls) every 4 seconds until it ends.
 
 | Click | Paid calls (DataForSEO priority queue unless noted) | Most it costs |

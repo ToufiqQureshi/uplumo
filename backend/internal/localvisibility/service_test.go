@@ -237,6 +237,73 @@ func decodeResult[T any](t *testing.T, run *Run) T {
 	return out
 }
 
+func TestOwnerOverviewUsesComparableSavedScansWithoutBuyingData(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	b, err := f.svc.Store.Business(ctx, f.project)
+	if err != nil || b == nil {
+		t.Fatalf("load fixture business: %v", err)
+	}
+	input := runInput{CID: b.CID, Term: b.SearchTerm, Language: b.LanguageCode, Latitude: b.Latitude, Longitude: b.Longitude, Size: 3, SpacingKm: 1}
+	save := func(in runInput, rank int) {
+		t.Helper()
+		raw, err := json.Marshal(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		run, created, err := f.svc.Store.CreateRun(ctx, Run{ProjectID: f.project, OrganizationID: f.org, Kind: KindGrid, InputHash: in.hash(), Input: raw})
+		if err != nil || !created {
+			t.Fatalf("create saved grid: %v", err)
+		}
+		points := gridPoints(in.Latitude, in.Longitude, in.Size, in.SpacingKm)
+		points[0].Rank = rank
+		if err := f.svc.Store.FinishRun(ctx, run.ID, StatusDone, GridResult{SearchTerm: in.Term, Size: in.Size, SpacingKm: in.SpacingKm, Points: points}, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save(input, 7)
+	save(input, 2)
+	input.Term = "orthodontist"
+	save(input, 0)
+
+	out, err := f.svc.Overview(ctx, f.project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Owner == nil || out.Owner.Reach == nil {
+		t.Fatal("the overview is missing the saved grid")
+	}
+	reach := out.Owner.Reach
+	if reach.Measured != 9 || reach.Top3 != 1 || reach.Previous == nil || *reach.Previous != 0 {
+		t.Fatalf("expected one of nine points in the top three, up from zero: %+v", reach)
+	}
+	input.Term = b.SearchTerm
+	raw, err := json.Marshal(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	attempt, created, err := f.svc.Store.CreateRun(ctx, Run{ProjectID: f.project, OrganizationID: f.org, Kind: KindGrid, InputHash: input.hash(), Input: raw})
+	if err != nil || !created {
+		t.Fatalf("create latest grid attempt: %v", err)
+	}
+	if err := f.svc.Store.FinishRun(ctx, attempt.ID, StatusFailed, nil, "Provider timed out"); err != nil {
+		t.Fatal(err)
+	}
+	out, err = f.svc.Overview(ctx, f.project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Runs[KindGrid].(*Run).Status != StatusFailed || out.SavedEvidence[KindGrid] == nil {
+		t.Fatalf("overview should retain both the failed attempt and its last saved evidence: %+v", out)
+	}
+	if got := decodeResult[GridResult](t, out.SavedEvidence[KindGrid]); got.Points[0].Rank != 2 {
+		t.Fatalf("evidence should match the overview, got first rank %d", got.Points[0].Rank)
+	}
+	if f.dfs.totalPosts() != 0 || len(f.meter.keys) != 0 {
+		t.Fatal("opening the owner overview bought provider data")
+	}
+}
+
 func TestCheckPaysForEachTaskOnceAndCachesTheAnswer(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()

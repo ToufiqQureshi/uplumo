@@ -55,12 +55,14 @@ export function PaidButton({
 export function RunPanel({
   projectId,
   run,
+  evidence = run,
   source,
   error,
   children,
 }: {
   projectId: string;
   run: Run | undefined;
+  evidence?: Run;
   source: string;
   error: Error | null;
   children: ReactNode;
@@ -90,11 +92,11 @@ export function RunPanel({
           <AlertDescription>{run.error}</AlertDescription>
         </Alert>
       ) : null}
-      {run?.status === "done" ? (
+      {evidence?.status === "done" ? (
         <>
           <p className="text-xs text-muted-foreground">
-            Source: {source} · DataForSEO, {formatWhen(run.createdAt)}
-            {run.cached
+            Source: {source} · DataForSEO, {formatWhen(evidence.createdAt)}
+            {evidence.cached
               ? " · shown from the last 24 hours, nothing was charged"
               : ""}
           </p>

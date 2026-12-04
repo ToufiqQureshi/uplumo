@@ -34,11 +34,11 @@ func TestBuildFixesReportsOnlyGapsTheCompetitorsShow(t *testing.T) {
 	}
 	got := strings.Join(titles(buildFixes(you, rivals, now)), "\n")
 	for _, want := range []string{
-		"missing: Add the category “Cosmetic dentist”",
+		"behind: Check whether “Cosmetic dentist” fits your business",
 		"behind: Add photos",
 		"behind: Post updates more often",
 		"behind: Your rating is the lowest of the group",
-		"behind: Turn on the attributes most competitors show",
+		"behind: Verify details customers ask about",
 		"fine: Already complete: business description, opening hours, phone number, website link",
 	} {
 		if !strings.Contains(got, want) {
@@ -55,7 +55,7 @@ func TestBuildFixesReportsOnlyGapsTheCompetitorsShow(t *testing.T) {
 func TestBuildFixesWithoutCompetitorDataComparesNothing(t *testing.T) {
 	you := Contender{Profile: &Profile{Claimed: false, Categories: []string{"Café"}}}
 	fixes := buildFixes(you, []Contender{{Profile: nil}}, now)
-	if len(fixes) != 1 || fixes[0].Title != "Claim your profile" {
+	if len(fixes) != 1 || fixes[0].Title != "Verify access to your profile" {
 		t.Fatalf("fixes = %v, want only the claim fix", titles(fixes))
 	}
 	if got := buildFixes(Contender{}, nil, now); len(got) != 0 {
@@ -63,11 +63,11 @@ func TestBuildFixesWithoutCompetitorDataComparesNothing(t *testing.T) {
 	}
 }
 
-func TestCheckSummaryStatesRankAndGaps(t *testing.T) {
-	if got := checkSummary("dentist", 5, []Fix{{Status: "missing"}, {Status: "fine"}}); got != "You rank #5 on Google Maps for “dentist” at your address. 1 of the fixes below come from what the top 3 have and you do not." {
+func TestCheckSummaryStatesRank(t *testing.T) {
+	if got := checkSummary("dentist", 5); got != "You rank #5 on Google Maps for “dentist” at your address." {
 		t.Fatalf("summary = %q", got)
 	}
-	if got := checkSummary("café", 0, nil); !strings.Contains(got, "not in the top 20") || !strings.Contains(got, "everything") {
+	if got := checkSummary("café", 0); !strings.Contains(got, "not in the top 20") || !strings.Contains(got, "café") {
 		t.Fatalf("summary = %q", got)
 	}
 }

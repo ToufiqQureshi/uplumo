@@ -112,7 +112,10 @@ beforeEach(() => {
   let serverCheck: unknown;
   responses = {
     overview: () =>
-      json({ ...overview, runs: serverCheck ? { check: serverCheck } : {} }),
+      json({
+        ...overview,
+        runs: serverCheck ? { check: serverCheck } : overview.runs,
+      }),
     "runs/start": () => json((serverCheck = run("check", "running"))),
     "runs/get": () => json((serverCheck = run("check", "done", checkResult))),
   };
@@ -170,13 +173,38 @@ function paths() {
 }
 
 it("opening the page reads only the free overview", async () => {
+  overview.runs = { check: run("check", "failed") };
+  overview.savedEvidence = { check: run("check", "done", checkResult) };
+  overview.owner = {
+    reach: {
+      at: business.updatedAt,
+      depth: 20,
+      top3: 0,
+      measured: 9,
+      total: 9,
+      spacingKm: 1,
+    },
+    actions: [
+      {
+        title: "Verify access to your profile",
+        evidence: "The saved check did not confirm owner verification.",
+        tab: "check",
+      },
+    ],
+  };
   await render();
   expect(paths()).toEqual(["overview"]);
+  expect(host.textContent).toContain("0 of 9 locations in the top 3");
+  await settle(() => button("View evidence").click());
+  expect(paths()).toEqual(["overview"]);
+  expect(host.textContent).toContain("The last check did not finish");
+  expect(host.textContent).toContain("You rank #4 on Google Maps");
   expect(button("Run profile check").textContent).toContain("up to 40 credits");
 });
 
 it("a double click starts one check, then polls the free status until it is done", async () => {
   await render();
+  await settle(() => button("Profile comparison").click());
   await settle(() => {
     button("Run profile check").click();
     button("Run profile check").click();
@@ -188,6 +216,59 @@ it("a double click starts one check, then polls the free status until it is done
   expect(paths()).toContain("runs/get");
   expect(host.textContent).toContain("You rank #4 on Google Maps");
   expect(host.textContent).toContain("Add the category “Cosmetic dentist”");
+});
+
+const grid = (rank: number, summary: string) => ({
+  searchTerm: "dentist",
+  size: 3,
+  spacingKm: 1,
+  summary,
+  points: [
+    {
+      rank,
+      row: 0,
+      col: 0,
+      latitude: 18.5,
+      longitude: 73.9,
+      top: [],
+      missing: false,
+    },
+  ],
+});
+
+it("a completed grid refresh replaces saved evidence and updates the owner overview", async () => {
+  const old = run("grid", "done", grid(6, "Previous saved scan"));
+  const fresh = run("grid", "done", grid(2, "Latest saved scan"));
+  overview.runs = { grid: run("grid", "failed") };
+  overview.savedEvidence = { grid: old };
+  const reach = {
+    at: business.updatedAt,
+    depth: 20,
+    top3: 1,
+    measured: 9,
+    total: 9,
+    spacingKm: 1,
+  };
+  responses["runs/start"] = () => json(run("grid", "running"));
+  responses["runs/get"] = () => {
+    overview.runs = { grid: fresh };
+    overview.savedEvidence = undefined;
+    overview.owner = { reach, actions: [] };
+    return json(fresh);
+  };
+  await render();
+  await settle(() => button("Map rank grid").click());
+  expect(host.textContent).toContain("Previous saved scan");
+  await settle(() => button("Scan 3").click());
+  await vi.waitFor(() =>
+    expect(host.textContent).toContain("Latest saved scan"),
+  );
+  expect(host.textContent).not.toContain("Previous saved scan");
+  await settle(() => button("Overview").click());
+  await vi.waitFor(() =>
+    expect(host.textContent).toContain("1 of 9 locations in the top 3"),
+  );
+  expect(paths().filter((path) => path === "runs/start")).toHaveLength(1);
 });
 
 it("a refused start shows the server's message and is not retried", async () => {
@@ -202,6 +283,7 @@ it("a refused start shows the server's message and is not retried", async () => 
       402,
     );
   await render();
+  await settle(() => button("Profile comparison").click());
   await settle(() => button("Run profile check").click());
   await settle();
   expect(paths().filter((p) => p === "runs/start")).toHaveLength(1);
