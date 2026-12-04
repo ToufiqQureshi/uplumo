@@ -140,6 +140,7 @@ export const searchPerformanceBreakdownInputSchema = z.object({
 export const SEARCH_PERFORMANCE_TABS = [
   "queries",
   "pages",
+  "opportunities",
   "countries",
   "devices",
   "brand",

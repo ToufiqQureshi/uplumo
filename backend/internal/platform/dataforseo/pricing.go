@@ -118,6 +118,23 @@ func ContentParsingCostUSD(pages int) float64 {
 	return math.Round(float64(pages)*contentParsePageUSD*1e6) / 1e6
 }
 
+// KeywordOverviewCostUSD returns the most one Labs keyword overview request
+// can cost for the given number of keywords: the task price plus one row per
+// keyword (the request carries no row limit, so the 1,000-row default would
+// hold far more than it can bill).
+func KeywordOverviewCostUSD(keywords int) float64 {
+	return math.Round(labsKeywordOverviewUSD(keywords)*1e6) / 1e6
+}
+
+func hasKeywords(task map[string]any) bool {
+	keywords, _ := task["keywords"].([]any)
+	return len(keywords) > 0
+}
+
+func labsKeywordOverviewUSD(keywords int) float64 {
+	return labsTaskUSD + labsRowUSD*float64(max(keywords, 0))
+}
+
 // OnPageJavaScriptCostUSD returns the published JavaScript-rendered On-Page
 // price for the requested pages.
 func OnPageJavaScriptCostUSD(pages int) float64 {
@@ -145,6 +162,15 @@ func taskCeiling(path string, task map[string]any) float64 {
 		return businessCeiling(path, task)
 	case strings.HasPrefix(path, "/v3/serp/"):
 		return serpCeiling(path, task)
+	case strings.HasPrefix(path, "/v3/dataforseo_labs/google/keyword_overview/") && hasKeywords(task):
+		// A keyword overview bills a row per keyword sent, never the 1,000
+		// default rows of the other Labs requests.
+		keywords, _ := task["keywords"].([]any)
+		price := labsKeywordOverviewUSD(len(keywords))
+		if clickstream, _ := task["include_clickstream_data"].(bool); clickstream {
+			price *= 2
+		}
+		return price
 	case strings.HasPrefix(path, "/v3/dataforseo_labs/"):
 		price := labsTaskUSD + labsRowUSD*rows(task, labsDefaultRows)
 		if clickstream, _ := task["include_clickstream_data"].(bool); clickstream {

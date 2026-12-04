@@ -53,6 +53,10 @@ type Insights struct {
 	Cannibalization []Cannibalized   `json:"cannibalization"`
 	// Totals are how many items each list holds before it is cut to the cap.
 	Totals map[string]int `json:"totals"`
+
+	// opportunity is what the weekly opportunities feature reads from the
+	// same pass; it is never sent to the browser.
+	opportunity *OpportunityInputs
 }
 
 func (s *Service) insightRules() InsightRules {
@@ -212,5 +216,6 @@ func (s *Service) GetInsights(ctx context.Context, organizationID, projectID str
 	out.Decaying = append(out.Decaying, capList(decaying, rules.ListLimit)...)
 	out.CTRGaps = capList(gaps, rules.ListLimit)
 	out.Cannibalization = capList(cannibal, rules.ListLimit)
+	out.opportunity = buildOpportunityInputs(stats, terms, rules, window, out.Coverage, out.CTRGaps, out.Cannibalization, out.Decaying)
 	return out, nil
 }

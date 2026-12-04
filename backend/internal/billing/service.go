@@ -457,6 +457,13 @@ func (s *Service) KeywordLimit(ctx context.Context, orgID string) (int, error) {
 	return definition.TrackedKeywords, err
 }
 
+// WeeklyOpportunityLimit returns how many SEO opportunities orgID's plan
+// picks per website each week; 0 means the plan has none.
+func (s *Service) WeeklyOpportunityLimit(ctx context.Context, orgID string) (int, error) {
+	definition, err := s.entitlement(ctx, orgID)
+	return definition.WeeklyOpportunities, err
+}
+
 // MonthlyCreditLimit returns the recurring provider budget granted by the
 // active plan. Staff workspaces return 0, which means unlimited.
 func (s *Service) MonthlyCreditLimit(ctx context.Context, orgID string) (int64, error) {

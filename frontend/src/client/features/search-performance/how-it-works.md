@@ -30,6 +30,10 @@
    - **Keywords** and **Pages**: every search or page with clicks,
      impressions, CTR and position, page by page, with export to CSV or
      Google Sheets.
+   - **Opportunities**: the best things to do on this site, picked each week
+     from your own data (paid plans). See `backend/internal/opportunities/how-it-works.md`:
+     switch the schedule on, pick a day, and the exact most it can cost is
+     shown first. Opening the tab never buys anything.
    - **Brand**: how many clicks come from people searching for your brand
      and how many from everyone else, with the change against the period
      before. Google decides what counts as your brand. Google gives it only

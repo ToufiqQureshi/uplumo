@@ -3,6 +3,7 @@ package billing
 import (
 	"strconv"
 
+	"github.com/toufiqqureshi/uplumo/backend/internal/plans"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/dataforseo"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/spend"
 )
@@ -48,6 +49,7 @@ var typicalUSD = []struct {
 	{spend.SiteAudit, ActionJavaScriptRender, "JavaScript-rendered page (up to 20 app shells per audit)", dataforseo.OnPageJavaScriptCostUSD(1), dataforseo.OnPageJavaScriptCostUSD(20)},
 	{spend.KeywordResearch, "", "keyword search", 0.047, 0},
 	{spend.KeywordResearch, ActionContentBrief, "search brief", ContentBriefMaxUSD(), ContentBriefMaxUSD()},
+	{spend.KeywordResearch, ActionWeeklyOpportunities, "weekly SEO opportunities run for one website (Pro's number of opportunities; the tab shows the exact maximum for your plan)", OpportunityRunMaxUSD(proOpportunities(), true), 0},
 	{spend.DomainResearch, "", "domain report tab", 0.031, 0},
 	// Summary $0.024 + history $0.024 + the first 1,000 table rows $0.06.
 	{spend.Backlinks, "", "backlink report", 0.108, 0},
@@ -63,7 +65,54 @@ const (
 	ActionBrandLookup      = "brand_lookup"
 	ActionJavaScriptRender = "javascript_render"
 	ActionContentBrief     = "content_brief"
+	// ActionWeeklyOpportunities is one weekly SEO opportunities run.
+	ActionWeeklyOpportunities = "weekly_opportunities"
 )
+
+const (
+	// OpportunityCompetitorPages is how many competitor pages one opportunity
+	// reads for their headings (the top results, never the customer's own).
+	OpportunityCompetitorPages = 3
+	// OpportunitySerpDepth is the depth of each opportunity's SERP: the first
+	// ten results, the smallest billed unit.
+	OpportunitySerpDepth = 10
+)
+
+func proOpportunities() int {
+	pro, _ := plans.Get(plans.Pro)
+	return pro.WeeklyOpportunities
+}
+
+// OpportunityRunCeilings are the two spend holds of one weekly opportunities
+// run for n opportunities: the keyword overview plus the n queued SERPs (labs
+// is false in a market Labs does not serve), then, once the SERPs are back,
+// the competitor page reads. Their sum is the run's maximum; a run buys fewer
+// when results are missing, never more.
+func OpportunityRunCeilings(n int, labs bool) (enrichUSD, parseUSD float64) {
+	if n <= 0 {
+		return 0, 0
+	}
+	if labs {
+		enrichUSD += dataforseo.KeywordOverviewCostUSD(n)
+	}
+	enrichUSD += float64(n) * dataforseo.SerpCostUSD(OpportunitySerpDepth, true)
+	parseUSD = dataforseo.ContentParsingCostUSD(n * OpportunityCompetitorPages)
+	return enrichUSD, parseUSD
+}
+
+// OpportunityRunMaxUSD is the most one run for n opportunities can cost.
+func OpportunityRunMaxUSD(n int, labs bool) float64 {
+	enrich, parse := OpportunityRunCeilings(n, labs)
+	return enrich + parse
+}
+
+// OpportunityRunMaxCredits is the most credits one run for n opportunities can
+// charge: each hold is rounded up to whole credits on its own, exactly as the
+// spend guard reserves them, so this is the number the screen shows.
+func OpportunityRunMaxCredits(n int, labs bool) int64 {
+	enrich, parse := OpportunityRunCeilings(n, labs)
+	return CreditsForUSD(enrich) + CreditsForUSD(parse)
+}
 
 const (
 	// ContentBriefSERPDepth is the row count used for a content brief's SERP lookup.

@@ -16,6 +16,7 @@ grant, and turns it into the Google Search page. The default grant is
 | Free analysis: segments, competing pages, CTR gaps, decay, top actions | `insights.go` (reads), `insights_analysis.go` (rules)                 |
 | Submitted sitemaps                                                     | `sitemaps.go`                                                         |
 | Growth rows for the GA4 join                                           | `growth_rows.go`                                                      |
+| Inputs and one-search metrics for the weekly opportunities | `opportunity_inputs.go`                                         |
 
 ## Routes (all `POST`, project access required)
 
@@ -25,7 +26,7 @@ grant, and turns it into the Google Search page. The default grant is
 | `.../table`                                           | One page of queries or pages (25, 50 or 100 rows)                                                                            |
 | `.../breakdown`                                       | Clicks split by `brandedClassification` (Google's own branded / non-branded) or `searchAppearance`, with the previous period |
 | `.../export`                                          | Up to 25,000 query or page rows                                                                                              |
-| `.../insights`                                        | The free analysis; no screen calls it since the page was simplified                                                          |
+| `.../insights`                                        | The free analysis. No screen reads it directly: the weekly opportunities (`backend/internal/opportunities`) build on the same engine through `GetOpportunityInputs`; the Google Search page shows them on its Opportunities tab |
 | `.../sitemaps`                                        | Submitted sitemaps, up to 200                                                                                                |
 
 Search types: web, image, video, news, discover, googleNews and webMultimodal

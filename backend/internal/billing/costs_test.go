@@ -71,6 +71,36 @@ func TestPublishedMaximumsMatchTheirWorstCaseHolds(t *testing.T) {
 	}
 }
 
+// The maximum shown for a weekly opportunities run is the sum of its two
+// holds, each rounded up to whole credits, at the published prices (keyword
+// overview $0.012 + $0.00012 a keyword; queued SERP $0.0006 each; 3 competitor
+// page reads at $0.00015 each per opportunity).
+func TestOpportunityRunMaximums(t *testing.T) {
+	for _, tc := range []struct {
+		n       int
+		labs    bool
+		credits int64
+	}{
+		{2, true, 20},  // Basic: 18 + 2
+		{5, true, 23},  // Pro: 20 + 3
+		{10, true, 31}, // Business: 25 + 6
+		{5, false, 7},  // no Labs market: SERPs 4 + reads 3
+		{0, true, 0},   // nothing picked, nothing held
+		{1, true, 18},  // smallest run: 17 + 1
+	} {
+		enrich, parse := OpportunityRunCeilings(tc.n, tc.labs)
+		if tc.n > 0 && (enrich <= 0 || parse <= 0) {
+			t.Errorf("n=%d: ceilings %v/%v must both hold something", tc.n, enrich, parse)
+		}
+		if got := OpportunityRunMaxCredits(tc.n, tc.labs); got != tc.credits {
+			t.Errorf("n=%d labs=%v: max = %d credits, want %d", tc.n, tc.labs, got, tc.credits)
+		}
+	}
+	if CreditsForUSD(OpportunityRunMaxUSD(5, true)) > OpportunityRunMaxCredits(5, true) {
+		t.Error("the run's total must never be above the sum of its holds")
+	}
+}
+
 func TestJavaScriptRenderPriceIsFromThePublishedBatchCost(t *testing.T) {
 	if got := ActionMaxCredits(spend.SiteAudit, ActionJavaScriptRender); got != 39 {
 		t.Fatalf("JavaScript rendering max = %d credits, want 39", got)

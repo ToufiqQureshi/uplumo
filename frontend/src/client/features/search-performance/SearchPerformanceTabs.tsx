@@ -6,6 +6,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/client/components/ui/tabs";
+import { OpportunitiesTab } from "@/client/features/search-performance/OpportunitiesTab";
 import { SearchAppearanceTab } from "@/client/features/search-performance/SearchAppearanceTab";
 import { SearchBrandTab } from "@/client/features/search-performance/SearchBrandTab";
 import { SearchBreakdownTable } from "@/client/features/search-performance/SearchBreakdownTable";
@@ -31,6 +32,7 @@ import {
 const TAB_LABELS: Record<SearchPerformanceTab, string> = {
   queries: "Keywords",
   pages: "Pages",
+  opportunities: "Opportunities",
   countries: "Countries",
   devices: "Devices",
   brand: "Brand",
@@ -112,6 +114,12 @@ export function SearchPerformanceTabs({
             onClearFilters={onClearFilters}
             onExport={onExport}
           />
+        </TabsContent>
+      ) : null}
+      {/* Reads only while its tab is open, and never buys: see OpportunitiesTab. */}
+      {tab === "opportunities" ? (
+        <TabsContent value="opportunities">
+          <OpportunitiesTab projectId={projectId} />
         </TabsContent>
       ) : null}
       <TabsContent value="countries">

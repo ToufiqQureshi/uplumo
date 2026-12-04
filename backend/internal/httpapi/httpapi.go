@@ -40,6 +40,7 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/localvisibility"
 	"github.com/toufiqqureshi/uplumo/backend/internal/mcp"
 	"github.com/toufiqqureshi/uplumo/backend/internal/onboarding"
+	"github.com/toufiqqureshi/uplumo/backend/internal/opportunities"
 	planCatalog "github.com/toufiqqureshi/uplumo/backend/internal/plans"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/httpx"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/spend"
@@ -135,10 +136,12 @@ type Deps struct {
 	// then answers 503.
 	RankChecks *ranktracking.Checks
 	// Projects serves organization-scoped project management.
-	Projects            *projects.Service
-	ContentEditor       *contenteditor.Repository
-	ContentWriter       contenteditor.WriterService
-	ContentBriefs       contenteditor.BriefGetter
+	Projects      *projects.Service
+	ContentEditor *contenteditor.Repository
+	ContentWriter contenteditor.WriterService
+	ContentBriefs contenteditor.BriefGetter
+	// Opportunities serves the weekly SEO opportunities; nil answers 503.
+	Opportunities       *opportunities.Service
 	ProjectsRepo        contenteditor.ProjectMarket
 	ContentImages       contenteditor.ImageStore
 	ContentImageLimiter contenteditor.ImageUploadLimiter
@@ -462,6 +465,10 @@ func NewHandler(d Deps) http.Handler {
 	google.MountOAuth(mux, google.OAuthDeps{Service: d.GoogleOAuth, Auth: d.Auth, Logger: d.Logger, WithSession: withSession, Plans: googlePlans})
 	ga4.Mount(mux, ga4.Deps{Logger: d.Logger, Service: d.GA4, Setup: d.GA4Setup, WithSession: withSession,
 		SearchConsole:     d.GSC,
+		WithProjectAccess: func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) },
+	})
+	opportunities.Mount(mux, opportunities.Deps{
+		Logger: d.Logger, Service: d.Opportunities, WithSession: withSession,
 		WithProjectAccess: func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) },
 	})
 	gsc.MountPerformance(mux, gsc.PerformanceDeps{

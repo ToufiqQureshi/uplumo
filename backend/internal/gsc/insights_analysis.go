@@ -340,11 +340,11 @@ func positionBucket(position float64) int {
 	return bucket
 }
 
-// findCTRGaps compares each search with the site's own typical CTR at the
-// same position (the median of the site's other searches there), never with a
-// published average. Branded searches are left out of both sides when brand
-// names are known, because they click far above the rest.
-func findCTRGaps(stats []queryStat, compactTerms []string, rules InsightRules) []CTRGap {
+// ctrCurve is the site's own click-through curve: the median CTR of its
+// judged non-brand searches at each position 1-10, kept only where the site
+// has enough searches there (MinBucketQueries) to trust it. It also returns
+// the searches it judged.
+func ctrCurve(stats []queryStat, compactTerms []string, rules InsightRules) ([]queryStat, map[int]float64) {
 	floor := minImpressions(stats, rules)
 	var judged []queryStat
 	buckets := map[int][]float64{}
@@ -365,6 +365,15 @@ func findCTRGaps(stats []queryStat, compactTerms []string, rules InsightRules) [
 			expected[bucket] = median(ctrs)
 		}
 	}
+	return judged, expected
+}
+
+// findCTRGaps compares each search with the site's own typical CTR at the
+// same position (the median of the site's other searches there), never with a
+// published average. Branded searches are left out of both sides when brand
+// names are known, because they click far above the rest.
+func findCTRGaps(stats []queryStat, compactTerms []string, rules InsightRules) []CTRGap {
+	judged, expected := ctrCurve(stats, compactTerms, rules)
 	out := []CTRGap{}
 	for _, q := range judged {
 		want, ok := expected[positionBucket(q.position())]

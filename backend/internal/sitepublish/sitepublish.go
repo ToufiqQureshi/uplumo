@@ -343,8 +343,16 @@ func (s *Service) copyImages(ctx context.Context, creds Credentials, siteURL, co
 	replace := map[string]string{}
 	var featured int64
 	urls := imageURLs(content)
-	if len(urls) > MaxImagesPerArticle {
-		return nil, nil, 0, &ValidationError{Message: fmt.Sprintf("An article can carry at most %d images when it is published.", MaxImagesPerArticle)}
+	// Images the site already serves are left where they are, so a page
+	// imported from the site with many pictures still publishes.
+	copies := 0
+	for _, source := range urls {
+		if _, ok := known[source]; !ok && !onSite(source, siteURL) {
+			copies++
+		}
+	}
+	if copies > MaxImagesPerArticle {
+		return nil, nil, 0, &ValidationError{Message: fmt.Sprintf("An article can carry at most %d images from other websites when it is published.", MaxImagesPerArticle)}
 	}
 	for _, source := range urls {
 		copied, ok := known[source]

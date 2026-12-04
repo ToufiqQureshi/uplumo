@@ -1,6 +1,7 @@
 package dataforseo
 
 import (
+	"encoding/json"
 	"math"
 	"testing"
 )
@@ -58,6 +59,32 @@ func TestEstimateUSDIsTheMostARequestCanCost(t *testing.T) {
 func TestApprovedDataForSEOCostScenarios(t *testing.T) {
 	if got := OnPageJavaScriptCostUSD(20); got != 0.03 {
 		t.Fatalf("20 JavaScript pages cost $%v, want $0.03", got)
+	}
+}
+
+// A keyword overview is held for the keywords it carries, not for the
+// 1,000-row default of other Labs requests.
+func TestEstimateUSDForKeywordOverview(t *testing.T) {
+	path := "/v3/dataforseo_labs/google/keyword_overview/live"
+	for _, n := range []int{1, 2, 5, 10, 700} {
+		keywords := make([]string, n)
+		body, _ := json.Marshal([]map[string]any{{"keywords": keywords, "location_code": 2840, "language_code": "en"}})
+		got := EstimateUSD(path, body)
+		want := KeywordOverviewCostUSD(n)
+		if math.Abs(got-want) > 1e-9 || math.Abs(want-(0.012+0.00012*float64(n))) > 1e-6 {
+			t.Errorf("%d keywords: estimate %v, helper %v, want %v", n, got, want, 0.012+0.00012*float64(n))
+		}
+	}
+	// No keyword list keeps the full default-row hold; clickstream doubles.
+	if got := EstimateUSD(path, []byte(`[{}]`)); math.Abs(got-0.132) > 1e-9 {
+		t.Errorf("empty keyword list estimate = %v, want the 0.132 default", got)
+	}
+	if got := EstimateUSD(path, []byte(`[{"keywords":["a","b"],"include_clickstream_data":true}]`)); math.Abs(got-2*KeywordOverviewCostUSD(2)) > 1e-9 {
+		t.Errorf("clickstream estimate = %v, want double", got)
+	}
+	// Other Labs requests keep the row-limit rule.
+	if got := EstimateUSD("/v3/dataforseo_labs/google/keyword_suggestions/live", []byte(`[{"limit":21}]`)); math.Abs(got-(0.012+0.00012*21)) > 1e-9 {
+		t.Errorf("suggestions estimate = %v", got)
 	}
 }
 

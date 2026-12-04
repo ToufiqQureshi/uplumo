@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/dataforseo"
@@ -231,6 +232,36 @@ func TestCurrencyFor(t *testing.T) {
 	pro, _ := Get(Pro)
 	if pro.Price(INR) != 2499 || pro.Price(USD) != 39 || pro.Price("EUR") != 0 {
 		t.Errorf("Pro prices = %d INR, %d USD, %d EUR; want 2499, 39, 0", pro.Price(INR), pro.Price(USD), pro.Price("EUR"))
+	}
+}
+
+// The weekly opportunities each plan gets are the owner's numbers (Free 0,
+// Basic 2, Pro 5, Business 10), and the card line is written from the same
+// field, so the page cannot promise more than the plan enforces.
+func TestWeeklyOpportunitiesPerPlan(t *testing.T) {
+	want := map[string]int{Free: 0, Basic: 2, Pro: 5, Business: 10}
+	for id, n := range want {
+		plan, ok := Get(id)
+		if !ok || plan.WeeklyOpportunities != n {
+			t.Errorf("%s weekly opportunities = %d, want %d", id, plan.WeeklyOpportunities, n)
+		}
+		line := opportunitiesHighlight(n)
+		if got := slices.Contains(plan.Highlights, line); got != (n > 0) {
+			t.Errorf("%s card has the opportunities line %q = %v, want %v", id, line, got, n > 0)
+		}
+		if n == 0 {
+			for _, h := range plan.Highlights {
+				if strings.Contains(h, "opportunit") {
+					t.Errorf("%s card promises opportunities: %q", id, h)
+				}
+			}
+		}
+	}
+	if Unlimited.WeeklyOpportunities != 10 {
+		t.Errorf("Unlimited opportunities = %d, want the Business number", Unlimited.WeeklyOpportunities)
+	}
+	if opportunitiesHighlight(1) != "1 weekly SEO opportunity per website" {
+		t.Error("the singular line is wrong")
 	}
 }
 

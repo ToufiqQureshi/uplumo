@@ -133,6 +133,7 @@ func TestImportPageBuildsAnEditableDraft(t *testing.T) {
 		"Picking a CRM is **hard**. Read our [pricing page](http://www.example.test/pricing).",
 		"## What to look for",
 		"- Email tracking\n- Simple pipeline",
+		"![hero](http://www.example.test/hero.png)",
 		"### मूल्य और योजना",
 		"हिंदी में सामग्री।",
 	} {
@@ -140,7 +141,7 @@ func TestImportPageBuildsAnEditableDraft(t *testing.T) {
 			t.Errorf("content lacks %q:\n%s", want, draft.Content)
 		}
 	}
-	for _, unwanted := range []string{"# Best CRM", "Pricing Login", "alert(1)", "© Example", "hero", "Old tab title"} {
+	for _, unwanted := range []string{"# Best CRM", "Pricing Login", "alert(1)", "© Example", "Old tab title"} {
 		if strings.Contains(draft.Content, unwanted) {
 			t.Errorf("content keeps %q:\n%s", unwanted, draft.Content)
 		}

@@ -319,6 +319,32 @@ func TestPublishRefusals(t *testing.T) {
 	}
 }
 
+// A page imported from the connected site keeps its picture addresses. They
+// are already on the site, so they are neither copied nor counted against the
+// limit of images copied from other websites.
+func TestPublishKeepsImagesAlreadyOnTheSite(t *testing.T) {
+	wp := newFakeWordPress(t)
+	var body strings.Builder
+	for i := range MaxImagesPerArticle + 5 {
+		fmt.Fprintf(&body, "![x](%s/wp-content/uploads/p%d.png)\n\n", wp.server.URL, i)
+	}
+	drafts := memoryDrafts{"d": {ID: "d", ProjectID: "p", Title: "Title", Content: body.String()}}
+	service, _ := newTestService(t, wp, drafts)
+	connect(t, service, wp, "p")
+	if _, _, err := service.Publish(t.Context(), "p", "d", StatusDraft, SchemaOptions{Article: true, FAQ: true}); err != nil {
+		t.Fatalf("Publish: %v", err)
+	}
+	posts, media, _ := wp.snapshot()
+	if len(posts) != 1 || len(media) != 0 {
+		t.Fatalf("posts = %d, copied images = %d; want 1 post and no copies", len(posts), len(media))
+	}
+	for _, post := range posts {
+		if !strings.Contains(post.Content, "/wp-content/uploads/p0.png") {
+			t.Fatalf("the on-site image address was lost: %s", post.Content)
+		}
+	}
+}
+
 func TestNormalizeSiteURL(t *testing.T) {
 	cases := map[string]string{
 		"example.com":                 "https://example.com",

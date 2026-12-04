@@ -2,6 +2,7 @@ package contenteditor
 
 import (
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -21,13 +22,13 @@ var skipped = map[atom.Atom]bool{
 	atom.Script: true, atom.Style: true, atom.Noscript: true, atom.Template: true,
 	atom.Nav: true, atom.Header: true, atom.Footer: true, atom.Aside: true,
 	atom.Form: true, atom.Button: true, atom.Svg: true, atom.Iframe: true,
-	atom.Select: true, atom.Img: true, atom.Picture: true, atom.Video: true,
-	atom.Audio: true, atom.Canvas: true, atom.Figure: true,
+	atom.Select: true, atom.Video: true, atom.Audio: true, atom.Canvas: true,
 }
 
-// pageToMarkdown keeps the page's title, headings, paragraphs, lists, quotes
-// and links, in the Markdown the editor stores. Images are left out on
-// purpose. It reads the <main> or <article> element when the page has one.
+// pageToMarkdown keeps the page's title, headings, paragraphs, lists, quotes,
+// links and images, in the Markdown the editor stores. An image keeps its
+// original address (made absolute) and its place in the text; the file itself
+// is not copied. It reads the <main> or <article> element when the page has one.
 func pageToMarkdown(document, pageURL string) importedPage {
 	root, err := html.Parse(strings.NewReader(document))
 	if err != nil {
@@ -78,6 +79,7 @@ type markdownWriter struct {
 	title string
 	// titleSkipped drops the first H1 when it repeats the title field.
 	titleSkipped bool
+	images       int
 }
 
 func (w *markdownWriter) paragraph(s string) {
@@ -95,6 +97,7 @@ var inlineAtoms = map[atom.Atom]bool{
 	atom.Code: true, atom.Em: true, atom.I: true, atom.Label: true, atom.Mark: true,
 	atom.Q: true, atom.S: true, atom.Small: true, atom.Span: true, atom.Strong: true,
 	atom.Sub: true, atom.Sup: true, atom.Time: true, atom.U: true,
+	atom.Img: true, atom.Picture: true,
 }
 
 func (w *markdownWriter) block(n *html.Node) {
@@ -131,6 +134,8 @@ func (w *markdownWriter) block(n *html.Node) {
 			if quote := w.inline(c); quote != "" {
 				w.paragraph("> " + quote)
 			}
+		case atom.Figure:
+			w.figure(c)
 		case atom.Hr:
 		default:
 			w.block(c)
@@ -185,6 +190,10 @@ func (w *markdownWriter) writeInline(b *strings.Builder, c *html.Node) {
 	case c.Type != html.ElementNode || skipped[c.DataAtom]:
 	case c.DataAtom == atom.Br:
 		b.WriteString(" ")
+	case c.DataAtom == atom.Img || c.DataAtom == atom.Picture:
+		if image := w.image(c); image != "" {
+			b.WriteString(" " + image + " ")
+		}
 	case c.DataAtom == atom.Strong || c.DataAtom == atom.B:
 		if t := strings.TrimSpace(w.inline(c)); t != "" {
 			b.WriteString(" **" + t + "** ")
@@ -281,7 +290,7 @@ func text(n *html.Node) string {
 			if c.Type == html.TextNode {
 				b.WriteString(c.Data)
 				b.WriteString(" ")
-			} else if c.Type == html.ElementNode && !skipped[c.DataAtom] {
+			} else if c.Type == html.ElementNode && !skipped[c.DataAtom] && c.DataAtom != atom.Img && c.DataAtom != atom.Picture {
 				visit(c)
 			}
 		}
@@ -302,5 +311,9 @@ func attr(n *html.Node, name string) string {
 // collapse joins runs of whitespace and tidies spaces before punctuation.
 func collapse(s string) string {
 	s = strings.Join(strings.Fields(s), " ")
-	return strings.NewReplacer(" .", ".", " ,", ",", " :", ":", " ;", ";", " !", "!", " ?", "?", " )", ")", "( ", "(").Replace(s)
+	s = strings.NewReplacer(" .", ".", " ,", ",", " :", ":", " ;", ";", " ?", "?", " )", ")", "( ", "(").Replace(s)
+	// " ![alt](src)" is an image, not a space before an exclamation mark.
+	return spaceBeforeBang.ReplaceAllString(s, "!$1")
 }
+
+var spaceBeforeBang = regexp.MustCompile(` !($|[^\[])`)
