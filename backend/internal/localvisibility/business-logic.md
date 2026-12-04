@@ -1,5 +1,9 @@
 # Business logic
 
+- The owner overview uses the selected listing, search and saved checks.
+  A partial grid shows the number of points measured and leaves out progress.
+  Missing profile fields ask for verification before the owner changes them.
+
 - **Pro and Business only** (owner, 9 Nov 2026): every route checks
   `plans.LocalVisibility`; the weekly tick skips workspaces without it.
 - **Nothing paid without a click.** Page load and polling read the database.

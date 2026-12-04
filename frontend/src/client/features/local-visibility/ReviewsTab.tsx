@@ -23,7 +23,8 @@ export function ReviewsTab({
 }) {
   const start = useStartRun(projectId);
   const run = overview.runs.reviews;
-  const result = runResult(run, reviewsResultSchema);
+  const evidence = overview.savedEvidence?.reviews ?? run;
+  const result = runResult(evidence, reviewsResultSchema);
   const rivals = overview.watch.competitors.length;
   return (
     <div className="space-y-4">
@@ -48,6 +49,7 @@ export function ReviewsTab({
       <RunPanel
         projectId={projectId}
         run={run}
+        evidence={evidence}
         source="Google reviews"
         error={start.error}
       >
@@ -56,7 +58,7 @@ export function ReviewsTab({
             projectId={projectId}
             result={result}
             replyCredits={overview.prices.reply}
-            aiReady={overview.aiReady}
+            aiReady={overview.aiReady && evidence === run}
           />
         ) : null}
       </RunPanel>

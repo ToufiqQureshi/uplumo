@@ -1,5 +1,9 @@
 # How it works
 
+Start on **Overview** for Google Maps visibility, review counts and up to
+three actions backed by saved checks. **View evidence** opens the relevant
+detail tab. A complete grid shows progress when a comparable scan exists.
+
 1. Open **Local Visibility** and type your business name (add the city). Uplumo
    searches Google Maps in your project's country and lists what it finds.
 2. Pick your business and say what customers search to find it, such as

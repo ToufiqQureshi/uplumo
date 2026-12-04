@@ -47,7 +47,8 @@ export function GridTab({
   const [size, setSize] = useState<3 | 5>(3);
   const [spacingKm, setSpacingKm] = useState(1);
   const run = overview.runs.grid;
-  const result = runResult(run, gridResultSchema);
+  const evidence = overview.savedEvidence?.grid ?? run;
+  const result = runResult(evidence, gridResultSchema);
   const term = overview.business?.searchTerm ?? "";
   return (
     <div className="space-y-4">
@@ -88,6 +89,7 @@ export function GridTab({
       <RunPanel
         projectId={projectId}
         run={run}
+        evidence={evidence}
         source={`Google Maps searches for “${term}” around your address`}
         error={start.error}
       >

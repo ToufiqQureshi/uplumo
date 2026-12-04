@@ -121,20 +121,20 @@ func buildFixes(you Contender, rivals []Contender, now time.Time) []Fix {
 	fixes := []Fix{}
 	var fine []string
 	if !me.Claimed {
-		fixes = append(fixes, Fix{Status: "missing", Title: "Claim your profile",
-			Detail: "Google shows this profile as not claimed by the owner, so you cannot reply to reviews, post updates or fix details.",
-			You:    "not claimed", Others: fmt.Sprintf("%d of %d claimed", count(profiles, func(p Profile) bool { return p.Claimed }), n)})
+		fixes = append(fixes, Fix{Status: "missing", Title: "Verify access to your profile",
+			Detail: "The saved check did not confirm owner verification. Check who manages the listing in Google Business Profile.",
+			You:    "unconfirmed", Others: fmt.Sprintf("%d of %d verified", count(profiles, func(p Profile) bool { return p.Claimed }), n)})
 	}
 	if n == 0 {
 		return fixes
 	}
 	// A category, attribute or field counts when most competitors have it.
-	most := max(1, (n+1)/2)
+	most := n/2 + 1
 	for _, category := range commonValues(profiles, func(p Profile) []string { return p.Categories }, most) {
 		if !containsFold(me.Categories, category.value) {
-			fixes = append(fixes, Fix{Status: "missing", Title: fmt.Sprintf("Add the category “%s”", category.value),
-				Detail: fmt.Sprintf("%d of %d competitors use it. You list: %s.", category.count, n, strings.Join(me.Categories, ", ")),
-				You:    "not listed", Others: fmt.Sprintf("%d of %d", category.count, n)})
+			fixes = append(fixes, Fix{Status: "behind", Title: fmt.Sprintf("Check whether “%s” fits your business", category.value),
+				Detail: fmt.Sprintf("%d of %d competitors use this category. Consider it only if it describes a service you offer.", category.count, n),
+				You:    "not observed", Others: fmt.Sprintf("%d of %d", category.count, n)})
 		}
 	}
 	for _, field := range []struct {
@@ -151,13 +151,13 @@ func buildFixes(you Contender, rivals []Contender, now time.Time) []Fix {
 		case field.has(me):
 			fine = append(fine, field.name)
 		case others >= most:
-			fixes = append(fixes, Fix{Status: "missing", Title: "Add your " + field.name,
-				Detail: fmt.Sprintf("%d of %d competitors show one; your profile does not.", others, n),
-				You:    "none", Others: fmt.Sprintf("%d of %d", others, n)})
+			fixes = append(fixes, Fix{Status: "missing", Title: "Verify your " + field.name,
+				Detail: fmt.Sprintf("%d of %d competitors show this field. The saved check did not confirm it on your profile.", others, n),
+				You:    "unconfirmed", Others: fmt.Sprintf("%d of %d", others, n)})
 		}
 	}
 	reviews := median(mapSlice(profiles, func(p Profile) float64 { return float64(p.Reviews) }))
-	if reviews > 0 && float64(me.Reviews) < reviews/2 {
+	if me.Reviews > 0 && reviews > 0 && float64(me.Reviews) < reviews/2 {
 		fixes = append(fixes, Fix{Status: "behind", Title: "Ask more customers for a review",
 			Detail: fmt.Sprintf("You have %d reviews; the competitors' median is %.0f. Review count is one of the signals Maps ranks on.", me.Reviews, reviews),
 			You:    fmt.Sprint(me.Reviews), Others: fmt.Sprintf("median %.0f", reviews)})
@@ -176,7 +176,7 @@ func buildFixes(you Contender, rivals []Contender, now time.Time) []Fix {
 		}
 	}
 	photos := median(mapSlice(profiles, func(p Profile) float64 { return float64(p.Photos) }))
-	if photos > 0 && float64(me.Photos) < photos/2 {
+	if me.Photos > 0 && photos > 0 && float64(me.Photos) < photos/2 {
 		fixes = append(fixes, Fix{Status: "behind", Title: "Add photos",
 			Detail: fmt.Sprintf("You have %d photos; the competitors' median is %.0f.", me.Photos, photos),
 			You:    fmt.Sprint(me.Photos), Others: fmt.Sprintf("median %.0f", photos)})
@@ -206,9 +206,9 @@ func buildFixes(you Contender, rivals []Contender, now time.Time) []Fix {
 		}
 	}
 	if len(missingAttributes) > 0 {
-		fixes = append(fixes, Fix{Status: "behind", Title: "Turn on the attributes most competitors show",
-			Detail: strings.Join(missingAttributes, ", ") + ". Google answers questions about a business from these fields.",
-			You:    "off", Others: fmt.Sprintf("%d+ of %d have each", max(2, most), n)})
+		fixes = append(fixes, Fix{Status: "behind", Title: "Verify details customers ask about",
+			Detail: "Review these profile attributes and select only those that are accurate for your business.",
+			You:    "unconfirmed", Others: fmt.Sprintf("%d+ of %d have each", max(2, most), n)})
 	}
 	if len(fine) > 0 {
 		fixes = append(fixes, Fix{Status: "fine", Title: "Already complete: " + strings.Join(fine, ", "),
@@ -217,21 +217,11 @@ func buildFixes(you Contender, rivals []Contender, now time.Time) []Fix {
 	return fixes
 }
 
-func checkSummary(term string, rank int, fixes []Fix) string {
-	where := fmt.Sprintf("You are not in the top %d on Google Maps for “%s” at your address.", mapsDepth, term)
+func checkSummary(term string, rank int) string {
 	if rank > 0 {
-		where = fmt.Sprintf("You rank #%d on Google Maps for “%s” at your address.", rank, term)
+		return fmt.Sprintf("You rank #%d on Google Maps for “%s” at your address.", rank, term)
 	}
-	gaps := 0
-	for _, f := range fixes {
-		if f.Status != "fine" {
-			gaps++
-		}
-	}
-	if gaps == 0 {
-		return where + " Your profile has everything the top 3 have."
-	}
-	return fmt.Sprintf("%s %d of the fixes below come from what the top 3 have and you do not.", where, gaps)
+	return fmt.Sprintf("You are not in the top %d on Google Maps for “%s” at your address.", mapsDepth, term)
 }
 
 type valueCount struct {

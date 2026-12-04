@@ -497,12 +497,10 @@ func buildCheck(in runInput, done doneFunc, now time.Time) (CheckResult, bool) {
 			}
 		}
 		if raw, ok := done("posts:" + key); ok {
-			posts := []Post{}
-			if len(raw) > 0 {
-				posts, _ = parsePosts(raw)
+			if posts, err := parsePosts(orEmpty(raw)); err == nil {
+				n, last := postStats(posts, now)
+				c.PostsLast30, c.LastPostAt = &n, last
 			}
-			n, last := postStats(posts, now)
-			c.PostsLast30, c.LastPostAt = &n, last
 		}
 		return c
 	}
@@ -526,7 +524,11 @@ func buildCheck(in runInput, done doneFunc, now time.Time) (CheckResult, bool) {
 		result.Rivals = append(result.Rivals, c)
 	}
 	result.Fixes = buildFixes(result.You, result.Rivals, now)
-	result.Summary = checkSummary(in.Term, result.YourRank, result.Fixes)
+	if result.MapsAvailable() {
+		result.Summary = checkSummary(in.Term, result.YourRank)
+	} else {
+		result.Summary = "Google Maps position was unavailable for this check."
+	}
 	return result, ok || result.You.Profile != nil
 }
 
@@ -539,8 +541,12 @@ func buildGrid(in runInput, done doneFunc) (GridResult, bool) {
 			points[i].Missing = true
 			continue
 		}
+		places, err := parseMaps(orEmpty(raw))
+		if err != nil {
+			points[i].Missing = true
+			continue
+		}
 		found = true
-		places, _ := parseMaps(raw)
 		points[i].Rank = rankOf(places, in.CID)
 		points[i].Top = []string{}
 		for _, p := range places[:min(3, len(places))] {

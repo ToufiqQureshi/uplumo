@@ -35,7 +35,9 @@ type Overview struct {
 	Watch    WatchState     `json:"watch"`
 	Prices   Prices         `json:"prices"`
 	// AIReady is false on a server without an AI key: no themes or drafts.
-	AIReady bool `json:"aiReady"`
+	AIReady       bool            `json:"aiReady"`
+	Owner         *ownerSummary   `json:"owner,omitempty"`
+	SavedEvidence map[string]*Run `json:"savedEvidence,omitempty"`
 }
 
 // Overview loads the business, the newest run of each check and the prices.
@@ -47,6 +49,15 @@ func (s *Service) Overview(ctx context.Context, projectID string) (Overview, err
 		return out, err
 	}
 	out.Business = business
+	var saved map[string][]*Run
+	if business != nil {
+		saved, err = s.Store.ownerRuns(ctx, projectID, *business)
+		if err != nil {
+			return out, err
+		}
+		owner := buildOwnerSummary(saved)
+		out.Owner = &owner
+	}
 	runs, err := s.Store.LatestRuns(ctx, projectID)
 	if err != nil {
 		return out, err
@@ -55,10 +66,22 @@ func (s *Service) Overview(ctx context.Context, projectID string) (Overview, err
 		if kind == KindFind {
 			continue
 		}
-		if kind == KindReviews && run.Status == StatusDone {
-			if err := s.withDrafts(ctx, run); err != nil {
-				return out, err
+		if kind != KindWatch && business != nil && !matchesOwnerRun(run, *business) {
+			if len(saved[kind]) == 0 {
+				continue
 			}
+			run = saved[kind][0]
+		}
+		evidence := run
+		if run.Status != StatusDone && len(saved[kind]) > 0 {
+			evidence = saved[kind][0]
+			if out.SavedEvidence == nil {
+				out.SavedEvidence = map[string]*Run{}
+			}
+			out.SavedEvidence[kind] = evidence
+		}
+		if err := s.decorateRun(ctx, evidence); err != nil {
+			return out, err
 		}
 		out.Runs[kind] = run
 	}
@@ -85,12 +108,53 @@ func (s *Service) RunStatus(ctx context.Context, projectID, runID string) (*Run,
 	if run == nil || run.Kind == KindFind {
 		return nil, ErrNotFound
 	}
-	if run.Kind == KindReviews && run.Status == StatusDone {
-		if err := s.withDrafts(ctx, run); err != nil {
-			return nil, err
-		}
+	if err := s.decorateRun(ctx, run); err != nil {
+		return nil, err
 	}
 	return run, nil
+}
+
+func (s *Service) decorateRun(ctx context.Context, run *Run) error {
+	if run.Status != StatusDone {
+		return nil
+	}
+	switch run.Kind {
+	case KindReviews:
+		return s.withDrafts(ctx, run)
+	case KindCheck:
+		return presentCheck(run)
+	}
+	return nil
+}
+
+func matchesOwnerRun(run *Run, b Business) bool {
+	var in runInput
+	if json.Unmarshal(run.Input, &in) != nil {
+		return false
+	}
+	return in.CID == b.CID && in.Latitude == b.Latitude && in.Longitude == b.Longitude && in.Language == b.LanguageCode &&
+		(run.Kind == KindReviews || in.Term == b.SearchTerm)
+}
+
+// Render older saved checks with today's evidence wording without buying
+// another check or changing the snapshot. Post age is relative to the scan.
+func presentCheck(run *Run) error {
+	check, at, ok := ownerResult[CheckResult]([]*Run{run}, 0)
+	if !ok {
+		return fmt.Errorf("decode saved profile check %s", run.ID)
+	}
+	check.Fixes = buildFixes(check.You, check.Rivals, at)
+	if check.MapsAvailable() {
+		check.Summary = checkSummary(check.SearchTerm, check.YourRank)
+	} else {
+		check.Summary = "Google Maps position was unavailable for this check."
+	}
+	raw, err := json.Marshal(check)
+	if err != nil {
+		return fmt.Errorf("encode saved profile check: %w", err)
+	}
+	run.Result = raw
+	return nil
 }
 
 // withDrafts adds the saved reply drafts to a reviews result.

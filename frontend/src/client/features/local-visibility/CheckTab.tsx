@@ -32,7 +32,8 @@ export function CheckTab({
 }) {
   const start = useStartRun(projectId);
   const run = overview.runs.check;
-  const result = runResult(run, checkResultSchema);
+  const evidence = overview.savedEvidence?.check ?? run;
+  const result = runResult(evidence, checkResultSchema);
   const term = overview.business?.searchTerm ?? "";
   return (
     <div className="space-y-4">
@@ -51,6 +52,7 @@ export function CheckTab({
       <RunPanel
         projectId={projectId}
         run={run}
+        evidence={evidence}
         source={`Google Maps results for “${term}” at your address, and the public profiles of the top 3`}
         error={start.error}
       >
@@ -129,11 +131,11 @@ function Row({ row, you }: { row: Contender; you: boolean }) {
         {you ? " (you)" : ""}
       </TableCell>
       <TableCell className="text-right">
-        {row.place.rank > 0 ? row.place.rank : "20+"}
+        {row.place.rank > 0 ? row.place.rank : "—"}
       </TableCell>
       <TableCell className="text-right">{profile.rating ?? "–"}</TableCell>
-      <TableCell className="text-right">{profile.reviews}</TableCell>
-      <TableCell className="text-right">{profile.photos}</TableCell>
+      <TableCell className="text-right">{profile.reviews || "—"}</TableCell>
+      <TableCell className="text-right">{profile.photos || "—"}</TableCell>
       <TableCell className="text-right">{row.postsLast30 ?? "–"}</TableCell>
       <TableCell className="text-right">{profile.categories.length}</TableCell>
     </TableRow>

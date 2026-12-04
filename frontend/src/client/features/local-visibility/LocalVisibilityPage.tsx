@@ -15,11 +15,12 @@ import { BusinessSetup } from "./BusinessSetup";
 import { CheckTab } from "./CheckTab";
 import { GridTab } from "./GridTab";
 import { type Overview, useOverview } from "./localVisibilityApi";
+import { BusinessHeader, OwnerOverview } from "./OwnerOverview";
 import { ReviewsTab } from "./ReviewsTab";
 import { WatchTab } from "./WatchTab";
 
 const DESCRIPTION =
-  "How your Google Business Profile compares with the businesses that beat you on Google Maps. Nothing is bought until you click a button that shows its credits.";
+  "See where customers find you on Google Maps and what to fix first.";
 
 export function LocalVisibilityPage({ projectId }: { projectId: string }) {
   const plan = useHostedPlanGate();
@@ -56,6 +57,7 @@ function LocalBody({
   overview: Overview;
 }) {
   const [editing, setEditing] = useState(false);
+  const [tab, setTab] = useState("overview");
   const business = overview.business;
   if (!business || editing) {
     return (
@@ -64,7 +66,10 @@ function LocalBody({
           projectId={projectId}
           current={business}
           findCredits={overview.prices.find}
-          onDone={() => setEditing(false)}
+          onDone={() => {
+            setEditing(false);
+            setTab("overview");
+          }}
         />
         {business ? (
           <Button variant="ghost" onClick={() => setEditing(false)}>
@@ -76,28 +81,27 @@ function LocalBody({
   }
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-2 rounded-lg border p-4 sm:flex-row sm:items-center">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-semibold">{business.title}</h2>
-          <p className="text-sm text-muted-foreground">
-            {[business.category, business.address].filter(Boolean).join(" · ")}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            Maps search: “{business.searchTerm}”
-          </p>
-        </div>
-        <Button variant="outline" onClick={() => setEditing(true)}>
-          Change business or search
-        </Button>
-      </div>
-      <Tabs defaultValue="check">
+      <BusinessHeader
+        business={business}
+        reputation={overview.owner?.reputation}
+        onEdit={() => setEditing(true)}
+      />
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="flex-wrap">
-          <TabsTrigger value="check">Profile vs top 3</TabsTrigger>
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="check">Profile comparison</TabsTrigger>
           <TabsTrigger value="grid">Map rank grid</TabsTrigger>
           <TabsTrigger value="reviews">Reviews</TabsTrigger>
           <TabsTrigger value="watch">Competitor watch</TabsTrigger>
           <TabsTrigger value="ai">AI answers</TabsTrigger>
         </TabsList>
+        <TabsContent value="overview" className="pt-4">
+          <OwnerOverview
+            projectId={projectId}
+            overview={overview}
+            onSelect={setTab}
+          />
+        </TabsContent>
         <TabsContent value="check" className="pt-4">
           <CheckTab projectId={projectId} overview={overview} />
         </TabsContent>
