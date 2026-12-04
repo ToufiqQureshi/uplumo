@@ -12,6 +12,8 @@ const escapeRegExp = (text: string) =>
  * from it to `newValue`, with the text they would have once changed. Only whole
  * tokens match, so 372 never matches inside 1372, 372.5, 3,372 or $.372, but does
  * before sentence punctuation ("372."). Chart numbers change only to a valid number.
+ * Restoring a field's original value only restores places that were edited, so
+ * text that already showed the edited value is left alone.
  */
 export function linkedEdits(
   fields: Field[],
@@ -27,9 +29,13 @@ export function linkedEdits(
     "gu",
   );
   const n = newValue.trim() === "" ? Number.NaN : Number(newValue);
+  const restoring = fields.some(
+    (f) => f.id === changedId && f.value === newValue,
+  );
   const matches: Match[] = [];
   for (const field of fields) {
     if (field.id === changedId || field.kind === "url") continue;
+    if (restoring && !Object.hasOwn(edits, field.id)) continue;
     const current = edits[field.id] ?? field.value;
     const value =
       field.kind === "number"
