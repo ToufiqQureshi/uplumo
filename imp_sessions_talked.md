@@ -1,3 +1,9 @@
+## 4 Dec 2026 — Agency and freelancer SEO/AEO blog visuals
+
+- Owner asked for a ~2,000-word Uplumo blog on independently managing clients, Search Console, Analytics, AI visibility and direct report links, then asked for images built after reading the repository blog publishing/style docs.
+- Prepared a new article in the existing Markdown renderer and four original WebP visuals (cover plus three section diagrams) matching the blog visual style. No paid provider calls or credits are used by the blog.
+- Draft PR opened for owner review; live publication requires merge to main. Keyword volume and difficulty were not verified through DataForSEO in this session.
+
 ## 4 Dec 2026 — Weekly SEO opportunities, images in page import
 
 - Owner approved: an **Opportunities** tab on the Google Search page. Each week, on a day the customer picks (default OFF), Uplumo picks the top N things to do from the site's own Search Console data and buys DataForSEO detail for only those N. N per website per week: Free 0, Basic 2, Pro 5, Business 10 (`plans/catalog.go`). The tab shows the exact maximum credits per run (Basic 20, Pro 23, Business 31) before anything is switched on, "Next run" the day before, skips a run whole when credits are short.
