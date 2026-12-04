@@ -1,3 +1,10 @@
+## 4 Dec 2026 — Weekly SEO opportunities, images in page import
+
+- Owner approved: an **Opportunities** tab on the Google Search page. Each week, on a day the customer picks (default OFF), Uplumo picks the top N things to do from the site's own Search Console data and buys DataForSEO detail for only those N. N per website per week: Free 0, Basic 2, Pro 5, Business 10 (`plans/catalog.go`). The tab shows the exact maximum credits per run (Basic 20, Pro 23, Business 31) before anything is switched on, "Next run" the day before, skips a run whole when credits are short.
+- First run per website is free, once ever (keyed by workspace + site address, so a re-created project gets none), through the spend guard so our cost is recorded. After that only the weekly schedule runs; there is no paid "run now".
+- Owner asked that the Content Editor import bring images too, in their place, keeping the original address.
+- Built in one PR. Open for the owner: the opportunities are not yet part of the Billing "scheduled credits" forecast; the typical click-rate fallback table and the per-language word lists are hard-coded on purpose (documented in `backend/internal/opportunities/business-logic.md`).
+
 ## 4 Dec 2026 — Local Visibility for site owners
 
 - Owner approved a faster, Google Business Profile-like overview for local visibility with business context, Maps coverage, priority actions and comparable progress.

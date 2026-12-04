@@ -50,6 +50,27 @@ describe("article HTML export", () => {
     expect(file).toContain("<p>नमस्ते दुनिया</p>");
   });
 
+  it("keeps images brought in from a live page where they were, with their caption", async () => {
+    const file = await articleHTMLFile({
+      title: "Care",
+      description: "",
+      content:
+        "Intro.\n\n![जूते की तस्वीर](https://example.com/img/a.png)\n\n*Suede, 2026*\n\nOutro.",
+    });
+    expect(file).toContain('src="https://example.com/img/a.png"');
+    expect(file).toContain('alt="जूते की तस्वीर"');
+    expect(file).toContain("<em>Suede, 2026</em>");
+    expect(file.indexOf("Intro.")).toBeLessThan(file.indexOf("<img"));
+    expect(file.indexOf("<img")).toBeLessThan(file.indexOf("Outro."));
+    const markdown = articleMarkdownFile({
+      title: "Care",
+      description: "",
+      slug: "care",
+      content: "![alt](https://example.com/a.png)",
+    });
+    expect(markdown).toContain("![alt](https://example.com/a.png)");
+  });
+
   it("copies the body without the title heading or raw HTML", async () => {
     const body = await articleBodyHTML(
       "# My title\n\nText <script>alert(1)</script>",

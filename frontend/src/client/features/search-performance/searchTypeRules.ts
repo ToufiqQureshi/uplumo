@@ -21,13 +21,15 @@ export function searchTypeHasDevices(searchType: GscSearchType): boolean {
   return searchType !== "discover";
 }
 
-/** The tabs a search type can show. Keywords and Brand need keywords. */
+/** The tabs a search type can show. Keywords, Brand and Opportunities need
+ *  keywords. */
 export function visibleTabs(searchType: GscSearchType): SearchPerformanceTab[] {
   const hasQueries = searchTypeHasQueries(searchType);
   const hasDevices = searchTypeHasDevices(searchType);
   return SEARCH_PERFORMANCE_TABS.filter(
     (tab) =>
-      (hasQueries || (tab !== "queries" && tab !== "brand")) &&
+      (hasQueries ||
+        (tab !== "queries" && tab !== "brand" && tab !== "opportunities")) &&
       (hasDevices || tab !== "devices"),
   );
 }

@@ -33,10 +33,11 @@ describe("search type rules", () => {
     );
   });
 
-  it("shows Keywords and Brand for web, after Devices", () => {
+  it("shows Keywords, Opportunities and Brand for web", () => {
     expect(visibleTabs("web")).toEqual([
       "queries",
       "pages",
+      "opportunities",
       "countries",
       "devices",
       "brand",
@@ -48,7 +49,7 @@ describe("search type rules", () => {
   });
 
   it.each(["googleNews", "webMultimodal"] as const)(
-    "hides Keywords and Brand for %s",
+    "hides Keywords, Opportunities and Brand for %s",
     (type) => {
       expect(visibleTabs(type)).toEqual([
         "pages",

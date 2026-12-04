@@ -51,6 +51,7 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/localvisibility"
 	"github.com/toufiqqureshi/uplumo/backend/internal/mcp"
 	"github.com/toufiqqureshi/uplumo/backend/internal/onboarding"
+	"github.com/toufiqqureshi/uplumo/backend/internal/opportunities"
 	planCatalog "github.com/toufiqqureshi/uplumo/backend/internal/plans"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/dataforseo"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/errreport"
@@ -377,6 +378,7 @@ func run(logger *slog.Logger) (err error) {
 	authService := auth.NewService(db, cfg.BetterAuthSecret)
 	savedKeywordsSvc := &keywords.SavedService{Store: keywords.SavedRepository{DB: db}}
 	gscService := buildGSCService(db, rdb, googleAPIClient)
+	opportunitiesSvc := buildOpportunities(ctx, logger, db, gscService, gateSvc, credits, billingRoutes, dfClient)
 	if ga4Svc != nil && gscService != nil {
 		go func() {
 			timer := time.NewTicker(time.Minute)
@@ -489,6 +491,7 @@ func run(logger *slog.Logger) (err error) {
 			IndexNow:            indexNowService,
 			ContentWriter:       buildContentWriter(cfg, logger, spendGuard.AIMeter(spend.AIWriting, "openrouter/"+contenteditor.WriterModel), billingRoutes.Gate(planCatalog.AIWriting), db),
 			ContentBriefs:       buildContentBriefs(db, dfClient),
+			Opportunities:       opportunitiesSvc,
 			ProjectsRepo:        projects.Repository{DB: db},
 			ContentImages:       contentImages,
 			ContentImageLimiter: contenteditor.RedisImageUploadLimiter{Client: rdb},
@@ -656,6 +659,31 @@ func buildContentBriefs(db *pgxpool.Pool, dfClient *dataforseo.Client) contented
 		Cache:    contenteditor.PostgresBriefCache{DB: db},
 		Provider: contenteditor.DataForSEOBriefProvider{Client: dfClient},
 	}
+}
+
+// buildOpportunities wires the weekly SEO opportunities and starts their
+// scheduler. It needs Search Console (Google sign-in); without a DataForSEO key
+// it still finds opportunities from Search Console, at no cost. It returns
+// nil, never a typed nil, when it is off.
+func buildOpportunities(ctx context.Context, logger *slog.Logger, db *pgxpool.Pool, gscSvc *gsc.Service, gate *billing.Service, credits *billing.CreditLedgerService, readOnly *billing.Service, dfClient *dataforseo.Client) *opportunities.Service {
+	if gscSvc == nil {
+		return nil
+	}
+	svc := &opportunities.Service{
+		Store: opportunities.Store{DB: db}, Source: gscSvc, Connections: gsc.ConnectionRepository{DB: db},
+		// The SSRF guard refuses private and internal addresses at dial time.
+		Pages:   &contenteditor.PageImporter{Client: audit.NewGuard().NewClient(10 * time.Second), Logger: logger},
+		Logger:  logger,
+		Context: ctx,
+	}
+	if gate != nil {
+		svc.Plans, svc.Credits, svc.Unlimited = gate, credits, readOnly.IsUnlimited
+	}
+	if dfClient != nil {
+		svc.Enricher = &opportunities.Enricher{Client: dfClient, Logger: logger}
+	}
+	go (&opportunities.Ticker{Service: svc, Logger: logger}).Run(ctx)
+	return svc
 }
 
 // rankTickInterval is how often the rank tracking scheduler looks for due checks.

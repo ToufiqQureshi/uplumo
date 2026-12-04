@@ -29,8 +29,14 @@ daily rows, losses and gains, quick-win searches, countries and devices.
   device filter, so those tables always list every country or device.
 - If any read fails the whole answer fails; there is no partial result.
 - Nothing retries automatically.
-- The `insights` route (`Service.GetInsights`) has no screen since the
-  page was simplified; it is kept until it is removed on purpose.
+- The `insights` route (`Service.GetInsights`) has no screen of its own. The
+  weekly opportunities call the same analysis through
+  `Service.GetOpportunityInputs` (last three months, up to six free reads, the
+  site's non-brand searches, its own click-through curve per position, and the
+  CTR-gap, cannibalization and decay findings) and `Service.GetQueryMetrics`
+  (one free read of one search over the last 28 days, to mark a card done and
+  to prove it later). Neither calls a paid provider; see
+  `backend/internal/opportunities/flow.md`.
 
 ## Breakdown flow
 

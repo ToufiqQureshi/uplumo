@@ -96,6 +96,9 @@ type Definition struct {
 	MaxSerpDepth int
 	// RankSchedule is the recurring frequency advertised for the plan.
 	RankSchedule string
+	// WeeklyOpportunities is how many SEO opportunities Uplumo picks and
+	// enriches per website each week; 0 means the plan has none.
+	WeeklyOpportunities int
 	// Highlights is the plan in the customer's words. Never list here what
 	// Features and the limits do not enforce.
 	Highlights []string
@@ -239,7 +242,7 @@ var catalog = []Definition{
 		},
 	},
 	{
-		ID: Basic, Name: "Basic", PriceINR: 999, PriceUSD: 15, Sites: 1, TrackedKeywords: 100, Members: 1, MonthlyCredits: 4000, MaxSerpDepth: 30, RankSchedule: RankScheduleWeekly,
+		ID: Basic, Name: "Basic", PriceINR: 999, PriceUSD: 15, Sites: 1, TrackedKeywords: 100, Members: 1, MonthlyCredits: 4000, MaxSerpDepth: 30, RankSchedule: RankScheduleWeekly, WeeklyOpportunities: 2,
 		Summary: "For one business website that wants to rank on Google.",
 		Highlights: highlights([]string{
 			websites(1),
@@ -248,11 +251,12 @@ var catalog = []Definition{
 			"4,000 credits every month",
 			"Rank tracking for 100 keywords, checked weekly",
 			clientReportHighlight,
+			opportunitiesHighlight(2),
 		}),
 		features: basicFeatures,
 	},
 	{
-		ID: Pro, Name: "Pro", PriceINR: 2499, PriceUSD: 39, Sites: 3, PauseAboveSites: 10, TrackedKeywords: 500, Members: 3, MonthlyCredits: 10000, MaxSerpDepth: 40, RankSchedule: RankScheduleWeekly,
+		ID: Pro, Name: "Pro", PriceINR: 2499, PriceUSD: 39, Sites: 3, PauseAboveSites: 10, TrackedKeywords: 500, Members: 3, MonthlyCredits: 10000, MaxSerpDepth: 40, RankSchedule: RankScheduleWeekly, WeeklyOpportunities: 5,
 		Summary: "For a growing business: beat competitors on Google and in AI answers.",
 		Highlights: highlights([]string{
 			websites(3),
@@ -262,11 +266,12 @@ var catalog = []Definition{
 			creditPackHighlight,
 			"Rank tracking for 500 keywords, checked weekly",
 			clientReportHighlight,
+			opportunitiesHighlight(5),
 		}, researchHighlights),
 		features: proFeatures,
 	},
 	{
-		ID: Business, Name: "Business", PriceINR: 4999, PriceUSD: 69, Sites: 10, PauseAboveSites: 20, TrackedKeywords: 1000, Members: 5, MonthlyCredits: 15000, MaxSerpDepth: 40, RankSchedule: RankScheduleWeekly,
+		ID: Business, Name: "Business", PriceINR: 4999, PriceUSD: 69, Sites: 10, PauseAboveSites: 20, TrackedKeywords: 1000, Members: 5, MonthlyCredits: 15000, MaxSerpDepth: 40, RankSchedule: RankScheduleWeekly, WeeklyOpportunities: 10,
 		Summary: "For several brands, freelancers and agencies, with reports under your own brand.",
 		Highlights: highlights([]string{
 			websites(10),
@@ -276,6 +281,7 @@ var catalog = []Definition{
 			creditPackHighlight,
 			"Rank tracking for 1,000 keywords, checked weekly",
 			clientReportHighlight,
+			opportunitiesHighlight(10),
 			"White-label reports with your name, logo and colour",
 		}, researchHighlights),
 		features: businessFeatures,
@@ -289,6 +295,15 @@ func websites(n int) string {
 		return "1 website"
 	}
 	return fmt.Sprintf("%d websites", n)
+}
+
+// opportunitiesHighlight is a plan card's weekly SEO opportunities line,
+// written from the same number the plan's WeeklyOpportunities field holds.
+func opportunitiesHighlight(n int) string {
+	if n == 1 {
+		return "1 weekly SEO opportunity per website"
+	}
+	return fmt.Sprintf("%d weekly SEO opportunities per website", n)
 }
 
 // siteAddOnHighlight states the site add-on's price in currency on each paid
@@ -313,7 +328,7 @@ func (d Definition) HighlightsIn(currency string) []string {
 
 // Unlimited is what Uplumo's own workspaces get: every feature and no limit.
 // It is not sold and is not part of Catalog.
-var Unlimited = Definition{ID: Business, Name: "Business", features: businessFeatures}
+var Unlimited = Definition{ID: Business, Name: "Business", WeeklyOpportunities: 10, features: businessFeatures}
 
 // Paid lists the ids of the plans that are sold, cheapest first.
 func Paid() []string {
