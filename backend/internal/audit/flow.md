@@ -28,3 +28,13 @@ An unknown, expired or revoked token gets the same 404 body. The response is
 
 `POST .../audit/shares/revoke` sets `revoked_at`; the link stops working at
 once. Expired and revoked links are not listed.
+
+## Score a page in the free SEO audit
+
+The free audit report handler passes a page snapshot to `ScoreSEO`.
+The sentence-length check reads body text from the snapshot, counts words
+without allocating a slice, and recognizes Unicode sentence punctuation.
+The link-text check reads the snapshot's internal anchors and asks the author
+to describe the destination page when anchor text is too generic.
+
+These two checks make **0 paid calls per audit** and consume **0 credits**.
