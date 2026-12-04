@@ -152,6 +152,9 @@ func (e *contentEditor) editDocument(doc string, skipped []SkippedPart) (string,
 				return
 			}
 			at = contentLocation{scope: id, page: at.page, widget: widget, heading: titleOf(n, at.heading, "h3", "h4", "figcaption")}
+		case tag == "div" && (hasClass(n, "kpi") || hasClass(n, "tile")):
+			// A stat card's fields are named by the card's own label, such as "Website visitors".
+			at.heading = titleOf(n, at.heading, "span")
 		}
 		if tag == "svg" && attribute(n, "aria-hidden") == "true" {
 			return
@@ -262,10 +265,20 @@ func (e *contentEditor) editDocument(doc string, skipped []SkippedPart) (string,
 }
 
 // titleOf names a page or widget in field labels by its first matching
-// descendant, so users see "Top pages", not "Widget".
+// descendant, so users see "Top pages", not "Widget". The element's own text
+// wins over nested parts, so "<h2><span>01</span>Summary</h2>" gives "Summary".
 func titleOf(n *html.Node, fallback string, tags ...string) string {
 	for d := range n.Descendants() {
 		if d.Type == html.ElementNode && slices.Contains(tags, d.Data) {
+			var own strings.Builder
+			for c := d.FirstChild; c != nil; c = c.NextSibling {
+				if c.Type == html.TextNode {
+					own.WriteString(c.Data)
+				}
+			}
+			if text := shortText(own.String()); text != "" {
+				return text
+			}
 			if text := shortText(nodeText(d)); text != "" {
 				return text
 			}

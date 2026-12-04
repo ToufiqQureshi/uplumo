@@ -128,6 +128,9 @@ func TestContentFieldLabels(t *testing.T) {
 		{"widget without title", labelDoc, "No title here", "Search traffic"},
 		{"page without h2", labelDoc, "No heading text", "Page"},
 		{"unicode", `<section id="page-a"><h2>  Búsqueda   orgánica 日本語 </h2><p>texto</p></section>`, "texto", "Búsqueda orgánica 日本語"},
+		{"page number before the name", `<section id="page-a"><h2><span>01</span>Summary</h2><p>texto</p></section>`, "texto", "Summary"},
+		{"stat card value", `<section id="page-a"><h2><span>01</span>Summary</h2><div class="w" id="w-k"><div class="kpi"><span class="k">Website visitors</span><div class="row"><span class="v">372</span></div></div></div></section>`, "372", "Website visitors"},
+		{"stat tile value", `<section id="page-a"><h2>Summary</h2><div class="w" id="w-k"><div class="tile"><span class="k">Clicks</span><span class="v">9</span></div></div></section>`, "9", "Clicks"},
 		{"truncated", `<section id="page-a"><h2>` + long + `</h2><p>texto</p></section>`, "texto", strings.Repeat("a", 60) + "…"},
 	}
 	for _, tt := range tests {
