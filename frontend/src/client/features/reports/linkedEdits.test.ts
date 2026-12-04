@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkedEdits } from "./ReportContentEditor";
+import { linkedEdits } from "./linkedEdits";
 
 type Field = Parameters<typeof linkedEdits>[0][number];
 
