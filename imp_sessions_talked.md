@@ -1,3 +1,10 @@
+## 5 Dec 2026 — GSC-driven blog updates and new guides
+
+- Owner provided the Search Console performance export and asked for four new blogs, then asked to update existing high-impression posts in the same work.
+- New guides target white-label client reporting, Google keyword rankings, full website SEO audits and page-level AEO audits. Updated the existing ChatGPT traffic, AI citation and small-business SEO tool articles while preserving their published slugs and dates.
+- GSC export signals: white-label SEO reports query 813 impressions; google keyword rank tracker 300; free SEO audit 88; free AEO audit 6; existing ChatGPT GA4 blog 618 page impressions, AI citations blog 68, best SEO tools blog 65. These are site impressions, not total market keyword volumes. DataForSEO KD/volume was unavailable in this session.
+- Original blog-styled WebP visuals accompany each new guide. Blog assets require no paid calls or credits. This is a content PR, and merging to main publishes it.
+
 ## 4 Dec 2026 — Fix free SEO audit scoring
 
 - Owner asked to fix the bugs found while profiling Uplumo and open a PR. The free SEO audit estimates sentence length using Unicode punctuation and handles decimal points and common dotted abbreviations. Generic anchor advice describes the destination page. Both checks use the existing snapshot with zero paid calls and credits.

@@ -2,6 +2,7 @@
 title: "How to Get Cited by ChatGPT and AI Search: 2027 Checklist"
 description: "How to get your website cited by ChatGPT, Claude, Perplexity and Google AI: check crawler access, publish facts worth citing and verify the links."
 date: 2026-11-09
+updated: 2026-12-05
 author: James
 image: /site/blog/ai-citation-2027-cover.webp
 related: how-to-rank-in-chatgpt, what-is-aeo, how-to-track-competitors-in-ai-search
@@ -21,7 +22,7 @@ Your page says that guests can cancel up to 48 hours before arrival. A ChatGPT a
 4. **Back it with evidence.** Add first-party proof such as a policy, test, dataset or screenshot that competing pages do not have.
 5. **Check the exact citation.** Re-run the same questions and record which URL each answer links to, then measure the visits it sends.
 
-*This 2027 guide uses platform documentation verified on 9 November 2026.*
+*Crawler behavior and AI answers can change. Check the linked provider documentation before changing access rules.*
 
 ## In this guide
 
@@ -76,7 +77,7 @@ This saves the public response. It does not simulate a verified search crawler o
 
 Put the key fact next to what makes it trustworthy. For the hotel example, the useful source is a public policy section that says **which bookings** have a 48-hour window, **when** the clock starts, **which rates** are exceptions and **when** the policy was last checked. Link to it from booking and offer pages where guests need it.
 
-For a SaaS company, the equivalent could be a comparison of payment methods by country that includes currencies, verification requirements, settlement timing and a dated source. An owner’s first-hand implementation notes, a reproducible test or an anonymised dataset can add something that competing summaries do not have.
+For a SaaS company, the equivalent could be a comparison of payment methods by country that includes currencies, verification requirements, settlement timing and a dated source. An owner’s first-hand implementation notes, a reproducible test or an anonymised dataset can add something that competing summaries do not have. Use the [page-level AEO audit checklist](/blog/aeo-audit-checklist) to check access, the direct answer and source evidence before testing AI results.
 
 ![Example citation evidence card pairing a policy claim with scope, original evidence and the public source page](/site/blog/ai-citation-2027-evidence.webp)
 
@@ -134,6 +135,9 @@ Use your own crawl, indexing and answer history as a baseline. Verify access imm
 Choose a training policy separately from search access. OpenAI and Anthropic document distinct agents for these roles. Check each provider’s guidance and apply the policy your business intends to use.
 
 ## Next steps
+
+A third-party listing that cites your website does **not** guarantee a ChatGPT mention. Check the exact assistant answer and source URL for your chosen question. The listing may be stale, irrelevant to that prompt or omitted from that sample. Save the prompt, engine, date and market before making a claim about progress.
+
 
 Citation is one part of AI search visibility. For how it fits with rankings and answer boxes, read [SEO vs AEO vs GEO](/blog/seo-vs-aeo-vs-geo). To see whether citations turn into visits, [track ChatGPT traffic in GA4](/blog/chatgpt-traffic-google-analytics).
 

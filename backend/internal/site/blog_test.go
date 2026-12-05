@@ -265,20 +265,24 @@ func TestBlogCoverValidation(t *testing.T) {
 func TestPublishedBlogContent(t *testing.T) {
 	s := newSite(t, &url.URL{Scheme: "https", Host: "uplumo.com"})
 	posts := []struct{ slug, published, updated string }{
+		{"how-to-create-white-label-seo-report", "2026-12-05", "2026-12-05"},
+		{"how-to-check-google-keyword-rankings", "2026-12-05", "2026-12-05"},
+		{"full-website-seo-audit-checklist", "2026-12-05", "2026-12-05"},
+		{"aeo-audit-checklist", "2026-12-05", "2026-12-05"},
 		{"how-to-list-your-business-on-chatgpt", "2026-11-11", "2026-11-11"},
 		{"best-aeo-tools", "2026-11-09", "2026-11-16"},
-		{"best-seo-tools-for-small-businesses", "2026-11-16", "2026-11-16"},
+		{"best-seo-tools-for-small-businesses", "2026-11-16", "2026-12-05"},
 		{"best-semrush-alternatives", "2026-11-09", "2026-11-09"},
 		{"how-to-rank-in-chatgpt", "2026-11-09", "2026-11-16"},
 		{"peec-ai-alternatives", "2026-11-09", "2026-11-09"},
 		{"profound-alternatives", "2026-11-09", "2026-11-09"},
 		{"what-is-aeo", "2026-11-09", "2026-11-16"},
 		{"seo-vs-aeo-vs-geo", "2026-11-09", "2026-11-16"},
-		{"how-to-get-website-cited-by-ai", "2026-11-09", "2026-11-09"},
+		{"how-to-get-website-cited-by-ai", "2026-11-09", "2026-12-05"},
 		{"how-to-track-competitors-in-ai-search", "2026-11-09", "2026-11-09"},
 		{"why-website-not-ranking-google", "2026-11-08", "2026-11-10"},
 		{"chatgpt-recommends-competitors-not-my-business", "2026-11-08", "2026-11-10"},
-		{"chatgpt-traffic-google-analytics", "2026-10-15", "2026-11-10"},
+		{"chatgpt-traffic-google-analytics", "2026-10-15", "2026-12-05"},
 	}
 	if len(s.posts) != len(posts) {
 		t.Fatalf("published %d articles, want %d approved posts", len(s.posts), len(posts))
@@ -329,6 +333,10 @@ func TestGuideNavigationAndImages(t *testing.T) {
 		slug          string
 		links, images int
 	}{
+		{"how-to-create-white-label-seo-report", 9, 3},
+		{"how-to-check-google-keyword-rankings", 9, 3},
+		{"full-website-seo-audit-checklist", 9, 3},
+		{"aeo-audit-checklist", 9, 3},
 		{"how-to-list-your-business-on-chatgpt", 7, 8},
 		{"seo-vs-aeo-vs-geo", 10, 5},
 		{"best-aeo-tools", 7, 4},
