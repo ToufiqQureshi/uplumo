@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/toufiqqureshi/uplumo/backend/internal/plans"
 )
 
 // Config is the validated server configuration.
@@ -37,6 +39,9 @@ type Config struct {
 	BetterAuthURL *url.URL
 	// Razorpay is the payment configuration, nil when billing is off.
 	Razorpay *Razorpay
+	// Paddle sells in US dollars outside India; nil when everyone pays in
+	// rupees.
+	Paddle *Paddle
 	// DataForSEOAPIKey is the base64 "login:password" of the DataForSEO
 	// account behind AI search. Empty turns those endpoints off.
 	DataForSEOAPIKey string
@@ -93,7 +98,8 @@ type SupabaseStorage struct {
 	ContentImageBucket string
 }
 
-// Razorpay holds the Razorpay credentials and the plan that is sold.
+// Razorpay holds the Razorpay credentials and the plans sold in rupees, to
+// customers in India.
 type Razorpay struct {
 	KeyID         string
 	KeySecret     string
@@ -101,9 +107,18 @@ type Razorpay struct {
 	// PlanIDs maps a plan ("basic", "pro", "business") to the Razorpay plan
 	// that bills it. A plan without an id cannot be bought.
 	PlanIDs map[string]string
-	// USDPlanIDs maps a plan to the Razorpay plan that bills it in US dollars,
-	// for customers outside India. A plan without one is sold only in rupees.
-	USDPlanIDs map[string]string
+}
+
+// Paddle holds the Paddle credentials and prices, for customers outside
+// India, who pay in US dollars.
+type Paddle struct {
+	APIKey string
+	// ClientToken is the public token Paddle.js in the browser uses.
+	ClientToken   string
+	WebhookSecret string
+	// PriceIDs maps each plan id and pack id to the Paddle price that bills
+	// it.
+	PriceIDs map[string]string
 }
 
 const (
@@ -151,6 +166,10 @@ func Load(getenv func(string) string) (Config, error) {
 		betterAuthURL = parsed
 	}
 
+	pdl, err := loadPaddle(getenv)
+	if err != nil {
+		return Config{}, err
+	}
 	rzp, err := loadRazorpay(getenv)
 	if err != nil {
 		return Config{}, err
@@ -228,6 +247,7 @@ func Load(getenv func(string) string) (Config, error) {
 		PublicURL:                    public,
 		BetterAuthURL:                betterAuthURL,
 		Razorpay:                     rzp,
+		Paddle:                       pdl,
 		DataForSEOAPIKey:             dataForSEOKey,
 		PageSpeedAPIKey:              strings.TrimSpace(getenv("PAGESPEED_API_KEY")),
 		CrUXAPIKey:                   strings.TrimSpace(getenv("CRUX_API_KEY")),
@@ -292,34 +312,78 @@ func loadRazorpay(getenv func(string) string) (*Razorpay, error) {
 			missing = append(missing, name)
 		}
 	}
-	planIDs, usdPlanIDs := map[string]string{}, map[string]string{}
-	// A webhook names only the Razorpay plan, so one id must never stand for
-	// two plans or two currencies.
-	owner := map[string]string{}
-	read := func(ids map[string]string, plan, name string) error {
-		id := strings.TrimSpace(getenv(name))
-		if id == "" {
-			return nil
-		}
-		if other, taken := owner[id]; taken {
-			return fmt.Errorf("%s and %s hold the same Razorpay plan id; each plan and currency needs its own", other, name)
-		}
-		owner[id], ids[plan] = name, id
-		return nil
-	}
+	planIDs := map[string]string{}
 	for _, plan := range []string{"basic", "pro", "business"} {
 		name := "RAZORPAY_PLAN_ID_" + strings.ToUpper(plan)
-		if err := errors.Join(read(planIDs, plan, name), read(usdPlanIDs, plan, name+"_USD")); err != nil {
+		if err := readDistinctID(getenv, planIDs, plan, name, "Razorpay plan"); err != nil {
 			return nil, err
 		}
 	}
 	switch {
-	case len(missing) == len(names) && len(owner) == 0:
+	case len(missing) == len(names) && len(planIDs) == 0:
 		return nil, nil
 	case len(missing) > 0:
 		return nil, fmt.Errorf("set RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET and a plan id, or none; missing %s", strings.Join(missing, ", "))
 	case len(planIDs) == 0:
 		return nil, errors.New("set at least one of RAZORPAY_PLAN_ID_BASIC, RAZORPAY_PLAN_ID_PRO, RAZORPAY_PLAN_ID_BUSINESS: without a plan nothing can be bought")
 	}
-	return &Razorpay{KeyID: values[0], KeySecret: values[1], WebhookSecret: values[2], PlanIDs: planIDs, USDPlanIDs: usdPlanIDs}, nil
+	return &Razorpay{KeyID: values[0], KeySecret: values[1], WebhookSecret: values[2], PlanIDs: planIDs}, nil
+}
+
+// readDistinctID reads the provider id in variable name into ids[item]. A
+// webhook names only the provider's id, so one id must never stand for two
+// items.
+func readDistinctID(getenv func(string) string, ids map[string]string, item, name, kind string) error {
+	id := strings.TrimSpace(getenv(name))
+	if id == "" {
+		return nil
+	}
+	for other, taken := range ids {
+		if taken == id {
+			return fmt.Errorf("%s is the same %s id as %s's; each needs its own", name, kind, other)
+		}
+	}
+	ids[item] = id
+	return nil
+}
+
+// paddleItems are the plans and packs sold in dollars: each needs a Paddle
+// price in PADDLE_PRICE_ID_<ID>, such as PADDLE_PRICE_ID_PRO, before
+// anything is sold in dollars. The server checks each price against the
+// catalog at start.
+func paddleItems() []string {
+	items := plans.Paid()
+	for _, pack := range plans.Packs() {
+		items = append(items, pack.ID)
+	}
+	return items
+}
+
+// loadPaddle returns nil when no PADDLE_* variable is set, so everyone pays
+// in rupees, and an error when the key, token or webhook secret is missing
+// while another is set: a half-configured Paddle would take payments whose
+// webhooks it cannot read.
+func loadPaddle(getenv func(string) string) (*Paddle, error) {
+	names := []string{"PADDLE_API_KEY", "PADDLE_CLIENT_TOKEN", "PADDLE_WEBHOOK_SECRET"}
+	values := make([]string, len(names))
+	var missing []string
+	for i, name := range names {
+		values[i] = strings.TrimSpace(getenv(name))
+		if values[i] == "" {
+			missing = append(missing, name)
+		}
+	}
+	priceIDs := map[string]string{}
+	for _, item := range paddleItems() {
+		if err := readDistinctID(getenv, priceIDs, item, "PADDLE_PRICE_ID_"+strings.ToUpper(item), "Paddle price"); err != nil {
+			return nil, err
+		}
+	}
+	switch {
+	case len(missing) == len(names) && len(priceIDs) == 0:
+		return nil, nil
+	case len(missing) > 0:
+		return nil, fmt.Errorf("set PADDLE_API_KEY, PADDLE_CLIENT_TOKEN and PADDLE_WEBHOOK_SECRET, or none; missing %s", strings.Join(missing, ", "))
+	}
+	return &Paddle{APIKey: values[0], ClientToken: values[1], WebhookSecret: values[2], PriceIDs: priceIDs}, nil
 }

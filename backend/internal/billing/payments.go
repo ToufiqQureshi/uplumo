@@ -19,6 +19,8 @@ import (
 const (
 	sourceWebhook = "webhook"
 	sourceSync    = "razorpay_sync"
+	// sourcePaddle is a payment Paddle took as the merchant of record.
+	sourcePaddle = "paddle"
 )
 
 // execer is a pool or a transaction.
@@ -36,8 +38,9 @@ func (r repository) recordPayment(ctx context.Context, q execer, paymentID, orgI
 	if currency != plans.INR && currency != plans.USD {
 		return fmt.Errorf("record payment %s: unsupported currency %q", paymentID, currency)
 	}
-	_, err := q.Exec(ctx, `INSERT INTO go_billing_payments(payment_id,organization_id,kind,item,amount,currency,paid_at,source)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (payment_id) DO NOTHING`,
+	// A Paddle payment has Paddle's invoice and takes no Uplumo receipt number.
+	_, err := q.Exec(ctx, `INSERT INTO go_billing_payments(payment_id,organization_id,kind,item,amount,currency,paid_at,source,receipt_no)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $8='paddle' THEN NULL ELSE nextval('go_billing_receipt_no_seq') END) ON CONFLICT (payment_id) DO NOTHING`,
 		paymentID, orgID, kind, item, amount, currency, paidAt.UTC(), source)
 	if err != nil {
 		return fmt.Errorf("record payment %s: %w", paymentID, err)
@@ -102,7 +105,7 @@ type SyncResult struct {
 	RefundsUpdated int `json:"refundsUpdated"`
 }
 
-// SyncSubscriptionPayments copies the paid invoices of every stored
+// SyncSubscriptionPayments copies the paid invoices of every stored Razorpay
 // subscription into the ledger, for charges made before webhooks recorded
 // them, then brings every ledger payment's refunded amount up to Razorpay's.
 // It only reads from Razorpay and is safe to run again.
@@ -111,7 +114,7 @@ func (s *Service) SyncSubscriptionPayments(ctx context.Context) (SyncResult, err
 	if !s.PaymentsConfigured() {
 		return result, ErrPaymentUnavailable
 	}
-	rows, err := s.repo.db.Query(ctx, `SELECT organization_id, razorpay_subscription_id, plan FROM go_billing_subscriptions`)
+	rows, err := s.repo.db.Query(ctx, `SELECT organization_id, provider_subscription_id, plan FROM go_billing_subscriptions WHERE provider = 'razorpay'`)
 	if err != nil {
 		return result, fmt.Errorf("list subscriptions to sync: %w", err)
 	}

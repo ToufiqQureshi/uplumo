@@ -33,7 +33,7 @@ declare global {
  * How the checkout window ended. `failed` means at least one attempt failed
  * and the customer then closed the window without a successful retry.
  */
-type CheckoutOutcome =
+export type CheckoutOutcome =
   | { status: "paid" }
   | { status: "closed" }
   | { status: "failed"; reason: string };

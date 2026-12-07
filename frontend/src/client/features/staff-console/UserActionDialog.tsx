@@ -19,7 +19,7 @@ const copy: Record<
 > = {
   block: {
     title: "Block this user?",
-    body: "They are signed out now and cannot sign in, use the app, API keys or MCP until unblocked. Their data stays. A paid plan keeps running: cancel it in Razorpay if they should stop paying.",
+    body: "They are signed out now and cannot sign in, use the app, API keys or MCP until unblocked. Their data stays. A paid plan keeps running: cancel it in Razorpay or Paddle if they should stop paying.",
     button: "Block user",
   },
   unblock: {

@@ -52,6 +52,7 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/mcp"
 	"github.com/toufiqqureshi/uplumo/backend/internal/onboarding"
 	"github.com/toufiqqureshi/uplumo/backend/internal/opportunities"
+	"github.com/toufiqqureshi/uplumo/backend/internal/paddle"
 	planCatalog "github.com/toufiqqureshi/uplumo/backend/internal/plans"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/dataforseo"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/errreport"
@@ -199,17 +200,18 @@ func run(logger *slog.Logger) (err error) {
 	if rzp := cfg.Razorpay; rzp != nil {
 		billingSvc = billing.NewPlanService(db, razorpay.NewClient(razorpay.BaseURL, rzp.KeyID, rzp.KeySecret), rzp.PlanIDs, rzp.WebhookSecret)
 		billingRoutes = billingSvc
-		if len(rzp.USDPlanIDs) > 0 {
+		if pdl := cfg.Paddle; pdl != nil {
 			// Checked before serving: a dollar price must never show unless
-			// checkout can charge exactly that. Razorpay being slow or down
-			// here leaves everyone on rupees until the next start.
-			billingSvc.SetUSDPlanIDs(rzp.USDPlanIDs)
+			// checkout can charge exactly that. Paddle being slow or down
+			// here leaves everyone on rupees until the next start; webhooks
+			// of running dollar subscriptions still apply.
+			billingSvc.SetPaddle(paddle.NewClient(paddle.BaseURL, pdl.APIKey), pdl.ClientToken, pdl.WebhookSecret, pdl.PriceIDs)
 			usdCtx, cancelUSD := context.WithTimeout(ctx, 20*time.Second)
-			if err := billingSvc.EnableUSD(usdCtx); err != nil {
-				logger.Error("US dollar billing stays off; customers outside India pay in rupees", "err", err)
+			if err := billingSvc.EnablePaddle(usdCtx); err != nil {
+				logger.Error("Paddle dollar billing stays off; customers outside India pay in rupees", "err", err)
 			} else {
 				pages.ShowUSD(country)
-				logger.Info("US dollar billing on for customers outside India")
+				logger.Info("Paddle dollar billing on for customers outside India")
 			}
 			cancelUSD()
 		}
@@ -217,7 +219,7 @@ func run(logger *slog.Logger) (err error) {
 			checkCtx, cancel := context.WithTimeout(ctx, time.Minute)
 			defer cancel()
 			for _, plan := range billingSvc.AvailablePlans() {
-				if err := billingSvc.VerifyPlan(checkCtx, plan, planCatalog.INR); err != nil {
+				if err := billingSvc.VerifyPlan(checkCtx, plan); err != nil {
 					logger.Error("billing plan verification failed", "plan", plan, "err", err)
 				} else {
 					logger.Info("billing plan verified", "plan", plan)

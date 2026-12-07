@@ -636,11 +636,12 @@ func TestPricesFollowTheVisitorsCountry(t *testing.T) {
 	}
 	usd := []string{
 		"<th scope=\"row\">Monthly price</th><td>Free</td><td>$15</td><td>$39</td><td>$69</td>",
-		"<th scope=\"row\">5,000 credits</th><td>$19</td>",
-		"<th scope=\"row\">15,000 credits</th><td>$59</td>",
-		"<th scope=\"row\">1 more website</th><td>$12</td>",
+		"<th scope=\"row\">5,000 credits</th><td>$19 &#43; tax</td>",
+		"<th scope=\"row\">15,000 credits</th><td>$59 &#43; tax</td>",
+		"<th scope=\"row\">1 more website</th><td>$12 &#43; tax</td>",
 		"Add more websites for $12 a month each",
-		"in US dollars. In India, plans are priced and billed in Indian rupees",
+		"in US dollars, plus the sales tax or VAT of your country, which our reseller Paddle adds at checkout. In India, plans are priced and billed in Indian rupees",
+		"/month &#43; tax",
 		`"priceCurrency":"USD"`,
 	}
 	inr := []string{

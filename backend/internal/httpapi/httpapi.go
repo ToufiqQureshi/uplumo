@@ -212,7 +212,8 @@ const (
 // instance that has lost one without restarting it.
 //
 // /t.js and /collect are the public analytics tracker and its ingest, and
-// /webhooks/razorpay is authenticated by its signature, not a session.
+// /webhooks/razorpay and /webhooks/paddle are authenticated by their
+// signatures, not a session.
 //
 // GET /pricing and the landing page are public marketing pages. The landing
 // page lives at GET /, where signed-in users get the app instead.

@@ -7,8 +7,10 @@ import {
   billingStatusQueryOptions,
   formatPrice,
   priceIn,
+  taxNote,
 } from "../plan/planApi";
 import { ErrorState } from "@/client/components/ErrorState";
+import { openPaddleCheckout } from "../plan/paddle";
 import { openTopUpCheckout, paymentFailedMessage } from "../plan/razorpay";
 
 const packsSchema = z.array(
@@ -21,17 +23,23 @@ const packsSchema = z.array(
     sites: z.number(),
   }),
 );
-const checkoutSchema = z.object({
-  id: z.string(),
-  packId: z.string(),
-  orderId: z.string(),
-  keyId: z.string(),
-  amount: z.number(),
-  currency: z.string(),
-  credits: z.number(),
-  sites: z.number(),
-  status: z.string(),
-});
+// A pack in rupees is a Razorpay order, in US dollars a Paddle transaction.
+const checkoutSchema = z.discriminatedUnion("provider", [
+  z.object({
+    provider: z.literal("razorpay"),
+    id: z.string(),
+    orderId: z.string(),
+    keyId: z.string(),
+    amount: z.number(),
+    currency: z.string(),
+  }),
+  z.object({
+    provider: z.literal("paddle"),
+    id: z.string(),
+    transactionId: z.string(),
+    clientToken: z.string(),
+  }),
+]);
 
 type Pack = z.infer<typeof packsSchema>[number];
 
@@ -66,7 +74,7 @@ export function TopUpsCard({
   enabled: boolean;
 }) {
   const queryClient = useQueryClient();
-  // The purchase whose payment Razorpay reported as completed, waiting for
+  // The purchase whose payment window reported it completed, waiting for
   // the signed webhook to grant it.
   const [paid, setPaid] = useState<string | null>(null);
   // Packs are charged in the currency a checkout from here is billed in.
@@ -88,7 +96,10 @@ export function TopUpsCard({
       );
       const pack = packs.data?.find((p) => p.id === packId);
       // A closed window leaves the order unpaid; the next click reuses it.
-      const outcome = await openTopUpCheckout(order, pack?.name ?? "Uplumo");
+      const outcome =
+        order.provider === "paddle"
+          ? await openPaddleCheckout(order)
+          : await openTopUpCheckout(order, pack?.name ?? "Uplumo");
       if (outcome.status === "paid") setPaid(order.id);
       return { ...outcome, packId, packName: pack?.name ?? "Your purchase" };
     },
@@ -153,7 +164,10 @@ export function TopUpsCard({
             className="max-w-xs space-y-2 rounded-lg border border-border p-4"
           >
             <p className="font-medium">{p.name}</p>
-            <p>{formatPrice(priceIn(p, currency), currency)}</p>
+            <p>
+              {formatPrice(priceIn(p, currency), currency)}
+              {taxNote(currency)}
+            </p>
             <p className="text-xs text-muted-foreground">{lifetime(p)}</p>
             <Button
               disabled={!canManageBilling || checkout.isPending || waiting}
@@ -184,7 +198,7 @@ export function TopUpsCard({
           <p>
             {granted
               ? "Payment verified. Your pack is active."
-              : "Payment received. Waiting for Razorpay to confirm it; this usually takes under a minute. Do not pay again."}
+              : "Payment received. Waiting for the payment provider to confirm it; this usually takes under a minute. Do not pay again."}
           </p>
           {granted ? (
             <Button variant="ghost" onClick={() => setPaid(null)}>
