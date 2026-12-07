@@ -14,8 +14,9 @@ import (
 // shopSite serves one small site on two hosts. The www host answers with the
 // same pages instead of redirecting (the root cause of dozens of duplicate
 // issues), /contact links to a mistyped email address that 404s, /hidden is
-// only in the sitemap, and the server sends no HSTS.
-func shopSite(t *testing.T, wwwRedirects bool) *httptest.Server {
+// only in the sitemap, and the server sends no HSTS. robots.txt disallows the
+// given paths.
+func shopSite(t *testing.T, wwwRedirects bool, disallow ...string) *httptest.Server {
 	t.Helper()
 	page := func(title, body string) string {
 		return `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width">
@@ -36,7 +37,11 @@ func shopSite(t *testing.T, wwwRedirects bool) *httptest.Server {
 		}
 		switch r.URL.Path {
 		case "/robots.txt":
-			_, _ = w.Write([]byte("User-agent: *\nSitemap: http://audit.test/sitemap.xml\n"))
+			rules := "User-agent: *\n"
+			for _, path := range disallow {
+				rules += "Disallow: " + path + "\n"
+			}
+			_, _ = w.Write([]byte(rules + "Sitemap: http://audit.test/sitemap.xml\n"))
 			return
 		case "/sitemap.xml":
 			w.Header().Set("Content-Type", "application/xml")
@@ -155,6 +160,56 @@ func TestCrawlStoppedByTheLimitClaimsNoOrphans(t *testing.T) {
 	}
 }
 
+// A page the crawl may not read (here robots.txt) might link to /hidden, so
+// the crawl is not complete and names no orphan.
+func TestCrawlWithAnUnreadPageClaimsNoOrphans(t *testing.T) {
+	store, found := runShopAudit(t, shopSite(t, false, "/contact"), 50)
+	if len(found[IssueOrphanPage]) != 0 {
+		t.Fatalf("orphans while /contact was unread: %+v", found[IssueOrphanPage])
+	}
+	audit, _ := store.GetAuditForProject(context.Background(), "audit-1", "proj-1")
+	if audit.CrawlComplete == nil || *audit.CrawlComplete {
+		t.Fatalf("crawl complete = %v, want false", audit.CrawlComplete)
+	}
+}
+
+func TestSiteGraphOrphans(t *testing.T) {
+	page := func(url string, inSitemap bool, links ...string) CrawledPageResult {
+		result := CrawledPageResult{ID: url, URL: url, StatusCode: 200, FetchClass: FetchOK, IsHTML: true, IsIndexable: true, InSitemap: inSitemap, Title: url}
+		for _, link := range links {
+			result.Links = append(result.Links, PageLink{TargetURL: link, IsInternal: true})
+		}
+		return result
+	}
+	orphans := func(graph *siteGraph) []string {
+		urls := []string{}
+		for _, issue := range graph.issues(true) {
+			if issue.IssueType == IssueOrphanPage {
+				urls = append(urls, issue.PageURL)
+			}
+		}
+		return urls
+	}
+
+	// The menu links to /about, which redirects to the /about/ the sitemap lists.
+	graph := newSiteGraph("https://example.com/")
+	graph.addPage(page("https://example.com/", false, "https://example.com/about"))
+	graph.addPage(CrawledPageResult{ID: "r", URL: "https://example.com/about", StatusCode: 301, FetchClass: FetchOK, RedirectURL: "https://example.com/about/"})
+	graph.addPage(page("https://example.com/about/", true))
+	graph.addPage(page("https://example.com/lost", true))
+	if got := orphans(graph); !slices.Equal(got, []string{"https://example.com/lost"}) {
+		t.Fatalf("orphans = %v, want only /lost", got)
+	}
+
+	// A page that needs JavaScript hides its links: no page is an orphan.
+	shell := page("https://example.com/app", false)
+	shell.JavaScriptShell = true
+	graph.addPage(shell)
+	if got := orphans(graph); len(got) != 0 {
+		t.Fatalf("orphans with an app shell = %v", got)
+	}
+}
+
 func TestSiteGraphReportsHSTSOncePerSite(t *testing.T) {
 	graph := newSiteGraph("https://example.com/")
 	off, on := false, true
@@ -188,11 +243,11 @@ func TestProbeSiteHostsHTTPS(t *testing.T) {
 		asked = append(asked, rawURL)
 		mu.Unlock()
 		if strings.HasPrefix(rawURL, "http://") {
-			return CrawlResult{CrawledPageResult: CrawledPageResult{StatusCode: 200, FetchClass: FetchOK, IsHTML: true}}
+			return CrawlResult{CrawledPageResult: CrawledPageResult{StatusCode: 200, FetchClass: FetchOK, IsHTML: true, Title: "Shop"}}
 		}
 		return CrawlResult{CrawledPageResult: CrawledPageResult{StatusCode: 301, FetchClass: FetchOK, RedirectURL: "https://shop.example/"}}
 	}
-	issues := probeSiteHosts(context.Background(), fetch, "https://www.shop.example/en/")
+	issues := probeSiteHosts(context.Background(), fetch, "https://www.shop.example/en/", "shop.example", "Shop")
 	slices.Sort(asked)
 	if !slices.Equal(asked, []string{"http://www.shop.example/", "https://shop.example/"}) {
 		t.Fatalf("asked %v", asked)
@@ -200,8 +255,12 @@ func TestProbeSiteHostsHTTPS(t *testing.T) {
 	if len(issues) != 1 || issues[0].IssueType != IssueHTTPNotRedirected {
 		t.Fatalf("issues = %+v", issues)
 	}
-	if got := probeSiteHosts(context.Background(), fetch, "https://10.0.0.1/"); len(got) != 0 {
+	if got := probeSiteHosts(context.Background(), fetch, "https://10.0.0.1/", "www.10.0.0.1", "Shop"); len(got) != 0 {
 		t.Fatalf("an IP address has no www host: %+v", got)
+	}
+	// A parked or default page on the other address is another site.
+	if got := probeSiteHosts(context.Background(), fetch, "https://www.shop.example/en/", "shop.example", "Welcome to nginx"); len(got) != 0 {
+		t.Fatalf("a page with another title is not a copy of the site: %+v", got)
 	}
 }
 

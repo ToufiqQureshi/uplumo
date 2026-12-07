@@ -53,7 +53,7 @@ export function StatsStrip({
         crawlComplete === true
           ? "Every page we found"
           : crawlComplete === false
-            ? `Site has more pages — limit was ${pageLimit}`
+            ? `Stopped before the end (limit ${pageLimit})`
             : undefined,
     },
     {

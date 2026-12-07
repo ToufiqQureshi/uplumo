@@ -306,14 +306,6 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 		return 0, false, ErrStartURLInvalid
 	}
 	graph := newSiteGraph(startNormalized)
-	hostIssues := probeSiteHosts(ctx, func(ctx context.Context, rawURL string) CrawlResult {
-		crawler := *r.crawler
-		crawler.access = r.resolveCrawlerAccess(ctx, job, rawURL)
-		return crawler.FetchPage(ctx, rawURL)
-	}, startNormalized)
-	if err := r.repo.InsertIssues(ctx, job.AuditID, hostIssues); err != nil {
-		return 0, false, err
-	}
 	visited := map[string]struct{}{}
 	queued := map[string]struct{}{} // Track URLs already added to queue to avoid duplicates
 	seeds := map[string]bool{}
@@ -351,6 +343,7 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 	window := CrawlWindow.Initial
 	pagesCrawled := 0
 	stoppedEarly := false
+	partial := false
 	batchNum := 0
 
 	for len(queue) > 0 && pagesCrawled < maxPages {
@@ -447,6 +440,11 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 		// targets as well as ordinary links so their status can be checked.
 		for _, page := range pages {
 			if page.CrawlDepth != nil && *page.CrawlDepth >= maxCrawlDepth {
+				partial = partial || slices.ContainsFunc(linkTargets[page.URL], func(next string) bool {
+					_, seen := visited[next]
+					_, inQueue := queued[next]
+					return !seen && !inQueue
+				})
 				continue
 			}
 			found := linkTargets[page.URL]
@@ -471,7 +469,11 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 				if _, alreadyQueued := queued[next]; alreadyQueued {
 					continue // Already queued, skip
 				}
-				if !isCrawlableURL(next) || !robots.IsAllowed(next) {
+				if !isCrawlableURL(next) {
+					continue
+				}
+				if !robots.IsAllowed(next) {
+					partial = true
 					continue
 				}
 				depth := 0
@@ -486,6 +488,9 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 		}
 	}
 
+	// Pages the crawl could not read (timeouts, blocked, robots.txt) or did
+	// not expand (the depth cap) hide links: "nothing links here" is unknown.
+	partial = partial || graph.unreadPages > 0
 	stopped := stoppedEarly || throttle.Stopped()
 	if stopped {
 		issue := DetectedIssue{IssueType: IssueCrawlRateLimited, PageURL: job.StartURL}
@@ -493,8 +498,13 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 			return pagesCrawled, false, err
 		}
 	}
-	complete := !stopped && len(queue) == 0
-	if err := r.repo.InsertIssues(ctx, job.AuditID, graph.issues(complete)); err != nil {
+	complete := !stopped && !partial && len(queue) == 0
+	hostIssues := probeSiteHosts(ctx, func(ctx context.Context, rawURL string) CrawlResult {
+		crawler := *r.crawler
+		crawler.access = r.resolveCrawlerAccess(ctx, job, rawURL)
+		return crawler.FetchPage(ctx, rawURL)
+	}, startNormalized, graph.otherHost, graph.startTitle)
+	if err := r.repo.InsertIssues(ctx, job.AuditID, append(hostIssues, graph.issues(complete)...)); err != nil {
 		return pagesCrawled, false, err
 	}
 	return pagesCrawled, complete, nil

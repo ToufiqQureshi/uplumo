@@ -1,7 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { getBacklinksOverview } from "@/client/features/backlinks/backlinksApi";
-import { backlinksIntentKey } from "@/client/features/backlinks/useBacklinksPageData";
+import {
+  BACKLINKS_QUERY_STALE_TIME_MS,
+  backlinksIntentKey,
+} from "@/client/features/backlinks/useBacklinksPageData";
 import { CreditCostHint } from "@/client/features/billing/credits/CreditCostHint";
 import { allowPurchase, purchaseAllowed } from "@/client/lib/paidIntent";
 import { ApiError } from "@/client/lib/uplumoApi";
@@ -15,7 +18,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/client/components/ui/card";
-import { formatDate } from "@/client/features/audit/shared";
+import { extractHostname, formatDate } from "@/client/features/audit/shared";
 
 const numberFormat = new Intl.NumberFormat("en");
 
@@ -34,9 +37,11 @@ export function OffPageCard({
   projectId: string;
   startUrl: string;
 }) {
-  const target = hostnameOf(startUrl);
+  const target = extractHostname(startUrl);
   const scope = defaultScopeForInput(target);
-  const intentKey = backlinksIntentKey(projectId, target, scope);
+  // Its own key: buying this summary must not let the Backlinks page buy its
+  // tables unasked (they read backlinksIntentKey).
+  const intentKey = `${backlinksIntentKey(projectId, target, scope)}:overview`;
   const query = useQuery({
     queryKey: ["backlinksOverview", projectId, scope, target],
     enabled: target !== "",
@@ -44,7 +49,7 @@ export function OffPageCard({
     retry: false,
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
-    staleTime: 5 * 60 * 1000,
+    staleTime: BACKLINKS_QUERY_STALE_TIME_MS,
     // Read at request time, so the click below applies to the refetch it starts.
     queryFn: () =>
       getBacklinksOverview({
@@ -131,7 +136,6 @@ export function OffPageCard({
             <Button
               type="button"
               size="sm"
-              disabled={query.isFetching}
               onClick={() => {
                 // The click is the customer asking to buy this summary.
                 allowPurchase(intentKey);
@@ -152,12 +156,4 @@ export function OffPageCard({
       </CardContent>
     </Card>
   );
-}
-
-function hostnameOf(url: string): string {
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return "";
-  }
 }

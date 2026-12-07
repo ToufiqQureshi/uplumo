@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getBacklinksOverview } from "@/client/features/backlinks/backlinksApi";
 import { ApiError } from "@/client/lib/uplumoApi";
+import { purchaseAllowed } from "@/client/lib/paidIntent";
+import { backlinksIntentKey } from "@/client/features/backlinks/useBacklinksPageData";
 import { OffPageCard } from "./OffPageCard";
 
 vi.mock("@tanstack/react-router", async (original) => ({
@@ -131,6 +133,10 @@ it("buys once on a double click, then shows what was bought", async () => {
   expect(host.textContent).toContain("Links to broken pages12");
   expect(host.textContent).not.toContain("Lost referring domains");
   expect(checkButton()).toBeUndefined();
+  // The Backlinks page's tables still need their own click to buy.
+  expect(
+    purchaseAllowed(backlinksIntentKey(projectId, "shop.example", "domain")),
+  ).toBe(false);
 });
 
 it("says why a paid check failed", async () => {

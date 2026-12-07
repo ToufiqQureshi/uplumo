@@ -39,7 +39,7 @@ type UseBacklinksPageDataArgs = {
 
 // Five-minute client staleness on top of the server's 6h R2 cache, so window
 // refocus doesn't re-run the server functions for bytes that can't change.
-const BACKLINKS_QUERY_STALE_TIME_MS = 5 * 60 * 1000;
+export const BACKLINKS_QUERY_STALE_TIME_MS = 5 * 60 * 1000;
 
 function getBacklinksErrorMessage(
   error: unknown,

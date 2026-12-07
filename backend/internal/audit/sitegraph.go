@@ -11,7 +11,7 @@ import (
 // report can say where a problem comes from instead of only where it shows:
 // which pages link to a broken URL, which sitemap pages nothing links to, and
 // which pages point at the other host (www or not). Memory stays bounded: one
-// entry per crawled URL plus a few samples each.
+// entry per linked URL with a count and a few samples.
 
 const (
 	// linkSourceSample caps the "linked from" pages kept per target.
@@ -32,7 +32,6 @@ type LinkSource struct {
 type inlinks struct {
 	pages   int
 	sources []LinkSource
-	seen    map[string]struct{}
 }
 
 // siteGraph is what the crawl learns about the site as a whole.
@@ -46,6 +45,18 @@ type siteGraph struct {
 	inlinks   map[string]*inlinks
 	// errorPages holds the crawled URLs that answered 4xx or 5xx.
 	errorPages map[string]CrawledPageResult
+	// redirects maps a crawled URL that redirects within the site to its
+	// target: a link to it is a link to the target.
+	redirects map[string]string
+	// startTitle is the start page's title, to tell the other host serving the
+	// same site from a parked page.
+	startTitle string
+	// jsShell: some page needs JavaScript to show its links, so the crawl
+	// cannot know which pages nothing links to.
+	jsShell bool
+	// unreadPages counts crawled URLs whose links could not be read: the fetch
+	// failed, was blocked or rate limited.
+	unreadPages int
 	// sitemapPages are the crawled, indexable HTML pages listed in a sitemap.
 	sitemapPages []CrawledPageResult
 	// okHTML counts the crawled, indexable 2xx HTML pages.
@@ -69,7 +80,7 @@ func newSiteGraph(startURL string) *siteGraph {
 	}
 	return &siteGraph{
 		startURL: startURL, startHost: host, otherHost: other,
-		inlinks: map[string]*inlinks{}, errorPages: map[string]CrawledPageResult{},
+		inlinks: map[string]*inlinks{}, errorPages: map[string]CrawledPageResult{}, redirects: map[string]string{},
 	}
 }
 
@@ -94,7 +105,22 @@ func (g *siteGraph) onSiteHost(target string) (string, bool) {
 // the internal link targets, normalized and moved onto the start host.
 func (g *siteGraph) addPage(page CrawledPageResult) []string {
 	if page.StatusCode >= 400 && page.FetchClass != FetchBlocked && page.FetchClass != FetchRateLimited {
-		g.errorPages[page.URL] = page
+		g.errorPages[page.URL] = CrawledPageResult{ID: page.ID, URL: page.URL, StatusCode: page.StatusCode, InSitemap: page.InSitemap}
+	}
+	if page.StatusCode >= 300 && page.StatusCode < 400 && page.RedirectURL != "" {
+		if target, ok := normalizeURL(page.RedirectURL, page.URL); ok {
+			target, _ = g.onSiteHost(target)
+			g.redirects[page.URL] = target
+		}
+	}
+	if page.FetchClass != FetchOK {
+		g.unreadPages++
+	}
+	if page.JavaScriptShell {
+		g.jsShell = true
+	}
+	if page.URL == g.startURL {
+		g.startTitle = page.Title
 	}
 	okHTML := page.FetchClass == FetchOK && page.StatusCode >= 200 && page.StatusCode < 300 && page.IsHTML
 	if okHTML && page.IsIndexable && !page.JavaScriptShell {
@@ -114,6 +140,9 @@ func (g *siteGraph) addPage(page CrawledPageResult) []string {
 	}
 
 	targets := make([]string, 0, len(page.Links))
+	// addPage runs once per crawled URL, so counting each target once per page
+	// counts the linking pages.
+	counted := map[string]struct{}{}
 	linksOtherHost := false
 	for _, link := range page.Links {
 		if !link.IsInternal {
@@ -129,15 +158,15 @@ func (g *siteGraph) addPage(page CrawledPageResult) []string {
 		if next == page.URL {
 			continue
 		}
-		entry := g.inlinks[next]
-		if entry == nil {
-			entry = &inlinks{seen: map[string]struct{}{}}
-			g.inlinks[next] = entry
-		}
-		if _, counted := entry.seen[page.URL]; counted {
+		if _, done := counted[next]; done {
 			continue
 		}
-		entry.seen[page.URL] = struct{}{}
+		counted[next] = struct{}{}
+		entry := g.inlinks[next]
+		if entry == nil {
+			entry = &inlinks{}
+			g.inlinks[next] = entry
+		}
 		entry.pages++
 		if len(entry.sources) < linkSourceSample {
 			entry.sources = append(entry.sources, LinkSource{URL: page.URL, Anchor: truncateRunes(strings.TrimSpace(link.Anchor), anchorMaxRunes)})
@@ -166,9 +195,17 @@ func (g *siteGraph) issues(complete bool) []DetectedIssue {
 		issues = append(issues, g.errorIssue(g.errorPages[pageURL]))
 	}
 
-	if complete {
+	// A page that needs JavaScript hides its links from the crawl, so nothing
+	// can be called an orphan then.
+	if complete && !g.jsShell {
+		linkedViaRedirect := map[string]bool{}
+		for from, to := range g.redirects {
+			if entry := g.inlinks[from]; entry != nil && entry.pages > 0 {
+				linkedViaRedirect[to] = true
+			}
+		}
 		for _, page := range g.sitemapPages {
-			if entry := g.inlinks[page.URL]; entry == nil || entry.pages == 0 {
+			if entry := g.inlinks[page.URL]; (entry == nil || entry.pages == 0) && !linkedViaRedirect[page.URL] {
 				pageID := page.ID
 				issues = append(issues, DetectedIssue{IssueType: IssueOrphanPage, PageID: &pageID, PageURL: page.URL, Details: map[string]any{"inSitemap": true}})
 			}

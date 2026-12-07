@@ -47,7 +47,6 @@ it("puts one site-wide redirect above many small page fixes", () => {
   expect(plan[1]).toMatchObject({
     pageCount: 20,
     owners: ["content"],
-    examples: pages(3),
   });
 });
 

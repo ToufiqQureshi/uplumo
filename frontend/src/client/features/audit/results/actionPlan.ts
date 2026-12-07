@@ -10,21 +10,16 @@ import type { AuditResultsData } from "@/client/features/audit/results/types";
 type AuditIssueRow = AuditResultsData["issues"][number];
 
 /** One thing to fix: every row of one issue type, worded as a task. */
-interface ActionItem {
+interface ActionItem extends IssueScope {
   issueType: string;
   title: string;
   severity: IssueSeverity;
   owners: readonly AuditIssueOwner[];
   howToFix: string;
-  /** Pages affected. For a site-wide issue, the pages it was seen on. */
-  pageCount: number;
-  /** One server or template setting fixes it for the whole site. */
-  siteWide: boolean;
-  /** Duplicate groups: each group is one decision. */
-  groupCount: number | null;
-  examples: string[];
 }
 
+// A critical issue on one page outranks a warning on three: critical issues
+// stop pages from being indexed or trusted at all.
 const SEVERITY_WEIGHT: Record<IssueSeverity, number> = {
   critical: 10,
   warning: 3,
@@ -33,7 +28,6 @@ const SEVERITY_WEIGHT: Record<IssueSeverity, number> = {
 
 /** How many tasks the action plan shows. */
 const ACTION_PLAN_SIZE = 7;
-const EXAMPLE_COUNT = 3;
 
 const detailsSchema = z.record(z.string(), z.unknown());
 
@@ -48,13 +42,55 @@ export function parseIssueDetails(
   return parsed.success ? parsed.data : {};
 }
 
-export function issueDetails(issue: AuditIssueRow): Record<string, unknown> {
+function issueDetails(issue: AuditIssueRow): Record<string, unknown> {
   return parseIssueDetails(issue.detailsJson);
 }
 
 function numberDetail(details: Record<string, unknown>, key: string) {
   const value = details[key];
   return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+interface IssueScope {
+  /** One server or template setting fixes it for the whole site. */
+  siteWide: boolean;
+  /** Pages affected. For a site-wide issue, the pages it was seen on. */
+  pageCount: number;
+  /** Duplicate groups: each group is one decision. */
+  groupCount: number | null;
+}
+
+/**
+ * What the rows of one issue type reach: a duplicate group counts its pages, a
+ * site-wide row the pages it was seen on (pagesCrawled when it does not say).
+ */
+export function issueScope(
+  rows: AuditIssueRow[],
+  pagesCrawled: number,
+): IssueScope {
+  const details = rows.map(issueDetails);
+  const siteWide = details.some((detail) => detail.siteWide === true);
+  const groupSizes = details.flatMap((detail) => {
+    const size = numberDetail(detail, "groupSize");
+    return size === null ? [] : [size];
+  });
+  if (groupSizes.length > 0) {
+    return {
+      siteWide,
+      pageCount: groupSizes.reduce((sum, value) => sum + value, 0),
+      groupCount: groupSizes.length,
+    };
+  }
+  const pageCount = siteWide
+    ? (details
+        .map(
+          (detail) =>
+            numberDetail(detail, "pagesWithout") ??
+            numberDetail(detail, "pages"),
+        )
+        .find((value) => value !== null) ?? pagesCrawled)
+    : new Set(rows.map((row) => row.pageUrl)).size;
+  return { siteWide, pageCount, groupCount: null };
 }
 
 /**
@@ -82,25 +118,7 @@ export function buildActionPlan(
     const descriptor = getIssueDescriptor(issueType);
     if (owners.length === 0 || !descriptor) continue;
 
-    const details = rows.map(issueDetails);
-    const siteWide = details.some((detail) => detail.siteWide === true);
-    const groupSizes = details
-      .map((detail) => numberDetail(detail, "groupSize"))
-      .filter((value): value is number => value !== null);
-    const pages = new Set(rows.map((row) => row.pageUrl));
-    let pageCount = pages.size;
-    if (groupSizes.length > 0) {
-      pageCount = groupSizes.reduce((sum, value) => sum + value, 0);
-    } else if (siteWide) {
-      pageCount =
-        details
-          .map(
-            (detail) =>
-              numberDetail(detail, "pagesWithout") ??
-              numberDetail(detail, "pages"),
-          )
-          .find((value) => value !== null) ?? pagesCrawled;
-    }
+    const { siteWide, pageCount, groupCount } = issueScope(rows, pagesCrawled);
     const reach = siteWide ? Math.max(pageCount, pagesCrawled) : pageCount;
     items.push({
       issueType,
@@ -110,8 +128,7 @@ export function buildActionPlan(
       howToFix: descriptor.howToFix,
       pageCount,
       siteWide,
-      groupCount: groupSizes.length > 0 ? groupSizes.length : null,
-      examples: [...pages].slice(0, EXAMPLE_COUNT),
+      groupCount,
       score: SEVERITY_WEIGHT[descriptor.severity] * Math.max(reach, 1),
     });
   }
@@ -127,14 +144,14 @@ export function buildActionPlan(
     .map(({ score: _score, ...item }) => item);
 }
 
-/** "Whole site", "3 groups (8 pages)" or "12 pages". */
-export function scopeLabel(item: {
-  siteWide: boolean;
-  pageCount: number;
-  groupCount: number | null;
-}): string {
+/**
+ * "Whole site (seen on 35 pages)", "3 groups (8 pages)" or "12 pages". The
+ * issue list, where the rows show the pages, leaves out "seen on".
+ */
+export function scopeLabel(item: IssueScope, { seenOn = true } = {}): string {
   const pages = `${item.pageCount} ${item.pageCount === 1 ? "page" : "pages"}`;
-  if (item.siteWide) return `Whole site (seen on ${pages})`;
+  if (item.siteWide)
+    return seenOn ? `Whole site (seen on ${pages})` : "Whole site";
   if (item.groupCount !== null) {
     return `${item.groupCount} ${item.groupCount === 1 ? "group" : "groups"} (${pages})`;
   }

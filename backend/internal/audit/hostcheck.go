@@ -2,6 +2,7 @@ package audit
 
 import (
 	"context"
+	"net"
 	"net/url"
 	"strings"
 	"sync"
@@ -13,15 +14,16 @@ import (
 // sites with the same pages, and every page of one looks like a duplicate of
 // the other. This is reported once, as the cause, instead of as dozens of
 // duplicate titles and pages. Two free requests per audit; a host that does
-// not exist or does not answer is not a problem.
-func probeSiteHosts(ctx context.Context, fetch func(context.Context, string) CrawlResult, startURL string) []DetectedIssue {
+// not exist or does not answer is not a problem. Only a copy with the start
+// page's own title counts: a parked or default page on the other host is a
+// different site, not a duplicate.
+func probeSiteHosts(ctx context.Context, fetch func(context.Context, string) CrawlResult, startURL, otherHost, startTitle string) []DetectedIssue {
 	start, err := url.Parse(startURL)
-	if err != nil || start.Hostname() == "" || isIPHost(start.Hostname()) {
+	if err != nil || start.Hostname() == "" || net.ParseIP(start.Hostname()) != nil || strings.TrimSpace(startTitle) == "" {
 		return nil
 	}
-	graph := newSiteGraph(startURL)
 	other := *start
-	other.Host = strings.Replace(start.Host, start.Hostname(), graph.otherHost, 1)
+	other.Host = strings.Replace(start.Host, start.Hostname(), otherHost, 1)
 	other.Path, other.RawQuery = "/", ""
 
 	type probe struct {
@@ -46,7 +48,7 @@ func probeSiteHosts(ctx context.Context, fetch func(context.Context, string) Cra
 	issues := []DetectedIssue{}
 	for i, item := range probes {
 		result := results[i]
-		if result.FetchClass != FetchOK || result.StatusCode < 200 || result.StatusCode >= 300 || !result.IsHTML {
+		if result.FetchClass != FetchOK || result.StatusCode < 200 || result.StatusCode >= 300 || !result.IsHTML || result.Title != startTitle {
 			continue
 		}
 		issues = append(issues, DetectedIssue{IssueType: item.issueType, PageURL: startURL, Details: map[string]any{
@@ -54,8 +56,4 @@ func probeSiteHosts(ctx context.Context, fetch func(context.Context, string) Cra
 		}})
 	}
 	return issues
-}
-
-func isIPHost(host string) bool {
-	return strings.Trim(host, "0123456789.") == "" || strings.Contains(host, ":")
 }

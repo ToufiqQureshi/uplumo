@@ -11,10 +11,12 @@
   `billing/costs.go`; the cost shown equals what the spend guard charges.
   `retry: false`, no refetch on focus or reconnect, a double click is one
   request.
-- **Never claim a check that did not run.** Orphan pages need a complete crawl
-  and a sitemap; a crawl stopped by the page limit reports none, and the
-  shared report does not list the check as passed. Audits from before these
-  checks (`crawl_complete` null) do not list the new checks as passed either.
+- **Never claim a check that did not run.** Orphan pages need a complete
+  crawl (every page found was read) and a sitemap; an incomplete crawl reports
+  none, and the shared report does not list the check as passed. The www and
+  HTTPS redirect probes are never listed as passed: a skipped probe reports
+  nothing. Audits from before these checks (`crawl_complete` null) do not list
+  the new checks as passed either.
 - **Report the cause once.** A site served on both www and non-www is one
   critical issue, not dozens of duplicate titles; missing HSTS and missing
   canonical are one site-wide issue each; a broken URL is reported once with

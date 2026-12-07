@@ -8,16 +8,21 @@ card: 0 on open, 2 DataForSEO calls per "Check backlinks" click.**
 
 Audit screen -> `POST .../audit/start` -> the job crawls from the start URL:
 
-1. Two free requests probe the other host (www or not) and plain HTTP
-   (`probeSiteHosts`). A 2xx HTML answer instead of a redirect is one
-   site-wide issue.
-2. Every crawled page goes to `siteGraph.addPage`. Links to the other host are
-   moved onto the start host, so the page limit is not spent on copies.
-3. When the queue is empty (`crawlComplete = true`) or the page limit stops it
-   (`false`), `siteGraph.issues` adds: broken links with the pages that link to
-   them, orphan sitemap pages (only when complete), and one site-wide issue
-   each for HSTS, canonical and links to the other host.
-4. `CompleteAudit` stores `pages_total = pages_crawled`: the free plan's audit
+1. Every crawled page goes to `siteGraph.addPage`. Links to the other host
+   (www or not) are moved onto the start host, so the page limit is not spent
+   on copies.
+2. The crawl is complete (`crawlComplete = true`) only when the queue ran
+   out and every page found was read and expanded. The page limit, the rate
+   limit, a fetch that failed or was blocked, a page robots.txt keeps out, or
+   links past the depth cap make it `false`.
+3. Two free requests probe the other host and plain HTTP (`probeSiteHosts`).
+   A 2xx HTML answer with the start page's own title, instead of a redirect,
+   is one site-wide issue; a parked page on the other host is not.
+4. `siteGraph.issues` adds: broken links with the pages that link to them,
+   orphan sitemap pages (only when complete and no page needs JavaScript; a
+   link to a URL that redirects counts for its target), and one site-wide
+   issue each for HSTS, canonical and links to the other host.
+5. `CompleteAudit` stores `pages_total = pages_crawled`: the free plan's audit
    allowance counts the pages the audit used, not the limit picked.
 
 ## Off-page card (backlinks)
@@ -25,11 +30,12 @@ Audit screen -> `POST .../audit/start` -> the job crawls from the start URL:
 Opening an audit -> `OffPageCard` -> `POST .../backlinks/overview` with
 `X-Cached-Only: 1` (free: answers from the 24 h Redis cache / 30-day snapshot,
 or 409 `refresh_required`). With nothing cached the card shows "Check
-backlinks" with the cost (`billing.ActionBacklinksOverview`: about 63
-credits, at most 154). The click sends the same request without the header:
+backlinks" with the cost from `billing/costs.go`
+(`ActionBacklinksOverview`, typical and maximum). The click sends the same request without the header:
 summary + one-year history = **2 DataForSEO calls**, through the spend guard,
 singleflight per target, no retry. The card and the Backlinks page share the
-query key and the server cache, so one purchase serves both. Plans without
+query key and the server cache, so one purchase serves both; the card's click
+allows only the summary, never the Backlinks page's paid tables. Plans without
 Backlinks get 402 `payment_required` and the card is hidden.
 
 ## Shared role reports

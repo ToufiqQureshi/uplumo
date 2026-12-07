@@ -20,7 +20,7 @@ import {
 } from "@/client/components/ui/toggle-group";
 import { AffectedUrlList } from "./AffectedUrlList";
 import { ActionPlan } from "./ActionPlan";
-import { issueDetails, scopeLabel } from "./actionPlan";
+import { issueScope, scopeLabel } from "./actionPlan";
 import { OrphanPageRescue } from "./OrphanPageRescue";
 
 type OwnerFilter = "all" | AuditIssueOwner;
@@ -28,22 +28,6 @@ const OWNER_FILTERS = ["all", "developer", "seo", "content"] as const;
 
 const ownedBy = (issueType: string, owner: OwnerFilter) =>
   owner === "all" || (AUDIT_ISSUE_OWNERS[issueType] ?? []).includes(owner);
-
-/** "Whole site", "2 groups (5 pages)" or "3 pages" for one issue type. */
-function groupScope(issues: AuditIssueRow[]): string {
-  const details = issues.map(issueDetails);
-  const groupSizes = details.flatMap((detail) =>
-    typeof detail.groupSize === "number" ? [detail.groupSize] : [],
-  );
-  return scopeLabel({
-    siteWide: details.some((detail) => detail.siteWide === true),
-    pageCount:
-      groupSizes.length > 0
-        ? groupSizes.reduce((sum, size) => sum + size, 0)
-        : new Set(issues.map((issue) => issue.pageUrl)).size,
-    groupCount: groupSizes.length > 0 ? groupSizes.length : null,
-  }).replace(/ \(seen on .*\)$/, "");
-}
 
 type AuditIssueRow = AuditResultsData["issues"][number];
 
@@ -360,7 +344,9 @@ function IssueRow({
         <span className="text-xs tabular-nums text-muted-foreground shrink-0">
           {group.issues.length === 0
             ? `${ignoredIssues.length} ignored`
-            : groupScope(group.issues)}
+            : scopeLabel(issueScope(group.issues, pages.length), {
+                seenOn: false,
+              })}
         </span>
         <ChevronRight
           className={`size-4 shrink-0 text-muted-foreground transition-transform ${
