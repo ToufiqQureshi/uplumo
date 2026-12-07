@@ -32,6 +32,27 @@ type CompetitorResult struct {
 	Title  string `json:"title"`
 }
 
+// AIOverview is Google's AI Overview on the SERP and whether it cites the
+// target. It comes in the same paid response, so keeping it costs nothing.
+// Overviews Google loads asynchronously are not requested (that is an extra
+// charge per call), so a SERP can still show one here only from the provider's
+// cache.
+type AIOverview struct {
+	Cited    bool               `json:"cited"`
+	CitedURL string             `json:"citedUrl,omitempty"`
+	Sources  []AIOverviewSource `json:"sources"`
+}
+
+// AIOverviewSource is one page the AI Overview cites.
+type AIOverviewSource struct {
+	Domain string `json:"domain"`
+	URL    string `json:"url"`
+	Title  string `json:"title"`
+}
+
+// maxAIOverviewSources bounds what one snapshot stores.
+const maxAIOverviewSources = 10
+
 // CheckResult is the organic position of the target, nil when it is not in the depth.
 type CheckResult struct {
 	Position     *int
@@ -40,6 +61,8 @@ type CheckResult struct {
 	// Competitors are the top organic results (including the target) the crawl
 	// returned, so a rank check keeps the whole SERP it already paid for.
 	Competitors []CompetitorResult
+	// AIOverview is nil when the SERP had no AI Overview.
+	AIOverview *AIOverview
 }
 
 // SerpProvider runs live SERP lookups for an organization.
@@ -118,6 +141,11 @@ func parseSerp(results []json.RawMessage, targetDomain string) (CheckResult, err
 			Domain       *string `json:"domain"`
 			URL          *string `json:"url"`
 			Title        *string `json:"title"`
+			// References sit on the AI Overview itself and on its elements.
+			// Other features nest strings or other shapes under "items", so
+			// this is decoded only for the AI Overview.
+			References []aiReference   `json:"references"`
+			Items      json.RawMessage `json:"items"`
 		} `json:"items"`
 	}
 	if err := json.Unmarshal(results[0], &result); err != nil {
@@ -143,11 +171,13 @@ func parseSerp(results []json.RawMessage, targetDomain string) (CheckResult, err
 				Rank: rank, URL: derefStr(item.URL), Domain: derefStr(item.Domain), Title: derefStr(item.Title),
 			})
 		}
-		if matched || item.Type != "organic" || item.Domain == nil {
+		if item.Type == "ai_overview" {
+			if out.AIOverview == nil {
+				out.AIOverview = aiOverviewOf(aiReferences(item.References, item.Items), target)
+			}
 			continue
 		}
-		domain := strings.ToLower(*item.Domain)
-		if domain != target && !strings.HasSuffix(domain, "."+target) {
+		if matched || item.Type != "organic" || item.Domain == nil || !isTarget(*item.Domain, target) {
 			continue
 		}
 		// rank_group counts organic results only, which is what people mean by
@@ -159,4 +189,65 @@ func parseSerp(results []json.RawMessage, targetDomain string) (CheckResult, err
 		}
 	}
 	return out, nil
+}
+
+type aiReference struct {
+	Domain *string `json:"domain"`
+	URL    *string `json:"url"`
+	Title  *string `json:"title"`
+	Source *string `json:"source"`
+}
+
+// aiReferences joins the overview's own references with its elements' and,
+// for expanded elements, their components'. An element list in an unexpected
+// shape is skipped, not a failed rank check.
+func aiReferences(own []aiReference, elements json.RawMessage) []aiReference {
+	var items []struct {
+		References []aiReference `json:"references"`
+		Components []struct {
+			References []aiReference `json:"references"`
+		} `json:"components"`
+	}
+	if len(elements) > 0 && json.Unmarshal(elements, &items) == nil {
+		for _, element := range items {
+			own = append(own, element.References...)
+			for _, component := range element.Components {
+				own = append(own, component.References...)
+			}
+		}
+	}
+	return own
+}
+
+// aiOverviewOf keeps the distinct cited pages, in Google's order, and whether
+// any of them is the target. The target counts as cited even past the stored
+// sources cap.
+func aiOverviewOf(refs []aiReference, target string) *AIOverview {
+	out := &AIOverview{Sources: []AIOverviewSource{}}
+	seen := map[string]bool{}
+	for _, ref := range refs {
+		url, domain := derefStr(ref.URL), derefStr(ref.Domain)
+		if url == "" || seen[url] {
+			continue
+		}
+		seen[url] = true
+		if !out.Cited && isTarget(domain, target) {
+			out.Cited, out.CitedURL = true, url
+		}
+		if len(out.Sources) < maxAIOverviewSources {
+			title := derefStr(ref.Title)
+			if title == "" {
+				title = derefStr(ref.Source)
+			}
+			out.Sources = append(out.Sources, AIOverviewSource{Domain: domain, URL: url, Title: title})
+		}
+	}
+	return out
+}
+
+// isTarget says whether a result's domain is the tracked domain or one of its
+// subdomains. target must already be lower case.
+func isTarget(domain, target string) bool {
+	domain = strings.ToLower(domain)
+	return domain == target || strings.HasSuffix(domain, "."+target)
 }

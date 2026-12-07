@@ -390,6 +390,39 @@ func TestExecuteCompletesRunAndIsIdempotent(t *testing.T) {
 	}
 }
 
+func TestExecuteStoresAIOverview(t *testing.T) {
+	f := newCheckFixture(t, "one")
+	f.serp.fn = func(_ int, req CheckRequest) (CheckResult, error) {
+		if req.Device == "mobile" {
+			return CheckResult{SerpFeatures: []string{"organic"}}, nil // no overview
+		}
+		return CheckResult{SerpFeatures: []string{"ai_overview", "organic"}, AIOverview: &AIOverview{
+			Cited: true, CitedURL: "https://example.com/guide",
+			Sources: []AIOverviewSource{{Domain: "example.com", URL: "https://example.com/guide", Title: "Guide — ünïcode"}},
+		}}, nil
+	}
+	if _, err := f.start(t, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := execute(t, f, f.sched.jobs[0]); err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.s.LatestResults(context.Background(), f.project, f.cfg.ID, "7d")
+	if err != nil || len(got.Rows) != 1 {
+		t.Fatalf("results = %+v, %v", got, err)
+	}
+	desktop, mobile := got.Rows[0].Desktop.AIOverview, got.Rows[0].Mobile.AIOverview
+	if desktop == nil || !desktop.Cited || desktop.CitedURL != "https://example.com/guide" || len(desktop.Sources) != 1 || desktop.Sources[0].Title != "Guide — ünïcode" {
+		t.Errorf("desktop AI Overview = %+v, want the stored citation", desktop)
+	}
+	if mobile != nil {
+		t.Errorf("mobile AI Overview = %+v, want nil for a SERP without one", mobile)
+	}
+	if f.serp.count() != 2 {
+		t.Errorf("provider calls = %d, want 2: keeping the overview adds none", f.serp.count())
+	}
+}
+
 func TestExecuteSkipsPairsAlreadyChecked(t *testing.T) {
 	f := newCheckFixture(t, "one", "two")
 	id, _ := f.start(t, nil)
@@ -678,6 +711,63 @@ func TestParseSerpKeepsCompetitors(t *testing.T) {
 	if len(got.Competitors) != 2 || got.Competitors[0].Domain != "a.com" || got.Competitors[0].Title != "A" ||
 		got.Competitors[0].Rank != 1 || got.Competitors[1].Domain != "example.com" {
 		t.Fatalf("competitors = %+v, want the two organic results the crawl paid for", got.Competitors)
+	}
+}
+
+func TestParseSerpAIOverview(t *testing.T) {
+	ref := func(domain, url string) string {
+		return `{"type":"ai_overview_reference","domain":"` + domain + `","url":"` + url + `","title":"T ` + domain + `"}`
+	}
+	many := make([]string, 0, 12)
+	for i := range 12 {
+		many = append(many, ref(fmt.Sprintf("s%d.com", i), fmt.Sprintf("https://s%d.com/", i)))
+	}
+	related := `{"type":"related_searches","items":["seo tool","aeo tool"]}`
+	tests := []struct {
+		name        string
+		items       string
+		want        bool // an overview is present
+		cited       bool
+		citedURL    string
+		sources     int
+		firstDomain string
+	}{
+		{"no overview", `[{"type":"organic","rank_group":1,"domain":"a.com"}]`, false, false, "", 0, ""},
+		{"overview without references", `[{"type":"ai_overview","items":null}]`, true, false, "", 0, ""},
+		{"cited in an element, subdomain",
+			`[{"type":"ai_overview","items":[{"type":"ai_overview_element","references":[` + ref("a.com", "https://a.com/1") + `,` + ref("Blog.Example.com", "https://blog.example.com/p") + `]}]}]`,
+			true, true, "https://blog.example.com/p", 2, "a.com"},
+		{"cited only inside an expanded component",
+			`[{"type":"ai_overview","items":[{"type":"ai_overview_expanded_element","components":[{"type":"ai_overview_expanded_component","references":[` + ref("example.com", "https://example.com/deep") + `]}]}]}]`,
+			true, true, "https://example.com/deep", 1, "example.com"},
+		{"own references and duplicates", `[{"type":"ai_overview","references":[` + ref("a.com", "https://a.com/1") + `],"items":[{"references":[` + ref("a.com", "https://a.com/1") + `]}]}]`,
+			true, false, "", 1, "a.com"},
+		{"lookalike domain is not the target", `[{"type":"ai_overview","references":[` + ref("notexample.com", "https://notexample.com/") + `]}]`,
+			true, false, "", 1, "notexample.com"},
+		{"target past the sources cap still counts", `[{"type":"ai_overview","references":[` + strings.Join(many, ",") + `,` + ref("example.com", "https://example.com/") + `]}]`,
+			true, true, "https://example.com/", maxAIOverviewSources, "s0.com"},
+		{"string items elsewhere do not break the check", `[` + related + `,{"type":"ai_overview","items":"unexpected"}]`, true, false, "", 0, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := parseSerp([]json.RawMessage{json.RawMessage(`{"items":` + tt.items + `}`)}, "example.com")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if (got.AIOverview != nil) != tt.want {
+				t.Fatalf("AIOverview = %+v, want present=%v", got.AIOverview, tt.want)
+			}
+			if got.AIOverview == nil {
+				return
+			}
+			o := got.AIOverview
+			if o.Cited != tt.cited || o.CitedURL != tt.citedURL || len(o.Sources) != tt.sources || o.Sources == nil {
+				t.Fatalf("AIOverview = %+v", o)
+			}
+			if tt.sources > 0 && (o.Sources[0].Domain != tt.firstDomain || o.Sources[0].Title == "") {
+				t.Errorf("first source = %+v, want %s with a title", o.Sources[0], tt.firstDomain)
+			}
+		})
 	}
 }
 

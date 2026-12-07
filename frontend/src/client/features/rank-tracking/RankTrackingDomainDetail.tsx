@@ -19,6 +19,7 @@ import { captureClientEvent } from "@/client/lib/posthog";
 import { FreePlanAlert } from "./FreePlanAlert";
 import { RankTrackingDetailHeader } from "./RankTrackingDetailHeader";
 import { RankTrackingOverview } from "./RankTrackingOverview";
+import { AIOverviewSummary } from "./AIOverviewSummary";
 import { RankTrackingTable } from "./RankTrackingTable";
 import {
   countMatrixRuns,
@@ -303,6 +304,14 @@ export function RankTrackingDomainDetail({
             device={activeDevice}
             projectId={projectId}
             configId={config.id}
+          />
+        )}
+
+        {rows && (
+          <AIOverviewSummary
+            rows={rows}
+            device={activeDevice}
+            domain={config.domain}
           />
         )}
 

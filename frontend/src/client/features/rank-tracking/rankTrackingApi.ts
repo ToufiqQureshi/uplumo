@@ -49,6 +49,18 @@ const deviceResultSchema = z.object({
     )
     .optional()
     .default([]),
+  // Missing in responses from before AI Overviews were kept.
+  aiOverview: z
+    .object({
+      cited: z.boolean(),
+      citedUrl: z.string().optional(),
+      sources: z.array(
+        z.object({ domain: z.string(), url: z.string(), title: z.string() }),
+      ),
+    })
+    .nullable()
+    .optional()
+    .default(null),
 });
 const latestResultsSchema = z.object({
   rows: z.array(

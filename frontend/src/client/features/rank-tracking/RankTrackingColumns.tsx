@@ -193,9 +193,11 @@ function makeSerpColumn(
       </span>
     ),
     cell: ({ row }) => {
-      const features = row.original[device].serpFeatures;
-      if (features.length === 0) return null;
-      return <SerpFeatureTags features={features} />;
+      const { serpFeatures, aiOverview } = row.original[device];
+      if (serpFeatures.length === 0) return null;
+      return (
+        <SerpFeatureTags features={serpFeatures} aiOverview={aiOverview} />
+      );
     },
   };
 }
