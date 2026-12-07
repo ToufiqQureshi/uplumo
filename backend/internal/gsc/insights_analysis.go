@@ -109,6 +109,9 @@ type Decay struct {
 	Page       string     `json:"page"`
 	Clicks     [3]float64 `json:"clicks"` // oldest window first
 	LostClicks float64    `json:"lostClicks"`
+	// Impressions is what Google showed the page in the newest window. 0 means
+	// the page is gone from Google, not just clicked less.
+	Impressions float64 `json:"impressions"`
 }
 
 // Action kinds and the basis of their impact figure.
@@ -408,6 +411,12 @@ func findDecay(oldest, middle, newest []SearchRow, rules InsightRules) []Decay {
 		return out
 	}
 	mid, now := clicksByPage(middle), clicksByPage(newest)
+	shown := make(map[string]float64, len(newest))
+	for _, row := range newest {
+		if len(row.Keys) == 1 && row.Keys[0] != "" {
+			shown[row.Keys[0]] = row.Impressions
+		}
+	}
 	keep := 1 - rules.DecayDrop
 	out := []Decay{}
 	for _, row := range oldest {
@@ -419,7 +428,7 @@ func findDecay(oldest, middle, newest []SearchRow, rules InsightRules) []Decay {
 		if b > a*keep || c > b*keep {
 			continue
 		}
-		out = append(out, Decay{Page: page, Clicks: [3]float64{a, b, c}, LostClicks: a - c})
+		out = append(out, Decay{Page: page, Clicks: [3]float64{a, b, c}, LostClicks: a - c, Impressions: shown[page]})
 	}
 	slices.SortFunc(out, func(x, y Decay) int {
 		return cmp.Or(cmp.Compare(y.LostClicks, x.LostClicks), cmp.Compare(x.Page, y.Page))

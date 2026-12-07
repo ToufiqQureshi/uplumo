@@ -12,7 +12,10 @@ import {
 } from "@/client/features/billing/usageApi";
 
 /** Where this month's credits went, and what each action costs. */
+/** Without a billing month (an unlimited workspace) the list covers the last
+ *  30 days, the same days as the usage chart below it. */
 export function CreditBreakdown({ usage }: { usage: BillingUsage }) {
+  const period = usage.unlimited ? "in the last 30 days" : "this month";
   const total = usage.spent.reduce((sum, row) => sum + row.credits, 0);
 
   return (
@@ -20,12 +23,15 @@ export function CreditBreakdown({ usage }: { usage: BillingUsage }) {
       <Card>
         <CardHeader>
           <CardTitle>Where your credits went</CardTitle>
-          <CardDescription>This billing month, by feature.</CardDescription>
+          <CardDescription>
+            {usage.unlimited ? "The last 30 days" : "This billing month"}, by
+            feature.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {usage.spent.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No credits used yet this month.
+              No credits used {period}.
             </p>
           ) : (
             <ul className="space-y-3">

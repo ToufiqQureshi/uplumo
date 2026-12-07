@@ -3,10 +3,13 @@ package contenteditor
 import (
 	"bytes"
 	"context"
+	"crypto/x509"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -172,6 +175,9 @@ func TestImportPageRefusesAndExplains(t *testing.T) {
 		_, _ = w.Write([]byte("%PDF"))
 	}
 	f.site.pages["example.test/empty"] = html200("<html><body><nav>Only navigation</nav></body></html>")
+	f.site.pages["example.test/blocked"] = func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "no bots", http.StatusForbidden) }
+	f.site.pages["example.test/broken"] = func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "oops", http.StatusBadGateway) }
+	f.site.pages["example.test/limited"] = func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "slow down", http.StatusTooManyRequests) }
 	f.site.pages["example.test/slow"] = func(_ http.ResponseWriter, r *http.Request) {
 		select {
 		case <-time.After(2 * time.Second):
@@ -182,24 +188,33 @@ func TestImportPageRefusesAndExplains(t *testing.T) {
 		name, project, url string
 		status             int
 		code               string
+		// reason is what the customer must be told when the page cannot be read.
+		reason string
 	}{
-		{"another site", f.projectID, "http://evil.test/page", 400, "other_site"},
-		{"look-alike domain", f.projectID, "http://notexample.test/page", 400, "other_site"},
-		{"not a web link", f.projectID, "javascript:alert(1)", 400, "other_site"},
-		{"credentials in url", f.projectID, "http://user:pass@example.test/", 400, "other_site"},
-		{"too long", f.projectID, "http://example.test/" + strings.Repeat("a", 2100), 400, "other_site"},
-		{"empty url", f.projectID, "", 400, "invalid_request"},
-		{"no website", f.noDomain, "http://example.test/a", 400, "no_domain"},
-		{"redirect off the site", f.projectID, "http://example.test/moved", 422, "page_unreadable"},
-		{"not html", f.projectID, "http://example.test/file.pdf", 422, "page_unreadable"},
-		{"no text", f.projectID, "http://example.test/empty", 422, "page_unreadable"},
-		{"missing", f.projectID, "http://example.test/nope", 422, "page_unreadable"},
-		{"timeout", f.projectID, "http://example.test/slow", 422, "page_unreadable"},
+		{"another site", f.projectID, "http://evil.test/page", 400, "other_site", ""},
+		{"look-alike domain", f.projectID, "http://notexample.test/page", 400, "other_site", ""},
+		{"not a web link", f.projectID, "javascript:alert(1)", 400, "other_site", ""},
+		{"credentials in url", f.projectID, "http://user:pass@example.test/", 400, "other_site", ""},
+		{"too long", f.projectID, "http://example.test/" + strings.Repeat("a", 2100), 400, "other_site", ""},
+		{"empty url", f.projectID, "", 400, "invalid_request", ""},
+		{"no website", f.noDomain, "http://example.test/a", 400, "no_domain", ""},
+		{"redirect off the site", f.projectID, "http://example.test/moved", 422, "page_unreadable", "it redirects to another website (evil.test)"},
+		{"not html", f.projectID, "http://example.test/file.pdf", 422, "page_unreadable", "it is not a web page"},
+		{"no text", f.projectID, "http://example.test/empty", 422, "page_unreadable", "it has no readable text"},
+		{"blocks bots", f.projectID, "http://example.test/blocked", 422, "page_unreadable", "the site refused our request (HTTP 403)"},
+		{"server error", f.projectID, "http://example.test/broken", 422, "page_unreadable", "the site returned an error (HTTP 502)"},
+		{"rate limited", f.projectID, "http://example.test/limited", 422, "page_unreadable", "the site asked us to slow down (HTTP 429)"},
+		{"missing", f.projectID, "http://example.test/nope", 422, "page_unreadable", "the page was not found (HTTP 404)"},
+		{"timeout", f.projectID, "http://example.test/slow", 422, "page_unreadable", "it did not answer within"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			code, _, raw := f.post(t, tc.project, tc.url)
 			if code != tc.status || !strings.HasPrefix(raw, tc.code) {
 				t.Fatalf("got %d %s, want %d %s", code, raw, tc.status, tc.code)
+			}
+			// Never a silent or generic failure: the answer says why.
+			if tc.reason != "" && !strings.Contains(raw, "This page could not be read: ") || !strings.Contains(raw, tc.reason) {
+				t.Fatalf("answer %q does not say %q", raw, tc.reason)
 			}
 		})
 	}
@@ -289,3 +304,33 @@ func TestConcurrentImportsOfOnePageMakeOneDraft(t *testing.T) {
 		}
 	}
 }
+
+func TestFailureReasonNamesTheRealCause(t *testing.T) {
+	timeout := &net.OpError{Op: "dial", Err: timeoutError{}}
+	for _, tc := range []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"dead subdomain", &url.Error{Op: "Get", URL: "https://spam.example.test/", Err: &net.DNSError{Err: "no such host", Name: "spam.example.test", IsNotFound: true}}, "its address does not exist (the domain name leads nowhere)"},
+		{"dns timeout is not a dead address", &net.DNSError{Err: "i/o timeout", IsTimeout: true, IsTemporary: true}, "it did not answer within 10 seconds"},
+		{"slow site", timeout, "it did not answer within 10 seconds"},
+		{"deadline", context.DeadlineExceeded, "it did not answer within 10 seconds"},
+		{"bad certificate", x509.UnknownAuthorityError{}, "its security certificate is not valid"},
+		{"anything else", errors.New("connection refused"), "it could not be reached"},
+		{"already worded", importFailure{reason: "it is not a web page"}, "it is not a web page"},
+	} {
+		if got := failureReason(tc.err); got != tc.want {
+			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	if !errors.Is(unreadableError{reason: "x"}, ErrImportUnreadable) {
+		t.Error("a worded failure must still be an unreadable page")
+	}
+}
+
+type timeoutError struct{}
+
+func (timeoutError) Error() string   { return "i/o timeout" }
+func (timeoutError) Timeout() bool   { return true }
+func (timeoutError) Temporary() bool { return true }

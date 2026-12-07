@@ -107,7 +107,7 @@ export const SOURCES: {
       {
         type: "gsc_opportunities",
         label: "Close to page one",
-        description: "Searches at position 5–20 worth pushing",
+        description: "Searches just off page one worth pushing",
         shape: "Table",
         limit: true,
       },

@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
@@ -69,8 +70,91 @@ func pageToMarkdown(document, pageURL string) importedPage {
 	}
 	w := markdownWriter{base: base, title: page.Title}
 	w.block(body)
-	page.Markdown = strings.TrimSpace(w.out.String())
+	page.Markdown = dropLeadingChrome(strings.TrimSpace(w.out.String()), page.MetaDescription, base)
 	return page
+}
+
+// chromeScanBlocks is how many blocks at the top of a page are checked for
+// breadcrumbs, the description line and the byline.
+const chromeScanBlocks = 4
+
+var (
+	// markdownLink matches one [text](address) link as the writer prints it.
+	markdownLink = regexp.MustCompile(`\[(?:\\.|[^\]\\])*\]\(([^)\s]*)\)`)
+	// minutesRead matches "9 min read", "12 minute read".
+	minutesRead  = regexp.MustCompile(`(?i)\b\d+\s*(?:min|mins|minute|minutes)\b\.?\s*read\b`)
+	yearInText   = regexp.MustCompile(`\b(?:19|20)\d{2}\b`)
+	crumbBetween = strings.NewReplacer("\\", "", "/", "", ">", "", "›", "", "»", "", "|", "", "·", "", "•", "", "→", "", "-", "", ":", "")
+)
+
+// dropLeadingChrome removes what a page prints above its article that is not
+// the article: a breadcrumb (links that lead to the page's parent sections),
+// the description line the page repeats from its meta description (it has its
+// own field in the draft), and a short byline with a date and "min read". Only
+// the first few blocks are looked at and the scan stops at the first heading,
+// image or list, so real text is never taken for chrome.
+func dropLeadingChrome(markdown, description string, page *url.URL) string {
+	blocks := strings.Split(markdown, "\n\n")
+	var kept []string
+	for i, block := range blocks {
+		if i >= chromeScanBlocks || startsContent(block) {
+			kept = append(kept, blocks[i:]...)
+			break
+		}
+		if isBreadcrumb(block, page) || sameText(block, description) || isByline(block) {
+			continue
+		}
+		kept = append(kept, block)
+	}
+	return strings.TrimSpace(strings.Join(kept, "\n\n"))
+}
+
+// startsContent is true for blocks that are already the article's body.
+func startsContent(block string) bool {
+	return strings.HasPrefix(block, "#") || strings.HasPrefix(block, "![") || strings.HasPrefix(block, "- ") || strings.HasPrefix(block, "> ")
+}
+
+// isBreadcrumb is true for a block made only of links, each to a section
+// above this page ("Home / Blog"), with at most separators between them.
+func isBreadcrumb(block string, page *url.URL) bool {
+	links := markdownLink.FindAllStringSubmatch(block, -1)
+	if len(links) == 0 || len(links) > 6 || strings.TrimSpace(crumbBetween.Replace(markdownLink.ReplaceAllString(block, ""))) != "" {
+		return false
+	}
+	for _, l := range links {
+		if !isAncestor(l[1], page) {
+			return false
+		}
+	}
+	return true
+}
+
+// isAncestor says whether href is the site's home or a section the page sits in.
+func isAncestor(href string, page *url.URL) bool {
+	u, err := url.Parse(href)
+	if err != nil || page == nil || u.Host == "" {
+		return false
+	}
+	host := func(h string) string { return strings.TrimPrefix(strings.ToLower(h), "www.") }
+	if host(u.Host) != host(page.Host) {
+		return false
+	}
+	path := strings.TrimSuffix(u.Path, "/")
+	return path == "" || strings.HasPrefix(page.Path, path+"/")
+}
+
+// sameText compares a block with the meta description, ignoring case, spacing
+// and the backslashes the writer adds.
+func sameText(block, description string) bool {
+	clean := func(s string) string {
+		return strings.ToLower(strings.Join(strings.Fields(strings.ReplaceAll(s, `\`, "")), " "))
+	}
+	return description != "" && clean(block) == clean(description)
+}
+
+// isByline is true for one short line that carries a date and "min read".
+func isByline(block string) bool {
+	return utf8.RuneCountInString(block) <= 160 && !strings.Contains(block, "\n") && minutesRead.MatchString(block) && yearInText.MatchString(block)
 }
 
 type markdownWriter struct {

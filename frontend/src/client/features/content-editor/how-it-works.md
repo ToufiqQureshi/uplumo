@@ -13,7 +13,7 @@ Use the brief's keyword research to compare volume, difficulty and intent in you
 
 ## Edit a page that is already live
 
-Next to a page in Site Audit, in an AI answer that cites your site, or in the Pages tab of Google Search, press **Edit in Content Editor** (**Edit** there). Uplumo copies that page's title, headings and text into a draft and opens it, so you can fix it right away. Text the page shows literally, such as `<strong>` or `*required*`, stays text. Press it again later and the same draft opens with your edits. Only pages of the project's own website can be opened this way, and it costs no credits.
+Next to a page in Site Audit, in an AI answer that cites your site, or in the Pages tab of Google Search, press **Edit in Content Editor** (**Edit** there). Uplumo copies that page's title, headings and text into a draft and opens it, so you can fix it right away. Text the page shows literally, such as `<strong>` or `*required*`, stays text. The breadcrumb, the description line and the "author · date · min read" line a page prints above its article are left out of the text (the description goes in its own field). If the page cannot be read, the button says why (for example "the page was not found (HTTP 404)", "its address does not exist" or "the site refused our request"). From the Pages tab the editor opens with the page's top search as its target topic. Press it again later and the same draft opens with your edits. Only pages of the project's own website can be opened this way, and it costs no credits.
 
 ## What the score checks mean
 

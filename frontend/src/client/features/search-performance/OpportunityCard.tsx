@@ -1,15 +1,12 @@
 import { useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Check, EyeOff, FilePlus2, Undo2 } from "lucide-react";
+import { Check, ExternalLink, EyeOff, FilePlus2, Undo2 } from "lucide-react";
 import { Badge } from "@/client/components/ui/badge";
 import { Button } from "@/client/components/ui/button";
 import { EditPageButton } from "@/client/features/content-editor/EditPageButton";
+import { OpportunityFacts } from "@/client/features/search-performance/OpportunityFacts";
 import {
-  formatClicks,
-  formatCount,
-  formatPercent,
-  formatPosition,
   KIND_HINTS,
   KIND_LABELS,
 } from "@/client/features/search-performance/opportunities";
@@ -70,12 +67,18 @@ function WriteNewArticleButton({
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+/** Opens an address in a new tab, to look at it. It reads nothing and buys
+ *  nothing. */
+function OpenPageButton({ url }: { url: string }) {
   return (
-    <div className="min-w-24">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium tabular-nums">{value}</dd>
-    </div>
+    <Button
+      size="sm"
+      nativeButton={false}
+      render={<a href={url} target="_blank" rel="noopener noreferrer" />}
+    >
+      <ExternalLink data-icon="inline-start" aria-hidden />
+      Open page
+    </Button>
   );
 }
 
@@ -116,20 +119,11 @@ export function OpportunityCard({
             : current,
       ),
   });
-  const { metrics, enrichment } = item;
   const settled = item.status !== "new";
-  const features = [
-    enrichment?.features.peopleAlsoAsk ? "People Also Ask" : null,
-    enrichment?.features.featuredSnippet ? "Featured snippet" : null,
-    enrichment?.features.aiOverview ? "AI Overview" : null,
-  ].filter((value): value is string => value !== null);
-  const above = (enrichment?.topResults ?? [])
-    .filter((result) => result.domain)
-    .slice(0, 3);
-  const showTarget =
-    metrics.targetPosition !== undefined &&
-    metrics.targetPosition !== metrics.position &&
-    item.kind !== "decay";
+  const title =
+    item.kind === "foreign_hosts"
+      ? "Google sent traffic to subdomains you may not run"
+      : item.query || pageLabel(item.page);
   return (
     <article
       className={
@@ -137,14 +131,12 @@ export function OpportunityCard({
           ? "space-y-3 rounded-xl border bg-card p-4 opacity-70"
           : "space-y-3 rounded-xl border bg-card p-4"
       }
-      aria-label={item.query || pageLabel(item.page)}
+      aria-label={title}
     >
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
-          <h3 className="text-base font-semibold break-words">
-            {item.query || pageLabel(item.page)}
-          </h3>
-          {item.page ? (
+          <h3 className="text-base font-semibold break-words">{title}</h3>
+          {item.page && item.kind !== "foreign_hosts" ? (
             <p className="text-xs break-all text-muted-foreground">
               {item.page}
             </p>
@@ -162,68 +154,7 @@ export function OpportunityCard({
         </div>
       </header>
 
-      <dl className="flex flex-wrap gap-x-6 gap-y-2">
-        <Stat
-          label="Extra clicks a month"
-          value={`about ${formatClicks(item.impactClicks)}`}
-        />
-        {item.kind !== "decay" ? (
-          <Stat
-            label="Position"
-            value={
-              showTarget
-                ? `${formatPosition(metrics.position)} → ${formatPosition(metrics.targetPosition ?? 0)}`
-                : formatPosition(metrics.position)
-            }
-          />
-        ) : null}
-        <Stat
-          label={`Impressions (${metrics.windowDays} days)`}
-          value={formatCount(metrics.impressions)}
-        />
-        <Stat label="Clicks" value={formatCount(metrics.clicks)} />
-        {item.kind === "ctr_gap" && metrics.expectedCtr ? (
-          <Stat
-            label="Click rate"
-            value={`${formatPercent(metrics.ctr)} vs ${formatPercent(metrics.expectedCtr)}`}
-          />
-        ) : null}
-        {enrichment?.volume != null ? (
-          <Stat
-            label="Searches a month"
-            value={formatCount(enrichment.volume)}
-          />
-        ) : null}
-        {enrichment?.difficulty != null ? (
-          <Stat label="Difficulty" value={`${enrichment.difficulty} / 100`} />
-        ) : null}
-        {enrichment?.intent ? (
-          <Stat label="Intent" value={enrichment.intent} />
-        ) : null}
-      </dl>
-      {metrics.fallbackCurve ? (
-        <p className="text-xs text-muted-foreground">
-          Estimated with typical click rates: your site has too few searches at
-          this position to measure its own.
-        </p>
-      ) : null}
-
-      {above.length > 0 ? (
-        <p className="text-sm">
-          <span className="text-muted-foreground">Ranking above you: </span>
-          {above.map((result) => result.domain).join(", ")}
-        </p>
-      ) : null}
-      {features.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-sm text-muted-foreground">Google shows:</span>
-          {features.map((feature) => (
-            <Badge key={feature} variant="outline">
-              {feature}
-            </Badge>
-          ))}
-        </div>
-      ) : null}
+      <OpportunityFacts item={item} />
 
       <ol className="list-decimal space-y-1.5 pl-5 text-sm">
         {item.steps.map((step) => (
@@ -233,7 +164,9 @@ export function OpportunityCard({
 
       <div className="flex flex-wrap items-start gap-2">
         {!settled ? (
-          item.action === "edit_page" && item.page ? (
+          item.action === "open_page" && item.page ? (
+            <OpenPageButton url={item.page} />
+          ) : item.action === "edit_page" && item.page ? (
             <EditPageButton
               projectId={projectId}
               url={item.page}

@@ -42,6 +42,7 @@ beforeEach(() => {
     daily: [],
     prevDaily: [],
     strikingDistance: [],
+    strikingRange: { min: 8, max: 20 },
     countries: [],
     devices: [],
     pageChanges: [],
@@ -190,7 +191,7 @@ describe("buildSearchInsights", () => {
     expect(lines[0]?.text).toContain('"जूते ऑनलाइन 👟" gained 3 clicks');
   });
 
-  it("counts quick wins on positions 5 to 20", () => {
+  it("counts quick wins on the positions the server says", () => {
     report.strikingDistance = [
       {
         query: "x",
@@ -208,7 +209,11 @@ describe("buildSearchInsights", () => {
       },
     ];
     expect(buildSearchInsights(report, noFilter)[0]?.text).toBe(
-      "2 searches rank on positions 5–20: small improvements there bring the most new clicks.",
+      "2 searches rank on positions 8–20: small improvements there bring the most new clicks.",
+    );
+    report.strikingRange = { min: 10, max: 15 };
+    expect(buildSearchInsights(report, noFilter)[0]?.text).toContain(
+      "on positions 10–15:",
     );
   });
 });

@@ -14,6 +14,9 @@ export const OPPORTUNITY_KINDS = [
   "cannibalization",
   "decay",
   "content_gap",
+  "weak_page",
+  "dropped_page",
+  "foreign_hosts",
 ] as const;
 export type OpportunityKind = (typeof OPPORTUNITY_KINDS)[number];
 
@@ -28,6 +31,22 @@ const metricsSchema = z.object({
   fallbackCurve: z.boolean().optional(),
   clicksByWindow: z.array(z.number()).optional(),
   competingPages: z.array(z.string()).optional(),
+  // A grouped card: how many searches it adds up, and its strongest few.
+  queryCount: z.number().optional(),
+  queries: z
+    .array(
+      z.object({
+        query: z.string(),
+        impressions: z.number(),
+        clicks: z.number(),
+        position: z.number(),
+      }),
+    )
+    .optional(),
+  // The subdomain warning: hosts that are not the website's.
+  hosts: z
+    .array(z.object({ host: z.string(), clicks: z.number(), page: z.string() }))
+    .optional(),
 });
 
 const enrichmentSchema = z.object({
@@ -64,7 +83,7 @@ const enrichmentSchema = z.object({
 export const opportunitySchema = z.object({
   id: z.string(),
   kind: z.enum(OPPORTUNITY_KINDS),
-  action: z.enum(["edit_page", "new_article"]),
+  action: z.enum(["edit_page", "new_article", "open_page"]),
   query: z.string(),
   page: z.string(),
   impactClicks: z.number(),

@@ -170,13 +170,18 @@ func TestSearchPerformanceShaping(t *testing.T) {
 		t.Fatalf("totals = %+v", totals)
 	}
 	rows := buildStrikingDistanceRows([]SearchRow{
-		{Keys: []string{"term", "worse"}, Position: 9, Impressions: 50},
-		{Keys: []string{"term", "best"}, Position: 7, Impressions: 20},
+		{Keys: []string{"term", "worse"}, Position: 12, Impressions: 50},
+		{Keys: []string{"term", "best"}, Position: 9, Impressions: 20},
+		{Keys: []string{"nearly", "page"}, Position: 7.9, Impressions: 80},
+		{Keys: []string{"edge", "low"}, Position: 8, Impressions: 5},
+		{Keys: []string{"edge2", "high"}, Position: 20, Impressions: 4},
+		{Keys: []string{"far", "page"}, Position: 20.1, Impressions: 500},
 		{Keys: []string{"tie", "first"}, Position: 10, Impressions: 10},
 		{Keys: []string{"tie", "more"}, Position: 10, Impressions: 11},
 		{Keys: []string{"top", "page"}, Position: 4, Impressions: 100},
 	}, 100)
-	if len(rows) != 2 || rows[0].Query != "term" || rows[0].Page != "best" || rows[1].Page != "more" {
+	// Positions 8 to 20 only (StrikingMinPosition..StrikingMaxPosition).
+	if len(rows) != 4 || rows[3].Query != "edge2" || rows[0].Query != "term" || rows[0].Page != "best" || rows[1].Page != "more" {
 		t.Fatalf("striking distance rows = %+v", rows)
 	}
 }

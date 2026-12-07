@@ -7,7 +7,7 @@
 3. **What changed** lists up to four lines from the site's own data: the
    keyword that gained most, the keyword and page that lost most with the
    reason (lower position, fewer searches, or fewer clicks on the result),
-   the top country's share of clicks, and how many searches rank 5 to 20.
+   the top country's share of clicks, and how many searches rank 8 to 20 (almost on page one: the same positions the weekly opportunities use).
 4. **Keywords** and **Pages** list every query and page Google returned, with
    filters (including regular expressions), paging and export.
 5. **Countries** and **Devices** show where and on what people search, with

@@ -104,7 +104,7 @@ export function buildSearchInsights(
   const quickWins = hasPosition ? report.strikingDistance.length : 0;
   if (quickWins > 0) {
     insights.push({
-      text: `${quickWins} ${quickWins === 1 ? "search ranks" : "searches rank"} on positions 5–20: small improvements there bring the most new clicks.`,
+      text: `${quickWins} ${quickWins === 1 ? "search ranks" : "searches rank"} on positions ${report.strikingRange.min}–${report.strikingRange.max}: small improvements there bring the most new clicks.`,
       open: { tab: "queries" },
     });
   }

@@ -95,7 +95,8 @@ type usage struct {
 	ChargesCredits bool  `json:"chargesCredits"`
 	BalanceCredits int64 `json:"balanceCredits"`
 	MonthlyCredits int64 `json:"monthlyCredits"`
-	// PeriodStart is when the current billing month began; Spent covers it.
+	// PeriodStart is when the current billing month began (the last 30 days for
+	// an unlimited workspace); Spent covers it.
 	PeriodStart             time.Time      `json:"periodStart"`
 	PeriodEnd               *time.Time     `json:"periodEnd"`
 	Spent                   []FeatureSpend `json:"spent"`
@@ -115,6 +116,20 @@ func periodStart(now time.Time, end *time.Time) time.Time {
 	return time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
 }
 
+// unlimitedSpendDays is how far back an unlimited workspace's spend list
+// reaches. It has no billing month, and the usage chart beside the list shows
+// the same 30 days, so the two always agree.
+const unlimitedSpendDays = 30
+
+// spentSince is where the "where your credits went" list starts: the billing
+// month, or the last 30 days for a workspace that has no billing month.
+func spentSince(now time.Time, unlimited bool, end *time.Time) time.Time {
+	if unlimited {
+		return now.UTC().AddDate(0, 0, -unlimitedSpendDays)
+	}
+	return periodStart(now, end)
+}
+
 // usageHandler returns the active workspace's credits: what is left, what
 // the plan grants, where this month's went, and what each action costs.
 func usageHandler(logger *slog.Logger, svc *Service, credits *CreditLedgerService, now func() time.Time) http.HandlerFunc {
@@ -132,8 +147,9 @@ func usageHandler(logger *slog.Logger, svc *Service, credits *CreditLedgerServic
 		out := usage{
 			Plan: status.Plan, Unlimited: status.Unlimited, ChargesCredits: svc.PaymentsConfigured(),
 			MonthlyCredits: svc.MonthlyGrantFor(status.Plan), PeriodEnd: status.CurrentPeriodEnd,
-			PeriodStart: periodStart(now(), status.CurrentPeriodEnd), Spent: []FeatureSpend{}, Costs: ActionCosts(),
+			PeriodStart: spentSince(now(), status.Unlimited, status.CurrentPeriodEnd), Spent: []FeatureSpend{}, Costs: ActionCosts(),
 		}
+		billingStart := periodStart(now(), status.CurrentPeriodEnd)
 		if credits != nil {
 			if out.BalanceCredits, err = credits.GetBalance(r.Context(), user.OrganizationID); err == nil {
 				out.Spent, err = credits.SpendByFeature(r.Context(), user.OrganizationID, out.PeriodStart)
@@ -144,7 +160,7 @@ func usageHandler(logger *slog.Logger, svc *Service, credits *CreditLedgerServic
 				return
 			}
 		}
-		out.ForecastUntil = out.PeriodStart.AddDate(0, 1, 0)
+		out.ForecastUntil = billingStart.AddDate(0, 1, 0)
 		if out.PeriodEnd != nil {
 			out.ForecastUntil = *out.PeriodEnd
 		}

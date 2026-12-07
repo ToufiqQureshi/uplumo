@@ -238,7 +238,7 @@ func TestInsightsGroupImprovedDeclinedAndNext(t *testing.T) {
 			t.Errorf("declined lacks %q:\n%s", want, declined)
 		}
 	}
-	for _, want := range []string{"rank 5 to 20", "improve /rcm", "Check /old", "Fix broken internal link"} {
+	for _, want := range []string{"rank 8 to 20", "improve /rcm", "Check /old", "Fix broken internal link"} {
 		if !strings.Contains(next, want) {
 			t.Errorf("next steps lack %q:\n%s", want, next)
 		}
