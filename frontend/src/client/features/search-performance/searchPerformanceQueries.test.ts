@@ -162,3 +162,37 @@ describe("top search of one page", () => {
     ).toBeUndefined();
   });
 });
+
+describe("report from an older server", () => {
+  const report = {
+    connected: true,
+    range: {
+      startDate: "2026-09-26",
+      endDate: "2026-10-24",
+      prevStartDate: "2026-08-28",
+      prevEndDate: "2026-09-25",
+      comparisonAvailable: true,
+    },
+    totals: { clicks: 1, impressions: 10, ctr: 0.1, position: 4 },
+    prevTotals: { clicks: 1, impressions: 10, ctr: 0.1, position: 4 },
+    daily: [],
+    strikingDistance: [],
+    countries: [],
+  };
+
+  it("renders without the striking range, and keeps it when the server sends it", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json(report));
+    const old = await getSearchPerformanceReport({ data: { projectId: "p1" } });
+    expect(old.connected && old.strikingRange).toBeUndefined();
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      Response.json({ ...report, strikingRange: { min: 8, max: 20 } }),
+    );
+    const current = await getSearchPerformanceReport({
+      data: { projectId: "p1" },
+    });
+    expect(current.connected && current.strikingRange).toEqual({
+      min: 8,
+      max: 20,
+    });
+  });
+});

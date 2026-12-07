@@ -102,9 +102,15 @@ export function buildSearchInsights(
   }
 
   const quickWins = hasPosition ? report.strikingDistance.length : 0;
+  // The server says which positions count; an older server does not, and the
+  // line then names no numbers instead of guessing them.
+  const range = report.strikingRange;
+  const where = range
+    ? `on positions ${range.min}–${range.max}`
+    : "just off page one";
   if (quickWins > 0) {
     insights.push({
-      text: `${quickWins} ${quickWins === 1 ? "search ranks" : "searches rank"} on positions ${report.strikingRange.min}–${report.strikingRange.max}: small improvements there bring the most new clicks.`,
+      text: `${quickWins} ${quickWins === 1 ? "search ranks" : "searches rank"} ${where}: small improvements there bring the most new clicks.`,
       open: { tab: "queries" },
     });
   }

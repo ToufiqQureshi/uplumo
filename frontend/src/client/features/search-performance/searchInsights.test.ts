@@ -216,4 +216,20 @@ describe("buildSearchInsights", () => {
       "on positions 10–15:",
     );
   });
+
+  it("still reads well from an older server that sends no range", () => {
+    report.strikingDistance = [
+      {
+        query: "x",
+        page: "https://example.test/x",
+        clicks: 0,
+        impressions: 50,
+        position: 7,
+      },
+    ];
+    delete report.strikingRange;
+    expect(buildSearchInsights(report, noFilter)[0]?.text).toBe(
+      "1 search ranks just off page one: small improvements there bring the most new clicks.",
+    );
+  });
 });
