@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -30,7 +31,7 @@ func shopSite(t *testing.T, wwwRedirects bool) *httptest.Server {
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if wwwRedirects && strings.HasPrefix(r.Host, "www.") {
-			http.Redirect(w, r, "http://audit.test"+r.URL.Path, http.StatusMovedPermanently)
+			http.Redirect(w, r, "http://audit.test"+r.URL.Path, http.StatusMovedPermanently) //nolint:gosec // test server: always the fixed test host
 			return
 		}
 		switch r.URL.Path {
@@ -179,9 +180,13 @@ func TestSiteGraphReportsHSTSOncePerSite(t *testing.T) {
 }
 
 func TestProbeSiteHostsHTTPS(t *testing.T) {
+	// The two probes run at once.
+	var mu sync.Mutex
 	asked := []string{}
 	fetch := func(_ context.Context, rawURL string) CrawlResult {
+		mu.Lock()
 		asked = append(asked, rawURL)
+		mu.Unlock()
 		if strings.HasPrefix(rawURL, "http://") {
 			return CrawlResult{CrawledPageResult: CrawledPageResult{StatusCode: 200, FetchClass: FetchOK, IsHTML: true}}
 		}

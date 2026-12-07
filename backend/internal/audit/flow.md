@@ -1,4 +1,38 @@
-# Flow: shared role reports
+# Flow: site audit
+
+**Paid calls per audit: 0** for the crawl and every check in it (the optional
+JavaScript rendering is billed separately, see `rendering*.go`). **Off-page
+card: 0 on open, 2 DataForSEO calls per "Check backlinks" click.**
+
+## Run an audit
+
+Audit screen -> `POST .../audit/start` -> the job crawls from the start URL:
+
+1. Two free requests probe the other host (www or not) and plain HTTP
+   (`probeSiteHosts`). A 2xx HTML answer instead of a redirect is one
+   site-wide issue.
+2. Every crawled page goes to `siteGraph.addPage`. Links to the other host are
+   moved onto the start host, so the page limit is not spent on copies.
+3. When the queue is empty (`crawlComplete = true`) or the page limit stops it
+   (`false`), `siteGraph.issues` adds: broken links with the pages that link to
+   them, orphan sitemap pages (only when complete), and one site-wide issue
+   each for HSTS, canonical and links to the other host.
+4. `CompleteAudit` stores `pages_total = pages_crawled`: the free plan's audit
+   allowance counts the pages the audit used, not the limit picked.
+
+## Off-page card (backlinks)
+
+Opening an audit -> `OffPageCard` -> `POST .../backlinks/overview` with
+`X-Cached-Only: 1` (free: answers from the 24 h Redis cache / 30-day snapshot,
+or 409 `refresh_required`). With nothing cached the card shows "Check
+backlinks" with the cost (`billing.ActionBacklinksOverview`: about 63
+credits, at most 154). The click sends the same request without the header:
+summary + one-year history = **2 DataForSEO calls**, through the spend guard,
+singleflight per target, no retry. The card and the Backlinks page share the
+query key and the server cache, so one purchase serves both. Plans without
+Backlinks get 402 `payment_required` and the card is hidden.
+
+## Shared role reports
 
 **Paid calls per click: 0.** Nothing here calls DataForSEO, OpenRouter or any
 other provider. Creating, listing, revoking and reading a link only touch

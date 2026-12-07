@@ -294,7 +294,7 @@ function ProgressCard({
                       ? ` (${status.lighthouseFailed} failed)`
                       : ""
                   }`
-                : `${status.pagesCrawled} / ${status.pagesTotal} pages`}
+                : `${status.pagesCrawled} ${status.pagesCrawled === 1 ? "page" : "pages"} checked (limit ${status.pagesTotal})`}
             </ProgressLabel>
             <ProgressValue />
           </Progress>

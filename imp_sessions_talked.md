@@ -1,3 +1,9 @@
+## 7 Dec 2026 — Site audit upgrade (technical, on-page, content, off-page)
+
+- Owner: the audit is "basic", reports sent to developer / SEO / content confuse the team; asked for one PR that makes it an advanced audit and fixes "10-page site shows 50 pages used". Said "cost tu apne hisab se laga de", "sab kuch ek PR me", "dhyan se code karna".
+- Done: pages used = pages crawled (migration 00073 gives back old over-counts); root causes reported once (www/non-www, HTTP→HTTPS, site-wide HSTS/canonical, links to the other host); broken links name the linking pages + anchor; orphan pages only on a complete crawl; evidence on every issue; "Fix these first" plan with owner; owner filter; off-page backlink card (free from cache, "Check backlinks" = 2 DataForSEO calls ≈63 credits, max 154).
+- Open for owner: GSC clicks per page in the plan's priority (not built); whether the off-page check should be part of the audit price instead of a separate click.
+
 ## 7 Dec 2026 — DataForSEO status codes and Nov 2026 docs
 
 - Owner asked for a DataForSEO bug hunt against the latest docs (errors page updated 25 Nov 2026), then said "haan, ek PR me sab fix kar".

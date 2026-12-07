@@ -65,7 +65,7 @@ export const AUDIT_ISSUE_TYPES = {
     explanation:
       "Pages of your site link to this URL, and it returns an error status (4xx). The pages that link to it are listed. Broken links waste crawl budget, leak link equity, and frustrate users — they are among the most common and most damaging technical SEO issues.",
     howToFix:
-      "Open each page listed under \"Linked from\" and change the link to the correct live URL, or remove it. If the target moved, link straight to its new URL instead of relying on a redirect. A link written without http:// or mailto: (for example an email address) also ends up here.",
+      'Open each page listed under "Linked from" and change the link to the correct live URL, or remove it. If the target moved, link straight to its new URL instead of relying on a redirect. A link written without http:// or mailto: (for example an email address) also ends up here.',
   },
   "missing-title": {
     severity: "critical",

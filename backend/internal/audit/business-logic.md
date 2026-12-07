@@ -1,0 +1,24 @@
+# Business rules of the site audit
+
+- **Bill what was used.** A finished or failed audit stores the pages it
+  crawled as `pages_total`, and the Lighthouse checks it ran as
+  `lighthouse_total`. The free plan's allowance adds these up; it used to add
+  the page limit (50) even for a 10-page site. Migration `00073` gave back what
+  older audits over-counted.
+- **No paid call without a click.** The crawl, the redirect probes and every
+  check are free. The off-page card reads the cache only on open
+  (`X-Cached-Only`), and buys only after a click that shows the cost from
+  `billing/costs.go`; the cost shown equals what the spend guard charges.
+  `retry: false`, no refetch on focus or reconnect, a double click is one
+  request.
+- **Never claim a check that did not run.** Orphan pages need a complete crawl
+  and a sitemap; a crawl stopped by the page limit reports none, and the
+  shared report does not list the check as passed. Audits from before these
+  checks (`crawl_complete` null) do not list the new checks as passed either.
+- **Report the cause once.** A site served on both www and non-www is one
+  critical issue, not dozens of duplicate titles; missing HSTS and missing
+  canonical are one site-wide issue each; a broken URL is reported once with
+  the pages that link to it.
+- **Show only what the data supports.** No generic advice cards: the action
+  plan, owner counts and off-page stats are built from this audit's own rows,
+  and fields the provider did not return are hidden.

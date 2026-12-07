@@ -1,4 +1,5 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo } from "react";
+import { StatsStrip } from "@/client/features/audit/results/StatsStrip";
 import { ShieldAlert } from "lucide-react";
 import {
   exportIssues,
@@ -7,23 +8,16 @@ import {
 } from "@/client/features/audit/results/export";
 import type { AuditResultsData } from "@/client/features/audit/results/types";
 import { isLighthouseFailure } from "@/client/features/audit/results/AuditResultsTableFilterLogic";
-import {
-  IssuesView,
-  resolveIssueSeverity,
-} from "@/client/features/audit/results/IssuesView";
+import { IssuesView } from "@/client/features/audit/results/IssuesView";
 import { partitionIgnoredIssues } from "@/client/features/audit/results/ignoredIssues";
 import { useIgnoredIssues } from "@/client/features/audit/results/useIgnoredIssues";
 import { PagesTable } from "@/client/features/audit/results/PagesTable";
 import { ShopifyCrawlWarning } from "@/client/features/audit/results/ShopifyCrawlWarning";
 import { RenderingWarnings } from "@/client/features/audit/results/RenderingWarnings";
 import { AiReadinessCard } from "@/client/features/audit/results/AiReadinessCard";
+import { OffPageCard } from "@/client/features/audit/results/OffPageCard";
 import { PerformanceTable } from "@/client/features/audit/results/ResultsTables";
-import {
-  BotProtectionAdvice,
-  SCORE_TEXT_CLASS,
-  scoreTone,
-  SeverityBadge,
-} from "@/client/features/audit/shared";
+import { BotProtectionAdvice } from "@/client/features/audit/shared";
 import { ExportMenu } from "@/client/components/ExportMenu";
 import {
   Alert,
@@ -158,11 +152,17 @@ export function ResultsView({
 
       <StatsStrip
         pagesCrawled={audit.pagesCrawled}
+        crawlComplete={audit.crawlComplete ?? null}
+        pageLimit={audit.config.maxPages}
         issues={issues}
         totalLighthouse={lighthouse.length}
         averageResponseMs={stats.averageResponseMs}
         lighthouseSummary={stats.lighthouseSummary}
       />
+
+      {activeTab === "issues" && (
+        <OffPageCard projectId={projectId} startUrl={audit.startUrl} />
+      )}
 
       {activeTab === "issues" && (
         <IssuesView
@@ -285,131 +285,4 @@ function ResultsHeader({
       ))}
     </DataTableTabs>
   );
-}
-
-interface StatItem {
-  label: string;
-  value: string;
-  valueClass?: string;
-  sub?: ReactNode;
-}
-
-function StatsStrip({
-  pagesCrawled,
-  issues,
-  totalLighthouse,
-  averageResponseMs,
-  lighthouseSummary,
-}: {
-  pagesCrawled: number;
-  issues: AuditResultsData["issues"];
-  totalLighthouse: number;
-  averageResponseMs: number;
-  lighthouseSummary: {
-    failed: number;
-    avgPerformance: number | null;
-    avgSeo: number | null;
-    avgAccessibility: number | null;
-  };
-}) {
-  const severityCounts = useMemo(() => {
-    const counts = { critical: 0, warning: 0, info: 0 };
-    for (const issue of issues) {
-      counts[resolveIssueSeverity(issue)] += 1;
-    }
-    return counts;
-  }, [issues]);
-
-  const items: StatItem[] = [
-    { label: "Pages crawled", value: String(pagesCrawled) },
-    {
-      label: "Issues found",
-      value: String(issues.length),
-      valueClass: issues.length === 0 ? "text-success" : "",
-      sub: issues.length > 0 && (
-        <span className="flex flex-wrap items-center gap-1">
-          {(["critical", "warning", "info"] as const).map((severity) =>
-            severityCounts[severity] > 0 ? (
-              <SeverityBadge
-                key={severity}
-                severity={severity}
-                title={severity}
-              >
-                {severityCounts[severity]}
-              </SeverityBadge>
-            ) : null,
-          )}
-        </span>
-      ),
-    },
-    { label: "Avg response", value: `${averageResponseMs}ms` },
-  ];
-
-  if (totalLighthouse > 0) {
-    items.push(
-      { label: "Lighthouse tests", value: String(totalLighthouse) },
-      {
-        label: "Avg Lighthouse perf",
-        value:
-          lighthouseSummary.avgPerformance == null
-            ? "-"
-            : String(lighthouseSummary.avgPerformance),
-        valueClass: scoreClass(lighthouseSummary.avgPerformance),
-      },
-      {
-        label: "Avg Lighthouse SEO",
-        value:
-          lighthouseSummary.avgSeo == null
-            ? "-"
-            : String(lighthouseSummary.avgSeo),
-        valueClass: scoreClass(lighthouseSummary.avgSeo),
-      },
-      {
-        label: "Avg Lighthouse a11y",
-        value:
-          lighthouseSummary.avgAccessibility == null
-            ? "-"
-            : String(lighthouseSummary.avgAccessibility),
-        valueClass: scoreClass(lighthouseSummary.avgAccessibility),
-      },
-      {
-        label: "Lighthouse failures",
-        value: String(lighthouseSummary.failed),
-        valueClass:
-          lighthouseSummary.failed > 0 ? "text-destructive" : "text-success",
-      },
-    );
-  }
-
-  const columnsClass =
-    items.length === 3
-      ? "grid-cols-1 sm:grid-cols-3"
-      : "grid-cols-2 md:grid-cols-4";
-
-  return (
-    <div
-      className={`grid ${columnsClass} gap-px rounded-lg border border-border bg-border overflow-hidden`}
-    >
-      {items.map((item) => (
-        <div key={item.label} className="bg-card px-4 py-3">
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
-            {item.label}
-          </p>
-          <p
-            className={`text-xl font-semibold mt-0.5 tabular-nums ${item.valueClass ?? ""}`}
-          >
-            {item.value}
-          </p>
-          {item.sub && (
-            <div className="text-xs text-muted-foreground mt-1">{item.sub}</div>
-          )}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function scoreClass(score: number | null) {
-  const tone = scoreTone(score);
-  return tone ? SCORE_TEXT_CLASS[tone] : "";
 }
