@@ -32,6 +32,19 @@ export interface RankTrackingCompetitor {
   title: string;
 }
 
+export interface RankTrackingAIOverviewSource {
+  domain: string;
+  url: string;
+  title: string;
+}
+
+/** Google's AI Overview on the SERP and whether it cites the tracked domain. */
+export interface RankTrackingAIOverview {
+  cited: boolean;
+  citedUrl?: string;
+  sources: RankTrackingAIOverviewSource[];
+}
+
 export interface RankTrackingDeviceResult {
   position: number | null;
   previousPosition: number | null;
@@ -39,6 +52,11 @@ export interface RankTrackingDeviceResult {
   serpFeatures: string[];
   /** Missing in results cached before competitors were retained. */
   competitors?: RankTrackingCompetitor[];
+  /**
+   * Null when the SERP had no AI Overview, or was checked before overviews
+   * were kept (then serpFeatures still lists "ai_overview").
+   */
+  aiOverview?: RankTrackingAIOverview | null;
 }
 
 export interface RankTrackingRow {

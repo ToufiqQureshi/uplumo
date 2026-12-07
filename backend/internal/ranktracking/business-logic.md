@@ -1,0 +1,18 @@
+# Rank tracking: business rules
+
+- **Shown cost = charged cost.** `EstimateCheck` prices every keyword/device
+  pair at the full depth, and the provider crawls the full depth
+  (`stop_crawl_on_match` is rejected for Google since Dec 2026), so credits
+  taken never exceed what the screen showed.
+- **No double billing.** Each live lookup carries an idempotency key per run,
+  keyword and device; a retried job skips pairs already stored.
+- **Stop on errors that repeat.** A billing error or an invalid field ends the
+  run early, because every failed task is still billed.
+- **Keep what we paid for.** The top 20 organic results and the AI Overview
+  citations come in the same response as the position, so they are stored
+  instead of thrown away. Keeping them adds no paid call.
+- **No paid async AI Overview.** `load_async_ai_overview` costs $0.002 more per
+  call; it stays off until the owner decides otherwise.
+- **One active run per config**, and scheduled runs use the cheaper queue.
+- **Workspace scope.** Every route checks the config belongs to the project in
+  the URL.

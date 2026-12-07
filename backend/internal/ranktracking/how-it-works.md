@@ -1,0 +1,14 @@
+# How rank tracking works
+
+1. Add a domain, choose the country (or a city), language, devices, how deep
+   to look (top 10 to top 100) and a schedule.
+2. Add keywords. Uplumo shows what a check costs before you run it.
+3. Click "Check now", or let the schedule run it. Each keyword is searched on
+   Google for each device you chose.
+4. The table shows where you rank, the page that ranks, and how that changed.
+   Hover a position to see who ranks above you.
+5. When Google shows an AI Overview for a keyword, the badge says whether it
+   cites your site. Hover it to see the pages it cites. Above the table, a
+   line says how many of your keywords show an AI Overview, how many cite you,
+   and which sites are cited instead.
+6. Charts and the history view show how positions moved over time.
