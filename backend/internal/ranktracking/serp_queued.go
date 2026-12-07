@@ -81,10 +81,6 @@ func (p DataForSEOSerp) PostTasks(ctx context.Context, organizationID string, re
 			"device":        t.Device,
 			"os":            map[string]string{"desktop": "windows", "mobile": "android"}[t.Device],
 			"depth":         req.Depth,
-			"stop_crawl_on_match": []map[string]string{
-				{"match_value": req.TargetDomain, "match_type": "with_subdomains"},
-			},
-			"find_targets_in": []string{"organic"},
 			// Echoed on the response entry: how a task id maps back to a keyword
 			// without relying on order.
 			"tag": tag,

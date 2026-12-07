@@ -60,9 +60,9 @@ const (
 // also records each call's cost against the organization.
 type DataForSEOSerp struct{ Client *dataforseo.Client }
 
-// CheckLive asks Google for the keyword at the config's depth. It stops the
-// crawl once the target is found among organic results, because the provider
-// bills only the pages it crawled.
+// CheckLive asks Google for the keyword at the config's depth. DataForSEO
+// rejects stop_crawl_on_match for Google (40501, since Dec 2026), so the whole
+// depth is crawled, which is what EstimateCheck already charges.
 func (p DataForSEOSerp) CheckLive(ctx context.Context, organizationID string, req CheckRequest) (CheckResult, error) {
 	if req.Depth < 10 || req.Depth > 100 || req.Depth%10 != 0 {
 		return CheckResult{}, fmt.Errorf("rank check depth %d is not a provider depth", req.Depth)
@@ -73,10 +73,6 @@ func (p DataForSEOSerp) CheckLive(ctx context.Context, organizationID string, re
 		"device":        req.Device,
 		"os":            map[string]string{"desktop": "windows", "mobile": "android"}[req.Device],
 		"depth":         req.Depth,
-		"stop_crawl_on_match": []map[string]string{
-			{"match_value": req.TargetDomain, "match_type": "with_subdomains"},
-		},
-		"find_targets_in": []string{"organic"},
 	}
 	if req.LocationName != nil && *req.LocationName != "" {
 		task["location_name"] = *req.LocationName

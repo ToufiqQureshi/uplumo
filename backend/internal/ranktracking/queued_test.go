@@ -447,7 +447,7 @@ func TestDataForSEOQueuedTasks(t *testing.T) {
 	}
 	first := postBody[0]
 	if first["tag"] != "k1:desktop" || first["location_name"] != "Pune" || first["location_code"] != nil || first["os"] != "windows" ||
-		first["depth"] != float64(30) || first["stop_crawl_on_match"] == nil || postBody[1]["os"] != "android" {
+		first["depth"] != float64(30) || first["stop_crawl_on_match"] != nil || first["find_targets_in"] != nil || postBody[1]["os"] != "android" {
 		t.Errorf("request = %v", first)
 	}
 	if len(recorder.costs) != 3 {
