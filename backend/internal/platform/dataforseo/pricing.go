@@ -27,9 +27,11 @@ const (
 	serpPriorityFactor = 2
 	serpOperatorFactor = 5
 	// DataForSEO Labs and Backlinks rates reflect their July 1, 2026 updates.
-	labsTaskUSD          = 0.012
-	labsRowUSD           = 0.00012
-	labsDefaultRows      = 1000
+	labsTaskUSD     = 0.012
+	labsRowUSD      = 0.00012
+	labsDefaultRows = 1000
+	// Historical Labs endpoints bill ten times the ordinary Labs rates.
+	labsHistoricalFactor = 10
 	backlinksTaskUSD     = 0.024
 	backlinksRowUSD      = 0.000036
 	backlinksDefaultRows = 1000
@@ -58,8 +60,9 @@ const (
 )
 
 // serpOperator matches advanced search operators, which Google SERP endpoints
-// bill at five times the price.
-var serpOperator = regexp.MustCompile(`(?i)(allinanchor|allintext|allintitle|allinurl|cache|define|definition|filetype|id|inanchor|info|intext|intitle|inurl|link|site):`)
+// bill at five times the price. An operator starts a word: "android:" is not
+// "id:".
+var serpOperator = regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}_])(allinanchor|allintext|allintitle|allinurl|cache|define|definition|filetype|id|inanchor|info|intext|intitle|inurl|link|site):`)
 
 // freePaths are lookups DataForSEO does not charge for.
 var freePaths = []string{"/v3/appendix/", "/v3/serp/google/locations", "/v3/on_page/raw_html"}
@@ -176,6 +179,9 @@ func taskCeiling(path string, task map[string]any) float64 {
 		if clickstream, _ := task["include_clickstream_data"].(bool); clickstream {
 			price *= 2
 		}
+		if strings.Contains(path, "/historical_") {
+			price *= labsHistoricalFactor
+		}
 		return price
 	case strings.HasPrefix(path, "/v3/backlinks/"):
 		return backlinksTaskUSD + backlinksRowUSD*rows(task, backlinksDefaultRows)
@@ -210,6 +216,11 @@ func serpCeiling(path string, task map[string]any) float64 {
 		return price
 	}
 	pages := math.Max(1, math.Ceil(number(task, "depth", defaultSerpDepth)/10))
+	// resolve_poisoned_results (Nov 2026) adds one page at the task's mode and
+	// priority, whether or not anything was replaced.
+	if poisoned, _ := task["resolve_poisoned_results"].(bool); poisoned {
+		pages++
+	}
 	price := serpLivePageUSD + (pages-1)*serpLiveExtraUSD
 	if strings.Contains(path, "/task_post") {
 		price = serpQueuedPageUSD + (pages-1)*serpQueuedExtraUSD

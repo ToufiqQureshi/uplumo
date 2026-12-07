@@ -1,10 +1,13 @@
 package localvisibility
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/toufiqqureshi/uplumo/backend/internal/platform/spend"
 )
 
 // The prices on the buttons, from DataForSEO's Oct 2026 prices at priority 2
@@ -112,5 +115,26 @@ func TestTruncateBytesNeverSplitsACharacter(t *testing.T) {
 		if got := truncateBytes(tc.in, tc.limit); got != tc.want || len(got) > tc.limit {
 			t.Errorf("truncateBytes(%q, %d) = %q, want %q", tc.in, tc.limit, got, tc.want)
 		}
+	}
+}
+
+type collectClient struct{ body string }
+
+func (c collectClient) Do(context.Context, string, spend.Feature, string, string, []byte, bool) (json.RawMessage, error) {
+	return nil, errors.New("not used")
+}
+
+func (c collectClient) DoUnmetered(context.Context, string, string, []byte, bool) (json.RawMessage, error) {
+	return json.RawMessage(c.body), nil
+}
+
+func TestCollectKeepsPartialResults(t *testing.T) {
+	// 40106: some pages could not be fetched; the returned ones are billed and usable.
+	got, err := collect(t.Context(), collectClient{`{"status_code":20000,"tasks":[{"status_code":40106,"result":[{"items":[1]}]}]}`}, endpointMaps, "id")
+	if err != nil || string(got) != `{"items":[1]}` {
+		t.Fatalf("collect() = %s, %v; want the partial result", got, err)
+	}
+	if _, err := collect(t.Context(), collectClient{`{"status_code":20000,"tasks":[{"status_code":40501,"result":[{"items":[1]}]}]}`}, endpointMaps, "id"); err == nil {
+		t.Fatal("a failed task was accepted")
 	}
 }

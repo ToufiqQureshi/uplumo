@@ -303,6 +303,9 @@ func TestParseSerpAndHeadings(t *testing.T) {
 	if a := parseSerp([]byte(`{"status_code":20000,"tasks":[{"status_code":40102}]}`)); a.status != serpReady || len(a.results) != 0 {
 		t.Error("No Search Results is an empty SERP, not a failure")
 	}
+	if a := parseSerp([]byte(`{"status_code":20000,"tasks":[{"status_code":40106,"result":[{"items":[{"type":"organic","rank_group":1,"domain":"a.com","url":"https://a.com/"}]}]}]}`)); a.status != serpReady || len(a.results) != 1 {
+		t.Errorf("partial results are a ready SERP: %+v", a)
+	}
 	if parseSerp([]byte(`{"status_code":20000,"tasks":[{"status_code":40501}]}`)).status != serpFailed || parseSerp([]byte(`nope`)).status != serpFailed {
 		t.Error("a failed task or bad body fails")
 	}

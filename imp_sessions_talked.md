@@ -1,3 +1,10 @@
+## 7 Dec 2026 — DataForSEO status codes and Nov 2026 docs
+
+- Owner asked for a DataForSEO bug hunt against the latest docs (errors page updated 25 Nov 2026), then said "haan, ek PR me sab fix kar".
+- Fixed: 40106 partial results are used and charged for the pages returned (were an error, our loss); rate, concurrency and duplicate-task limits (40202/40205/40206/40209) and account refusals (40100/40104/40201/40207) release the hold instead of leaving it pending as "billing issue"; 40101/40107 are recorded at $0 (DataForSEO refunds them); 50001 and 40107 are outages; HTTP 401/402 are billing issues; "android:" no longer holds 5x as a search operator; resolve_poisoned_results and historical Labs endpoints are priced if ever sent.
+- Queued rank checks now send `resolve_goto_urls` (free per DataForSEO help page, 4 Dec 2026). Live checks do not (adds up to 40 s, our timeout is 60 s).
+- Open for the owner: `resolve_poisoned_results` (+1 SERP page per task, doubles a top-10 check) for rank tracking; Gemini answers on the Standard queue (Nov 19) instead of Live; page-level LLM Mentions (Nov 23). Each needs its own price and "haan".
+
 ## 7 Dec 2026 — Opportunities quality fixes from live QA
 
 - Owner approved ("sab ek PR me complete kar") fixing everything the uplumo.com and theshalimarhotel.com QA found: Opportunities picked 3 worthless cards while 52 related searches on one page gave none (fixed floor of 20 impressions), spam subdomains and a dead page became "refresh" cards, and several smaller screens disagreed.

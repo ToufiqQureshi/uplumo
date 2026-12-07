@@ -447,7 +447,8 @@ func TestDataForSEOQueuedTasks(t *testing.T) {
 	}
 	first := postBody[0]
 	if first["tag"] != "k1:desktop" || first["location_name"] != "Pune" || first["location_code"] != nil || first["os"] != "windows" ||
-		first["depth"] != float64(30) || first["stop_crawl_on_match"] != nil || first["find_targets_in"] != nil || postBody[1]["os"] != "android" {
+		first["depth"] != float64(30) || first["stop_crawl_on_match"] != nil || first["find_targets_in"] != nil || postBody[1]["os"] != "android" ||
+		first["resolve_goto_urls"] != true {
 		t.Errorf("request = %v", first)
 	}
 	if len(recorder.costs) != 3 {
@@ -470,6 +471,10 @@ func TestDataForSEOQueuedTasks(t *testing.T) {
 		if out, err := p.CollectTask(ctx, "x", "example.com"); err != nil || !out.Pending {
 			t.Errorf("status %d = %+v, %v; want %s", status, out, err, want)
 		}
+	}
+	taskGet.Store(`{"status_code":20000,"tasks":[{"status_code":40106,"status_message":"Task completed with partial results.","result":[{"items":[{"type":"organic","rank_group":7,"domain":"example.com","url":"https://example.com/"}]}]}]}`)
+	if out, err := p.CollectTask(ctx, "x", "example.com"); err != nil || out.Failed != "" || pos(out.Result.Position) != 7 {
+		t.Errorf("partial results = %+v, %v; want the pages that were returned", out, err)
 	}
 	taskGet.Store(`{"status_code":20000,"tasks":[{"status_code":40501,"status_message":"No Search Results."}]}`)
 	if out, err := p.CollectTask(ctx, "x", "example.com"); err != nil || out.Failed != "" || out.Result.Position != nil || out.Result.SerpFeatures == nil {

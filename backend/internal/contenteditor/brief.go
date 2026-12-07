@@ -327,7 +327,7 @@ func firstTaskResult(payload []byte) (json.RawMessage, error) {
 			Result     []json.RawMessage `json:"result"`
 		} `json:"tasks"`
 	}
-	if err := json.Unmarshal(payload, &envelope); err != nil || envelope.StatusCode != 20000 || len(envelope.Tasks) == 0 || envelope.Tasks[0].StatusCode != 20000 || len(envelope.Tasks[0].Result) == 0 {
+	if err := json.Unmarshal(payload, &envelope); err != nil || envelope.StatusCode != 20000 || len(envelope.Tasks) == 0 || !dataforseo.Delivered(envelope.Tasks[0].StatusCode) || len(envelope.Tasks[0].Result) == 0 {
 		return nil, errors.New("DataForSEO returned an invalid SERP brief response")
 	}
 	return envelope.Tasks[0].Result[0], nil
