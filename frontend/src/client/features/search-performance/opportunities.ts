@@ -26,6 +26,9 @@ export const KIND_LABELS: Record<OpportunityKind, string> = {
   cannibalization: "Two pages compete",
   decay: "Losing clicks",
   content_gap: "No page for this yet",
+  weak_page: "Page ranks too low",
+  dropped_page: "Page dropped out of Google",
+  foreign_hosts: "Traffic on other subdomains",
 };
 
 export const KIND_HINTS: Record<OpportunityKind, string> = {
@@ -34,6 +37,9 @@ export const KIND_HINTS: Record<OpportunityKind, string> = {
   cannibalization: "Pick one main page for the search.",
   decay: "Refresh a page that is fading.",
   content_gap: "Write a new article.",
+  weak_page: "Expand a page that ranks far down for this question.",
+  dropped_page: "Check why Google no longer shows this page.",
+  foreign_hosts: "Check these subdomains are yours.",
 };
 
 const KIND_ORDER: OpportunityKind[] = [
@@ -41,8 +47,15 @@ const KIND_ORDER: OpportunityKind[] = [
   "ctr_gap",
   "cannibalization",
   "decay",
+  "weak_page",
+  "dropped_page",
   "content_gap",
 ];
+
+/** The free warning card that goes above everything else, if there is one. */
+export function subdomainWarning(items: Opportunity[]): Opportunity | null {
+  return items.find((item) => item.kind === "foreign_hosts") ?? null;
+}
 
 /** Cards grouped by kind, each group's cards by impact, groups by their
  *  biggest card. Empty kinds are left out. */

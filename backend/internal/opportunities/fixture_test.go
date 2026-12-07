@@ -227,7 +227,7 @@ func (pages) Headings(context.Context, string, string) ([]string, error) {
 // biggest first, each on its own page.
 func strikingInputs(n int) func() *gsc.OpportunityInputs {
 	return func() *gsc.OpportunityInputs {
-		in := &gsc.OpportunityInputs{Connected: true, WindowDays: 91, MinImpressions: 20, DecayAvailable: true, CTRCurve: map[int]float64{5: 0.1}}
+		in := &gsc.OpportunityInputs{Connected: true, WindowDays: 91, DecayAvailable: true, CTRCurve: map[int]float64{5: 0.1}}
 		for i := range n {
 			page := fmt.Sprintf("https://example.com/p%d", i)
 			in.Queries = append(in.Queries, gsc.OpportunityQuery{Query: fmt.Sprintf("kw%d", i), Impressions: float64(5000 - i*100), Clicks: 10, Position: 12,

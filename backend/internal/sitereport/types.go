@@ -228,7 +228,7 @@ type Change struct {
 	PrevPosition float64
 }
 
-// Opportunity is a query ranking 5 to 20 (Search Console striking distance), where a small
+// Opportunity is a query ranking at the Search Console striking distance (gsc.StrikingMinPosition to gsc.StrikingMaxPosition), where a small
 // move up brings the most new clicks.
 type Opportunity struct {
 	Query       string  `json:"query"`

@@ -11,6 +11,10 @@ import {
 } from "@/client/features/search-performance/SearchPerformanceParts";
 import type { getSearchPerformanceTable } from "@/client/features/search-performance/searchPerformanceApi";
 import {
+  topQueryForPage,
+  type FilterInput,
+} from "@/client/features/search-performance/searchPerformanceQueries";
+import {
   SEARCH_PERFORMANCE_PAGE_SIZES,
   type SearchPerformanceTableDimension,
 } from "@/types/schemas/search-performance";
@@ -22,6 +26,7 @@ type TableResult = Awaited<ReturnType<typeof getSearchPerformanceTable>>;
 export function SearchRowsTable({
   projectId,
   dimension,
+  filterInput,
   tableQuery,
   page,
   pageSize,
@@ -35,6 +40,8 @@ export function SearchRowsTable({
 }: {
   projectId: string;
   dimension: SearchPerformanceTableDimension;
+  /** The period and filters of the table, used to find a page's top search. */
+  filterInput: FilterInput;
   tableQuery: UseQueryResult<TableResult>;
   page: number;
   pageSize: number;
@@ -47,17 +54,18 @@ export function SearchRowsTable({
   onExport: (target: ExportTarget) => void;
 }) {
   // One click opens the page's own content in the editor (free: it copies
-  // the project's own page).
+  // the project's own page and reads its top search from Search Console).
   const editPage = useCallback(
     (url: string) => (
       <EditPageButton
         projectId={projectId}
         url={url}
+        resolveKeyword={() => topQueryForPage(projectId, url, filterInput)}
         variant="ghost"
         label="Edit"
       />
     ),
-    [projectId],
+    [projectId, filterInput],
   );
 
   if (tableQuery.isPending) return <SearchPerformanceLoadingState />;

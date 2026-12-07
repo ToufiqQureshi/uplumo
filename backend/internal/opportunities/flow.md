@@ -37,9 +37,18 @@ schedule on (or moving its day) on or after that day this week sets
    customer for this website.
 2. Read Search Console (free): `GetOpportunityInputs`, brand names from the
    project name and domain, last three months, up to 6 reads.
-3. `SelectCandidates`: all five kinds, ranked by extra clicks a month from the
-   site's own click-through curve, done/ignored (last 8 weeks) removed, top N.
+3. `SelectCandidates`: the impressions floor is worked out from the site's own
+   searches; searches on pages of other hosts are set aside; searches almost on
+   page one on one page become one card; every paid kind is ranked by extra
+   clicks a month from the site's own click-through curve; anything under one
+   click a month, and anything done or ignored (last 8 weeks), is removed; the
+   top N are kept. The free cards (subdomain warning, pages that dropped out of
+   Google) are added on top and are never enriched. No candidates at all: the
+   run is skipped as not enough data, 0 calls, free run given back.
 4. Reuse cached enrichment (same website + search + market within 7 days).
+   Only the N paid cards' keywords are looked up and bought: one keyword per
+   card, however many searches the card groups. A run with only free cards
+   makes none of the calls below and gives the free run back.
 5. Credit pre-check for what is left to buy (skipped whole when short: nothing
    held, nothing charged, the free run is given back).
 6. `Enricher.Enrich` for the uncached keywords, in two holds:
@@ -83,6 +92,14 @@ opportunities, a cached keyword, a market without Labs or a failed read make
 the run cheaper, never dearer: the guard settles at the provider's real cost
 and never above the hold. A market DataForSEO does not serve for SERPs
 (`SupportsSerp`) makes no paid call at all.
+
+The numbers above are ceilings. A card that groups 52 searches on one page still
+buys one keyword: a plan-2 run for that site is 1 overview, 1 task_post with 1
+task, 1 task_get and 3 page reads (5 billed tasks, asserted in
+`TestAFamilyOfSearchesOnOnePageBuysExactlyOneKeyword`). A run with nothing worth
+a click a month, or with only free cards, makes 0 calls and charges 0
+(`TestARunWithNothingWorthBuyingIsSkippedAndKeepsTheFreeRun`,
+`TestSpamSubdomainsAndADeadPageCostNothing`). The shown maximum is unchanged.
 
 The first run of a website is free and sponsored (`spend.WithSponsored`): the
 spend guard reserves no credits for it (a paid-plan workspace with 0 credits

@@ -1,3 +1,10 @@
+## 7 Dec 2026 — Opportunities quality fixes from live QA
+
+- Owner approved ("sab ek PR me complete kar") fixing everything the uplumo.com and theshalimarhotel.com QA found: Opportunities picked 3 worthless cards while 52 related searches on one page gave none (fixed floor of 20 impressions), spam subdomains and a dead page became "refresh" cards, and several smaller screens disagreed.
+- Opportunities now use a floor that scales with the site (median impressions per search, 3 to 20), group almost-page-one searches by page into one card, never show or buy a card worth under one click a month, and treat a page that already ranks as "improve this page". One free warning card names subdomains the project does not run; a page gone from Google becomes a free "dropped out" card. "Almost on page one" is positions 8 to 20 on every screen (the server sends it).
+- Paid calls per run are not higher: one keyword per card whatever its size, and a run with nothing worth a click, or only free cards, makes 0 calls and gives the free run back.
+- Also fixed: Content Editor import names why a page could not be read and drops breadcrumb/description/byline chrome; Pages tab Edit opens with the page's top search; Billing usage list uses the last 30 days for unlimited workspaces like the chart; Site Audit start box begins with the project's website; Google Search says Search Console data arrives about 2 days late.
+- Checked, nothing to change: no code or prompt in the repo seeds "India-based / INR" positioning for Project Context; that text is stored data written by an AI client.
 ## 5 Dec 2026 — GSC-driven blog updates and new guides
 
 - Owner provided the Search Console performance export and asked for four new blogs, then asked to update existing high-impression posts in the same work.

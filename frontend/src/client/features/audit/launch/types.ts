@@ -32,3 +32,11 @@ export const DEFAULT_LAUNCH_FORM_VALUES: LaunchFormValues = {
   runLighthouse: false,
   renderJavaScript: false,
 };
+
+/** The address the start box begins with: the project's website, or nothing
+ *  when the project has none. A stored domain is a bare host. */
+export function siteAddressFor(domain: string | null | undefined): string {
+  const host = domain?.trim();
+  if (!host) return "";
+  return /^https?:\/\//i.test(host) ? host : `https://${host}`;
+}

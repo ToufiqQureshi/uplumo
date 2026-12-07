@@ -10,7 +10,8 @@
    previous period (the default), the same dates a year earlier, or
    **Custom** dates for both windows. Nothing changes until you press
    **Apply**; **Cancel** keeps what you had. Google keeps 16 months and its
-   newest data is about three days old, so the dates stay inside that, a
+   newest data is about two to three days old (the page says so, because the
+   Analytics (GA4) tab ends sooner), so the dates stay inside that, a
    comparison may be at most 3 days longer than the period and must end
    before it starts, and year over year is switched off when last year's dates
    are older than 16 months.
@@ -23,13 +24,15 @@
    that gained the most clicks, the keyword and the page that lost the most
    (and the plain reason: position fell, fewer searches, or fewer clicks on
    your result), which country brings most of your clicks, and how many
-   searches sit on positions 5 to 20. A line only appears when the data
+   searches sit on positions 8 to 20 (the positions come from the server, so every screen agrees). A line only appears when the data
    supports it; with nothing to say, the card is hidden. Choosing a line
    opens the rows behind it.
 5. **Use the tables.**
    - **Keywords** and **Pages**: every search or page with clicks,
      impressions, CTR and position, page by page, with export to CSV or
-     Google Sheets.
+     Google Sheets. **Edit** on a page copies it into the Content Editor and
+     reads that page's top search from your Search Console (one free read)
+     as the editor's target topic; if that read fails the editor still opens.
    - **Opportunities**: the best things to do on this site, picked each week
      from your own data (paid plans). See `backend/internal/opportunities/how-it-works.md`:
      switch the schedule on, pick a day, and the exact most it can cost is

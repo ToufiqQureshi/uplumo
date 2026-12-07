@@ -305,3 +305,44 @@ it("says why a run was skipped", async () => {
   expect(host.textContent).toContain("needed up to 23 credits");
   expect(host.textContent).toContain("Nothing was charged");
 });
+
+it("puts the free subdomain warning on top and only lets the customer open the address", async () => {
+  const warning = {
+    ...edit,
+    id: "w1",
+    kind: "foreign_hosts",
+    action: "open_page",
+    query: "",
+    page: "https://geraitogel.example.com/",
+    impactClicks: 0,
+    enrichment: null,
+    metrics: {
+      ...metrics,
+      impressions: 0,
+      clicks: 0,
+      hosts: [
+        {
+          host: "geraitogel.example.com",
+          clicks: 1849,
+          page: "https://geraitogel.example.com/",
+        },
+      ],
+    },
+    steps: ["Google sent traffic to pages on subdomains you may not run."],
+  };
+  overview = { ...base, opportunities: [edit, warning] };
+  await show();
+  const cards = [...host.querySelectorAll("article")];
+  expect(cards[0]?.textContent).toContain("subdomains you may not run");
+  expect(cards[0]?.textContent).toContain(
+    "geraitogel.example.com (1,849 clicks)",
+  );
+  expect(cards[0]?.textContent).not.toContain("Extra clicks a month");
+  expect(cards[0]?.textContent).not.toContain("edit-page");
+  const open = cards[0]?.querySelector("a");
+  expect(open?.getAttribute("href")).toBe("https://geraitogel.example.com/");
+  expect(open?.getAttribute("target")).toBe("_blank");
+  expect(open?.getAttribute("rel")).toContain("noopener");
+  expect(cards[0]?.textContent).toContain("Mark done");
+  expect(cards[0]?.textContent).toContain("Ignore");
+});

@@ -330,6 +330,10 @@ export function SearchPerformancePage({
                 onSearchChange={onSearchChange}
               />
             </div>
+            <p className="text-xs text-muted-foreground">
+              Search Console data arrives about 2 days late, so this period ends
+              earlier than the Analytics (GA4) tab.
+            </p>
             {showFilters ? (
               <div className="overflow-hidden rounded-xl border">
                 {filtersPanel}

@@ -16,14 +16,28 @@
    adding it again does not give another one. After that, runs happen only on
    your schedule.
 5. **Read the cards.** Each is grouped by what to do: improve a page that is
-   almost on page one, rewrite a title nobody clicks, pick one main page when
-   two compete, refresh a page that is losing clicks, or write a new article.
-   A card shows the search, the page, where it ranks now and the target, the
-   extra clicks a month it could bring (from your own click rates), search
-   volume, difficulty, intent, who ranks above you, what Google shows (People
-   Also Ask, featured snippet, AI Overview) and one to three steps.
+   almost on page one (positions 8 to 20), rewrite a title nobody clicks, pick
+   one main page when two compete, refresh a page that is losing clicks,
+   expand a page that ranks far down for a question, or write a new article
+   (only when none of your pages ranks for the search at all). Searches that
+   rank almost on page one on the same page are one card: it lists the
+   strongest few, adds up their clicks and impressions, and uses the strongest
+   as the keyword. A card shows the search, the page, where it ranks now and
+   the target, the extra clicks a month it could bring (from your own click
+   rates), search volume, difficulty, intent, who ranks above you, what Google
+   shows (People Also Ask, featured snippet, AI Overview) and one to three
+   steps. A search worth less than about one extra click a month is never
+   shown, and nothing is bought for it. If nothing is worth that, the run is
+   skipped, charges nothing and a free run is given back.
+   Two cards are free and never bought for. If Google sent clicks to pages on
+   other subdomains of your property ("spam" or a forgotten DNS record), one
+   warning card at the top names them; those pages are never turned into
+   normal cards. A page Google no longer shows at all becomes "Page dropped
+   out of Google" with steps to check it, not a "refresh" card.
 6. **Act.** "Edit page in Content Editor" opens the live page, images and all,
-   with the search as its keyword. "Write new article" opens a new draft with
+   with the search as its keyword (if the page cannot be read, the button says
+   why, for example that the address does not exist or the site refused us).
+   "Open page" on a free card just opens the address in a new tab. "Write new article" opens a new draft with
    the questions and shared sections already as headings. Neither costs
    anything; the paid search brief is still your own click in the editor.
 7. **Mark done or ignore.** Done and ignored cards are not suggested again for

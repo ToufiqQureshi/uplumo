@@ -390,7 +390,7 @@ func (s *Service) performance(ctx context.Context, organizationID, projectID str
 		queryRows = rowsByRequest[queryPagesIndex]
 	}
 	countryRows := rowsByRequest[countryIndex]
-	report := map[string]any{"connected": true, "range": map[string]any{"startDate": window.StartDate, "endDate": window.EndDate, "prevStartDate": previous.StartDate, "prevEndDate": previous.EndDate, "comparisonAvailable": comparisonAvailable}, "totals": sumSearchTotals(currentRows), "prevTotals": sumSearchTotals(previousRows), "daily": toDailyRows(currentRows), "prevDaily": toDailyRows(previousRows), "strikingDistance": buildStrikingDistanceRows(queryRows, strikingDistanceLimit), "countries": toDimensionRows(countryRows), "pageChanges": pageChanges, "queryLosses": queryLosses, "queryGains": queryGains}
+	report := map[string]any{"connected": true, "range": map[string]any{"startDate": window.StartDate, "endDate": window.EndDate, "prevStartDate": previous.StartDate, "prevEndDate": previous.EndDate, "comparisonAvailable": comparisonAvailable}, "totals": sumSearchTotals(currentRows), "prevTotals": sumSearchTotals(previousRows), "daily": toDailyRows(currentRows), "prevDaily": toDailyRows(previousRows), "strikingDistance": buildStrikingDistanceRows(queryRows, strikingDistanceLimit), "strikingRange": map[string]float64{"min": StrikingMinPosition, "max": StrikingMaxPosition}, "countries": toDimensionRows(countryRows), "pageChanges": pageChanges, "queryLosses": queryLosses, "queryGains": queryGains}
 	if deviceIndex >= 0 {
 		report["devices"] = toDimensionRows(rowsByRequest[deviceIndex])
 	} else if withDevices {
@@ -710,6 +710,14 @@ type DimensionRow struct {
 	Position    float64 `json:"position"`
 }
 
+// StrikingMinPosition and StrikingMaxPosition bound "almost on page one": the
+// one definition the Google Search screens, the client report and the weekly
+// opportunities share.
+const (
+	StrikingMinPosition = 8.0
+	StrikingMaxPosition = 20.0
+)
+
 // StrikingDistanceRow contains the best-ranking page for one query.
 type StrikingDistanceRow struct {
 	Query       string  `json:"query"`
@@ -761,7 +769,7 @@ func buildStrikingDistanceRows(rows []SearchRow, limit int) []StrikingDistanceRo
 	out := []StrikingDistanceRow{}
 	for _, query := range order {
 		row := byQuery[query]
-		if row.Position >= 5 && row.Position <= 20 {
+		if row.Position >= StrikingMinPosition && row.Position <= StrikingMaxPosition {
 			out = append(out, row)
 		}
 	}

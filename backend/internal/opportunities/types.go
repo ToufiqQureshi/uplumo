@@ -11,22 +11,35 @@ import (
 // Kind is what sort of opportunity a card is.
 type Kind string
 
-// The five kinds, all found automatically from the site's own numbers.
+// The kinds, all found automatically from the site's own numbers. The last
+// two are free: they are never enriched and take none of the plan's places.
 const (
 	KindStriking        Kind = "striking_distance"
 	KindCTRGap          Kind = "ctr_gap"
 	KindCannibalization Kind = "cannibalization"
 	KindDecay           Kind = "decay"
-	KindContentGap      Kind = "content_gap"
+	// KindContentGap is a search no page of the site ranks for at all.
+	KindContentGap Kind = "content_gap"
+	// KindWeakPage is a question or long search a page ranks for far down.
+	KindWeakPage Kind = "weak_page"
+	// KindDroppedPage is a page Google no longer shows at all.
+	KindDroppedPage Kind = "dropped_page"
+	// KindForeignHosts warns about traffic on hosts that are not the website's.
+	KindForeignHosts Kind = "foreign_hosts"
 )
+
+// Free is true for cards that cost nothing: nothing is bought for them.
+func (k Kind) Free() bool { return k == KindDroppedPage || k == KindForeignHosts }
 
 // Action is what the card's main button does.
 type Action string
 
-// The two actions: open the live page in the editor, or start a new article.
+// The actions: open the live page in the editor, start a new article, or just
+// open the address in a new tab to look at it.
 const (
 	ActionEditPage   Action = "edit_page"
 	ActionNewArticle Action = "new_article"
+	ActionOpenPage   Action = "open_page"
 )
 
 // Status of one opportunity.
@@ -88,9 +101,31 @@ type Metrics struct {
 	ClicksByWindow []float64 `json:"clicksByWindow,omitempty"`
 	// CompetingPages are the site's other pages for a cannibalized search.
 	CompetingPages []string `json:"competingPages,omitempty"`
-	Question       bool     `json:"question,omitempty"`
-	LongQuery      bool     `json:"longQuery,omitempty"`
-	Commercial     bool     `json:"commercial,omitempty"`
+	// QueryCount is how many searches a grouped card adds up; Queries lists the
+	// strongest few of them.
+	QueryCount int           `json:"queryCount,omitempty"`
+	Queries    []QueryMetric `json:"queries,omitempty"`
+	// Hosts are the hosts a subdomain warning names.
+	Hosts      []HostTraffic `json:"hosts,omitempty"`
+	Question   bool          `json:"question,omitempty"`
+	LongQuery  bool          `json:"longQuery,omitempty"`
+	Commercial bool          `json:"commercial,omitempty"`
+}
+
+// QueryMetric is one search behind a grouped card.
+type QueryMetric struct {
+	Query       string  `json:"query"`
+	Impressions float64 `json:"impressions"`
+	Clicks      float64 `json:"clicks"`
+	Position    float64 `json:"position"`
+}
+
+// HostTraffic is a host of the property that is not the website's, with the
+// clicks Google sent to it and its page with the most.
+type HostTraffic struct {
+	Host   string  `json:"host"`
+	Clicks float64 `json:"clicks"`
+	Page   string  `json:"page"`
 }
 
 // Candidate is an opportunity found in the Search Console data, before any
@@ -106,12 +141,19 @@ type Candidate struct {
 	DedupeKey string
 }
 
-// Action is what the card offers: edit the page, or write a new article.
+// Action is what the card offers: look at the page, edit it, or write a new
+// article when no page of the site ranks for the search.
 func (c Candidate) Action() Action {
-	if c.Kind == KindContentGap || c.Page == "" {
+	switch {
+	case c.Kind.Free():
+		return ActionOpenPage
+	case c.Kind == KindContentGap || c.Page == "":
+		// A content gap is a search no page ranks for. Cards saved before the
+		// weak-page kind existed keep their new-article action.
 		return ActionNewArticle
+	default:
+		return ActionEditPage
 	}
-	return ActionEditPage
 }
 
 // Result is one organic result of the SERP.

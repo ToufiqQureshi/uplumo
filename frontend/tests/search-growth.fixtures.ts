@@ -201,6 +201,7 @@ export async function installGrowthFixtures(page: Page) {
         prevTotals: metrics,
         daily: [{ date: range.startDate, clicks: 5, impressions: 100 }],
         strikingDistance: [],
+        strikingRange: { min: 8, max: 20 },
         countries: [],
       };
     else if (path.endsWith("/ga4/growth/report")) {

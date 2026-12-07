@@ -113,3 +113,24 @@ export function sitemapsQueryOptions(projectId: string) {
     refetchOnWindowFocus: false,
   });
 }
+
+/** The search that brings one page the most clicks in the same period and
+ *  filters as the Pages table: one free Search Console read, made only when
+ *  the customer presses Edit, so the editor opens with a target topic. */
+export async function topQueryForPage(
+  projectId: string,
+  page: string,
+  filterInput: FilterInput,
+): Promise<string | undefined> {
+  const table = await getSearchPerformanceTable({
+    data: {
+      projectId,
+      dimension: "query",
+      page: 1,
+      pageSize: 25,
+      ...withoutComparison(filterInput),
+      pageFilter: { operator: "equals", expression: page },
+    },
+  });
+  return table.connected ? table.rows[0]?.key : undefined;
+}

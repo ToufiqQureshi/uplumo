@@ -18,6 +18,7 @@ import {
   groupByKind,
   KIND_HINTS,
   KIND_LABELS,
+  subdomainWarning,
 } from "@/client/features/search-performance/opportunities";
 import { opportunitiesOptions } from "@/client/features/search-performance/opportunitiesApi";
 import { BILLING_ROUTE } from "@/shared/billing";
@@ -76,9 +77,13 @@ export function OpportunitiesTab({ projectId }: { projectId: string }) {
     );
   }
   const groups = groupByKind(overview.opportunities);
+  const warning = subdomainWarning(overview.opportunities);
   const hasRun = overview.latestRun !== null;
   return (
     <div className="space-y-4">
+      {warning ? (
+        <OpportunityCard projectId={projectId} item={warning} />
+      ) : null}
       <OpportunitySchedule projectId={projectId} overview={overview} />
       {groups.map((group) => (
         <section key={group.kind} className="space-y-2">
@@ -101,12 +106,12 @@ export function OpportunitiesTab({ projectId }: { projectId: string }) {
           </div>
         </section>
       ))}
-      {groups.length === 0 && hasRun ? (
+      {groups.length === 0 && !warning && hasRun ? (
         <p className="text-sm text-muted-foreground">
           No opportunities yet. The last run found nothing it could suggest.
         </p>
       ) : null}
-      {groups.length === 0 && !hasRun ? (
+      {groups.length === 0 && !warning && !hasRun ? (
         <p className="text-sm text-muted-foreground">
           Nothing has run yet. Switch the schedule on, or use the free run above
           if it is available.

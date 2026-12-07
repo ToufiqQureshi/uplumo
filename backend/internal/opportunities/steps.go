@@ -13,7 +13,14 @@ const maxSteps = 3
 // BuildSteps writes one to three concrete steps from the candidate's numbers
 // and what was bought for it. Every sentence is built from data; with no
 // enrichment the card keeps its first step from the Search Console numbers.
+// A free card has its own steps and never shows bought detail.
 func BuildSteps(c Candidate, e *Enrichment) []string {
+	switch c.Kind {
+	case KindDroppedPage:
+		return droppedSteps(c)
+	case KindForeignHosts:
+		return foreignSteps(c)
+	}
 	steps := []string{leadStep(c)}
 	if e != nil {
 		if s := headingGapStep(e); s != "" {
@@ -38,8 +45,12 @@ func leadStep(c Candidate) string {
 	}
 	switch c.Kind {
 	case KindStriking:
-		return fmt.Sprintf("Strengthen this page for “%s”: it ranks at position %s. Reaching position %d would bring %s (%s).",
-			c.Query, one(m.Position), int(m.TargetPosition), more, curveNote)
+		subject := fmt.Sprintf("“%s”", c.Query)
+		if m.QueryCount > 1 {
+			subject = fmt.Sprintf("“%s” and %d related searches", c.Query, m.QueryCount-1)
+		}
+		return fmt.Sprintf("Strengthen this page for %s: it ranks at position %s. Reaching position %d would bring %s (%s).",
+			subject, one(m.Position), int(m.TargetPosition), more, curveNote)
 	case KindCTRGap:
 		return fmt.Sprintf("Rewrite the title and meta description: “%s” gets %s clicks at position %s, while your own searches there get %s. That is %s.",
 			c.Query, percent(m.CTR), one(m.Position), percent(m.ExpectedCTR), more)
@@ -56,10 +67,40 @@ func leadStep(c Candidate) string {
 			first, last = m.ClicksByWindow[0], m.ClicksByWindow[n-1]
 		}
 		return fmt.Sprintf("Refresh this page: its clicks fell from %s to %s over the last two periods. Update the facts, dates and examples, and win back %s.",
-			number(first), number(last), more)
+			whole(first), whole(last), more)
+	case KindWeakPage:
+		return fmt.Sprintf("Expand this page to answer “%s”: it ranks at position %s, far down. A page that reaches position %d would bring %s (%s).",
+			c.Query, one(m.Position), int(m.TargetPosition), more, curveNote)
 	default:
-		return fmt.Sprintf("Write a new article for “%s”: none of your pages ranks within the top %d for it (best position %s). A page that reaches position %d would bring %s (%s).",
-			c.Query, int(DefaultRules().ContentGapBeyond), one(m.Position), int(m.TargetPosition), more, curveNote)
+		return fmt.Sprintf("Write a new article for “%s”: none of your pages ranks for it (best position %s). A page that reaches position %d would bring %s (%s).",
+			c.Query, one(m.Position), int(m.TargetPosition), more, curveNote)
+	}
+}
+
+// droppedSteps is what to do about a page Google no longer shows. It is a
+// check, not a rewrite: the page may simply be gone.
+func droppedSteps(c Candidate) []string {
+	m := c.Metrics
+	first, last := 0.0, 0.0
+	if n := len(m.ClicksByWindow); n > 0 {
+		first, last = m.ClicksByWindow[0], m.ClicksByWindow[n-1]
+	}
+	return []string{
+		fmt.Sprintf("This page dropped out of Google: its clicks fell from %s to %s and Google showed it in no search in the last %d days.", whole(first), whole(last), m.WindowDays),
+		"Check that the page still loads and can be indexed: open it, then use URL Inspection in Search Console.",
+		"If you removed it on purpose, redirect it to the closest page or ignore this card.",
+	}
+}
+
+// foreignSteps warns about traffic on hosts the website does not use itself.
+func foreignSteps(c Candidate) []string {
+	hosts := make([]string, len(c.Metrics.Hosts))
+	for i, h := range c.Metrics.Hosts {
+		hosts[i] = fmt.Sprintf("%s (%s clicks)", h.Host, whole(h.Clicks))
+	}
+	return []string{
+		fmt.Sprintf("Google sent traffic to pages on subdomains you may not run: %s. Check they are yours; unknown subdomains can mean spam or a hacked DNS record.", strings.Join(hosts, ", ")),
+		"Open one of the pages. If it is not yours, remove its DNS record at your domain provider, then ask Google to remove the address in Search Console (Removals).",
 	}
 }
 
@@ -160,6 +201,9 @@ func headingKey(h string) string {
 func isSpaceOrPunct(r rune) bool {
 	return strings.ContainsRune(" ‘’“”–—…", r)
 }
+
+// whole is a click count as a whole number: a page cannot lose "0.0" clicks.
+func whole(v float64) string { return fmt.Sprintf("%.0f", math.Max(math.Round(v), 0)) }
 
 func one(v float64) string { return fmt.Sprintf("%.1f", v) }
 
