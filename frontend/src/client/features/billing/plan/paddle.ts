@@ -82,7 +82,15 @@ export async function openPaddleCheckout(session: {
     let failed = false;
     onEvent = (event) => {
       if (event.name === "checkout.payment.failed") failed = true;
-      if (event.name === "checkout.completed") {
+      if (event.name === "checkout.error") {
+        // The checkout could not open or run; nothing was paid.
+        onEvent = null;
+        resolve({
+          status: "failed",
+          reason: "Paddle couldn't open the checkout.",
+        });
+        paddle.Checkout.close();
+      } else if (event.name === "checkout.completed") {
         onEvent = null;
         resolve({ status: "paid" });
         paddle.Checkout.close();

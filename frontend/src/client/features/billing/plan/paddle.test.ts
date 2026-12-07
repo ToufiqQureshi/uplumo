@@ -65,6 +65,15 @@ describe("openPaddleCheckout", () => {
     });
   });
 
+  it("reports a checkout that could not run instead of waiting forever", async () => {
+    const paddle = installPaddle((emit) => emit({ name: "checkout.error" }));
+    const { openPaddleCheckout } = await import("./paddle");
+    await expect(openPaddleCheckout(session)).resolves.toMatchObject({
+      status: "failed",
+    });
+    expect(paddle.Checkout.close).toHaveBeenCalled();
+  });
+
   it("a retry that succeeds after a failure is paid", async () => {
     installPaddle((emit) => {
       emit({ name: "checkout.payment.failed" });

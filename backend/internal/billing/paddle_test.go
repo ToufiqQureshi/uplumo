@@ -595,10 +595,19 @@ func TestPaddlePackIsGrantedOnceAtItsPrice(t *testing.T) {
 func TestPaddleRefundIsRecordedOnce(t *testing.T) {
 	f := newFixture(t.Context(), t)
 	f.withPaddle(t, true)
-	f.deliverPaddle(t, f.paddleTransaction("txn_r_"+f.org, "sub_r", "pri_pro", "api", 3900, true, t1))
 	refund := func(id, status string, amount int64) []byte {
 		return paddleEvent("adjustment.updated", t2, map[string]any{"id": id, "action": "refund", "status": status, "transaction_id": "txn_r_" + f.org,
 			"totals": map[string]any{"subtotal": fmt.Sprint(amount), "total": fmt.Sprint(amount), "currency_code": "USD"}})
+	}
+	// A refund delivered before its payment is refused so Paddle sends it
+	// again, and counts once the payment is in.
+	early := refund("adj_0_"+f.org, "approved", 500)
+	if _, err := f.svc.HandlePaddleWebhook(t.Context(), early, paddle.Sign(early, testPaddleSecret, time.Now())); !errors.Is(err, errRefundBeforePayment) {
+		t.Fatalf("refund before payment = %v, want errRefundBeforePayment", err)
+	}
+	f.deliverPaddle(t, f.paddleTransaction("txn_r_"+f.org, "sub_r", "pri_pro", "api", 3900, true, t1))
+	if got := f.deliverPaddle(t, early); got != WebhookProcessed {
+		t.Fatalf("redelivered early refund = %s", got)
 	}
 	if got := f.deliverPaddle(t, refund("adj_1_"+f.org, "pending_approval", 1000)); got != WebhookIgnored {
 		t.Fatalf("pending refund = %s, want ignored", got)

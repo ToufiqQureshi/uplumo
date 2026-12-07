@@ -338,11 +338,16 @@ func (s *Service) applyPaddleAdjustment(ctx context.Context, event paddle.Event)
 	if err != nil || adj.ID == "" || adj.TransactionID == "" {
 		return "", fmt.Errorf("%w: adjustment %q: %w", ErrInvalidEvent, adj.ID, err)
 	}
-	result := WebhookIgnored
+	var result WebhookResult
 	err = pgdb.InTx(ctx, s.repo.db, func(tx pgx.Tx) error {
 		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM go_billing_payments WHERE payment_id = $1 FOR UPDATE)`, adj.TransactionID).Scan(&exists); err != nil || !exists {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM go_billing_payments WHERE payment_id = $1 FOR UPDATE)`, adj.TransactionID).Scan(&exists); err != nil {
 			return err
+		}
+		if !exists {
+			// The payment's own webhook has not arrived yet; failing makes
+			// Paddle deliver the refund again later instead of losing it.
+			return errRefundBeforePayment
 		}
 		tag, err := tx.Exec(ctx, `INSERT INTO go_billing_webhook_events (event_id) VALUES ($1) ON CONFLICT DO NOTHING`, "paddle-adjustment:"+adj.ID)
 		if err != nil {
@@ -363,6 +368,10 @@ func (s *Service) applyPaddleAdjustment(ctx context.Context, event paddle.Event)
 	}
 	return result, nil
 }
+
+// errRefundBeforePayment means a refund arrived before the payment it
+// refunds was recorded.
+var errRefundBeforePayment = errors.New("refund arrived before its payment")
 
 type paddleStopper struct{ client *paddle.Client }
 
