@@ -273,9 +273,13 @@ func (c *Client) doBudgeted(ctx context.Context, organizationID string, feature 
 		// before it settles.
 		inflight.Add(1)
 		defer inflight.Done()
-		mu.Unlock()
-		payload, cost, requestErr := c.do(workCtx, organizationID, true, method, path, body, retrySafe)
-		mu.Lock()
+		payload, cost, requestErr := func() (json.RawMessage, float64, error) {
+			mu.Unlock()
+			// Locked again even when the call panics, so the deferred
+			// unlock above stays valid and the panic stays recoverable.
+			defer mu.Lock()
+			return c.do(workCtx, organizationID, true, method, path, body, retrySafe)
+		}()
 		if errors.Is(requestErr, ErrOutcomeUnknown) {
 			uncertain = requestErr
 		}

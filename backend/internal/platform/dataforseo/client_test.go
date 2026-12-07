@@ -340,3 +340,35 @@ func TestDoUnmeteredNeverRecordsCosts(t *testing.T) {
 		t.Errorf("relative path error = %v, want ErrInvalidRequest", err)
 	}
 }
+
+type panickingTransport struct{}
+
+func (panickingTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	panic("transport exploded")
+}
+
+// A panic inside the network call must reach the caller as itself. The budget
+// lock is released around the call, so it must be held again on the way out;
+// otherwise the deferred unlock is a fatal, unrecoverable runtime error.
+func TestDoBudgetedKeepsAPanicInTheRequestRecoverable(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer server.Close()
+	client, err := NewClient(Options{
+		BaseURL: server.URL, APIKey: base64.StdEncoding.EncodeToString([]byte("user:secret")),
+		Recorder: &testRecorder{}, Guard: &spendtest.Guard{}, HTTPClient: &http.Client{Transport: panickingTransport{}},
+		Timeout: 2 * time.Second, RetryBackoff: time.Nanosecond,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if got := recover(); got != "transport exploded" {
+			t.Fatalf("recovered %v, want the transport's own panic", got)
+		}
+	}()
+	_ = client.DoBudgeted(context.Background(), "org", spend.AIVisibility, 0.005, func(request DoBudgetedRequest) error {
+		_, err := request(http.MethodPost, "/v3/serp/google/organic/live/advanced", []byte(`[{}]`), false)
+		return err
+	})
+	t.Fatal("DoBudgeted returned instead of panicking")
+}
