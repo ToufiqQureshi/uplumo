@@ -43,3 +43,21 @@ export function NoDataForTypeCard({
     </section>
   );
 }
+
+/** Google sorts searches by brand only for domain properties with enough
+ *  searches, from 21 Feb 2026; for others every brand-filtered read is
+ *  empty. Said once instead of showing zeros. */
+export function NoBrandDataCard({ onShowAll }: { onShowAll: () => void }) {
+  return (
+    <section className="flex flex-col items-start gap-3 rounded-xl border bg-card p-4 text-sm">
+      <p>
+        No brand-sorted searches for these filters. Google sorts searches by
+        brand only for domain properties with enough searches, and only from 21
+        Feb 2026.
+      </p>
+      <Button variant="outline" size="sm" onClick={onShowAll}>
+        Show all searches
+      </Button>
+    </section>
+  );
+}

@@ -1,3 +1,10 @@
+## 7 Dec 2026 — Brand filter and "From Google search to results"
+
+- Owner asked what is left in Search Console and to research new Google launches, then said "haan shuru kar lekin dono ek hi pr me" (brand filter + Search Console x Analytics join in one PR, overriding one-feature-per-PR for this pair).
+- Built: an All / Brand / Non-brand searches filter on the Google Search page (Google's own `brandedClassification`, Search Analytics API update of 16 Nov 2026), and a "From Google search to results" card on the Analytics (GA4) tab: top 50 search pages, their top searches, organic visits, engagement and key events, with plain notes. All free Google reads; 0 paid calls.
+- Correction given to the owner: the Brand tab, Discover/News and Google Lens (`webMultimodal`) already shipped in #344; only the filter was missing.
+- Research for the owner's choice (not built): `filterLists` lets one read cover several countries or devices (regions like EMEA); hourly data (`hour` + `dataState: hourly_all`); Search Console's new AI Overview / AI Mode clicks, query groups and property groups (1 Dec 2026) are in the Search Console screen only, not in the API yet; GA4 Data API added data-truncation reasons (Sep 2026).
+
 ## 7 Dec 2026 — DataForSEO status codes and Nov 2026 docs
 
 - Owner asked for a DataForSEO bug hunt against the latest docs (errors page updated 25 Nov 2026), then said "haan, ek PR me sab fix kar".
