@@ -9,7 +9,13 @@ import (
 	"strings"
 )
 
-const statusOK = 20000
+// Status codes from https://docs.dataforseo.com/v3/appendix/errors/ (25 Nov 2026).
+const (
+	statusOK = 20000
+	// statusPartial is a finished task that is missing some SERP pages; only
+	// the returned pages are billed.
+	statusPartial = 40106
+)
 
 var (
 	// ErrBillingIssue means the provider account has no balance or a payment
@@ -33,12 +39,18 @@ func (e *TaskError) Error() string {
 }
 
 var (
-	billingStatuses = []int{40200, 40203, 40210, 402}
+	// billingStatuses stop every call until the owner fixes the account:
+	// balance, the owner's daily cost cap, credentials, verification, a paused
+	// account or an IP that is not allowed.
+	billingStatuses = []int{401, 402, 40100, 40104, 40200, 40201, 40203, 40207, 40210}
 	billingSignals  = []string{"insufficient funds", "balance is too low", "payment required", "billing", "balance", "problem billing", "recharged"}
-	// upstreamStatuses are provider-side failures returned on an HTTP 200. An
-	// explicit list, not a range: 50100 "Not Implemented" means we posted a
-	// task that does not exist, which is our bug.
-	upstreamStatuses  = []int{40101, 40103, 50000, 50301, 50302, 50303, 50304, 50401, 50402}
+	// upstreamStatuses are provider-side failures or limits that pass with
+	// time. An explicit list, not a range: 50100 "Not Implemented" means we
+	// posted a task that does not exist, which is our bug.
+	upstreamStatuses = []int{40101, 40103, 40107, 40202, 40205, 40206, 40209, 50000, 50001, 50301, 50303, 50304, 50401, 50402}
+	// limitStatuses refuse a request before it is bought: requests per minute,
+	// simultaneous requests and duplicate tasks per hour or day.
+	limitStatuses     = []int{40202, 40205, 40206, 40209}
 	invalidFieldError = regexp.MustCompile(`(?i)Invalid Field:\s*'[^']+'`)
 )
 
@@ -67,19 +79,30 @@ func Results(payload json.RawMessage) ([]json.RawMessage, error) {
 		return nil, errors.New("DataForSEO response has no task")
 	}
 	task := envelope.Tasks[0]
-	if task.StatusCode != statusOK {
+	if !Delivered(task.StatusCode) {
 		return nil, classify(task.StatusCode, task.StatusMessage)
 	}
 	return task.Result, nil
 }
 
+// Delivered reports whether a task status carries results to use: a complete
+// task, or one completed with partial results (40106).
+func Delivered(status int) bool {
+	return status == statusOK || status == statusPartial
+}
+
 func classify(status int, message string) error {
-	lower := strings.ToLower(message)
-	if slices.Contains(billingStatuses, status) || slices.ContainsFunc(billingSignals, func(s string) bool { return strings.Contains(lower, s) }) {
+	if slices.Contains(billingStatuses, status) {
 		return fmt.Errorf("%w: %s", ErrBillingIssue, message)
 	}
+	// A known status wins over the wording: 50001 "error while checking the
+	// balance" is the provider's failure, not our balance.
 	if slices.Contains(upstreamStatuses, status) {
 		return fmt.Errorf("%w: status %d: %s", ErrUpstreamUnavailable, status, message)
+	}
+	lower := strings.ToLower(message)
+	if slices.ContainsFunc(billingSignals, func(s string) bool { return strings.Contains(lower, s) }) {
+		return fmt.Errorf("%w: %s", ErrBillingIssue, message)
 	}
 	return &TaskError{StatusCode: status, Message: message, InvalidField: invalidFieldError.MatchString(message)}
 }

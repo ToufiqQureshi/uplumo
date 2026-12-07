@@ -35,8 +35,13 @@ has no sources: it is stored as unknown, never as "not cited".
 Google sometimes serves results, mostly on mobile, as `google.com/goto`
 redirects; DataForSEO then reports `google.com` as the domain. `resultSite`
 takes the site from the breadcrumb Google shows, so the target still matches.
-`resolve_goto_urls` is not used: it can add 40 s and push a paid live call past
-the 60 s client timeout.
+Scheduled checks on the standard queue send `resolve_goto_urls: true` (free;
+latency does not matter there), so they get the real page that ranks. Live
+checks do not send it: it can add 40 s and push a paid live call past the 60 s
+client timeout, so the breadcrumb fallback stays.
+
+A task that finishes with partial results (40106: some pages could not be
+fetched, only the returned pages are billed) is read like a complete one.
 
 ## Results
 
