@@ -198,15 +198,22 @@ type aiReference struct {
 	Source *string `json:"source"`
 }
 
-// aiReferences joins the overview's own references with its elements'. An
-// element list in an unexpected shape is skipped, not a failed rank check.
+// aiReferences joins the overview's own references with its elements' and,
+// for expanded elements, their components'. An element list in an unexpected
+// shape is skipped, not a failed rank check.
 func aiReferences(own []aiReference, elements json.RawMessage) []aiReference {
 	var items []struct {
 		References []aiReference `json:"references"`
+		Components []struct {
+			References []aiReference `json:"references"`
+		} `json:"components"`
 	}
 	if len(elements) > 0 && json.Unmarshal(elements, &items) == nil {
 		for _, element := range items {
 			own = append(own, element.References...)
+			for _, component := range element.Components {
+				own = append(own, component.References...)
+			}
 		}
 	}
 	return own
