@@ -63,7 +63,7 @@ func TestCheckoutCreatesASubscription(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Checkout() error = %v", err)
 	}
-	if checkout != (Checkout{SubscriptionID: "sub_1", KeyID: testKeyID}) {
+	if checkout != (Checkout{Provider: providerRazorpay, SubscriptionID: "sub_1", KeyID: testKeyID}) {
 		t.Fatalf("Checkout() = %+v", checkout)
 	}
 	if got := f.lastNotes.Load(); got == nil || (*got)["organization_id"] != f.org {
@@ -610,12 +610,10 @@ func newFixture(ctx context.Context, t *testing.T) *fixture {
 		if id, ok := strings.CutPrefix(r.URL.Path, "/plans/"); ok {
 			got := razorpay.Plan{ID: id, Period: "monthly", Interval: 1}
 			got.Item.Currency = plans.INR
-			for currency, ids := range map[string]map[string]string{plans.INR: f.svc.planIDs, plans.USD: f.svc.usdPlanIDs} {
-				for plan, configured := range ids {
-					if configured == id {
-						definition, _ := plans.Get(plan)
-						got.Item.Currency, got.Item.Amount = currency, int64(definition.Price(currency))*100
-					}
+			for plan, configured := range f.svc.planIDs {
+				if configured == id {
+					definition, _ := plans.Get(plan)
+					got.Item.Amount = int64(definition.Price(plans.INR)) * 100
 				}
 			}
 			if f.planOverride != nil {
@@ -869,7 +867,7 @@ func (f *fixture) assertStatus(ctx context.Context, t *testing.T, want Status) {
 func (f *fixture) storedSubscriptionID(ctx context.Context, t *testing.T) string {
 	t.Helper()
 	var id string
-	if err := f.pool.QueryRow(ctx, `SELECT razorpay_subscription_id FROM go_billing_subscriptions WHERE organization_id = $1`, f.org).Scan(&id); err != nil {
+	if err := f.pool.QueryRow(ctx, `SELECT provider_subscription_id FROM go_billing_subscriptions WHERE organization_id = $1`, f.org).Scan(&id); err != nil {
 		t.Fatalf("load stored subscription: %v", err)
 	}
 	return id

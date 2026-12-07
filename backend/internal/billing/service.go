@@ -1,6 +1,7 @@
-// Package billing runs the paid plan on Razorpay subscriptions: checkout,
-// the webhook that keeps an organization's subscription state current, and
-// the plan the organization is on.
+// Package billing runs the paid plans: checkout, the webhooks that keep an
+// organization's subscription state current, and the plan the organization
+// is on. Customers in India pay through Razorpay in rupees, everyone else
+// through Paddle in US dollars.
 package billing
 
 import (
@@ -9,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -25,7 +27,7 @@ var (
 	// ErrNoSubscription means the organization has no subscription that
 	// could still charge it, so there is nothing to cancel.
 	ErrNoSubscription = errors.New("organization has no live subscription")
-	// ErrPaymentProvider means Razorpay failed or refused the request.
+	// ErrPaymentProvider means Razorpay or Paddle failed or refused the request.
 	ErrPaymentProvider = errors.New("payment provider failed")
 	// ErrInvalidSignature means the webhook is not signed with the webhook
 	// secret.
@@ -40,10 +42,10 @@ var ErrPaymentUnavailable = errors.New("payment provider is not configured")
 // ErrPlanUnavailable means the selected plan has no configured Razorpay plan ID.
 var ErrPlanUnavailable = errors.New("selected plan is not configured for checkout")
 
-// ErrUnknownPlan means Razorpay reported a subscription to a plan id this
-// server was not given. It is our configuration that is wrong, not the
-// event: the customer has paid and their plan is not switched on.
-var ErrUnknownPlan = errors.New("razorpay plan id matches no configured plan")
+// ErrUnknownPlan means a provider reported a subscription to a plan or price
+// id this server was not given. It is our configuration that is wrong, not
+// the event: the customer has paid and their plan is not switched on.
+var ErrUnknownPlan = errors.New("provider plan id matches no configured plan")
 
 // Plans.
 const (
@@ -113,11 +115,20 @@ type PlanUsage struct {
 	TrackedKeywords LimitUsage `json:"trackedKeywords"`
 }
 
-// Checkout is what Razorpay Checkout in the browser needs to start paying
-// for a subscription.
+// Payment providers, stored with each subscription, pack order and payment.
+const (
+	providerRazorpay = "razorpay"
+	providerPaddle   = "paddle"
+)
+
+// Checkout is what the browser needs to start paying for a subscription:
+// Razorpay Checkout for rupees, Paddle Checkout for US dollars.
 type Checkout struct {
-	SubscriptionID string `json:"subscriptionId"`
-	KeyID          string `json:"keyId"`
+	Provider       string `json:"provider"`
+	SubscriptionID string `json:"subscriptionId,omitempty"`
+	KeyID          string `json:"keyId,omitempty"`
+	TransactionID  string `json:"transactionId,omitempty"`
+	ClientToken    string `json:"clientToken,omitempty"`
 }
 
 // WebhookResult says what a webhook delivery did.
@@ -134,13 +145,13 @@ const (
 type Service struct {
 	repo     repository
 	razorpay *razorpay.Client
-	// planIDs and usdPlanIDs map a plan to the Razorpay plan that bills it in
-	// rupees and in US dollars.
-	planIDs    map[string]string
-	usdPlanIDs map[string]string
-	// sellsUSD is set by EnableUSD once every dollar plan matched the
-	// catalog. Until then dollar plan ids are known to webhooks (a running
-	// dollar subscription keeps renewing) but nothing new is sold in dollars.
+	// planIDs maps a plan to the Razorpay plan that bills it in rupees.
+	planIDs map[string]string
+	// paddle sells in US dollars; nil without Paddle configured.
+	paddle *paddleBilling
+	// sellsUSD is set by EnablePaddle once every Paddle price matched the
+	// catalog. Until then Paddle webhooks still apply (a running dollar
+	// subscription keeps renewing) but nothing new is sold in dollars.
 	sellsUSD      bool
 	webhookSecret string
 	staffEmails   []string
@@ -175,46 +186,6 @@ func (s *Service) PaymentsConfigured() bool {
 	return s != nil && s.razorpay != nil && s.webhookSecret != ""
 }
 
-// SetUSDPlanIDs records the Razorpay plan that bills each plan in US
-// dollars, so webhooks recognise dollar subscriptions. It does not start
-// selling in dollars; EnableUSD does. Call it before the service is used. An
-// id that is also a rupee plan id is ignored: a webhook could not tell the
-// currencies apart.
-func (s *Service) SetUSDPlanIDs(ids map[string]string) {
-	s.usdPlanIDs = make(map[string]string, len(ids))
-	for plan, id := range ids {
-		if id != "" && s.planForRazorpayID(id) == "" {
-			s.usdPlanIDs[plan] = id
-		}
-	}
-}
-
-// ErrUSDIncomplete means not every plan sold in rupees has a dollar plan.
-var ErrUSDIncomplete = errors.New("not every plan sold in rupees has a US dollar Razorpay plan")
-
-// EnableUSD starts billing customers outside India in US dollars, after
-// checking that every plan sold in rupees has a dollar Razorpay plan at the
-// catalog price. Selling some plans in each currency would show a visitor
-// prices in two currencies, so it is all or nothing. On any failure nothing
-// changes and everyone keeps paying in rupees. Call it before the service is
-// used.
-func (s *Service) EnableUSD(ctx context.Context) error {
-	available := s.AvailablePlans()
-	if len(available) == 0 {
-		return ErrUSDIncomplete
-	}
-	for _, plan := range available {
-		if s.usdPlanIDs[plan] == "" {
-			return fmt.Errorf("%w: %s has none", ErrUSDIncomplete, plan)
-		}
-		if err := s.VerifyPlan(ctx, plan, plans.USD); err != nil {
-			return err
-		}
-	}
-	s.sellsUSD = true
-	return nil
-}
-
 // SellsInUSD reports whether customers outside India are billed in US
 // dollars.
 func (s *Service) SellsInUSD() bool {
@@ -227,17 +198,6 @@ func (s *Service) CurrencyFor(country string) string {
 		return plans.INR
 	}
 	return plans.CurrencyFor(country)
-}
-
-// razorpayPlanID is the Razorpay plan that bills plan in currency, or "".
-func (s *Service) razorpayPlanID(plan, currency string) string {
-	switch currency {
-	case plans.INR:
-		return s.planIDs[plan]
-	case plans.USD:
-		return s.usdPlanIDs[plan]
-	}
-	return ""
 }
 
 // AvailablePlans reports plans configured for checkout.
@@ -254,26 +214,25 @@ func (s *Service) AvailablePlans() []string {
 	return available
 }
 
-// VerifyPlan checks the Razorpay plan that bills plan in currency without
-// creating a subscription or payment: monthly, in that currency, at exactly
-// the catalog price. A customer must never be charged other than what the
+// VerifyPlan checks the Razorpay plan that bills plan in rupees without
+// creating a subscription or payment: monthly, in rupees, at exactly the
+// catalog price. A customer must never be charged other than what the
 // pricing page showed.
-func (s *Service) VerifyPlan(ctx context.Context, plan, currency string) error {
+func (s *Service) VerifyPlan(ctx context.Context, plan string) error {
 	if !s.PaymentsConfigured() {
 		return ErrPaymentUnavailable
 	}
 	definition, ok := plans.Get(plan)
-	id := s.razorpayPlanID(plan, currency)
-	if !ok || definition.Price(currency) <= 0 || id == "" {
+	id := s.planIDs[plan]
+	if !ok || definition.Price(plans.INR) <= 0 || id == "" {
 		return ErrPlanUnavailable
 	}
 	terms, err := s.razorpay.FetchPlan(ctx, id)
 	if err != nil {
 		return fmt.Errorf("verify checkout plan: %w: %w", ErrPaymentProvider, err)
 	}
-	// Both currencies have 100 minor units (paise, cents).
-	if terms.Period != "monthly" || terms.Interval != 1 || terms.Item.Currency != currency || terms.Item.Amount != int64(definition.Price(currency))*100 {
-		return fmt.Errorf("%w: provider plan %s differs from the %s %s catalog price", ErrPlanUnavailable, id, plan, currency)
+	if terms.Period != "monthly" || terms.Interval != 1 || terms.Item.Currency != plans.INR || terms.Item.Amount != int64(definition.Price(plans.INR))*100 {
+		return fmt.Errorf("%w: provider plan %s differs from the %s INR catalog price", ErrPlanUnavailable, id, plan)
 	}
 	return nil
 }
@@ -504,22 +463,24 @@ func (s *Service) Checkout(ctx context.Context, orgID string) (Checkout, error) 
 }
 
 // CheckoutPlan starts a subscription for a selected configured plan, billed
-// in currency. The caller decides the currency from where the request comes
-// from (CurrencyFor), never from what the browser asks for.
+// in currency: a Razorpay subscription in rupees, a Paddle transaction in US
+// dollars (Paddle creates the subscription once it is paid). The caller
+// decides the currency from where the request comes from (CurrencyFor),
+// never from what the browser asks for.
 //
-// A workspace has at most one payable subscription at a time, so a second
-// tab or a double click can never be charged twice. Checkouts of one
-// workspace are serialized; an unpaid subscription to the same plan in the
-// same currency is handed out again (Razorpay keeps it payable, since no
-// start_at is set), and any other unpaid one is cancelled before the new one
-// is created. If that cancel fails, checkout fails rather than leave two
-// payable subscriptions.
+// A workspace has at most one payable checkout at a time, so a second tab or
+// a double click can never be charged twice. Checkouts of one workspace are
+// serialized; an unpaid checkout of the same plan in the same currency is
+// handed out again, and any other unpaid one is cancelled before the new one
+// is created. If a Razorpay cancel fails, checkout fails rather than leave
+// two payable subscriptions; a Paddle transaction that cannot be cancelled
+// is left, and a second subscription paid on it is cancelled and refunded
+// by its webhook.
 func (s *Service) CheckoutPlan(ctx context.Context, orgID, plan, currency string) (Checkout, error) {
 	if !s.PaymentsConfigured() {
 		return Checkout{}, ErrPaymentUnavailable
 	}
-	planID := s.razorpayPlanID(plan, currency)
-	if planID == "" || (currency == plans.USD && !s.sellsUSD) {
+	if s.planIDs[plan] == "" || (currency == plans.USD && !s.sellsUSD) || (currency != plans.INR && currency != plans.USD) {
 		return Checkout{}, ErrPlanUnavailable
 	}
 	q, unlock, err := s.repo.lockBillingOperation(ctx, "checkout:"+orgID)
@@ -528,7 +489,7 @@ func (s *Service) CheckoutPlan(ctx context.Context, orgID, plan, currency string
 	}
 	defer unlock()
 	// The session can have been authorized before a concurrent account erasure
-	// won the checkout lock. Never call Razorpay for the deleted workspace.
+	// won the checkout lock. Never call a provider for the deleted workspace.
 	var organizationExists bool
 	if err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM organization WHERE id = $1)`, orgID).Scan(&organizationExists); err != nil {
 		return Checkout{}, fmt.Errorf("check checkout organization: %w", err)
@@ -543,32 +504,75 @@ func (s *Service) CheckoutPlan(ctx context.Context, orgID, plan, currency string
 	if found && slices.Contains(liveStatuses, current.Status) {
 		return Checkout{}, ErrAlreadySubscribed
 	}
-	if err := s.VerifyPlan(ctx, plan, currency); err != nil {
+	provider := providerRazorpay
+	if currency == plans.USD {
+		provider = providerPaddle
+		err = s.verifyPaddlePlan(ctx, plan)
+	} else {
+		err = s.VerifyPlan(ctx, plan)
+	}
+	if err != nil {
 		return Checkout{}, err
 	}
 	if found && current.Status == "created" {
-		if current.Plan == plan && current.Currency == currency {
-			return Checkout{SubscriptionID: current.ID, KeyID: s.razorpay.KeyID()}, nil
+		if current.Plan == plan && current.Currency == currency && current.Provider == provider {
+			return s.checkoutFor(current.Provider, current.ID), nil
 		}
-		if _, err := s.razorpay.CancelSubscription(ctx, current.ID, false); err != nil {
-			return Checkout{}, fmt.Errorf("checkout for organization %s: cancel unpaid subscription %s: %w: %w", orgID, current.ID, ErrPaymentProvider, err)
+		if err := s.dropUnpaid(ctx, current); err != nil {
+			return Checkout{}, fmt.Errorf("checkout for organization %s: %w", orgID, err)
 		}
 	}
 
-	sub, err := s.razorpay.CreateSubscription(ctx, planID, totalCount, map[string]string{orgNote: orgID})
-	if err != nil {
-		return Checkout{}, fmt.Errorf("checkout for organization %s: %w: %w", orgID, ErrPaymentProvider, err)
+	var id, status string
+	var createdAt time.Time
+	if provider == providerPaddle {
+		txn, err := s.paddle.client.CreateTransaction(ctx, s.paddle.priceIDs[plan], plans.USD, map[string]string{orgNote: orgID})
+		if err != nil {
+			return Checkout{}, fmt.Errorf("checkout for organization %s: %w: %w", orgID, ErrPaymentProvider, err)
+		}
+		id, status, createdAt = txn.ID, "created", txn.CreatedAt
+	} else {
+		sub, err := s.razorpay.CreateSubscription(ctx, s.planIDs[plan], totalCount, map[string]string{orgNote: orgID})
+		if err != nil {
+			return Checkout{}, fmt.Errorf("checkout for organization %s: %w: %w", orgID, ErrPaymentProvider, err)
+		}
+		id, status, createdAt = sub.ID, sub.Status, time.Unix(sub.CreatedAt, 0)
 	}
 	// A webhook may have made another subscription live since the check
-	// above; the new one then stays unpaid and expires.
-	replaced, err := startSubscription(ctx, q, orgID, plan, currency, sub.ID, sub.Status, time.Unix(sub.CreatedAt, 0), liveStatuses)
+	// above; the new checkout then stays unpaid.
+	replaced, err := startSubscription(ctx, q, subscription{OrganizationID: orgID, ID: id, Plan: plan, Currency: currency, Provider: provider, Status: status, EventAt: createdAt}, liveStatuses)
 	if err != nil {
 		return Checkout{}, fmt.Errorf("checkout for organization %s: %w", orgID, err)
 	}
 	if !replaced {
 		return Checkout{}, ErrAlreadySubscribed
 	}
-	return Checkout{SubscriptionID: sub.ID, KeyID: s.razorpay.KeyID()}, nil
+	return s.checkoutFor(provider, id), nil
+}
+
+// checkoutFor is what the browser needs to pay checkout id at provider.
+func (s *Service) checkoutFor(provider, id string) Checkout {
+	if provider == providerPaddle {
+		return Checkout{Provider: providerPaddle, TransactionID: id, ClientToken: s.paddle.clientToken}
+	}
+	return Checkout{Provider: providerRazorpay, SubscriptionID: id, KeyID: s.razorpay.KeyID()}
+}
+
+// dropUnpaid cancels an unpaid checkout that a new one replaces.
+func (s *Service) dropUnpaid(ctx context.Context, unpaid subscription) error {
+	if unpaid.Provider == providerPaddle {
+		if s.paddle == nil {
+			return nil
+		}
+		if err := s.paddle.client.CancelTransaction(ctx, unpaid.ID); err != nil {
+			slog.WarnContext(ctx, "unpaid Paddle transaction left open", "transaction", unpaid.ID, "err", err)
+		}
+		return nil
+	}
+	if _, err := s.razorpay.CancelSubscription(ctx, unpaid.ID, false); err != nil {
+		return fmt.Errorf("cancel unpaid subscription %s: %w: %w", unpaid.ID, ErrPaymentProvider, err)
+	}
+	return nil
 }
 
 // Cancel stops orgID's subscription from charging again and returns the
@@ -596,16 +600,23 @@ func (s *Service) Cancel(ctx context.Context, orgID string) (Status, error) {
 	}
 
 	atPeriodEnd := current.Status == "active"
-	sub, err := s.razorpay.CancelSubscription(ctx, current.ID, atPeriodEnd)
+	var status string
+	if current.Provider == providerPaddle {
+		status, err = s.cancelPaddle(ctx, current.ID, atPeriodEnd)
+	} else {
+		var sub razorpay.Subscription
+		sub, err = s.razorpay.CancelSubscription(ctx, current.ID, atPeriodEnd)
+		status = sub.Status
+	}
 	if err != nil {
 		return Status{}, fmt.Errorf("cancel for organization %s: %w: %w", orgID, ErrPaymentProvider, err)
 	}
-	if !slices.Contains(knownStatuses, sub.Status) {
-		return Status{}, fmt.Errorf("cancel for organization %s: %w: subscription has status %q", orgID, ErrPaymentProvider, sub.Status)
+	if !slices.Contains(knownStatuses, status) {
+		return Status{}, fmt.Errorf("cancel for organization %s: %w: subscription has status %q", orgID, ErrPaymentProvider, status)
 	}
-	// Razorpay has cancelled it either way. If the row moved on to another
+	// The provider has cancelled it either way. If the row moved on to another
 	// subscription meanwhile, that one is not the one cancelled.
-	if _, err := s.repo.markCancelled(ctx, orgID, current.ID, sub.Status, atPeriodEnd && slices.Contains(liveStatuses, sub.Status)); err != nil {
+	if _, err := s.repo.markCancelled(ctx, orgID, current.ID, status, atPeriodEnd && slices.Contains(liveStatuses, status)); err != nil {
 		return Status{}, fmt.Errorf("cancel for organization %s: %w", orgID, err)
 	}
 	return s.Status(ctx, orgID)
@@ -663,10 +674,7 @@ func (s *Service) HandleWebhook(ctx context.Context, body []byte, signature, eve
 	}
 	// The plan comes from Razorpay, which knows what was paid for, never
 	// from what the browser asked for at checkout.
-	plan, currency := s.planForRazorpayID(sub.PlanID), plans.INR
-	if plan == "" {
-		plan, currency = planFor(s.usdPlanIDs, sub.PlanID), plans.USD
-	}
+	plan := planFor(s.planIDs, sub.PlanID)
 	if plan == "" {
 		return "", fmt.Errorf("%w: subscription %s of organization %s is on plan %q", ErrUnknownPlan, sub.ID, orgID, sub.PlanID)
 	}
@@ -685,7 +693,8 @@ func (s *Service) HandleWebhook(ctx context.Context, body []byte, signature, eve
 		OrganizationID:   orgID,
 		ID:               sub.ID,
 		Plan:             plan,
-		Currency:         currency,
+		Currency:         plans.INR,
+		Provider:         providerRazorpay,
 		Status:           sub.Status,
 		CurrentPeriodEnd: periodEnd,
 		EventAt:          time.Unix(event.CreatedAt, 0).UTC(),
@@ -708,13 +717,47 @@ func (s *Service) HandleWebhook(ctx context.Context, body []byte, signature, eve
 		if event.Payload.Payment != nil {
 			paymentID = event.Payload.Payment.Entity.ID
 		}
-		return s.stopSecondSubscription(ctx, orgID, sub.ID, paymentID, eventID)
+		return s.stopSecondSubscription(ctx, orgID, sub.ID, paymentID, eventID, razorpayStopper{s.razorpay})
 	}
 	return WebhookProcessed, nil
 }
 
+// subscriptionStopper ends a second live subscription of a workspace at its
+// provider and refunds the payment that started it.
+type subscriptionStopper interface {
+	// cancelNow ends subscription id now. It succeeds when the subscription
+	// has already ended.
+	cancelNow(ctx context.Context, id string) error
+	refund(ctx context.Context, paymentID string) error
+}
+
+type razorpayStopper struct{ client *razorpay.Client }
+
+func (r razorpayStopper) cancelNow(ctx context.Context, id string) error {
+	sub, cancelErr := r.client.CancelSubscription(ctx, id, false)
+	if cancelErr != nil {
+		var err error
+		if sub, err = r.client.FetchSubscription(ctx, id); err != nil {
+			return cancelErr
+		}
+	}
+	if !slices.Contains([]string{"cancelled", "completed", "expired"}, sub.Status) {
+		return fmt.Errorf("second subscription %s has status %q after cancellation", id, sub.Status)
+	}
+	return nil
+}
+
+func (r razorpayStopper) refund(ctx context.Context, paymentID string) error {
+	if err := r.client.RefundPayment(ctx, paymentID); err != nil {
+		if payment, fetchErr := r.client.FetchPayment(ctx, paymentID); fetchErr != nil || payment.Status != "refunded" {
+			return err
+		}
+	}
+	return nil
+}
+
 // stopSecondSubscription resumes cancellation and refund independently on redelivery.
-func (s *Service) stopSecondSubscription(ctx context.Context, orgID, subID, paymentID, eventID string) (WebhookResult, error) {
+func (s *Service) stopSecondSubscription(ctx context.Context, orgID, subID, paymentID, eventID string, stop subscriptionStopper) (WebhookResult, error) {
 	q, unlock, err := s.repo.lockBillingOperation(ctx, "duplicate-subscription:"+orgID+":"+subID)
 	if err != nil {
 		return "", err
@@ -735,15 +778,8 @@ func (s *Service) stopSecondSubscription(ctx context.Context, orgID, subID, paym
 		return "", err
 	}
 	if !cancelled {
-		sub, cancelErr := s.razorpay.CancelSubscription(ctx, subID, false)
-		if cancelErr != nil {
-			sub, err = s.razorpay.FetchSubscription(ctx, subID)
-			if err != nil {
-				return "", fmt.Errorf("cancel second live subscription %s of organization %s: %w: %w", subID, orgID, ErrPaymentProvider, cancelErr)
-			}
-		}
-		if !slices.Contains([]string{"cancelled", "completed", "expired"}, sub.Status) {
-			return "", fmt.Errorf("second subscription %s has status %q after cancellation: %w", subID, sub.Status, ErrPaymentProvider)
+		if err := stop.cancelNow(ctx, subID); err != nil {
+			return "", fmt.Errorf("cancel second live subscription %s of organization %s: %w: %w", subID, orgID, ErrPaymentProvider, err)
 		}
 		if err := recordEvent(ctx, q, cancelledKey); err != nil {
 			return "", err
@@ -757,10 +793,8 @@ func (s *Service) stopSecondSubscription(ctx context.Context, orgID, subID, paym
 			return "", err
 		}
 		if !refunded {
-			if err := s.razorpay.RefundPayment(ctx, paymentID); err != nil {
-				if payment, fetchErr := s.razorpay.FetchPayment(ctx, paymentID); fetchErr != nil || payment.Status != "refunded" {
-					return "", fmt.Errorf("refund second subscription payment %s: %w: %w", paymentID, ErrPaymentProvider, err)
-				}
+			if err := stop.refund(ctx, paymentID); err != nil {
+				return "", fmt.Errorf("refund second subscription payment %s: %w: %w", paymentID, ErrPaymentProvider, err)
 			}
 			if err := recordEvent(ctx, q, refundedKey); err != nil {
 				return "", err
@@ -780,11 +814,6 @@ func (s *Service) grantFor(event, status, plan string) int64 {
 		return 0
 	}
 	return s.MonthlyGrantFor(plan)
-}
-
-// planForRazorpayID is the plan the rupee Razorpay plan id bills, or "".
-func (s *Service) planForRazorpayID(id string) string {
-	return planFor(s.planIDs, id)
 }
 
 func planFor(ids map[string]string, id string) string {

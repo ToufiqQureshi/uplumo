@@ -158,7 +158,7 @@ func TestEraseAccountChecksSessionAndWorkspaceBeforeDeleting(t *testing.T) {
 		t.Fatalf("shared workspace: %v", err)
 	}
 	exec(`DELETE FROM member WHERE id = $1`, otherID)
-	exec(`INSERT INTO go_billing_subscriptions (organization_id,razorpay_subscription_id,plan,status,event_at)
+	exec(`INSERT INTO go_billing_subscriptions (organization_id,provider_subscription_id,plan,status,event_at)
 		VALUES ($1,$2,'pro','created',now())`, orgID, "sub_"+id)
 	if err := eraser.EraseAccount(ctx, token, since, reason); !errors.Is(err, ErrOpenBilling) {
 		t.Fatalf("payable subscription: %v", err)

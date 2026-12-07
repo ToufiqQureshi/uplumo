@@ -19,7 +19,11 @@ const maxWebhookBody = 256 << 10
 type statusResponse struct {
 	Status
 	// CheckoutCurrency is what a new checkout from this request is billed in.
-	CheckoutCurrency   string    `json:"checkoutCurrency"`
+	CheckoutCurrency string `json:"checkoutCurrency"`
+	// PaddleClientToken lets the billing page open a Paddle checkout from a
+	// Paddle email link (a failed renewal's "update payment method"); ""
+	// without dollar billing.
+	PaddleClientToken  string    `json:"paddleClientToken"`
 	PaymentsConfigured bool      `json:"paymentsConfigured"`
 	AvailablePlans     []string  `json:"availablePlans"`
 	Usage              PlanUsage `json:"usage"`
@@ -50,6 +54,7 @@ func Mount(mux *http.ServeMux, d Deps) {
 	mountTopUps(mux, d)
 	mountReceipts(mux, d)
 	mux.Handle("POST /webhooks/razorpay", webhookHandler(d.Logger, d.Service))
+	mux.Handle("POST /webhooks/paddle", paddleWebhookHandler(d.Logger, d.Service))
 	mux.Handle("GET /api/v1/billing/plans", d.WithSession(plansHandler(d.Service, d.Country)))
 	mux.Handle("GET /api/v1/billing/status", d.WithSession(statusHandler(d.Logger, d.Service, d.Country)))
 	mux.Handle("POST /api/v1/billing/checkout", d.WithSession(checkoutHandler(d.Logger, d.Service, d.Country)))
@@ -104,7 +109,7 @@ func statusHandler(logger *slog.Logger, svc *Service, country func(*http.Request
 			httpx.WriteError(w, http.StatusInternalServerError, "internal", "Something went wrong. Please try again.")
 			return
 		}
-		httpx.WriteJSON(w, http.StatusOK, statusResponse{Status: status, CheckoutCurrency: checkoutCurrency(svc, country, r), PaymentsConfigured: svc.PaymentsConfigured(), AvailablePlans: svc.AvailablePlans(), Usage: usage})
+		httpx.WriteJSON(w, http.StatusOK, statusResponse{Status: status, CheckoutCurrency: checkoutCurrency(svc, country, r), PaddleClientToken: svc.PaddleClientToken(), PaymentsConfigured: svc.PaymentsConfigured(), AvailablePlans: svc.AvailablePlans(), Usage: usage})
 	}
 }
 
@@ -200,7 +205,7 @@ func cancelHandler(logger *slog.Logger, svc *Service, country func(*http.Request
 			httpx.WriteError(w, http.StatusInternalServerError, "internal", "Something went wrong. Please try again.")
 			return
 		}
-		httpx.WriteJSON(w, http.StatusOK, statusResponse{Status: status, CheckoutCurrency: checkoutCurrency(svc, country, r), PaymentsConfigured: svc.PaymentsConfigured(), AvailablePlans: svc.AvailablePlans(), Usage: usage})
+		httpx.WriteJSON(w, http.StatusOK, statusResponse{Status: status, CheckoutCurrency: checkoutCurrency(svc, country, r), PaddleClientToken: svc.PaddleClientToken(), PaymentsConfigured: svc.PaymentsConfigured(), AvailablePlans: svc.AvailablePlans(), Usage: usage})
 	}
 }
 
@@ -220,8 +225,25 @@ func billingUser(w http.ResponseWriter, r *http.Request, svc *Service) (auth.Use
 
 // webhookHandler applies Razorpay's subscription webhooks.
 func webhookHandler(logger *slog.Logger, svc *Service) http.HandlerFunc {
+	return webhookRoute(logger, "razorpay", svc.PaymentsConfigured, func(r *http.Request, body []byte) (WebhookResult, error) {
+		return svc.HandleWebhook(r.Context(), body, r.Header.Get("X-Razorpay-Signature"), r.Header.Get("X-Razorpay-Event-Id"))
+	})
+}
+
+// paddleWebhookHandler applies Paddle's transaction, subscription and
+// adjustment webhooks.
+func paddleWebhookHandler(logger *slog.Logger, svc *Service) http.HandlerFunc {
+	configured := func() bool { return svc != nil && svc.paddle != nil }
+	return webhookRoute(logger, "paddle", configured, func(r *http.Request, body []byte) (WebhookResult, error) {
+		return svc.HandlePaddleWebhook(r.Context(), body, r.Header.Get("Paddle-Signature"))
+	})
+}
+
+// webhookRoute reads a provider's webhook body and answers with what apply
+// did. A 5xx makes the provider deliver it again.
+func webhookRoute(logger *slog.Logger, provider string, configured func() bool, apply func(*http.Request, []byte) (WebhookResult, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !svc.PaymentsConfigured() {
+		if !configured() {
 			httpx.WriteError(w, http.StatusServiceUnavailable, "billing_unavailable", "Payments are not configured on this server.")
 			return
 		}
@@ -235,17 +257,17 @@ func webhookHandler(logger *slog.Logger, svc *Service) http.HandlerFunc {
 			return
 		}
 
-		result, err := svc.HandleWebhook(r.Context(), body, r.Header.Get("X-Razorpay-Signature"), r.Header.Get("X-Razorpay-Event-Id"))
+		result, err := apply(r, body)
 		switch {
 		case err == nil:
 			httpx.WriteJSON(w, http.StatusOK, map[string]WebhookResult{"status": result})
 		case errors.Is(err, ErrInvalidSignature):
 			httpx.WriteError(w, http.StatusUnauthorized, "invalid_signature", "The webhook signature is not valid.")
 		case errors.Is(err, ErrInvalidEvent):
-			logger.WarnContext(r.Context(), "invalid razorpay webhook", "err", err)
+			logger.WarnContext(r.Context(), "invalid webhook", "provider", provider, "err", err)
 			httpx.WriteError(w, http.StatusBadRequest, "invalid_event", "The webhook event is not valid.")
 		default:
-			logger.ErrorContext(r.Context(), "apply razorpay webhook", "err", err)
+			logger.ErrorContext(r.Context(), "apply webhook", "provider", provider, "err", err)
 			httpx.WriteError(w, http.StatusInternalServerError, "internal", "Something went wrong. Please try again.")
 		}
 	}

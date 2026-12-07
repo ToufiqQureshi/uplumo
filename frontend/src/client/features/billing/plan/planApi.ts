@@ -12,6 +12,8 @@ const statusSchema = z.object({
   // What a new checkout from this browser is billed in, decided by the
   // server from where the request comes from.
   checkoutCurrency: currencySchema,
+  // Public Paddle.js token for dollar checkouts; "" without them.
+  paddleClientToken: z.string(),
   currentPeriodEnd: z.iso.datetime({ offset: true }).nullable(),
   // True once the owner cancelled: Pro runs until currentPeriodEnd, then stops.
   cancelAtPeriodEnd: z.boolean(),
@@ -39,10 +41,19 @@ const statusSchema = z.object({
 });
 export type BillingStatus = z.infer<typeof statusSchema>;
 
-const checkoutSchema = z.object({
-  subscriptionId: z.string().min(1),
-  keyId: z.string().min(1),
-});
+// Rupees are paid through Razorpay, US dollars through Paddle.
+const checkoutSchema = z.discriminatedUnion("provider", [
+  z.object({
+    provider: z.literal("razorpay"),
+    subscriptionId: z.string().min(1),
+    keyId: z.string().min(1),
+  }),
+  z.object({
+    provider: z.literal("paddle"),
+    transactionId: z.string().min(1),
+    clientToken: z.string().min(1),
+  }),
+]);
 type CheckoutSession = z.infer<typeof checkoutSchema>;
 
 export const billingStatusQueryOptions = {
@@ -52,8 +63,9 @@ export const billingStatusQueryOptions = {
 };
 
 /**
- * Razorpay tells the browser a payment succeeded about a second before its
- * webhook reaches the Go API, and only the webhook changes the plan. Reads
+ * The payment window tells the browser a payment succeeded a moment before
+ * the provider's webhook reaches the Go API, and only the webhook changes
+ * the plan. Reads
  * the status until the paid plan shows (or the attempts run out) and returns
  * the last status read.
  */
@@ -102,6 +114,14 @@ export function formatPrice(amount: number, currency: Currency): string {
   return formats[currency].format(amount);
 }
 
+/**
+ * Dollar prices are before tax: Paddle adds the tax of the customer's
+ * country at checkout. Rupee prices are what is paid.
+ */
+export function taxNote(currency: Currency): string {
+  return currency === "USD" ? " + tax" : "";
+}
+
 /** A price from the catalog in currency. */
 export function priceIn(
   item: { priceInr: number; priceUsd: number },
@@ -141,7 +161,7 @@ export const billingPlansQueryOptions = {
   staleTime: Infinity,
 };
 
-// Razorpay subscription states (plus "none" for no subscription), in words
+// Subscription states (plus "none" for no subscription), in words
 // an owner understands. Anything else shows as sent. The Go API grants Pro
 // only while a subscription is authenticated, active or pending, so every
 // other state arrives with plan "free".
@@ -158,12 +178,12 @@ const STATUS_TEXT: Record<string, { label: string; detail?: string }> = {
   active: { label: "Active" },
   pending: {
     label: "Payment due",
-    detail: "Your last payment didn't go through. Razorpay will try again.",
+    detail: "Your last payment didn't go through. It will be tried again.",
   },
   halted: {
     label: "Payment failed",
     detail:
-      "Payments failed several times, so your paid plan is off. Update your payment method in Razorpay to turn it back on.",
+      "Payments failed several times, so your paid plan is off. Write to us to update your payment method and turn it back on.",
   },
   paused: {
     label: "Paused",

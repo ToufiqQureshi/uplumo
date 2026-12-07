@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, Check } from "lucide-react";
 import { toast } from "sonner";
@@ -27,10 +28,12 @@ import {
   describeStatus,
   formatPrice,
   priceIn,
+  taxNote,
   type BillingPlan,
   type BillingStatus,
   type Currency,
 } from "./planApi";
+import { openPaddleLinkCheckout } from "./paddle";
 import { UpgradeButton } from "./UpgradeButton";
 
 type PaidPlan = BillingPlan & { id: "basic" | "pro" | "business" };
@@ -41,6 +44,12 @@ export function BillingPlanPage() {
   const canManageBilling = useCanManageBilling();
   const paidPlans = (plansQuery.data ?? []).filter(
     (plan): plan is PaidPlan => plan.id !== "free",
+  );
+  const paddleClientToken = statusQuery.data?.paddleClientToken ?? "";
+  // A Paddle email link (update a card, pay a failed renewal) lands here.
+  useEffect(
+    () => openPaddleLinkCheckout(paddleClientToken),
+    [paddleClientToken],
   );
 
   return (
@@ -266,7 +275,7 @@ function PlanOption({
         <p className="text-2xl font-semibold">
           {formatPrice(price, currency)}
           <span className="text-sm font-normal text-muted-foreground">
-            /month
+            /month{taxNote(currency)}
           </span>
         </p>
       </CardHeader>

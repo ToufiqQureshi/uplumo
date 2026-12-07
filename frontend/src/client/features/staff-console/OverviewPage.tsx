@@ -84,7 +84,7 @@ export function OverviewPage() {
               <StatTile
                 label="Payment failing"
                 value={o.paymentFailing}
-                hint="Razorpay status halted or pending"
+                hint="Payment failing: status halted or pending"
               />
               <StatTile
                 label="Cancelled in 30 days"

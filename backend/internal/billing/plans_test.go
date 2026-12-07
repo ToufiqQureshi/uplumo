@@ -357,7 +357,7 @@ func TestDowngradeKeepsDataAndMarksWorkspaceOverLimit(t *testing.T) {
 func TestARetiredPlanReadsAsFree(t *testing.T) {
 	ctx := t.Context()
 	f := newFixture(ctx, t)
-	if _, err := f.pool.Exec(ctx, `INSERT INTO go_billing_subscriptions (organization_id, razorpay_subscription_id, plan, status, event_at) VALUES ($1, 'sub_old', 'agency', 'active', now())`, f.org); err != nil {
+	if _, err := f.pool.Exec(ctx, `INSERT INTO go_billing_subscriptions (organization_id, provider_subscription_id, plan, status, event_at) VALUES ($1, 'sub_old', 'agency', 'active', now())`, f.org); err != nil {
 		t.Fatal(err)
 	}
 	f.assertStatus(ctx, t, Status{Plan: PlanFree, Status: "active"})

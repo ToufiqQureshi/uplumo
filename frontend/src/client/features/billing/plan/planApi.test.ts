@@ -8,6 +8,7 @@ import {
   describeStatus,
   formatPrice,
   priceIn,
+  taxNote,
   waitForPaidPlan,
 } from "./planApi";
 
@@ -28,6 +29,7 @@ describe("billing status", () => {
       status: "none",
       currency: "",
       checkoutCurrency: "INR",
+      paddleClientToken: "",
       currentPeriodEnd: null,
       cancelAtPeriodEnd: false,
       unlimited: false,
@@ -41,6 +43,7 @@ describe("billing status", () => {
       status: "active",
       currency: "USD",
       checkoutCurrency: "USD",
+      paddleClientToken: "live_test_token",
       currentPeriodEnd: "2026-11-07T10:15:30.123456+05:30",
       cancelAtPeriodEnd: true,
       unlimited: false,
@@ -79,8 +82,29 @@ describe("billing status", () => {
 });
 
 describe("createCheckout", () => {
+  it.each([
+    { provider: "razorpay", subscriptionId: "sub_1", keyId: "rzp_live_x" },
+    { provider: "paddle", transactionId: "txn_1", clientToken: "live_x" },
+  ])("accepts a $provider checkout", async (body) => {
+    respondWith(body);
+    await expect(createCheckout("pro", "INR")).resolves.toEqual(body);
+  });
+
+  it.each([
+    { provider: "paddle", subscriptionId: "sub_1", keyId: "rzp_live_x" },
+    { provider: "paddle", transactionId: "txn_1", clientToken: "" },
+    { provider: "stripe", transactionId: "txn_1", clientToken: "live_x" },
+  ])("rejects a checkout it cannot open: %j", async (body) => {
+    respondWith(body);
+    await expect(createCheckout("pro", "USD")).rejects.toBeInstanceOf(ApiError);
+  });
+
   it("POSTs the currency shown and rejects a session without a Razorpay key", async () => {
-    const fetchMock = respondWith({ subscriptionId: "sub_1", keyId: "" });
+    const fetchMock = respondWith({
+      provider: "razorpay",
+      subscriptionId: "sub_1",
+      keyId: "",
+    });
     await expect(createCheckout("pro", "USD")).rejects.toBeInstanceOf(ApiError);
     expect(fetchMock.mock.calls[0]).toMatchObject([
       "/api/v1/billing/checkout",
@@ -120,6 +144,11 @@ describe("formatPrice", () => {
     expect(formatPrice(amount, currency)).toBe(want);
   });
 
+  it("says dollar prices are before tax", () => {
+    expect(taxNote("USD")).toBe(" + tax");
+    expect(taxNote("INR")).toBe("");
+  });
+
   it("picks the catalog price in the currency", () => {
     const item = { priceInr: 2499, priceUsd: 39 };
     expect(priceIn(item, "INR")).toBe(2499);
@@ -134,6 +163,7 @@ describe("cancelSubscription", () => {
       status: "active",
       currency: "INR",
       checkoutCurrency: "INR",
+      paddleClientToken: "",
       currentPeriodEnd: "2026-11-07T10:15:30Z",
       cancelAtPeriodEnd: true,
       unlimited: false,
@@ -213,6 +243,7 @@ function statusResponse(plan: string, state: string) {
     status: state,
     currency: "",
     checkoutCurrency: "INR",
+    paddleClientToken: "",
     currentPeriodEnd: null,
     cancelAtPeriodEnd: false,
     unlimited: false,

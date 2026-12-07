@@ -58,14 +58,20 @@ type subscription struct {
 	OrganizationID string
 	ID             string
 	Plan           string
-	// Currency is the currency of the Razorpay plan (plans.INR, plans.USD).
-	Currency         string
+	// Currency is what the subscription bills in (plans.INR, plans.USD).
+	Currency string
+	// Provider is providerRazorpay or providerPaddle.
+	Provider string
+	// Status is in Razorpay's words; Paddle's are mapped (paddleStatus).
 	Status           string
 	CurrentPeriodEnd *time.Time
 	// CancelAtPeriodEnd is set when the customer cancelled and keeps the
 	// plan until CurrentPeriodEnd.
 	CancelAtPeriodEnd bool
-	// EventAt is the Razorpay time of this state.
+	// CancelScheduled, when not nil, replaces the stored CancelAtPeriodEnd.
+	// Paddle events carry it; Razorpay's do not, so it stays as Cancel set it.
+	CancelScheduled *bool
+	// EventAt is the provider's time of this state.
 	EventAt time.Time
 }
 
@@ -123,10 +129,10 @@ func (r repository) subscription(ctx context.Context, orgID string) (subscriptio
 func loadSubscription(ctx context.Context, q querier, orgID string) (subscription, bool, error) {
 	var s subscription
 	err := q.QueryRow(ctx, `
-		SELECT razorpay_subscription_id, plan, currency, status, current_period_end, cancel_at_period_end, event_at
+		SELECT provider_subscription_id, plan, currency, provider, status, current_period_end, cancel_at_period_end, event_at
 		FROM go_billing_subscriptions WHERE organization_id = $1`,
 		orgID,
-	).Scan(&s.ID, &s.Plan, &s.Currency, &s.Status, &s.CurrentPeriodEnd, &s.CancelAtPeriodEnd, &s.EventAt)
+	).Scan(&s.ID, &s.Plan, &s.Currency, &s.Provider, &s.Status, &s.CurrentPeriodEnd, &s.CancelAtPeriodEnd, &s.EventAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return subscription{}, false, nil
 	}
@@ -153,20 +159,21 @@ func (r repository) ownedByAny(ctx context.Context, orgID string, emails []strin
 	return owned, nil
 }
 
-// startSubscription stores a just-created subscription as orgID's, unless
-// orgID's current subscription has one of liveStatuses. It reports whether
-// the subscription was stored. event_at never moves back, so a late webhook
+// startSubscription stores a just-created checkout s as its organization's
+// subscription, unless the current subscription has one of liveStatuses. It
+// reports whether s was stored. event_at never moves back, so a late webhook
 // about the replaced subscription stays stale.
-func startSubscription(ctx context.Context, q querier, orgID, plan, currency, subID, status string, createdAt time.Time, liveStatuses []string) (bool, error) {
+func startSubscription(ctx context.Context, q querier, s subscription, liveStatuses []string) (bool, error) {
 	var stored bool
 	err := q.QueryRow(ctx, `
 		INSERT INTO go_billing_subscriptions
-			(organization_id, razorpay_subscription_id, plan, currency, status, current_period_end, event_at)
-		VALUES ($1, $2, $3, $7, $4, NULL, $5)
+			(organization_id, provider_subscription_id, plan, currency, provider, status, current_period_end, event_at)
+		VALUES ($1, $2, $3, $7, $8, $4, NULL, $5)
 		ON CONFLICT (organization_id) DO UPDATE SET
-			razorpay_subscription_id = EXCLUDED.razorpay_subscription_id,
+			provider_subscription_id = EXCLUDED.provider_subscription_id,
 			plan = EXCLUDED.plan,
 			currency = EXCLUDED.currency,
+			provider = EXCLUDED.provider,
 			status = EXCLUDED.status,
 			current_period_end = NULL,
 			cancel_at_period_end = false,
@@ -174,19 +181,19 @@ func startSubscription(ctx context.Context, q querier, orgID, plan, currency, su
 			updated_at = now()
 		WHERE go_billing_subscriptions.status <> ALL ($6)
 		RETURNING true`,
-		orgID, subID, plan, status, createdAt, liveStatuses, currency,
+		s.OrganizationID, s.ID, s.Plan, s.Status, s.EventAt, liveStatuses, s.Currency, s.Provider,
 	).Scan(&stored)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("store subscription %s: %w", subID, err)
+		return false, fmt.Errorf("store subscription %s: %w", s.ID, err)
 	}
 	return true, nil
 }
 
 // markCancelled records that the customer cancelled subscription subID of
-// orgID. status is the state Razorpay answered with: unchanged when the plan
+// orgID. status is the state the provider answered with: unchanged when the plan
 // runs to the end of the paid cycle (atPeriodEnd), "cancelled" when it ended
 // now. It reports false when orgID's subscription is no longer subID.
 //
@@ -196,7 +203,7 @@ func (r repository) markCancelled(ctx context.Context, orgID, subID, status stri
 	tag, err := r.db.Exec(ctx, `
 		UPDATE go_billing_subscriptions
 		SET status = $3, cancel_at_period_end = $4, updated_at = now()
-		WHERE organization_id = $1 AND razorpay_subscription_id = $2`,
+		WHERE organization_id = $1 AND provider_subscription_id = $2`,
 		orgID, subID, status, atPeriodEnd,
 	)
 	if err != nil {
@@ -250,7 +257,7 @@ func (r repository) applyEvent(ctx context.Context, eventID string, s subscripti
 		}
 		var storedID, storedStatus string
 		err = tx.QueryRow(ctx, `
-		SELECT razorpay_subscription_id, status FROM go_billing_subscriptions
+		SELECT provider_subscription_id, status FROM go_billing_subscriptions
 		WHERE organization_id = $1 FOR UPDATE`, s.OrganizationID,
 		).Scan(&storedID, &storedStatus)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -288,27 +295,29 @@ func (r repository) applyEvent(ctx context.Context, eventID string, s subscripti
 
 		_, err = tx.Exec(ctx, `
 		INSERT INTO go_billing_subscriptions
-			(organization_id, razorpay_subscription_id, plan, currency, status, current_period_end, event_at)
-		SELECT $1, $2, $3, $8, $4, $5, $6 FROM organization WHERE id = $1
+			(organization_id, provider_subscription_id, plan, currency, provider, status, current_period_end, cancel_at_period_end, event_at)
+		SELECT $1, $2, $3, $8, $9, $4, $5, COALESCE($10, false), $6 FROM organization WHERE id = $1
 		ON CONFLICT (organization_id) DO UPDATE SET
-			razorpay_subscription_id = EXCLUDED.razorpay_subscription_id,
+			provider_subscription_id = EXCLUDED.provider_subscription_id,
 			plan = EXCLUDED.plan,
 			currency = EXCLUDED.currency,
+			provider = EXCLUDED.provider,
 			status = EXCLUDED.status,
 			current_period_end = EXCLUDED.current_period_end,
+			cancel_at_period_end = COALESCE($10, go_billing_subscriptions.cancel_at_period_end),
 			event_at = EXCLUDED.event_at,
 			updated_at = now()
 		WHERE go_billing_subscriptions.event_at <= EXCLUDED.event_at
-			AND (go_billing_subscriptions.razorpay_subscription_id = EXCLUDED.razorpay_subscription_id
+			AND (go_billing_subscriptions.provider_subscription_id = EXCLUDED.provider_subscription_id
 				OR go_billing_subscriptions.status <> ALL ($7))`,
-			s.OrganizationID, s.ID, s.Plan, s.Status, s.CurrentPeriodEnd, s.EventAt, liveStatuses, s.Currency,
+			s.OrganizationID, s.ID, s.Plan, s.Status, s.CurrentPeriodEnd, s.EventAt, liveStatuses, s.Currency, s.Provider, s.CancelScheduled,
 		)
 		if err != nil {
 			return fmt.Errorf("store subscription %s: %w", s.ID, err)
 		}
 		if grantCredits > 0 {
 			// Same transaction as the event record, so a failed grant is
-			// retried by Razorpay's redelivery instead of being lost.
+			// retried by the provider's redelivery instead of being lost.
 			// Unused credits roll over, up to two months of the plan.
 			if err := grantUpToTx(ctx, tx, s.OrganizationID, grantCredits, 2*grantCredits, "monthly plan credits"); err != nil {
 				return err

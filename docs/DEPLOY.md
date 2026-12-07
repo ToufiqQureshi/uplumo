@@ -114,12 +114,9 @@ in Live Mode:
    `RAZORPAY_PLAN_ID_BUSINESS`. Agency is no longer sold and
    `RAZORPAY_PLAN_ID_AGENCY` is ignored; remove it. A plan left without
    an id simply cannot be bought.
-   For customers outside India, also create one monthly **USD** plan per
-   plan at the catalog's `PriceUSD` (Basic $15, Pro $39, Business $69):
-   `RAZORPAY_PLAN_ID_BASIC_USD`, `RAZORPAY_PLAN_ID_PRO_USD`,
-   `RAZORPAY_PLAN_ID_BUSINESS_USD`. International payments must be enabled
-   on the account. The server checks all three at startup and logs
-   "US dollar billing on" or, on any mismatch, keeps everyone on rupees.
+   Razorpay sells only in rupees, to customers in India; Paddle sells in
+   US dollars everywhere else (below). `RAZORPAY_PLAN_ID_*_USD` are no longer
+   read; remove them.
 2. Add a webhook to `https://uplumo.com/webhooks/razorpay` with a secret of
    your own; the same value is `RAZORPAY_WEBHOOK_SECRET`. Subscribe it to
    `subscription.activated`, `.charged`, `.cancelled`, `.halted` and
@@ -127,6 +124,39 @@ in Live Mode:
 3. Generate an API key: `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`.
 4. Set the three credentials and the plan ids together. A test key works
    only with test plans and a test webhook; never mix modes.
+
+### Paddle
+
+Customers outside India pay through Paddle Billing, in US dollars, with the
+sales tax or VAT of their country added on top; Paddle is the merchant of
+record. Paddle needs the Razorpay setup above: it sells the same plans.
+
+1. In **Checkout > Website approval**, `uplumo.com` must be approved. In
+   **Checkout > Checkout settings**, set the default payment link to
+   `https://uplumo.com/billing/plan`: Paddle's emails (a failed renewal, a
+   card to update) link there and the page opens Paddle's checkout.
+2. In **Catalog > Products**, create one price per plan and pack, in USD, at
+   the catalog's `PriceUSD`, with tax mode **exclusive** (tax added on top):
+   monthly plans Basic $15, Pro $39, Business $69; one-time packs 5,000
+   credits $19, 15,000 credits $59, 1 more website $12. Their ids (`pri_...`)
+   are `PADDLE_PRICE_ID_BASIC`, `_PRO`, `_BUSINESS`, `_CREDITS_5000`,
+   `_CREDITS_15000` and `_SITES_1` (`PADDLE_PRICE_ID_` + the plan or pack id
+   in capitals). The server checks every price at startup and logs "Paddle
+   dollar billing on" or, on any mismatch or missing price, keeps everyone
+   on rupees.
+3. In **Developer tools > Authentication**, create an API key with write on
+   Customers, Products, Prices, Transactions, Subscriptions and Adjustments,
+   write on Customer portal sessions and read on Notifications:
+   `PADDLE_API_KEY`. Create a client-side token: `PADDLE_CLIENT_TOKEN`. Note
+   the key's expiry date; checkout stops when it expires.
+4. In **Developer tools > Notifications**, add a destination
+   `https://uplumo.com/webhooks/paddle` for `transaction.completed`,
+   `subscription.created`, `.updated`, `.activated`, `.canceled`,
+   `.past_due`, `.paused`, `.resumed`, `adjustment.created` and
+   `adjustment.updated`. Its secret key is `PADDLE_WEBHOOK_SECRET`.
+5. Set the key, token and webhook secret together; prices without them stop
+   the server. Sandbox keys work only with sandbox prices
+   (`https://sandbox-api.paddle.com`); this server talks to live Paddle.
 
 ## 4. Check the live site
 
@@ -181,8 +211,9 @@ region Singapore, 1 replica. Never write values here.
   `TRUSTED_PROXY_CIDRS`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `PUBLIC_URL`,
   `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `RAZORPAY_KEY_ID`,
   `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` (live),
-  `RAZORPAY_PLAN_ID_BASIC`, `_PRO`, `_BUSINESS`, `RAZORPAY_PLAN_ID_BASIC_USD`,
-  `_PRO_USD`, `_BUSINESS_USD`, `LOOPS_API_KEY` + 3 `LOOPS_TRANSACTIONAL_*_ID`,
+  `RAZORPAY_PLAN_ID_BASIC`, `_PRO`, `_BUSINESS`, `PADDLE_API_KEY`,
+  `PADDLE_CLIENT_TOKEN`, `PADDLE_WEBHOOK_SECRET`, 6 `PADDLE_PRICE_ID_*`,
+  `LOOPS_API_KEY` + 3 `LOOPS_TRANSACTIONAL_*_ID`,
   `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_CONTENT_IMAGE_BUCKET`,
   `DATAFORSEO_API_KEY`, `OPENROUTER_API_KEY`,
   `PAGESPEED_API_KEY`, `CRUX_API_KEY`, `SENTRY_DSN`, `STAFF_EMAILS`, `PORT`,

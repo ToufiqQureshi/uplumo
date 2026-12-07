@@ -5,6 +5,15 @@
 - Paid calls per run are not higher: one keyword per card whatever its size, and a run with nothing worth a click, or only free cards, makes 0 calls and gives the free run back.
 - Also fixed: Content Editor import names why a page could not be read and drops breadcrumb/description/byline chrome; Pages tab Edit opens with the page's top search; Billing usage list uses the last 30 days for unlimited workspaces like the chart; Site Audit start box begins with the project's website; Google Search says Search Console data arrives about 2 days late.
 - Checked, nothing to change: no code or prompt in the repo seeds "India-based / INR" positioning for Project Context; that text is stored data written by an AI client.
+## 7 Dec 2026: Paddle for international customers
+
+- Owner: India pays via Razorpay (INR); everyone else via Paddle (USD). Remove Razorpay's USD path. No users yet, so no migration. Country comes from IP; a VPN user seeing USD is fine.
+- Tax: added on top of the USD price ("+ tax"); Paddle prices use tax mode exclusive.
+- Owner OK'd (7 Dec): Paddle lines on terms, refunds and privacy pages; agent sets everything up in Paddle and Railway.
+- Done in Paddle: account verified, uplumo.com approved, API key `uplumo-server` (expires 7 Dec 2027), client token `uplumo-web`, 6 products and prices, default payment link `https://uplumo.com/billing/plan`, webhook destination `https://uplumo.com/webhooks/paddle` (10 events).
+- Done in Railway: the six `PADDLE_PRICE_ID_*`.
+- Open (owner): `PADDLE_API_KEY` is not on the `uplumo` service; add it with `PADDLE_CLIENT_TOKEN` and `PADDLE_WEBHOOK_SECRET` before merging the Paddle PR (prices without the key stop the server). Add Adjustments Write to the API key. Remove `RAZORPAY_PLAN_ID_*_USD` after deploy.
+
 ## 5 Dec 2026 — GSC-driven blog updates and new guides
 
 - Owner provided the Search Console performance export and asked for four new blogs, then asked to update existing high-impression posts in the same work.
