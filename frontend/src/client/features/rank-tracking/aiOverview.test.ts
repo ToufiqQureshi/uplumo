@@ -41,6 +41,7 @@ describe("summarizeAIOverviews", () => {
   it("is empty when no row has an overview, old rows included", () => {
     expect(summarizeAIOverviews([], "desktop", "example.com")).toEqual({
       shown: 0,
+      read: 0,
       cited: 0,
       topSources: [],
     });
@@ -58,6 +59,7 @@ describe("summarizeAIOverviews", () => {
     ];
     expect(summarizeAIOverviews(rows, "desktop", "example.com")).toMatchObject({
       shown: 2,
+      read: 2,
       cited: 1,
     });
     expect(summarizeAIOverviews(rows, "mobile", "example.com")).toMatchObject({
@@ -90,6 +92,20 @@ describe("summarizeAIOverviews", () => {
       { domain: "a.com", keywords: 1 },
       { domain: "c.com", keywords: 1 },
     ]);
+  });
+
+  it("counts an overview with unreadable sources as shown, not as not cited", () => {
+    const unread = row("u");
+    unread.desktop.serpFeatures = ["ai_overview", "organic"];
+    const rows = [
+      unread,
+      row("a", { cited: false, sources: [src("rival.com")] }),
+    ];
+    expect(summarizeAIOverviews(rows, "desktop", "example.com")).toMatchObject({
+      shown: 2,
+      read: 1,
+      cited: 0,
+    });
   });
 });
 

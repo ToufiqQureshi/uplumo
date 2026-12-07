@@ -3,7 +3,7 @@ import { Badge } from "@/client/components/ui/badge";
 import { exportRows } from "@/client/lib/exportRows";
 import { captureClientEvent } from "@/client/lib/posthog";
 import { formatLocationLabel } from "@/shared/keyword-locations";
-import { aiOverviewTitle } from "./aiOverview";
+import { AI_OVERVIEW_UNREAD, aiOverviewTitle } from "./aiOverview";
 import type {
   RankTrackingAIOverview,
   RankTrackingDeviceResult,
@@ -64,7 +64,12 @@ export function SerpFeatureTags({
             variant="secondary"
             size="sm"
             className="cursor-help"
-            title={FEATURE_TOOLTIPS[f] ?? f}
+            title={
+              f === "ai_overview"
+                ? `${FEATURE_TOOLTIPS[f]}
+${AI_OVERVIEW_UNREAD}`
+                : (FEATURE_TOOLTIPS[f] ?? f)
+            }
           >
             {f === "ai_overview" && <Sparkles />}
             {FEATURE_SHORT_LABELS[f]}

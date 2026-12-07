@@ -11,6 +11,11 @@
 - **Keep what we paid for.** The top 20 organic results and the AI Overview
   citations come in the same response as the position, so they are stored
   instead of thrown away. Keeping them adds no paid call.
+- **Never guess a citation.** An AI Overview whose sources were not returned
+  is "unknown", not "not cited", so the screen never tells a customer they
+  are missing from an answer we did not read.
+- **Count redirect results.** A `google.com/goto` result is matched by its
+  breadcrumb site; otherwise a ranking customer would read "not ranking".
 - **No paid async AI Overview.** `load_async_ai_overview` costs $0.002 more per
   call; it stays off until the owner decides otherwise.
 - **One active run per config**, and scheduled runs use the cheaper queue.
