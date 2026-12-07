@@ -114,7 +114,7 @@ func newShareEnv(t *testing.T) *shareEnv {
 			t.Fatal(err)
 		}
 		store.issues[id] = issues
-		if err := store.CompleteAudit(t.Context(), id, id, 10, 10); err != nil {
+		if err := store.CompleteAudit(t.Context(), id, id, 10, true); err != nil {
 			t.Fatal(err)
 		}
 	}

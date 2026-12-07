@@ -152,7 +152,7 @@ func (r *Runner) run(ctx, jobCtx context.Context, job JobPayload) error {
 
 	phaseStart = r.now()
 	ai := &aiSiteSignals{}
-	pagesCrawled, err := r.crawl(ctx, job, origin, seedURLs, robots, maxPages, ai)
+	pagesCrawled, crawlComplete, err := r.crawl(ctx, job, origin, seedURLs, robots, maxPages, ai)
 	if err != nil {
 		return err
 	}
@@ -210,7 +210,7 @@ func (r *Runner) run(ctx, jobCtx context.Context, job JobPayload) error {
 	r.logger.InfoContext(ctx, "audit externalChecks.schedule complete", "audit_id", job.AuditID, "duration_ms", r.now().Sub(phaseStart).Milliseconds())
 
 	// Mark audit as complete after all checks are scheduled
-	if err := r.repo.CompleteAudit(ctx, job.AuditID, job.AuditID, pagesCrawled, maxPages); err != nil {
+	if err := r.repo.CompleteAudit(ctx, job.AuditID, job.AuditID, pagesCrawled, crawlComplete); err != nil {
 		return err
 	}
 
@@ -297,11 +297,22 @@ type crawlQueueItem struct {
 	inSitemap bool
 }
 
-// crawl runs the BFS crawl, persisting each sub-batch as it lands.
-func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs []string, robots RobotsResult, maxPages int, ai *aiSiteSignals) (int, error) {
+// crawl runs the BFS crawl, persisting each sub-batch as it lands. It reports
+// how many pages it saved and whether it visited every page it found (false
+// when the page limit or the site's rate limit stopped it first).
+func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs []string, robots RobotsResult, maxPages int, ai *aiSiteSignals) (int, bool, error) {
 	startNormalized, ok := normalizeURL(job.StartURL, "")
 	if !ok {
-		return 0, ErrStartURLInvalid
+		return 0, false, ErrStartURLInvalid
+	}
+	graph := newSiteGraph(startNormalized)
+	hostIssues := probeSiteHosts(ctx, func(ctx context.Context, rawURL string) CrawlResult {
+		crawler := *r.crawler
+		crawler.access = r.resolveCrawlerAccess(ctx, job, rawURL)
+		return crawler.FetchPage(ctx, rawURL)
+	}, startNormalized)
+	if err := r.repo.InsertIssues(ctx, job.AuditID, hostIssues); err != nil {
+		return 0, false, err
 	}
 	visited := map[string]struct{}{}
 	queued := map[string]struct{}{} // Track URLs already added to queue to avoid duplicates
@@ -309,6 +320,7 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 	var blockedSitemap []DetectedIssue
 	for _, seed := range seedURLs {
 		if normalized, ok := normalizeURL(seed, ""); ok {
+			normalized, _ = graph.onSiteHost(normalized)
 			seeds[normalized] = true
 			if !robots.IsAllowed(normalized) {
 				blockedSitemap = append(blockedSitemap, DetectedIssue{IssueType: IssueSitemapBlocked, PageURL: normalized})
@@ -316,7 +328,7 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 		}
 	}
 	if err := r.repo.InsertIssues(ctx, job.AuditID, blockedSitemap); err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	queue := []crawlQueueItem{}
 	if robots.IsAllowed(startNormalized) {
@@ -324,7 +336,9 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 		queued[startNormalized] = struct{}{}
 	}
 	for _, seed := range seedURLs {
-		if normalized, ok := normalizeURL(seed, ""); ok && robots.IsAllowed(normalized) {
+		normalized, ok := normalizeURL(seed, "")
+		normalized, _ = graph.onSiteHost(normalized)
+		if ok && robots.IsAllowed(normalized) {
 			if _, alreadyQueued := queued[normalized]; !alreadyQueued {
 				queue = append(queue, crawlQueueItem{url: normalized, inSitemap: true})
 				queued[normalized] = struct{}{}
@@ -341,7 +355,7 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 
 	for len(queue) > 0 && pagesCrawled < maxPages {
 		if ctx.Err() != nil {
-			return pagesCrawled, ctx.Err()
+			return pagesCrawled, false, ctx.Err()
 		}
 		batchNum++
 		batchSize := min(window, len(queue))
@@ -353,7 +367,7 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 		batchStart := r.now()
 		ready, err := throttle.Ready(ctx)
 		if err != nil {
-			return pagesCrawled, err
+			return pagesCrawled, false, err
 		}
 		throttleWaitMs := r.now().Sub(batchStart).Milliseconds()
 		if !ready {
@@ -384,6 +398,7 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 		processStart := r.now()
 		pages := make([]CrawledPageResult, 0, len(batch))
 		issues := make([]DetectedIssue, 0, len(batch))
+		linkTargets := make(map[string][]string, len(batch))
 		progressEntries := make([]ProgressEntry, 0, len(batch))
 		for i, item := range batch {
 			result := results[i]
@@ -401,6 +416,7 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 			pages = append(pages, page)
 			ai.add(page, page.URL == startNormalized || isHomePage(page.URL))
 			issues = append(issues, runPageReporters(page)...)
+			linkTargets[page.URL] = graph.addPage(page)
 			progressEntries = append(progressEntries, ProgressEntry{
 				URL: page.URL, StatusCode: page.StatusCode, Title: page.Title, CrawledAt: r.now().UnixMilli(),
 			})
@@ -408,7 +424,7 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 		processMs := r.now().Sub(processStart).Milliseconds()
 
 		if err := r.repo.InsertCrawledBatch(ctx, job.AuditID, pages, issues); err != nil {
-			return pagesCrawled, err
+			return pagesCrawled, false, err
 		}
 		pagesCrawled += len(pages)
 		if r.progress != nil && len(progressEntries) > 0 {
@@ -420,7 +436,7 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 		if err := r.repo.UpdateAuditProgress(ctx, job.AuditID, job.AuditID, ProgressUpdate{
 			PagesCrawled: &crawled, CurrentPhase: phasePtr("crawling"),
 		}); err != nil {
-			return pagesCrawled, err
+			return pagesCrawled, false, err
 		}
 
 		r.logger.InfoContext(ctx, "crawl batch complete", "audit_id", job.AuditID, "batch", batchNum, "batch_size", batchSize, "pages_fetched", len(pages), "pages_total", pagesCrawled, "queue_size", len(queue), "throttle_wait_ms", throttleWaitMs, "fetch_ms", fetchMs, "process_ms", processMs)
@@ -433,7 +449,7 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 			if page.CrawlDepth != nil && *page.CrawlDepth >= maxCrawlDepth {
 				continue
 			}
-			links := append([]PageLink(nil), page.Links...)
+			found := linkTargets[page.URL]
 			targets := []string{page.CanonicalURL, page.HeaderCanonicalURL}
 			for _, alternate := range page.Technical.Hreflangs {
 				targets = append(targets, alternate.URL)
@@ -444,17 +460,11 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 				}
 				normalized, ok := normalizeURL(target, page.URL)
 				if ok && isSameOrigin(normalized, job.StartURL) {
-					links = append(links, PageLink{TargetURL: normalized, IsInternal: true})
+					normalized, _ = graph.onSiteHost(normalized)
+					found = append(found, normalized)
 				}
 			}
-			for _, link := range links {
-				if !link.IsInternal {
-					continue
-				}
-				next, ok := normalizeURL(link.TargetURL, "")
-				if !ok {
-					continue
-				}
+			for _, next := range found {
 				if _, seen := visited[next]; seen {
 					continue
 				}
@@ -476,13 +486,18 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 		}
 	}
 
-	if stoppedEarly || throttle.Stopped() {
+	stopped := stoppedEarly || throttle.Stopped()
+	if stopped {
 		issue := DetectedIssue{IssueType: IssueCrawlRateLimited, PageURL: job.StartURL}
 		if err := r.repo.InsertIssues(ctx, job.AuditID, []DetectedIssue{issue}); err != nil {
-			return pagesCrawled, err
+			return pagesCrawled, false, err
 		}
 	}
-	return pagesCrawled, nil
+	complete := !stopped && len(queue) == 0
+	if err := r.repo.InsertIssues(ctx, job.AuditID, graph.issues(complete)); err != nil {
+		return pagesCrawled, false, err
+	}
+	return pagesCrawled, complete, nil
 }
 
 // fetchWithRetry fetches a URL, retrying a 429 while the throttle allows.

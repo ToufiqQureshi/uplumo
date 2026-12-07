@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -56,18 +57,14 @@ func TestRunPageReportersFetchClassesShortCircuit(t *testing.T) {
 }
 
 func TestRunPageReportersStatusCodes(t *testing.T) {
-	serverError := okPage()
-	serverError.StatusCode = 503
-	issues := runPageReporters(serverError)
-	if len(issues) != 1 || issues[0].IssueType != IssueServerError {
-		t.Fatalf("server error issues = %v", issues)
-	}
-
-	broken := okPage()
-	broken.StatusCode = 404
-	issues = runPageReporters(broken)
-	if len(issues) != 1 || issues[0].IssueType != IssueBrokenPage {
-		t.Fatalf("broken issues = %v", issues)
+	// Error pages are reported after the crawl, with the pages that link to
+	// them (TestSiteGraphErrorPages), never twice.
+	for _, status := range []int{404, 503} {
+		page := okPage()
+		page.StatusCode = status
+		if issues := runPageReporters(page); len(issues) != 0 {
+			t.Fatalf("status %d issues = %v", status, issues)
+		}
 	}
 
 	redirect := okPage()
@@ -193,13 +190,13 @@ func TestRunPageReportersTitleLengths(t *testing.T) {
 }
 
 func TestHasHeadingLevelSkip(t *testing.T) {
-	if !hasHeadingLevelSkip([]int{1, 3}) {
+	if from, to, ok := headingLevelSkip([]int{1, 3}); !ok || from != 1 || to != 3 {
 		t.Fatal("expected a skip")
 	}
-	if hasHeadingLevelSkip([]int{1, 2, 3}) {
+	if _, _, ok := headingLevelSkip([]int{1, 2, 3}); ok {
 		t.Fatal("no skip expected")
 	}
-	if hasHeadingLevelSkip(nil) {
+	if _, _, ok := headingLevelSkip(nil); ok {
 		t.Fatal("empty order has no skip")
 	}
 }
@@ -217,11 +214,18 @@ func TestFindDuplicates(t *testing.T) {
 	for _, issue := range issues {
 		counts[issue.IssueType]++
 	}
-	if counts[IssueDuplicateTitle] != 2 {
-		t.Fatalf("duplicate title count = %d", counts[IssueDuplicateTitle])
+	// One group is one thing to fix: one issue on its first URL naming the rest.
+	if counts[IssueDuplicateTitle] != 1 || counts[IssueDuplicateContent] != 1 {
+		t.Fatalf("duplicate counts = %v, want one title group and one content group", counts)
 	}
-	if counts[IssueDuplicateContent] != 2 {
-		t.Fatalf("duplicate content count = %d", counts[IssueDuplicateContent])
+	for _, issue := range issues {
+		others, _ := issue.Details["otherUrls"].([]string)
+		if issue.PageURL != "https://example.com/a" || issue.Details["groupSize"] != 2 || !slices.Equal(others, []string{"https://example.com/b"}) {
+			t.Fatalf("issue = %+v", issue)
+		}
+		if issue.IssueType == IssueDuplicateTitle && issue.Details["shared"] != title {
+			t.Fatalf("title group shows %v, want the shared title", issue.Details["shared"])
+		}
 	}
 }
 
@@ -277,5 +281,43 @@ func TestIssueSeverityDefaultsToWarning(t *testing.T) {
 	}
 	if _, ok := DescribeIssueType(string(IssueDeepPage)); !ok {
 		t.Fatal("deep-page descriptor missing")
+	}
+}
+
+// A Hindi title of 40 characters is over 100 bytes; it is not too long.
+func TestTitleLengthCountsCharactersNotBytes(t *testing.T) {
+	page := okPage()
+	page.Title = strings.Repeat("होटल ", 8) // 40 characters, 120+ bytes
+	if set := issueTypes(runPageReporters(page)); set[IssueTitleTooLong] {
+		t.Fatal("a 40-character Hindi title was reported as too long")
+	}
+	page.Title = strings.Repeat("ह", 61)
+	issues := runPageReporters(page)
+	for _, issue := range issues {
+		if issue.IssueType == IssueTitleTooLong {
+			if issue.Details["length"] != 61 || issue.Details["title"] != page.Title {
+				t.Fatalf("details = %v, want length 61 and the title", issue.Details)
+			}
+			return
+		}
+	}
+	t.Fatal("a 61-character title was not reported")
+}
+
+// The writer needs to know which heading jumps and which images lack alt text.
+func TestPageIssuesNameWhatToFix(t *testing.T) {
+	page := okPage()
+	page.HeadingOrder = []int{1, 2, 4}
+	page.Images = []ImageRef{{Src: "/hero.jpg"}, {Src: "/logo.svg", AltPresent: true}, {Src: "/pixel.gif", Width: "1", Height: "1"}, {Src: "/deco.png", Role: "presentation"}}
+	page.ImagesMissingAlt, page.ImagesTotal = 1, 4
+	found := map[IssueType]map[string]any{}
+	for _, issue := range runPageReporters(page) {
+		found[issue.IssueType] = issue.Details
+	}
+	if found[IssueHeadingOrderSkip]["jump"] != "H2 → H4" {
+		t.Fatalf("heading skip details = %v", found[IssueHeadingOrderSkip])
+	}
+	if images, _ := found[IssueImagesMissingAlt]["images"].([]string); !slices.Equal(images, []string{"/hero.jpg"}) {
+		t.Fatalf("missing alt images = %v, want only /hero.jpg", found[IssueImagesMissingAlt]["images"])
 	}
 }

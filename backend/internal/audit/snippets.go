@@ -37,5 +37,12 @@ var issueSnippets = map[IssueType]string{
 	IssueBrokenPage: "# The page is gone for good: redirect it to the closest live page.\n\n" +
 		"# nginx:\nlocation = /removed-page { return 301 https://www.example.com/closest-page/; }\n\n" +
 		"# Apache:\nRedirect 301 /removed-page https://www.example.com/closest-page/",
+	IssueHostNotRedirected: "# Send the other address to the main one, keeping the path.\n\n" +
+		"# nginx (a server block for the other host):\nserver {\n  server_name www.example.com;\n  return 301 https://example.com$request_uri;\n}\n\n" +
+		"# Apache (.htaccess, needs mod_rewrite):\nRewriteEngine On\nRewriteCond %{HTTP_HOST} ^www\\.example\\.com$ [NC]\nRewriteRule ^ https://example.com%{REQUEST_URI} [R=301,L]",
+	IssueHTTPNotRedirected: "# Send every http:// request to https://, keeping the path.\n\n" +
+		"# nginx:\nserver {\n  listen 80;\n  server_name example.com;\n  return 301 https://example.com$request_uri;\n}\n\n" +
+		"# Apache (.htaccess, needs mod_rewrite):\nRewriteEngine On\nRewriteCond %{HTTPS} off\nRewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]",
+	IssueMissingCanonical: "<head>\n  <link rel=\"canonical\" href=\"https://example.com/this-page/\">\n</head>",
 	IssueHeadingOrderSkip: "<h1>Page title</h1>\n  <h2>Section</h2>\n    <h3>Sub-section</h3>\n  <h2>Next section</h2>",
 }

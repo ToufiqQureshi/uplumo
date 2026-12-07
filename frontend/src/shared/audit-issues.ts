@@ -63,9 +63,9 @@ export const AUDIT_ISSUE_TYPES = {
     severity: "critical",
     title: "Broken internal link",
     explanation:
-      "This page links to an internal URL that returns an error status (4xx/5xx). Broken links waste crawl budget, leak link equity, and frustrate users — they are among the most common and most damaging technical SEO issues.",
+      "Pages of your site link to this URL, and it returns an error status (4xx). The pages that link to it are listed. Broken links waste crawl budget, leak link equity, and frustrate users — they are among the most common and most damaging technical SEO issues.",
     howToFix:
-      "Update the link to point at the correct live URL, or remove it. If the target was moved, prefer linking directly to the new URL rather than relying on a redirect.",
+      "Open each page listed under \"Linked from\" and change the link to the correct live URL, or remove it. If the target moved, link straight to its new URL instead of relying on a redirect. A link written without http:// or mailto: (for example an email address) also ends up here.",
   },
   "missing-title": {
     severity: "critical",
@@ -87,7 +87,7 @@ export const AUDIT_ISSUE_TYPES = {
     severity: "warning",
     title: "Duplicate title",
     explanation:
-      "Multiple pages share the same title tag. Search engines use titles to differentiate pages; duplicates make pages compete with each other and depress click-through rates.",
+      "These pages share the same title tag (listed as one group). Search engines use titles to differentiate pages; duplicates make pages compete with each other and depress click-through rates.",
     howToFix:
       "Write a unique title for each page describing its specific content. For templated pages, include the distinguishing attribute (name, category, location) in the template.",
   },
@@ -175,7 +175,7 @@ export const AUDIT_ISSUE_TYPES = {
     severity: "warning",
     title: "Orphan page",
     explanation:
-      "No crawled page links to this URL — it was only discoverable via the sitemap. Pages without internal links receive little crawl attention and no internal link equity, and users can't find them by browsing.",
+      "No page of the site links to this URL; it was only found in the sitemap. We only report this when the crawl reached every page it found. Pages without internal links receive little crawl attention and no internal link equity, and users can't find them by browsing.",
     howToFix:
       "Link to this page from relevant pages (navigation, related content, hub pages), or remove it from the sitemap if it shouldn't be indexed.",
   },
@@ -321,7 +321,7 @@ export const AUDIT_ISSUE_TYPES = {
     explanation:
       "Your pages link to more than one phone number. When contact details differ, AI and Google are less sure which business is which.",
     howToFix:
-      "If these are the same business, use one main number everywhere: website, Google Business Profile and listings such as Justdial. AI and Google trust details that match. If they are different departments, label each one clearly.",
+      "If these are the same business, use one main number everywhere: website, Google Business Profile and local directory listings. AI and Google trust details that match. If they are different departments, label each one clearly.",
   },
 } as const satisfies Record<string, AuditIssueDescriptor>;
 

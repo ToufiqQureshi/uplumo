@@ -1,0 +1,237 @@
+package audit
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// shopSite serves one small site on two hosts. The www host answers with the
+// same pages instead of redirecting (the root cause of dozens of duplicate
+// issues), /contact links to a mistyped email address that 404s, /hidden is
+// only in the sitemap, and the server sends no HSTS.
+func shopSite(t *testing.T, wwwRedirects bool) *httptest.Server {
+	t.Helper()
+	page := func(title, body string) string {
+		return `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width">
+<title>` + title + `</title>
+<meta name="description" content="A meta description that is comfortably longer than the minimum length the audit checks for.">
+</head><body><h1>` + title + `</h1>` + body + `<p>` + auditFiller + `</p></body></html>`
+	}
+	pages := map[string]string{
+		"/":        page("Home of the example shop online", `<a href="/about">About us</a> <a href="/contact">Contact</a>`),
+		"/about":   page("About the example shop and team", `<a href="/">Home</a> <a href="http://www.audit.test/contact">Contact</a>`),
+		"/contact": page("Contact the example shop today", `<a href="/">Home</a> <a href="sales@audit.test">Email us</a>`),
+		"/hidden":  page("An old landing page nobody links", `<a href="/">Home</a>`),
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if wwwRedirects && strings.HasPrefix(r.Host, "www.") {
+			http.Redirect(w, r, "http://audit.test"+r.URL.Path, http.StatusMovedPermanently)
+			return
+		}
+		switch r.URL.Path {
+		case "/robots.txt":
+			_, _ = w.Write([]byte("User-agent: *\nSitemap: http://audit.test/sitemap.xml\n"))
+			return
+		case "/sitemap.xml":
+			w.Header().Set("Content-Type", "application/xml")
+			_, _ = w.Write([]byte(`<?xml version="1.0"?><urlset><url><loc>http://audit.test/</loc></url><url><loc>http://audit.test/hidden</loc></url><url><loc>http://audit.test/about</loc></url></urlset>`))
+			return
+		}
+		body, ok := pages[r.URL.Path]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(server.Close)
+	return server
+}
+
+func runShopAudit(t *testing.T, server *httptest.Server, maxPages int) (*memoryStore, map[IssueType][]DetectedIssue) {
+	t.Helper()
+	store := newMemoryStore()
+	config := Config{MaxPages: maxPages, LighthouseStrategy: LighthouseNone}
+	seedAudit(t, store, config)
+	guard := &Guard{
+		Resolver: fakeResolver{addrs: map[string][]string{"audit.test": {"93.184.216.34"}, "www.audit.test": {"93.184.216.34"}}},
+		Client:   dialAllTo(server),
+	}
+	runner := NewRunner(RunnerConfig{Repository: store, Guard: guard, Logger: discardLogger()})
+	job := JobPayload{AuditID: "audit-1", ProjectID: "proj-1", StartURL: "http://audit.test/", OrganizationID: "org-1", Config: config}
+	if err := runner.Run(context.Background(), job); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	found := map[IssueType][]DetectedIssue{}
+	for _, issue := range store.issues["audit-1"] {
+		found[issue.IssueType] = append(found[issue.IssueType], issue)
+	}
+	return store, found
+}
+
+func TestCrawlReportsRootCausesOnce(t *testing.T) {
+	store, found := runShopAudit(t, shopSite(t, false), 50)
+
+	// The www copy is one root cause, found by asking the other host once.
+	if got := found[IssueHostNotRedirected]; len(got) != 1 || got[0].Details["url"] != "http://www.audit.test/" {
+		t.Fatalf("host-not-redirected = %+v", got)
+	}
+	// Links to the www copy are followed on the main host: no page is crawled
+	// twice, so nothing is a duplicate of itself.
+	for _, page := range store.pages["audit-1"] {
+		if strings.Contains(page.URL, "www.") {
+			t.Fatalf("crawled the www copy %s", page.URL)
+		}
+	}
+	if len(found[IssueDuplicateTitle])+len(found[IssueDuplicateContent]) != 0 {
+		t.Fatalf("duplicates = %+v %+v", found[IssueDuplicateTitle], found[IssueDuplicateContent])
+	}
+	if got := found[IssueLinksToOtherHost]; len(got) != 1 || got[0].Details["pages"] != 1 {
+		t.Fatalf("links-to-other-host = %+v", got)
+	}
+
+	// The mistyped address is reported with the page and text that link to it.
+	broken := found[IssueBrokenInternalLink]
+	if len(broken) != 1 || broken[0].PageURL != "http://audit.test/sales@audit.test" {
+		t.Fatalf("broken-internal-link = %+v", broken)
+	}
+	sources, _ := broken[0].Details["linkedFrom"].([]LinkSource)
+	if !slices.Equal(sources, []LinkSource{{URL: "http://audit.test/contact", Anchor: "Email us"}}) || broken[0].Details["linkCount"] != 1 {
+		t.Fatalf("linked from = %+v", broken[0].Details)
+	}
+	if len(found[IssueBrokenPage]) != 0 {
+		t.Fatalf("the linked 404 was also reported as a plain broken page: %+v", found[IssueBrokenPage])
+	}
+
+	// /hidden is in the sitemap and nothing links to it; /about is linked.
+	if got := found[IssueOrphanPage]; len(got) != 1 || got[0].PageURL != "http://audit.test/hidden" || got[0].PageID == nil {
+		t.Fatalf("orphan pages = %+v", got)
+	}
+
+	// Site-wide settings are one issue, not one per page.
+	if got := found[IssueMissingCanonical]; len(got) != 1 || got[0].Details["pagesWithout"] != 4 {
+		t.Fatalf("missing-canonical = %+v", got)
+	}
+
+	audit, _ := store.GetAuditForProject(context.Background(), "audit-1", "proj-1")
+	if audit.CrawlComplete == nil || !*audit.CrawlComplete || audit.PagesTotal != audit.PagesCrawled || audit.PagesCrawled != 5 {
+		t.Fatalf("audit = crawled %d, total %d, complete %v; want 5, 5, true", audit.PagesCrawled, audit.PagesTotal, audit.CrawlComplete)
+	}
+}
+
+func TestCrawlAcceptsAWWWRedirect(t *testing.T) {
+	_, found := runShopAudit(t, shopSite(t, true), 50)
+	if len(found[IssueHostNotRedirected]) != 0 {
+		t.Fatalf("a redirecting www host was reported: %+v", found[IssueHostNotRedirected])
+	}
+	// The links to it still cost a redirect and are still named.
+	if len(found[IssueLinksToOtherHost]) != 1 {
+		t.Fatalf("links-to-other-host = %+v", found[IssueLinksToOtherHost])
+	}
+}
+
+// A crawl stopped by the page limit has not seen every link, so it cannot
+// claim a page is an orphan, and it says the site was not fully checked.
+func TestCrawlStoppedByTheLimitClaimsNoOrphans(t *testing.T) {
+	// Three pages: the home page, /about and /hidden; /contact is never
+	// reached, and it might have linked to /hidden.
+	store, found := runShopAudit(t, shopSite(t, false), 3)
+	if !slices.ContainsFunc(store.pages["audit-1"], func(page CrawledPageResult) bool { return page.URL == "http://audit.test/hidden" }) {
+		t.Fatal("the test needs /hidden crawled")
+	}
+	if len(found[IssueOrphanPage]) != 0 {
+		t.Fatalf("orphans from an incomplete crawl: %+v", found[IssueOrphanPage])
+	}
+	audit, _ := store.GetAuditForProject(context.Background(), "audit-1", "proj-1")
+	if audit.CrawlComplete == nil || *audit.CrawlComplete || audit.PagesTotal != 3 {
+		t.Fatalf("crawl complete = %v, total = %d; want false, 3", audit.CrawlComplete, audit.PagesTotal)
+	}
+}
+
+func TestSiteGraphReportsHSTSOncePerSite(t *testing.T) {
+	graph := newSiteGraph("https://example.com/")
+	off, on := false, true
+	for i := range 12 {
+		hsts := &off
+		if i == 0 {
+			hsts = &on
+		}
+		graph.addPage(CrawledPageResult{
+			ID: fmt.Sprint(i), URL: fmt.Sprintf("https://example.com/p%d", i), StatusCode: 200, FetchClass: FetchOK,
+			IsHTML: true, IsIndexable: true, CanonicalURL: "https://example.com/", AI: AIPageSignals{HSTS: hsts},
+		})
+	}
+	var hsts []DetectedIssue
+	for _, issue := range graph.issues(true) {
+		if issue.IssueType == IssueMissingHSTS {
+			hsts = append(hsts, issue)
+		}
+	}
+	if len(hsts) != 1 || hsts[0].Details["pagesWithout"] != 11 || hsts[0].Details["pagesChecked"] != 12 || len(hsts[0].Details["examples"].([]string)) != siteIssueSample {
+		t.Fatalf("hsts = %+v", hsts)
+	}
+}
+
+func TestProbeSiteHostsHTTPS(t *testing.T) {
+	asked := []string{}
+	fetch := func(_ context.Context, rawURL string) CrawlResult {
+		asked = append(asked, rawURL)
+		if strings.HasPrefix(rawURL, "http://") {
+			return CrawlResult{CrawledPageResult: CrawledPageResult{StatusCode: 200, FetchClass: FetchOK, IsHTML: true}}
+		}
+		return CrawlResult{CrawledPageResult: CrawledPageResult{StatusCode: 301, FetchClass: FetchOK, RedirectURL: "https://shop.example/"}}
+	}
+	issues := probeSiteHosts(context.Background(), fetch, "https://www.shop.example/en/")
+	slices.Sort(asked)
+	if !slices.Equal(asked, []string{"http://www.shop.example/", "https://shop.example/"}) {
+		t.Fatalf("asked %v", asked)
+	}
+	if len(issues) != 1 || issues[0].IssueType != IssueHTTPNotRedirected {
+		t.Fatalf("issues = %+v", issues)
+	}
+	if got := probeSiteHosts(context.Background(), fetch, "https://10.0.0.1/"); len(got) != 0 {
+		t.Fatalf("an IP address has no www host: %+v", got)
+	}
+}
+
+func TestSiteGraphErrorPages(t *testing.T) {
+	graph := newSiteGraph("https://example.com/")
+	link := func(from, to, anchor string) {
+		graph.addPage(CrawledPageResult{ID: from, URL: from, StatusCode: 200, FetchClass: FetchOK, IsHTML: true, IsIndexable: true,
+			Links: []PageLink{{TargetURL: to, Anchor: anchor, IsInternal: true}, {TargetURL: to, Anchor: "again", IsInternal: true}}})
+	}
+	link("https://example.com/", "https://example.com/gone", "Old offer")
+	link("https://example.com/blog", "https://www.example.com/down", "Status")
+	graph.addPage(CrawledPageResult{ID: "g", URL: "https://example.com/gone", StatusCode: 404, FetchClass: FetchOK})
+	graph.addPage(CrawledPageResult{ID: "d", URL: "https://example.com/down", StatusCode: 503, FetchClass: FetchOK})
+	graph.addPage(CrawledPageResult{ID: "s", URL: "https://example.com/sitemap-only", StatusCode: 410, FetchClass: FetchOK, InSitemap: true})
+	graph.addPage(CrawledPageResult{ID: "b", URL: "https://example.com/blocked", StatusCode: 403, FetchClass: FetchBlocked})
+
+	got := map[string]DetectedIssue{}
+	for _, issue := range graph.issues(true) {
+		switch issue.IssueType {
+		case IssueBrokenInternalLink, IssueBrokenPage, IssueServerError:
+			got[issue.PageURL] = issue
+		}
+	}
+	if len(got) != 3 {
+		t.Fatalf("error issues = %+v; a page our crawler was blocked from is not broken", got)
+	}
+	gone := got["https://example.com/gone"]
+	if gone.IssueType != IssueBrokenInternalLink || gone.Details["linkCount"] != 1 ||
+		!slices.Equal(gone.Details["linkedFrom"].([]LinkSource), []LinkSource{{URL: "https://example.com/", Anchor: "Old offer"}}) {
+		t.Fatalf("gone = %+v; one page links to it, counted once", gone)
+	}
+	if down := got["https://example.com/down"]; down.IssueType != IssueServerError || down.Details["linkCount"] != 1 {
+		t.Fatalf("down = %+v; the link to the www address counts for the main one", down)
+	}
+	if only := got["https://example.com/sitemap-only"]; only.IssueType != IssueBrokenPage || only.Details["inSitemap"] != true {
+		t.Fatalf("sitemap-only = %+v", only)
+	}
+}

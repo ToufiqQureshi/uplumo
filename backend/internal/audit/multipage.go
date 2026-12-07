@@ -1,5 +1,11 @@
 package audit
 
+import (
+	"cmp"
+	"maps"
+	"slices"
+)
+
 // SlimPage is the subset of a persisted page row the cross-page checks need.
 type SlimPage struct {
 	ID                 string
@@ -24,8 +30,8 @@ type SlimPage struct {
 	SignalsVersion     int
 }
 
-// duplicateGroupSample caps the other URLs listed per duplicate issue.
-const duplicateGroupSample = 3
+// duplicateGroupSample caps the other URLs listed per duplicate group.
+const duplicateGroupSample = 20
 
 // isOKHTMLPage reports whether a page is a successful HTML document.
 func isOKHTMLPage(page SlimPage) bool {
@@ -50,7 +56,10 @@ func isDuplicateCandidate(page SlimPage) bool {
 }
 
 // FindDuplicates groups pages by title, meta description and content hash and
-// emits one issue per page in every group of two or more. Mirrors findDuplicates.
+// emits one issue per group of two or more pages: the fix is one decision per
+// group (which page keeps the text), so ten pages sharing a title are one
+// thing to do, not ten. The issue sits on the group's first URL and lists the
+// others.
 func FindDuplicates(pages []SlimPage) []DetectedIssue {
 	candidates := make([]SlimPage, 0, len(pages))
 	for _, page := range pages {
@@ -72,41 +81,38 @@ func FindDuplicates(pages []SlimPage) []DetectedIssue {
 	}
 
 	issues := make([]DetectedIssue, 0)
-	emitGroups := func(groups map[string][]SlimPage, issueType IssueType) {
-		for _, group := range groups {
+	emitGroups := func(groups map[string][]SlimPage, issueType IssueType, shared func(SlimPage) string) {
+		keys := slices.Sorted(maps.Keys(groups))
+		for _, key := range keys {
+			group := groups[key]
 			if len(group) < 2 {
 				continue
 			}
-			for _, page := range group {
-				others := make([]string, 0, duplicateGroupSample)
-				for _, other := range group {
-					if other.ID == page.ID {
-						continue
-					}
-					others = append(others, other.URL)
-					if len(others) == duplicateGroupSample {
-						break
-					}
-				}
-				pageID := page.ID
-				issues = append(issues, DetectedIssue{
-					IssueType: issueType,
-					PageID:    &pageID,
-					PageURL:   page.URL,
-					Details:   map[string]any{"groupSize": len(group), "otherUrls": others},
-				})
+			slices.SortFunc(group, func(a, b SlimPage) int {
+				return cmp.Or(cmp.Compare(len(a.URL), len(b.URL)), cmp.Compare(a.URL, b.URL))
+			})
+			lead := group[0]
+			others := make([]string, 0, min(len(group)-1, duplicateGroupSample))
+			for _, other := range group[1:min(len(group), duplicateGroupSample+1)] {
+				others = append(others, other.URL)
 			}
+			details := map[string]any{"groupSize": len(group), "otherUrls": others}
+			if shared != nil {
+				details["shared"] = truncateRunes(shared(lead), 300)
+			}
+			pageID := lead.ID
+			issues = append(issues, DetectedIssue{IssueType: issueType, PageID: &pageID, PageURL: lead.URL, Details: details})
 		}
 	}
 
-	emitGroups(groupBy(func(page SlimPage) string { return page.Title }), IssueDuplicateTitle)
-	emitGroups(groupBy(func(page SlimPage) string { return page.MetaDescription }), IssueDuplicateMetaDescription)
+	emitGroups(groupBy(func(page SlimPage) string { return page.Title }), IssueDuplicateTitle, func(page SlimPage) string { return page.Title })
+	emitGroups(groupBy(func(page SlimPage) string { return page.MetaDescription }), IssueDuplicateMetaDescription, func(page SlimPage) string { return page.MetaDescription })
 	emitGroups(groupBy(func(page SlimPage) string {
 		if page.WordCount > 0 {
 			return page.ContentHash
 		}
 		return ""
-	}), IssueDuplicateContent)
+	}), IssueDuplicateContent, nil)
 	return issues
 }
 
