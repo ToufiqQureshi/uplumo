@@ -11,8 +11,9 @@ import (
 )
 
 // spaHandler serves the built React app from dir. A path that names a file
-// is served as that file; any other path is a client-side route and gets
-// index.html. Missing files that look like assets stay 404 so a stale chunk
+// is served as that file; a path the React router owns (spaRoutes) gets
+// index.html with 200; any other path gets the same shell with status 404, so
+// search engines see a real "not found". Missing files that look like assets stay 404 so a stale chunk
 // reference fails loudly instead of loading HTML as JavaScript.
 func spaHandler(dir string) http.Handler {
 	files := os.DirFS(dir)
@@ -53,8 +54,28 @@ func spaHandler(dir string) http.Handler {
 			// A shared audit report link carries its access token in the path.
 			w.Header().Set("Referrer-Policy", "no-referrer")
 		}
-		http.ServeFileFS(w, r, files, "index.html")
+		if isSPARoute(name) {
+			http.ServeFileFS(w, r, files, "index.html")
+			return
+		}
+		serveNotFoundShell(w, r, files)
 	})
+}
+
+// serveNotFoundShell answers 404 with the app shell, which renders its own
+// not-found screen. ServeFileFS always answers 200, so the shell is written
+// by hand.
+func serveNotFoundShell(w http.ResponseWriter, r *http.Request, files fs.FS) {
+	shell, err := fs.ReadFile(files, "index.html")
+	if err != nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "frontend_unavailable", "The app is not built on this server.")
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusNotFound)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(shell)
+	}
 }
 
 // setIndexHeaders keeps the entry document fresh and unframeable: the app
