@@ -771,6 +771,56 @@ func TestParseSerpAIOverview(t *testing.T) {
 	}
 }
 
+func TestParseSerpGoogleRedirects(t *testing.T) {
+	// Mobile SERPs can carry google.com/goto links: the site is only in the breadcrumb.
+	raw := []json.RawMessage{json.RawMessage(`{"items":[
+		{"type":"organic","rank_group":1,"domain":"google.com","url":"https://google.com/goto?url=abc","breadcrumb":"https://www.rival.com","title":"R"},
+		{"type":"organic","rank_group":2,"domain":"google.com","url":"https://www.google.com/goto?url=def","breadcrumb":"https://Blog.Example.com › guides › seo","title":"Me"},
+		{"type":"organic","rank_group":3,"domain":"google.com","url":"https://google.com/goto?url=ghi","breadcrumb":"","title":"Unknown"},
+		{"type":"organic","rank_group":4,"domain":"google.com","url":"https://google.com/search/about","breadcrumb":"https://example.com","title":"Google page"},
+		{"type":"organic","rank_group":5,"domain":"tést.example.org","url":"https://tést.example.org/","breadcrumb":"","title":"Ünïcode"}
+	]}`)}
+	got, err := parseSerp(raw, "example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pos(got.Position) != 2 || got.URL == nil || *got.URL != "https://Blog.Example.com" {
+		t.Fatalf("position = %v, url = %v; want 2 at the breadcrumb site", got.Position, got.URL)
+	}
+	want := []string{"www.rival.com", "blog.example.com", "google.com", "google.com", "tést.example.org"}
+	for i, c := range got.Competitors {
+		if c.Domain != want[i] {
+			t.Errorf("competitor %d domain = %q, want %q", i, c.Domain, want[i])
+		}
+	}
+	if got.Competitors[0].URL != "https://www.rival.com" || got.Competitors[2].URL != "https://google.com/goto?url=ghi" {
+		t.Errorf("competitor urls = %q, %q", got.Competitors[0].URL, got.Competitors[2].URL)
+	}
+}
+
+func TestParseSerpAsyncAIOverviewIsUnknown(t *testing.T) {
+	tests := []struct {
+		name  string
+		item  string
+		known bool
+	}{
+		{"async without content", `{"type":"ai_overview","asynchronous_ai_overview":true}`, false},
+		{"async with loaded references", `{"type":"ai_overview","asynchronous_ai_overview":true,"references":[{"domain":"a.com","url":"https://a.com/"}]}`, true},
+		{"cached overview without references", `{"type":"ai_overview","asynchronous_ai_overview":false}`, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := parseSerp([]json.RawMessage{json.RawMessage(`{"items":[` + tt.item + `]}`)}, "example.com")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if (got.AIOverview != nil) != tt.known || len(got.SerpFeatures) != 1 || got.SerpFeatures[0] != "ai_overview" {
+				t.Errorf("AIOverview = %+v, features %v; want known=%v and the feature kept", got.AIOverview, got.SerpFeatures, tt.known)
+			}
+		})
+	}
+}
+
 type noopRecorder struct{}
 
 func (noopRecorder) RecordDataForSEO(context.Context, string, dataforseo.Cost) error { return nil }

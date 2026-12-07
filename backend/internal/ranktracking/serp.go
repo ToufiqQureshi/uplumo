@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/dataforseo"
@@ -141,6 +142,10 @@ func parseSerp(results []json.RawMessage, targetDomain string) (CheckResult, err
 			Domain       *string `json:"domain"`
 			URL          *string `json:"url"`
 			Title        *string `json:"title"`
+			Breadcrumb   *string `json:"breadcrumb"`
+			// Async marks an AI Overview Google loads after the page; without
+			// load_async_ai_overview (an extra charge) it has no content.
+			Async bool `json:"asynchronous_ai_overview"`
 			// References sit on the AI Overview itself and on its elements.
 			// Other features nest strings or other shapes under "items", so
 			// this is decoded only for the AI Overview.
@@ -158,6 +163,7 @@ func parseSerp(results []json.RawMessage, targetDomain string) (CheckResult, err
 			seen[item.Type] = true
 			out.SerpFeatures = append(out.SerpFeatures, item.Type)
 		}
+		domain, resultURL := resultSite(derefStr(item.Domain), derefStr(item.URL), derefStr(item.Breadcrumb))
 		// Keep the top organic results (including the target) so the paid crawl
 		// is not thrown away; capped at 20.
 		if item.Type == "organic" && len(out.Competitors) < 20 {
@@ -168,27 +174,63 @@ func parseSerp(results []json.RawMessage, targetDomain string) (CheckResult, err
 				rank = *item.RankAbsolute
 			}
 			out.Competitors = append(out.Competitors, CompetitorResult{
-				Rank: rank, URL: derefStr(item.URL), Domain: derefStr(item.Domain), Title: derefStr(item.Title),
+				Rank: rank, URL: resultURL, Domain: domain, Title: derefStr(item.Title),
 			})
 		}
 		if item.Type == "ai_overview" {
-			if out.AIOverview == nil {
-				out.AIOverview = aiOverviewOf(aiReferences(item.References, item.Items), target)
+			refs := aiReferences(item.References, item.Items)
+			// An unloaded async overview says nothing about citations: leave it
+			// unknown rather than report "not cited".
+			if out.AIOverview == nil && (!item.Async || len(refs) > 0) {
+				out.AIOverview = aiOverviewOf(refs, target)
 			}
 			continue
 		}
-		if matched || item.Type != "organic" || item.Domain == nil || !isTarget(*item.Domain, target) {
+		if matched || item.Type != "organic" || domain == "" || !isTarget(domain, target) {
 			continue
 		}
 		// rank_group counts organic results only, which is what people mean by
 		// "my ranking"; rank_absolute also counts local packs, PAA and AI boxes.
 		matched = true
-		out.Position, out.URL = item.RankGroup, item.URL
+		out.Position = item.RankGroup
+		if resultURL != "" {
+			out.URL = &resultURL
+		}
 		if out.Position == nil {
 			out.Position = item.RankAbsolute
 		}
 	}
 	return out, nil
+}
+
+// resultSite returns the site a result belongs to. Google sometimes serves
+// results (mostly mobile) as google.com/goto redirects; the provider then
+// reports google.com as the domain, and the real site is only in the
+// breadcrumb Google shows. Resolving the redirects instead
+// (resolve_goto_urls) can push a live call past the client timeout.
+func resultSite(domain, rawURL, breadcrumb string) (string, string) {
+	if !isGoogleRedirect(rawURL) {
+		return domain, rawURL
+	}
+	// "https://www.example.com › blog › post": the first part is the site.
+	first, _, _ := strings.Cut(strings.TrimSpace(breadcrumb), " ")
+	if first != "" && !strings.Contains(first, "://") {
+		first = "https://" + first
+	}
+	u, err := url.Parse(first)
+	if err != nil || u.Hostname() == "" || !strings.Contains(u.Hostname(), ".") {
+		return domain, rawURL
+	}
+	return strings.ToLower(u.Hostname()), first
+}
+
+func isGoogleRedirect(rawURL string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return false
+	}
+	host := strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
+	return strings.HasPrefix(host, "google.") && u.Path == "/goto"
 }
 
 type aiReference struct {
