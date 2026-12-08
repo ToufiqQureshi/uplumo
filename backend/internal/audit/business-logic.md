@@ -3,7 +3,7 @@
 - **Bill what was used.** A finished or failed audit stores the pages it
   crawled as `pages_total`, and the Lighthouse checks it ran as
   `lighthouse_total`. The free plan's allowance adds these up; it used to add
-  the page limit (50) even for a 10-page site. Migration `00073` gave back what
+  the page limit (50) even for a 10-page site. Migration `00076` gave back what
   older audits over-counted.
 - **No paid call without a click.** The crawl, the redirect probes and every
   check are free. The off-page card reads the cache only on open

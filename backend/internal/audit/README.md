@@ -16,7 +16,7 @@ rules that protect money and trust.
 | Per-page checks with their evidence (title text, heading jump, image srcs)                                                                             | `pagereporters.go`                                                |
 | Duplicate groups (one issue per group, with the other URLs)                                                                                            | `multipage.go`                                                    |
 | Issue titles, fixes, owners, snippets                                                                                                                  | `issuetypes.go`, `roles.go`, `snippets.go`                        |
-| Pages used by a finished audit                                                                                                                         | `repository.go` (`CompleteAudit`, `FailAudit`), migration `00073` |
+| Pages used by a finished audit                                                                                                                         | `repository.go` (`CompleteAudit`, `FailAudit`), migration `00076` |
 
 Frontend: `frontend/src/client/features/audit/results/` (`ActionPlan.tsx` +
 `actionPlan.ts` for "Fix these first", `IssuesView.tsx` for the owner filter,
