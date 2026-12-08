@@ -41,9 +41,13 @@ type CompetitorResult struct {
 // charge per call), so a SERP can still show one here only from the provider's
 // cache.
 type AIOverview struct {
-	Cited    bool               `json:"cited"`
-	CitedURL string             `json:"citedUrl,omitempty"`
-	Sources  []AIOverviewSource `json:"sources"`
+	Cited    bool   `json:"cited"`
+	CitedURL string `json:"citedUrl,omitempty"`
+	// CitedListing is a citation of the target's Google Maps listing (a
+	// Maps card named like the target's entry in the Maps pack), not of a
+	// page on its site.
+	CitedListing bool               `json:"citedListing,omitempty"`
+	Sources      []AIOverviewSource `json:"sources"`
 }
 
 // AIOverviewSource is one page the AI Overview cites.
@@ -198,6 +202,10 @@ func parseSerp(results []json.RawMessage, targetDomain string) (CheckResult, err
 	}
 	target := strings.ToLower(targetDomain)
 	seen, matched := map[string]bool{}, false
+	// The overview is read after the loop: a Maps card it cites is matched
+	// against the Maps pack, which can come later in the items.
+	var overviewRefs []aiReference
+	overviewSeen := false
 	for _, item := range result.Items {
 		if item.Type != "" && !seen[item.Type] {
 			seen[item.Type] = true
@@ -225,8 +233,8 @@ func parseSerp(results []json.RawMessage, targetDomain string) (CheckResult, err
 			refs := aiReferences(item.References, item.Items)
 			// An unloaded async overview says nothing about citations: leave it
 			// unknown rather than report "not cited".
-			if out.AIOverview == nil && (!item.Async || len(refs) > 0) {
-				out.AIOverview = aiOverviewOf(refs, target)
+			if !overviewSeen && (!item.Async || len(refs) > 0) {
+				overviewSeen, overviewRefs = true, refs
 			}
 			continue
 		}
@@ -243,6 +251,13 @@ func parseSerp(results []json.RawMessage, targetDomain string) (CheckResult, err
 		if out.Position == nil {
 			out.Position = item.RankAbsolute
 		}
+	}
+	if overviewSeen {
+		listing := "" // MapPack.Title is set only when the target is in the pack
+		if out.MapPack != nil {
+			listing = out.MapPack.Title
+		}
+		out.AIOverview = aiOverviewOf(overviewRefs, target, listing)
 	}
 	return out, nil
 }
@@ -378,36 +393,44 @@ func aiReferences(own []aiReference, elements json.RawMessage) []aiReference {
 // sources cap.
 //
 // Google often hands sources over as its own links: google.com/goto
-// redirects (the real site is hidden) and google.com/searchviewer Maps cards.
-// Those cannot say who is cited, so they are left out; when the target is not
-// among the readable sources and some were unreadable, the overview's
-// citation is unknown (nil), never "not cited".
-func aiOverviewOf(refs []aiReference, target string) *AIOverview {
+// redirects (the real site is hidden) and Google Maps cards. A redirect left
+// unresolved cannot say who is cited; when the target is not among the
+// readable sources and one was, the citation is unknown (nil), never "not
+// cited". A Maps card named like the target's Maps pack entry (listing) is a
+// citation of its listing; other Maps cards name businesses, not sites, and
+// are left out.
+func aiOverviewOf(refs []aiReference, target, listing string) *AIOverview {
 	out := &AIOverview{Sources: []AIOverviewSource{}}
 	seen := map[string]bool{}
-	unreadable := false
+	unresolved := false
 	for _, ref := range refs {
 		url, domain := derefStr(ref.URL), derefStr(ref.Domain)
 		if url == "" || seen[url] {
 			continue
 		}
 		seen[url] = true
+		title := derefStr(ref.Title)
+		if title == "" {
+			title = derefStr(ref.Source)
+		}
+		if isGoogleRedirect(url) {
+			unresolved = true
+			continue
+		}
 		if isGoogleHosted(url) {
-			unreadable = true
+			if !out.Cited && listing != "" && strings.EqualFold(strings.TrimSpace(title), strings.TrimSpace(listing)) {
+				out.Cited, out.CitedURL, out.CitedListing = true, url, true
+			}
 			continue
 		}
 		if !out.Cited && isTarget(domain, target) {
 			out.Cited, out.CitedURL = true, url
 		}
 		if len(out.Sources) < maxAIOverviewSources {
-			title := derefStr(ref.Title)
-			if title == "" {
-				title = derefStr(ref.Source)
-			}
 			out.Sources = append(out.Sources, AIOverviewSource{Domain: domain, URL: url, Title: title})
 		}
 	}
-	if !out.Cited && unreadable {
+	if !out.Cited && unresolved {
 		return nil
 	}
 	return out
