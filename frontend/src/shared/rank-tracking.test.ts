@@ -5,6 +5,8 @@ import {
   estimateScheduledRankTrackingCredits,
 } from "./rank-tracking";
 
+// Every task includes the AI Overview extra (live $0.002, queued $0.0006);
+// the numbers match EstimateCheck in backend/internal/ranktracking.
 describe("rank tracking cost estimates", () => {
   it.each([
     {
@@ -12,32 +14,32 @@ describe("rank tracking cost estimates", () => {
       keywordCount: 4,
       devices: "desktop" as const,
       depth: 10,
-      costUsd: 0.01024,
-      costCredits: 12,
+      costUsd: 0.02048,
+      costCredits: 24,
     },
     {
       method: "live" as const,
       keywordCount: 1000,
       devices: "both" as const,
       depth: 40,
-      costUsd: 20.48,
-      costCredits: 22_000,
+      costUsd: 25.6,
+      costCredits: 26_000,
     },
     {
       method: "queued" as const,
       keywordCount: 104,
       devices: "desktop" as const,
       depth: 10,
-      costUsd: 0.07987,
-      costCredits: 81,
+      costUsd: 0.15974,
+      costCredits: 161,
     },
     {
       method: "queued" as const,
       keywordCount: 1000,
       devices: "both" as const,
       depth: 40,
-      costUsd: 6.144,
-      costCredits: 6_160,
+      costUsd: 7.68,
+      costCredits: 7_680,
     },
   ])(
     "matches per-call billing for $method checks",
@@ -57,10 +59,10 @@ describe("rank tracking cost estimates", () => {
     const keywords = Array<string>(50).fill("plain keyword");
     expect(
       estimateScheduledRankTrackingCredits(keywords, "desktop", 30, "weekly"),
-    ).toBe(505);
+    ).toBe(670);
     expect(
       estimateScheduledRankTrackingCredits(keywords, "both", 30, "weekly"),
-    ).toBe(1005);
+    ).toBe(1340);
   });
 });
 
