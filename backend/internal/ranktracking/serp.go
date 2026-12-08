@@ -122,6 +122,9 @@ func (p DataForSEOSerp) CheckLive(ctx context.Context, organizationID string, re
 		"device":        req.Device,
 		"os":            map[string]string{"desktop": "windows", "mobile": "android"}[req.Device],
 		"depth":         req.Depth,
+		// Without it an overview Google loads after the page has no
+		// sources; the extra is refunded when it was not asynchronous.
+		"load_async_ai_overview": true,
 	}
 	if req.LocationName != nil && *req.LocationName != "" {
 		task["location_name"] = *req.LocationName

@@ -21,11 +21,13 @@ func TestEstimateCheck(t *testing.T) {
 		credits  int
 	}{
 		{"no keywords cost nothing", nil, "both", 10, Live, 0},
-		{"live bills each pair on its own call", []string{"a"}, "both", 10, Live, 6},
-		{"queued posts both pairs in one call", []string{"a"}, "both", 10, Queued, 2},
-		{"operator keyword costs five times", []string{"site:example.com"}, "desktop", 10, Live, 13},
-		{"deeper SERP charges each requested page", []string{"a"}, "desktop", 20, Live, 6},
-		{"queued splits at 100 pairs per call", many, "desktop", 10, Queued, 77 + 1},
+		// Each task also loads the asynchronous AI Overview: $0.002 live,
+		// $0.0006 queued, on top of the SERP pages.
+		{"live bills each pair on its own call", []string{"a"}, "both", 10, Live, 12},
+		{"queued posts both pairs in one call", []string{"a"}, "both", 10, Queued, 4},
+		{"operator keyword costs five times", []string{"site:example.com"}, "desktop", 10, Live, 26},
+		{"deeper SERP charges each requested page", []string{"a"}, "desktop", 20, Live, 8},
+		{"queued splits at 100 pairs per call", many, "desktop", 10, Queued, 154 + 2},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

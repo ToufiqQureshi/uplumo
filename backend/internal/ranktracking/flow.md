@@ -32,9 +32,10 @@ are still billed by DataForSEO.
 `parseSerp` reads one response: the target's organic position (`rank_group`)
 and URL, the SERP feature types, the top 20 organic results, and the AI
 Overview's references (`ai_overview` item, its elements and their
-components). The request does not set `load_async_ai_overview` (+$0.002 per
-call), so an overview Google loads asynchronously (`asynchronous_ai_overview`)
-has no sources: it is stored as unknown, never as "not cited".
+components). The request sets `load_async_ai_overview` (+$0.002 live,
++$0.0006 queued, refunded when not needed), so an overview Google loads after
+the page also comes with its sources. One that still has none is stored as
+unknown, never as "not cited".
 
 The same response's `local_pack` items become the Maps pack
 (`go_rank_snapshots.map_pack`): the target's `rank_group` in the pack with its

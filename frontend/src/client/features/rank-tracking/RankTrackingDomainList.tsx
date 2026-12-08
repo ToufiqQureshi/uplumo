@@ -19,7 +19,7 @@ import { formatNextCheck } from "./scheduleTime";
 import { formatLocationLabel } from "@/shared/keyword-locations";
 import { ConfirmDialog } from "@/client/components/ConfirmDialog";
 import { EmptyState } from "@/client/components/EmptyState";
-import { Button, buttonVariants } from "@/client/components/ui/button";
+import { Button } from "@/client/components/ui/button";
 import {
   Card,
   CardAction,
@@ -138,14 +138,6 @@ export function RankTrackingDomainList({
           <h2 className="text-sm font-semibold">Tracked Domains</h2>
         </CardTitle>
         <CardAction className="flex items-center gap-2 self-center">
-          <Link
-            to="/p/$projectId/domain"
-            params={{ projectId }}
-            search={{}}
-            className={buttonVariants({ variant: "ghost", size: "sm" })}
-          >
-            Research another domain
-          </Link>
           <Button size="sm" onClick={onAddDomain}>
             <Plus data-icon="inline-start" />
             Add Domain

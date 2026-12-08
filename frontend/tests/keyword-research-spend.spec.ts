@@ -90,7 +90,7 @@ async function openPage(page: Page) {
   });
   await page.goto(`/p/${project.id}/keywords`);
   await expect(
-    page.getByRole("heading", { name: "Keyword Research" }),
+    page.getByRole("heading", { name: "Find keywords" }),
   ).toBeVisible();
   return { research, serp };
 }

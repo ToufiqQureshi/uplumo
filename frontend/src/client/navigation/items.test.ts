@@ -8,13 +8,14 @@ describe("getProjectNavGroups", () => {
   it("keeps every page reachable exactly once from the sidebar or a tab", () => {
     const routes = pages.map((page) => String(page.link.to));
     expect(new Set(routes).size).toBe(routes.length);
-    // Domain Overview is reached from Rank Tracking, not the sidebar.
-    expect(routes).toHaveLength(14);
+    expect(routes).toHaveLength(15);
     expect(routes).not.toContain("/p/$projectId/sam");
   });
 
-  it("shows twelve sidebar rows", () => {
-    expect(items).toHaveLength(12);
+  it("shows ten sidebar rows", () => {
+    // Keyword research is a tab of Content Editor; domain lookup and
+    // backlinks are tabs of Rank Tracking.
+    expect(items).toHaveLength(10);
   });
 
   it("opens a tabbed row on its first tab", () => {

@@ -172,6 +172,11 @@ function LoadedKeywords({
   });
   return (
     <div className="p-4">
+      <p className="mb-3 text-xs text-muted-foreground">
+        Ranks here are DataForSEO estimates for the whole country, updated about
+        monthly. The Rankings tab shows today&apos;s live check for your city
+        and device, so the two can differ.
+      </p>
       <KeywordsTab
         projectId={projectId}
         languageCode={config.languageCode}

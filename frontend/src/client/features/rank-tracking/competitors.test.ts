@@ -162,4 +162,15 @@ describe("summarizeCompetitors", () => {
     // Only the real google.com page (rank 3) counts, not the redirects.
     expect(s.competitors[0].bestRank).toBe(3);
   });
+
+  it("counts a site's mobile host as the same competitor", () => {
+    const rows = [
+      row("a", null, [comp(1, "m.facebook.com"), comp(2, "www.facebook.com")]),
+      row("b", null, [comp(3, "facebook.com")]),
+    ];
+    const s = summarizeCompetitors(rows, "desktop", "me.com");
+    expect(s.competitors.map((c) => [c.domain, c.keywords])).toEqual([
+      ["facebook.com", 2],
+    ]);
+  });
 });
