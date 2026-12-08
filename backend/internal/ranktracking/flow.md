@@ -36,6 +36,10 @@ components). The request does not set `load_async_ai_overview` (+$0.002 per
 call), so an overview Google loads asynchronously (`asynchronous_ai_overview`)
 has no sources: it is stored as unknown, never as "not cited".
 
+The same response's `local_pack` items become the Maps pack
+(`go_rank_snapshots.map_pack`): the target's `rank_group` in the pack with its
+rating and reviews, plus the first 5 businesses. Paid calls for this: 0.
+
 Google sometimes serves results, mostly on mobile, as `google.com/goto`
 redirects; DataForSEO then reports `google.com` as the domain. `resultSite`
 takes the site from the breadcrumb Google shows, so the target still matches.
@@ -58,9 +62,20 @@ calls at once, each with a stable idempotency key -> parsed sections stored,
 failed ones named -> `FinishReport`. "Track" on a report keyword calls
 `keywords/add` (free).
 
+## Tabs
+
+`?tab=` picks Rankings (default), keywords, pages, competitors or backlinks.
+Keywords and Pages reuse the Domain Overview tables and endpoints for the
+config's domain and market; they fetch only after "Load" is clicked (Labs, the
+domain research cost), then page from the 12 h server cache. Competitors is
+computed in the browser from the latest snapshots: 0 calls. Track calls
+`keywords/add` (free).
+
 ## Results
 
 `results/latest` reads the newest completed snapshot per keyword and device
 plus the one it is compared with. The screen shows position, URL, SERP feature
 badges (AI Overview as "Cited" / "Not cited" with the cited pages on hover) and
-an AI Overview summary for the device shown.
+an AI Overview summary for the device shown, and a Maps column per device
+("#2 · 4.1★ (3,100)", "Not in Maps" when a pack has no target, empty without a
+pack).

@@ -10,7 +10,6 @@ import {
   ClipboardCheck,
   CreditCard,
   FileText,
-  Globe,
   LayoutDashboard,
   Link2,
   PenLine,
@@ -89,11 +88,6 @@ const projectNavItems = [
     to: "/p/$projectId/keywords" as const,
     label: "Keyword Research",
     icon: Search,
-  },
-  {
-    to: "/p/$projectId/domain" as const,
-    label: "Domain Overview",
-    icon: Globe,
   },
   {
     to: "/p/$projectId/backlinks" as const,
@@ -245,10 +239,7 @@ export function getProjectNavGroups(projectId: string): NavGroup[] {
           item("/p/$projectId/keywords"),
           item("/p/$projectId/saved"),
         ]),
-        tabbedItem("Competitors", Globe, [
-          item("/p/$projectId/domain"),
-          item("/p/$projectId/backlinks"),
-        ]),
+        item("/p/$projectId/backlinks"),
       ],
     },
     {

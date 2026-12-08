@@ -15,4 +15,9 @@
    ranks for on Google (with Maps and AI Overview mentions), its estimated
    traffic over the last 12 months with a warning when it fell, and its
    competitors. Click "Track" on any keyword to start tracking it.
-7. Charts and the history view show how positions moved over time.
+7. The tabs at the top: "Keywords you rank for" and "Pages" show what Google
+   ranks the domain for (a paid load on a click, free to page through after),
+   with Track on each keyword; "Competitors" lists the sites above you on your
+   tracked keywords from your own checks; the Rankings table shows your Maps
+   pack position and rating next to the organic position.
+8. Charts and the history view show how positions moved over time.

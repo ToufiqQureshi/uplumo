@@ -8,7 +8,8 @@ describe("getProjectNavGroups", () => {
   it("keeps every page reachable exactly once from the sidebar or a tab", () => {
     const routes = pages.map((page) => String(page.link.to));
     expect(new Set(routes).size).toBe(routes.length);
-    expect(routes).toHaveLength(15);
+    // Domain Overview is reached from Rank Tracking, not the sidebar.
+    expect(routes).toHaveLength(14);
     expect(routes).not.toContain("/p/$projectId/sam");
   });
 

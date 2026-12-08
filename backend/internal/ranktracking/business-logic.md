@@ -11,6 +11,10 @@
 - **Keep what we paid for.** The top 20 organic results and the AI Overview
   citations come in the same response as the position, so they are stored
   instead of thrown away. Keeping them adds no paid call.
+- **Maps pack from the same SERP.** The `local_pack` items are stored with the
+  snapshot (0 extra paid calls). Only a pack item with a matching domain counts
+  as the target; businesses without a website never match, so "Not in Maps"
+  means "not found by website", and a SERP without a pack shows nothing.
 - **Never guess a citation.** An AI Overview whose sources were not returned
   is "unknown", not "not cited", so the screen never tells a customer they
   are missing from an answer we did not read.

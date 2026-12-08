@@ -4,6 +4,7 @@ import { exportRows } from "@/client/lib/exportRows";
 import { captureClientEvent } from "@/client/lib/posthog";
 import { formatLocationLabel } from "@/shared/keyword-locations";
 import { AI_OVERVIEW_UNREAD, aiOverviewTitle } from "./aiOverview";
+import { mapPackLabel, mapPackTitle } from "./mapPack";
 import type {
   RankTrackingAIOverview,
   RankTrackingDeviceResult,
@@ -174,6 +175,23 @@ export function DeviceUrlCell({
     >
       {toPath(result.rankingUrl)}
     </a>
+  );
+}
+
+export function MapPackCell({ result }: { result: RankTrackingDeviceResult }) {
+  const label = mapPackLabel(result.mapPack);
+  if (!label) return null;
+  return (
+    <span
+      className={
+        result.mapPack?.position == null
+          ? "text-xs text-muted-foreground"
+          : "text-xs"
+      }
+      title={mapPackTitle(result.mapPack)}
+    >
+      {label}
+    </span>
   );
 }
 
