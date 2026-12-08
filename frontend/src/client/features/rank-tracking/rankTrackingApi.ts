@@ -54,6 +54,7 @@ const deviceResultSchema = z.object({
     .object({
       cited: z.boolean(),
       citedUrl: z.string().optional(),
+      citedListing: z.boolean().optional(),
       sources: z.array(
         z.object({ domain: z.string(), url: z.string(), title: z.string() }),
       ),

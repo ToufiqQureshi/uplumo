@@ -866,6 +866,53 @@ func TestParseSerpAsyncAIOverviewIsUnknown(t *testing.T) {
 	}
 }
 
+func TestParseSerpAIOverviewCitesMapsListing(t *testing.T) {
+	// Shapes from a live Mumbai mobile SERP for "shalimar hotel" (8 Dec 2026).
+	pack := `{"type":"local_pack","rank_group":2,"title":"The Shalimar Hotel (August Kranti Marg)","domain":"www.theshalimarhotel.com","url":"http://www.theshalimarhotel.com/"}`
+	other := `{"type":"local_pack","rank_group":1,"title":"Shalimar Restaurant"}`
+	card := func(title string) string {
+		return `{"type":"ai_overview_reference","domain":"www.google.com","url":"https://www.google.com/searchviewer/10?svid=` + title[:3] + `","title":"` + title + `"}`
+	}
+	redirect := `{"type":"ai_overview_reference","domain":"google.com","url":"https://google.com/goto?url=abc","title":"The Shalimar Hotel"}`
+	rival := `{"type":"ai_overview_reference","domain":"www.booking.com","url":"https://www.booking.com/x","title":"Booking"}`
+	overview := func(refs ...string) string {
+		return `{"type":"ai_overview","references":[` + strings.Join(refs, ",") + `]}`
+	}
+	tests := []struct {
+		name    string
+		items   []string
+		known   bool
+		cited   bool
+		listing bool
+		sources int
+	}{
+		{"its Maps card is a listing citation", []string{other, pack, overview(card("The Shalimar Hotel (August Kranti Marg)"))}, true, true, true, 0},
+		{"the pack after the overview still matches", []string{overview(card("the shalimar hotel (august kranti marg) ")), pack}, true, true, true, 0},
+		{"listing cited even with an unresolved redirect", []string{pack, overview(redirect, card("The Shalimar Hotel (August Kranti Marg)"))}, true, true, true, 0},
+		{"another business's card: not cited, card left out", []string{other, pack, overview(card("Shalimar Restaurant"), rival)}, true, false, false, 1},
+		{"not in the Maps pack: a same-named card is not ours", []string{other, overview(card("The Shalimar Hotel (August Kranti Marg)"), rival)}, true, false, false, 1},
+		{"unresolved redirect and no listing match: unknown", []string{pack, overview(redirect, rival)}, false, false, false, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := parseSerp([]json.RawMessage{json.RawMessage(`{"items":[` + strings.Join(tt.items, ",") + `]}`)}, "theshalimarhotel.com")
+			if err != nil {
+				t.Fatal(err)
+			}
+			o := got.AIOverview
+			if (o != nil) != tt.known {
+				t.Fatalf("AIOverview = %+v, want known=%v", o, tt.known)
+			}
+			if o == nil {
+				return
+			}
+			if o.Cited != tt.cited || o.CitedListing != tt.listing || len(o.Sources) != tt.sources {
+				t.Errorf("AIOverview = %+v", o)
+			}
+		})
+	}
+}
+
 type noopRecorder struct{}
 
 func (noopRecorder) RecordDataForSEO(context.Context, string, dataforseo.Cost) error { return nil }

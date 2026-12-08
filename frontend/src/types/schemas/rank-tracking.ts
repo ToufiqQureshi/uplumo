@@ -42,6 +42,8 @@ export interface RankTrackingAIOverviewSource {
 export interface RankTrackingAIOverview {
   cited: boolean;
   citedUrl?: string;
+  /** Cited through the site's Google Maps listing, not a page. */
+  citedListing?: boolean;
   sources: RankTrackingAIOverviewSource[];
 }
 
