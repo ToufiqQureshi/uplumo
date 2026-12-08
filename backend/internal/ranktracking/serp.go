@@ -329,15 +329,26 @@ func aiReferences(own []aiReference, elements json.RawMessage) []aiReference {
 // aiOverviewOf keeps the distinct cited pages, in Google's order, and whether
 // any of them is the target. The target counts as cited even past the stored
 // sources cap.
+//
+// Google often hands sources over as its own links: google.com/goto
+// redirects (the real site is hidden) and google.com/searchviewer Maps cards.
+// Those cannot say who is cited, so they are left out; when the target is not
+// among the readable sources and some were unreadable, the overview's
+// citation is unknown (nil), never "not cited".
 func aiOverviewOf(refs []aiReference, target string) *AIOverview {
 	out := &AIOverview{Sources: []AIOverviewSource{}}
 	seen := map[string]bool{}
+	unreadable := false
 	for _, ref := range refs {
 		url, domain := derefStr(ref.URL), derefStr(ref.Domain)
 		if url == "" || seen[url] {
 			continue
 		}
 		seen[url] = true
+		if isGoogleHosted(url) {
+			unreadable = true
+			continue
+		}
 		if !out.Cited && isTarget(domain, target) {
 			out.Cited, out.CitedURL = true, url
 		}
@@ -349,7 +360,21 @@ func aiOverviewOf(refs []aiReference, target string) *AIOverview {
 			out.Sources = append(out.Sources, AIOverviewSource{Domain: domain, URL: url, Title: title})
 		}
 	}
+	if !out.Cited && unreadable {
+		return nil
+	}
 	return out
+}
+
+// isGoogleHosted reports a link on a Google host (a redirect or a Maps card),
+// which names no site.
+func isGoogleHosted(rawURL string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return false
+	}
+	host := strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
+	return strings.HasPrefix(host, "google.")
 }
 
 // isTarget says whether a result's domain is the tracked domain or one of its

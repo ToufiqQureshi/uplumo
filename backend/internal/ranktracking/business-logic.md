@@ -23,6 +23,10 @@
   site. Otherwise a ranking customer would read "not ranking".
 - **Use what was paid for.** A partial result (40106) is billed for the pages
   returned, so the check reads those pages instead of failing.
+- **Google-hosted sources name no site.** AI Overview sources that are
+  google.com/goto redirects or google.com/searchviewer Maps cards are left
+  out; if the site is not among the readable sources and some were Google's,
+  the citation is unknown, never "not cited".
 - **AI Overview sources are bought, and priced.** Owner decision 8 Dec 2026:
   every check sets `load_async_ai_overview` (+$0.002 live, +$0.0006 queued per
   task, refunded by DataForSEO when the overview was not asynchronous). The

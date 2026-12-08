@@ -781,6 +781,15 @@ func TestParseSerpAIOverview(t *testing.T) {
 			true, false, "", 1, "notexample.com"},
 		{"target past the sources cap still counts", `[{"type":"ai_overview","references":[` + strings.Join(many, ",") + `,` + ref("example.com", "https://example.com/") + `]}]`,
 			true, true, "https://example.com/", maxAIOverviewSources, "s0.com"},
+		{"only Google redirect and Maps-card sources: citation unknown",
+			`[{"type":"ai_overview","references":[` + ref("google.com", "https://google.com/goto?url=abc") + `,` + ref("www.google.com", "https://www.google.com/searchviewer/10?svid=x") + `]}]`,
+			false, false, "", 0, ""},
+		{"a readable other site next to a redirect: still unknown",
+			`[{"type":"ai_overview","references":[` + ref("google.com", "https://google.com/goto?url=abc") + `,` + ref("rival.com", "https://rival.com/") + `]}]`,
+			false, false, "", 0, ""},
+		{"the target readable next to a redirect: cited, redirect left out",
+			`[{"type":"ai_overview","references":[` + ref("google.com", "https://google.com/goto?url=abc") + `,` + ref("example.com", "https://example.com/") + `]}]`,
+			true, true, "https://example.com/", 1, "example.com"},
 		{"string items elsewhere do not break the check", `[` + related + `,{"type":"ai_overview","items":"unexpected"}]`, true, false, "", 0, ""},
 	}
 	for _, tt := range tests {
