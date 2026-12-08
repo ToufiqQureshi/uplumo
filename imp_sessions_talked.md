@@ -9,6 +9,11 @@
   - Rifza plan highlight on the pricing page is a public promise: confirm the wording in `plans/catalog.go` `AnalystHighlight`.
 - PR2 (fix-it core + Webflow) built: customer pastes a Webflow site token, picks the site, edits title/description per page, Uplumo saves to Webflow, history with undo; "Publish site" is a separate explicit button (Webflow publishes the whole site). Gated by the `Publishing` feature. 0 credits.
 - Fixed in PR2: `audit/pagereporters.go` counted title and description length in bytes, so Hindi and other non-ASCII titles were flagged as too long; fix-it uses the same ranges.
+- PR3 (fix-it Wix + Shopify) built: both connect by installing Uplumo's app (no token to paste). Wix edits static pages (Item SEO Tags, each save publishes that page). Shopify edits products (SEO fields) and pages (title/description metafields), live at once. 0 credits. Each platform turns on only when its app variables are set.
+- Open (owner) for PR3:
+  - Create the Shopify app (Partner dashboard, public or custom distribution), scopes `read_products,write_products,read_content,write_content`, redirect URL `https://uplumo.com/api/v1/site-fix/oauth/shopify/callback`; set `SHOPIFY_CLIENT_ID` and `SHOPIFY_CLIENT_SECRET` in Railway.
+  - Create the Wix app (Wix Dev Center) with permission to manage SEO settings, redirect URL `https://uplumo.com/api/v1/site-fix/oauth/wix/callback`; set `WIX_APP_ID` and `WIX_APP_SECRET` in Railway.
+  - Wix install round trip (install link, code exchange, instance check) is built from Wix's docs but not yet tested against a live Wix app: test it first in Chrome. Shopify app review is needed before strangers can install a public app.
 
 ## 7 Dec 2026 — DataForSEO status codes and Nov 2026 docs
 

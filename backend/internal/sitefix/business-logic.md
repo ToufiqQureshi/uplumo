@@ -2,18 +2,26 @@
 
 - **No credits, no Uplumo cost.** Only the customer's own platform API is
   called. Nothing runs on a timer.
-- **Paid plans only.** Every read and write of a website needs the
-  `Publishing` feature, like publishing drafts to WordPress.
+- **Paid plans only.** Starting an install, finishing it and every read and
+  write of a website need the `Publishing` feature.
 - **Nothing is lost.** Each changed field stores the value it replaced.
   Undo never overwrites a change made on the website afterwards.
 - **One write per click.** A per-page advisory lock means a double click or
   two replicas cannot both record the same change.
-- **The other field is never cleared.** A title fix sends the live
-  description back unchanged (Webflow replaces the whole SEO object).
-- **Publishing is explicit.** Webflow publishes the whole site, including
-  unrelated design edits, so Uplumo never publishes on its own; the button
-  says so.
-- **Tokens stay on the server.** Encrypted at rest, never returned, never
+- **The other field is never cleared.** Webflow gets the live value of the
+  untouched field; Wix replaces all of a page's tags, so its own tags are
+  read and merged first (robots, canonical and the rest stay).
+- **Publishing is the customer's click.** Webflow publishes the whole site,
+  so only the **Publish site** button does it, with a warning. On Wix and
+  Shopify the **Save** click is what goes live, and the screen says so.
+- **An install cannot be hijacked.** The state is HMAC-signed, expires in
+  15 minutes and is bound to the person, project, organization and
+  platform; the callback re-checks project access. Shopify's own HMAC and
+  an exact `myshopify.com` host are required; Wix's instance comes from Wix,
+  not from the URL.
+- **A spent refresh token never locks a store out.** Shopify refresh tokens
+  work once, so rotation is serialized and the new pair stored at once.
+- **Secrets stay on the server.** Encrypted at rest, never returned, never
   logged; platform error bodies are drained and never shown.
 - **Same ranges as the audit.** Lengths are counted in characters so
   non-Latin titles are judged fairly.

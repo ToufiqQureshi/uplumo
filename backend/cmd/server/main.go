@@ -625,12 +625,25 @@ func buildSiteFix(cfg config.Config, db *pgxpool.Pool) (*sitefix.Service, error)
 	if err != nil {
 		return nil, fmt.Errorf("configure site fix encryption: %w", err)
 	}
+	client := &http.Client{Timeout: 30 * time.Second}
+	providers := map[string]sitefix.Provider{sitefix.PlatformWebflow: sitefix.Webflow{HTTP: client}}
+	if cfg.WixAppID != "" && cfg.WixAppSecret != "" {
+		providers[sitefix.PlatformWix] = sitefix.NewWix(cfg.WixAppID, cfg.WixAppSecret, client)
+	}
+	if cfg.ShopifyClientID != "" && cfg.ShopifyClientSecret != "" {
+		providers[sitefix.PlatformShopify] = sitefix.NewShopify(cfg.ShopifyClientID, cfg.ShopifyClientSecret, client)
+	}
+	stateKey := sha256.Sum256([]byte("uplumo-site-fix-state-v1:" + cfg.BetterAuthSecret))
+	public := ""
+	if cfg.PublicURL != nil {
+		public = cfg.PublicURL.String()
+	}
 	return &sitefix.Service{
-		Repo:   sitefix.Repository{DB: db},
-		Cipher: cipher,
-		Providers: map[string]sitefix.Provider{
-			sitefix.PlatformWebflow: sitefix.Webflow{HTTP: &http.Client{Timeout: 30 * time.Second}},
-		},
+		Repo:      sitefix.Repository{DB: db},
+		Cipher:    cipher,
+		Providers: providers,
+		States:    sitefix.States{Key: stateKey[:]},
+		PublicURL: public,
 	}, nil
 }
 

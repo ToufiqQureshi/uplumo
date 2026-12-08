@@ -207,25 +207,7 @@ func (w Webflow) do(ctx context.Context, token, method, path string, in, out any
 	if in != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	res, err := w.HTTP.Do(req)
-	if err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		return fmt.Errorf("%w: %w", ErrPlatformDown, err)
-	}
-	defer func() { _ = res.Body.Close() }()
-	if err := statusError(res); err != nil {
-		return err
-	}
-	if out == nil {
-		_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, maxBody))
-		return nil
-	}
-	if err := json.NewDecoder(io.LimitReader(res.Body, maxBody)).Decode(out); err != nil {
-		return fmt.Errorf("%w: unreadable answer: %w", ErrPlatformDown, err)
-	}
-	return nil
+	return send(w.HTTP, req, out)
 }
 
 // statusError maps a platform's HTTP status to an error the customer can act

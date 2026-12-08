@@ -5,6 +5,7 @@
 package sitefix
 
 import (
+	"context"
 	"errors"
 	"time"
 )
@@ -55,6 +56,9 @@ func (e ValidationError) Error() string { return string(e) }
 type Credentials struct {
 	SiteID string
 	Secret string
+	// Save stores a new secret when the platform rotates its token; nil
+	// when nothing can be stored (tests, connect).
+	Save func(ctx context.Context, secret string) error
 }
 
 // Site is one website a token can reach.
