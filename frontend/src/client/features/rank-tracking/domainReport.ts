@@ -41,6 +41,21 @@ export function untrackedKeywords(
     .filter((k) => !tracked.has(k.toLowerCase()));
 }
 
+/**
+ * hasNoRankings says Google showed the domain for nothing in this market, so
+ * there is no trend or keyword list worth drawing.
+ */
+export function hasNoRankings(report: DomainReport): boolean {
+  if (report.noData) return true;
+  // A section that failed to load is unknown, not empty.
+  if (report.errors.length > 0 || !report.keywords || !report.trend) {
+    return false;
+  }
+  return (
+    report.keywords.length === 0 && report.trend.every((m) => m.keywords === 0)
+  );
+}
+
 /** monthLabel turns "2026-11" into "Nov 2026". */
 export function monthLabel(month: string): string {
   const [year, m] = month.split("-").map(Number);

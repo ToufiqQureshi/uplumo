@@ -26,6 +26,7 @@ import {
 } from "./domainReportApi";
 import {
   DROP_ALERT,
+  hasNoRankings,
   monthLabel,
   summarizeTrend,
   untrackedKeywords,
@@ -159,6 +160,17 @@ function ReportBody({
   );
   const keywords = report.keywords ?? [];
   const shown = showAll ? keywords : keywords.slice(0, SHOWN_KEYWORDS);
+
+  if (hasNoRankings(report)) {
+    return (
+      <p className="rounded-md border border-border px-3 py-2 text-sm text-muted-foreground">
+        Google does not show {report.domain} in its top 100 results for any
+        keyword in this country yet, so there is no traffic or competitor data.
+        New sites appear here once they start ranking. Add the keywords you want
+        to win and run rank checks to follow them.
+      </p>
+    );
+  }
 
   return (
     <div className="space-y-4">
