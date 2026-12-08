@@ -12,8 +12,10 @@ describe("getProjectNavGroups", () => {
     expect(routes).not.toContain("/p/$projectId/sam");
   });
 
-  it("shows twelve sidebar rows", () => {
-    expect(items).toHaveLength(12);
+  it("shows ten sidebar rows", () => {
+    // Keyword research is a tab of Content Editor; domain lookup and
+    // backlinks are tabs of Rank Tracking.
+    expect(items).toHaveLength(10);
   });
 
   it("opens a tabbed row on its first tab", () => {

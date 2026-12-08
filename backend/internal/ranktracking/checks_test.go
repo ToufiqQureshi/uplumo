@@ -423,6 +423,41 @@ func TestExecuteStoresAIOverview(t *testing.T) {
 	}
 }
 
+func TestExecuteStoresMapPack(t *testing.T) {
+	f := newCheckFixture(t, "one")
+	two, stars, votes := 2, 4.1, 3100
+	f.serp.fn = func(_ int, req CheckRequest) (CheckResult, error) {
+		if req.Device == "mobile" {
+			return CheckResult{SerpFeatures: []string{"organic"}}, nil // no pack
+		}
+		return CheckResult{SerpFeatures: []string{"local_pack", "organic"}, MapPack: &MapPack{
+			Position: &two, Title: "Café ünïcode", Rating: &stars, Reviews: &votes,
+			Entries: []MapPackEntry{{Rank: 1, Title: "A", Domain: "a.com"}, {Rank: 2, Title: "Café ünïcode", Domain: "example.com", Rating: &stars, Reviews: &votes}},
+		}}, nil
+	}
+	if _, err := f.start(t, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := execute(t, f, f.sched.jobs[0]); err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.s.LatestResults(context.Background(), f.project, f.cfg.ID, "7d")
+	if err != nil || len(got.Rows) != 1 {
+		t.Fatalf("results = %+v, %v", got, err)
+	}
+	desktop, mobile := got.Rows[0].Desktop.MapPack, got.Rows[0].Mobile.MapPack
+	if desktop == nil || pos(desktop.Position) != 2 || desktop.Title != "Café ünïcode" || desktop.Rating == nil || *desktop.Rating != 4.1 ||
+		desktop.Reviews == nil || *desktop.Reviews != 3100 || len(desktop.Entries) != 2 || desktop.Entries[0].Domain != "a.com" {
+		t.Errorf("desktop Maps pack = %+v, want the stored pack", desktop)
+	}
+	if mobile != nil {
+		t.Errorf("mobile Maps pack = %+v, want nil for a SERP without one", mobile)
+	}
+	if f.serp.count() != 2 {
+		t.Errorf("provider calls = %d, want 2: keeping the pack adds none", f.serp.count())
+	}
+}
+
 func TestExecuteSkipsPairsAlreadyChecked(t *testing.T) {
 	f := newCheckFixture(t, "one", "two")
 	id, _ := f.start(t, nil)
@@ -746,6 +781,15 @@ func TestParseSerpAIOverview(t *testing.T) {
 			true, false, "", 1, "notexample.com"},
 		{"target past the sources cap still counts", `[{"type":"ai_overview","references":[` + strings.Join(many, ",") + `,` + ref("example.com", "https://example.com/") + `]}]`,
 			true, true, "https://example.com/", maxAIOverviewSources, "s0.com"},
+		{"only Google redirect and Maps-card sources: citation unknown",
+			`[{"type":"ai_overview","references":[` + ref("google.com", "https://google.com/goto?url=abc") + `,` + ref("www.google.com", "https://www.google.com/searchviewer/10?svid=x") + `]}]`,
+			false, false, "", 0, ""},
+		{"a readable other site next to a redirect: still unknown",
+			`[{"type":"ai_overview","references":[` + ref("google.com", "https://google.com/goto?url=abc") + `,` + ref("rival.com", "https://rival.com/") + `]}]`,
+			false, false, "", 0, ""},
+		{"the target readable next to a redirect: cited, redirect left out",
+			`[{"type":"ai_overview","references":[` + ref("google.com", "https://google.com/goto?url=abc") + `,` + ref("example.com", "https://example.com/") + `]}]`,
+			true, true, "https://example.com/", 1, "example.com"},
 		{"string items elsewhere do not break the check", `[` + related + `,{"type":"ai_overview","items":"unexpected"}]`, true, false, "", 0, ""},
 	}
 	for _, tt := range tests {
@@ -853,7 +897,8 @@ func TestDataForSEOSerp(t *testing.T) {
 	}
 	task := seen[0]
 	if task["location_name"] != "Mumbai" || task["location_code"] != nil || task["device"] != "mobile" || task["os"] != "android" ||
-		task["depth"] != float64(20) || task["find_targets_in"] != nil || task["stop_crawl_on_match"] != nil {
+		task["depth"] != float64(20) || task["find_targets_in"] != nil || task["stop_crawl_on_match"] != nil ||
+		task["load_async_ai_overview"] != true {
 		t.Errorf("request = %v", task)
 	}
 	if _, err := p.CheckLive(ctx, "org", CheckRequest{Keyword: "seo", Device: "desktop", LocationCode: 2356, LanguageCode: "en", TargetDomain: "example.com", Depth: 10}); err != nil {

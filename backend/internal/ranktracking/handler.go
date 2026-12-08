@@ -54,6 +54,8 @@ func Mount(mux *http.ServeMux, d Deps) {
 	mux.Handle(base+"results/history", protect(handle(d, keywordHistory)))
 	mux.Handle(base+"results/trend", protect(handle(d, configTrend)))
 	mux.Handle(base+"results/matrix", protect(handle(d, positionMatrix)))
+	mux.Handle(base+"report/latest", protect(handle(d, latestReport)))
+	mux.Handle(base+"report/generate", protect(handle(d, generateReport)))
 }
 
 type request struct {
@@ -103,6 +105,10 @@ func writeResult(logger *slog.Logger, w http.ResponseWriter, r *http.Request, re
 			"error":         httpx.Error{Code: "already_running", Message: "A rank check is already running for this domain."},
 			"blockingRunId": blocking,
 		})
+	case errors.Is(err, ErrReportRunning):
+		httpx.WriteError(w, http.StatusConflict, "report_running", "The domain report is already being prepared. It will show here in a moment.")
+	case errors.Is(err, ErrReportUnavailable):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "report_unavailable", "Domain reports are not available for this country and language.")
 	case errors.Is(err, ErrNotFound):
 		httpx.WriteError(w, http.StatusNotFound, "config_not_found", "Rank tracking config not found.")
 	case errors.Is(err, ErrDuplicate):
@@ -494,4 +500,40 @@ func startCheck(q request) (any, error) {
 		return nil, err
 	}
 	return map[string]any{"ok": true, "runId": runID}, nil
+}
+
+func latestReport(q request) (any, error) {
+	var body configIDBody
+	if err := q.decode(&body); err != nil {
+		return nil, err
+	}
+	if err := validID(body.ConfigID); err != nil {
+		return nil, err
+	}
+	if q.d.Checks == nil {
+		return nil, ErrChecksUnavailable
+	}
+	return q.d.Checks.ReportState(q.r.Context(), q.projectID, body.ConfigID)
+}
+
+func generateReport(q request) (any, error) {
+	var body struct {
+		configIDBody
+		MaxCostCredits *int `json:"maxCostCredits"`
+	}
+	if err := q.decode(&body); err != nil {
+		return nil, err
+	}
+	if err := validID(body.ConfigID); err != nil {
+		return nil, err
+	}
+	if body.MaxCostCredits == nil || *body.MaxCostCredits < 0 {
+		return nil, ValidationError("maxCostCredits is required: approve the shown cost first.")
+	}
+	if q.d.Checks == nil {
+		return nil, ErrChecksUnavailable
+	}
+	return q.d.Checks.GenerateReport(q.r.Context(), ReportInput{
+		OrganizationID: q.organizationID, ProjectID: q.projectID, ConfigID: body.ConfigID, MaxCostCredits: *body.MaxCostCredits,
+	})
 }

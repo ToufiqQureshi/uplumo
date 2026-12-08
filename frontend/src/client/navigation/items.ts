@@ -67,8 +67,13 @@ const projectNavItems = [
   },
   {
     to: "/p/$projectId/rank-tracking" as const,
-    label: "Rank Tracking",
+    label: "Tracked domains",
     icon: TrendingUp,
+  },
+  {
+    to: "/p/$projectId/domain" as const,
+    label: "Any domain",
+    icon: Globe,
   },
   {
     to: "/p/$projectId/audit" as const,
@@ -77,7 +82,7 @@ const projectNavItems = [
   },
   {
     to: "/p/$projectId/content-editor" as const,
-    label: "Content Editor",
+    label: "Editor",
     icon: PenLine,
   },
   {
@@ -87,13 +92,8 @@ const projectNavItems = [
   },
   {
     to: "/p/$projectId/keywords" as const,
-    label: "Keyword Research",
+    label: "Find keywords",
     icon: Search,
-  },
-  {
-    to: "/p/$projectId/domain" as const,
-    label: "Domain Overview",
-    icon: Globe,
   },
   {
     to: "/p/$projectId/backlinks" as const,
@@ -234,20 +234,18 @@ export function getProjectNavGroups(projectId: string): NavGroup[] {
       label: "Your website",
       items: [
         item("/p/$projectId/audit"),
-        item("/p/$projectId/rank-tracking"),
-        item("/p/$projectId/content-editor"),
-      ],
-    },
-    {
-      label: "Research",
-      items: [
-        tabbedItem("Keywords", Search, [
-          item("/p/$projectId/keywords"),
-          item("/p/$projectId/saved"),
-        ]),
-        tabbedItem("Competitors", Globe, [
+        // One row for Google rankings: your tracked domains, a lookup of any
+        // domain, and backlinks; none of them repeats elsewhere.
+        tabbedItem("Rank Tracking", TrendingUp, [
+          item("/p/$projectId/rank-tracking"),
           item("/p/$projectId/domain"),
           item("/p/$projectId/backlinks"),
+        ]),
+        // Keyword research serves writing, so it sits with the editor.
+        tabbedItem("Content Editor", PenLine, [
+          item("/p/$projectId/content-editor"),
+          item("/p/$projectId/keywords"),
+          item("/p/$projectId/saved"),
         ]),
       ],
     },

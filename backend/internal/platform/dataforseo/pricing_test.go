@@ -26,6 +26,7 @@ func TestEstimateUSDIsTheMostARequestCanCost(t *testing.T) {
 		{"queued serp per task", "/v3/serp/google/organic/task_post", `[{"keyword":"a","depth":20},{"keyword":"b","depth":20}]`, 2 * (0.0006 + 0.0006)},
 		{"queued serp priority", "/v3/serp/google/organic/task_post", `[{"keyword":"a","depth":10,"priority":2}]`, 0.0012},
 		{"queued Google AI Overview citations", "/v3/serp/google/organic/task_post", `[{"keyword":"a","depth":10,"load_async_ai_overview":true}]`, 0.0012},
+		{"live Google AI Overview citations", "/v3/serp/google/organic/live/advanced", `[{"keyword":"a","depth":10,"load_async_ai_overview":true}]`, 0.004},
 		{"queued Google AI Mode per task", "/v3/serp/google/ai_mode/task_post", `[{"keyword":"a"},{"keyword":"b"}]`, 2 * 0.0012},
 		{"queued Google AI Mode priority", "/v3/serp/google/ai_mode/task_post", `[{"keyword":"a","priority":2}]`, 0.0024},
 		{"live Google AI Mode", "/v3/serp/google/ai_mode/live/advanced", `[{"keyword":"a"}]`, 0.004},

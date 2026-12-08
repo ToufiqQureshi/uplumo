@@ -137,7 +137,7 @@ export function RankTrackingDomainList({
         <CardTitle>
           <h2 className="text-sm font-semibold">Tracked Domains</h2>
         </CardTitle>
-        <CardAction className="self-center">
+        <CardAction className="flex items-center gap-2 self-center">
           <Button size="sm" onClick={onAddDomain}>
             <Plus data-icon="inline-start" />
             Add Domain

@@ -95,6 +95,10 @@ type Checks struct {
 	DepthLimits SerpDepthLimits
 	Logger      *slog.Logger
 	Now         func() time.Time
+	// Labs buys the Day-1 domain report and Reports keeps it; either nil
+	// answers 503 on the report route.
+	Labs    *dataforseo.Client
+	Reports ReportStore
 	// PollWaits and Sleep drive the queued path's polling; tests shorten them.
 	PollWaits []time.Duration
 	Sleep     func(ctx context.Context, d time.Duration) error
@@ -429,7 +433,7 @@ func snapshotOf(runID string, r pairResult) SnapshotInput {
 	return SnapshotInput{
 		RunID: runID, TrackingKeywordID: r.keyword.ID, Keyword: r.keyword.Keyword, Device: r.device,
 		Position: r.result.Position, URL: r.result.URL, SerpFeatures: r.result.SerpFeatures,
-		Competitors: r.result.Competitors, AIOverview: r.result.AIOverview,
+		Competitors: r.result.Competitors, AIOverview: r.result.AIOverview, MapPack: r.result.MapPack,
 	}
 }
 

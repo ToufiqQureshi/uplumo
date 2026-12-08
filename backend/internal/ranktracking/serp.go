@@ -54,6 +54,29 @@ type AIOverviewSource struct {
 // maxAIOverviewSources bounds what one snapshot stores.
 const maxAIOverviewSources = 10
 
+// MapPack is Google's Maps (local) pack on the SERP. It comes in the same paid
+// response, so keeping it costs nothing. Position is nil when the pack exists
+// but the target is not in it.
+type MapPack struct {
+	Position *int           `json:"position"`
+	Title    string         `json:"title,omitempty"`
+	Rating   *float64       `json:"rating,omitempty"`
+	Reviews  *int           `json:"reviews,omitempty"`
+	Entries  []MapPackEntry `json:"entries"`
+}
+
+// MapPackEntry is one business in the Maps pack.
+type MapPackEntry struct {
+	Rank    int      `json:"rank"`
+	Title   string   `json:"title"`
+	Domain  string   `json:"domain,omitempty"`
+	Rating  *float64 `json:"rating,omitempty"`
+	Reviews *int     `json:"reviews,omitempty"`
+}
+
+// maxMapPackEntries bounds what one snapshot stores.
+const maxMapPackEntries = 5
+
 // CheckResult is the organic position of the target, nil when it is not in the depth.
 type CheckResult struct {
 	Position     *int
@@ -64,6 +87,8 @@ type CheckResult struct {
 	Competitors []CompetitorResult
 	// AIOverview is nil when the SERP had no AI Overview.
 	AIOverview *AIOverview
+	// MapPack is nil when the SERP had no Maps pack.
+	MapPack *MapPack
 }
 
 // SerpProvider runs live SERP lookups for an organization.
@@ -97,6 +122,9 @@ func (p DataForSEOSerp) CheckLive(ctx context.Context, organizationID string, re
 		"device":        req.Device,
 		"os":            map[string]string{"desktop": "windows", "mobile": "android"}[req.Device],
 		"depth":         req.Depth,
+		// Without it an overview Google loads after the page has no
+		// sources; the extra is refunded when it was not asynchronous.
+		"load_async_ai_overview": true,
 	}
 	if req.LocationName != nil && *req.LocationName != "" {
 		task["location_name"] = *req.LocationName
@@ -136,13 +164,14 @@ func parseSerp(results []json.RawMessage, targetDomain string) (CheckResult, err
 	}
 	var result struct {
 		Items []struct {
-			Type         string  `json:"type"`
-			RankGroup    *int    `json:"rank_group"`
-			RankAbsolute *int    `json:"rank_absolute"`
-			Domain       *string `json:"domain"`
-			URL          *string `json:"url"`
-			Title        *string `json:"title"`
-			Breadcrumb   *string `json:"breadcrumb"`
+			Type         string     `json:"type"`
+			RankGroup    *int       `json:"rank_group"`
+			RankAbsolute *int       `json:"rank_absolute"`
+			Domain       *string    `json:"domain"`
+			URL          *string    `json:"url"`
+			Title        *string    `json:"title"`
+			Rating       *mapRating `json:"rating"`
+			Breadcrumb   *string    `json:"breadcrumb"`
 			// Async marks an AI Overview Google loads after the page; without
 			// load_async_ai_overview (an extra charge) it has no content.
 			Async bool `json:"asynchronous_ai_overview"`
@@ -177,6 +206,10 @@ func parseSerp(results []json.RawMessage, targetDomain string) (CheckResult, err
 				Rank: rank, URL: resultURL, Domain: domain, Title: derefStr(item.Title),
 			})
 		}
+		if item.Type == "local_pack" {
+			addMapPackItem(&out, target, item.RankGroup, item.RankAbsolute, domain, derefStr(item.Title), item.Rating)
+			continue
+		}
 		if item.Type == "ai_overview" {
 			refs := aiReferences(item.References, item.Items)
 			// An unloaded async overview says nothing about citations: leave it
@@ -201,6 +234,38 @@ func parseSerp(results []json.RawMessage, targetDomain string) (CheckResult, err
 		}
 	}
 	return out, nil
+}
+
+type mapRating struct {
+	Value      *float64 `json:"value"`
+	VotesCount *int     `json:"votes_count"`
+}
+
+// addMapPackItem records one local_pack item. The pack exists as soon as one
+// item is seen; the target's position is the rank of the first item whose
+// domain is the target (businesses without a website never match).
+func addMapPackItem(out *CheckResult, target string, rankGroup, rankAbsolute *int, domain, title string, rating *mapRating) {
+	if out.MapPack == nil {
+		out.MapPack = &MapPack{Entries: []MapPackEntry{}}
+	}
+	rank := 0
+	if rankGroup != nil {
+		rank = *rankGroup
+	} else if rankAbsolute != nil {
+		rank = *rankAbsolute
+	}
+	var value *float64
+	var votes *int
+	if rating != nil {
+		value, votes = rating.Value, rating.VotesCount
+	}
+	if out.MapPack.Position == nil && domain != "" && isTarget(domain, target) {
+		out.MapPack.Position, out.MapPack.Title = &rank, title
+		out.MapPack.Rating, out.MapPack.Reviews = value, votes
+	}
+	if len(out.MapPack.Entries) < maxMapPackEntries {
+		out.MapPack.Entries = append(out.MapPack.Entries, MapPackEntry{Rank: rank, Title: title, Domain: domain, Rating: value, Reviews: votes})
+	}
 }
 
 // resultSite returns the site a result belongs to. Google sometimes serves
@@ -264,15 +329,26 @@ func aiReferences(own []aiReference, elements json.RawMessage) []aiReference {
 // aiOverviewOf keeps the distinct cited pages, in Google's order, and whether
 // any of them is the target. The target counts as cited even past the stored
 // sources cap.
+//
+// Google often hands sources over as its own links: google.com/goto
+// redirects (the real site is hidden) and google.com/searchviewer Maps cards.
+// Those cannot say who is cited, so they are left out; when the target is not
+// among the readable sources and some were unreadable, the overview's
+// citation is unknown (nil), never "not cited".
 func aiOverviewOf(refs []aiReference, target string) *AIOverview {
 	out := &AIOverview{Sources: []AIOverviewSource{}}
 	seen := map[string]bool{}
+	unreadable := false
 	for _, ref := range refs {
 		url, domain := derefStr(ref.URL), derefStr(ref.Domain)
 		if url == "" || seen[url] {
 			continue
 		}
 		seen[url] = true
+		if isGoogleHosted(url) {
+			unreadable = true
+			continue
+		}
 		if !out.Cited && isTarget(domain, target) {
 			out.Cited, out.CitedURL = true, url
 		}
@@ -284,7 +360,21 @@ func aiOverviewOf(refs []aiReference, target string) *AIOverview {
 			out.Sources = append(out.Sources, AIOverviewSource{Domain: domain, URL: url, Title: title})
 		}
 	}
+	if !out.Cited && unreadable {
+		return nil
+	}
 	return out
+}
+
+// isGoogleHosted reports a link on a Google host (a redirect or a Maps card),
+// which names no site.
+func isGoogleHosted(rawURL string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return false
+	}
+	host := strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
+	return strings.HasPrefix(host, "google.")
 }
 
 // isTarget says whether a result's domain is the tracked domain or one of its
