@@ -55,6 +55,8 @@ const PAGE_RANGE_FILTERS = [
 ] as const;
 
 type Props = {
+  /** Research language; omitted, the project's. */
+  languageCode?: string;
   projectId: string;
   /** Research target as displayed: hostname, plus the path for URL scopes. */
   target: string;
@@ -73,6 +75,7 @@ type Props = {
 };
 
 export function PagesTab({
+  languageCode,
   projectId,
   target,
   hostname,
@@ -122,6 +125,7 @@ export function PagesTab({
     domain: target,
     scope,
     locationCode: routeState.sentLocationCode,
+    languageCode,
     page: routeState.page,
     pageSize: routeState.pageSize,
     sortMode: routeState.sort,

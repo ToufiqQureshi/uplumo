@@ -34,16 +34,22 @@ describe("tracked keywords", () => {
   const tracked = trackedKeywordSet([
     { keyword: "Seo Audit" },
     { keyword: "  café  près " },
+    { keyword: "Nodex", matchCase: true },
   ]);
 
-  it("matches ignoring case and extra spaces", () => {
+  it("matches like the backend: trimmed, case-insensitive, spaces kept", () => {
     expect(isKeywordTracked(tracked, "seo audit")).toBe(true);
-    expect(isKeywordTracked(tracked, "SEO  AUDIT ")).toBe(true);
-    expect(isKeywordTracked(tracked, "CAFÉ PRÈS")).toBe(true);
+    expect(isKeywordTracked(tracked, " SEO AUDIT ")).toBe(true);
+    expect(isKeywordTracked(tracked, "CAFÉ  PRÈS")).toBe(true);
+    expect(isKeywordTracked(tracked, "café près")).toBe(false);
   });
 
   it("does not match a different keyword or a prefix", () => {
     expect(isKeywordTracked(tracked, "seo")).toBe(false);
+  });
+
+  it("keeps a match-case keyword apart from its lowercase form", () => {
+    expect(isKeywordTracked(tracked, "nodex")).toBe(false);
   });
 
   it("handles no rows yet", () => {

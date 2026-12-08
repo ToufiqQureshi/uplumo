@@ -23,27 +23,33 @@ export function tabToSearchParam(
   return tab === "rankings" ? undefined : tab;
 }
 
-/** Lowercased keywords already tracked in this config. */
+/**
+ * The keywords already tracked in this config, keyed like the backend stores
+ * them: a match-case keyword exactly (trimmed), any other one lowercased.
+ */
 export function trackedKeywordSet(
-  rows: readonly { keyword: string }[] | undefined,
+  rows: readonly { keyword: string; matchCase?: boolean }[] | undefined,
 ): ReadonlySet<string> {
-  return new Set((rows ?? []).map((row) => normalizeKeyword(row.keyword)));
+  return new Set(
+    (rows ?? []).map((row) =>
+      row.matchCase
+        ? `=${row.keyword.trim()}`
+        : `~${row.keyword.trim().toLowerCase()}`,
+    ),
+  );
 }
 
+/** Whether adding this keyword (without match case) would repeat a tracked one. */
 export function isKeywordTracked(
   tracked: ReadonlySet<string>,
   keyword: string,
 ): boolean {
-  return tracked.has(normalizeKeyword(keyword));
+  return tracked.has(`~${keyword.trim().toLowerCase()}`);
 }
 
 /** The text of a paid-load button, with the credits when they are known. */
 export function loadButtonLabel(what: string, credits: string | null): string {
   return credits ? `Load ${what} · ~${credits} credits` : `Load ${what}`;
-}
-
-export function normalizeKeyword(keyword: string): string {
-  return keyword.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
 /**

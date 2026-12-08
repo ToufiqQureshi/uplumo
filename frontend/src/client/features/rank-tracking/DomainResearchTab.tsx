@@ -17,7 +17,6 @@ import { addTrackingKeywords } from "./rankTrackingApi";
 import {
   isKeywordTracked,
   loadButtonLabel,
-  normalizeKeyword,
   trackedKeywordSet,
 } from "./detailTabs";
 import { useDomainTableState } from "./useDomainTableState";
@@ -55,7 +54,7 @@ export function DomainResearchTab({
   projectId: string;
   loaded: boolean;
   onLoad: () => void;
-  rows: readonly { keyword: string }[] | undefined;
+  rows: readonly { keyword: string; matchCase?: boolean }[] | undefined;
   onKeywordsAdded: (result: KeywordsAddedResult) => void;
 }) {
   if (!loaded) {
@@ -103,6 +102,10 @@ function LoadGate({ what, onLoad }: { what: string; onLoad: () => void }) {
           Paid: uses domain research credits
         </p>
       )}
+      <p className="text-xs text-muted-foreground">
+        Each new page, sort or filter is its own lookup; any you have seen in
+        the last 12 hours is free.
+      </p>
       <CreditCostHint feature="domain_research" />
     </div>
   );
@@ -120,6 +123,7 @@ function LoadedPages({
     <div className="p-4">
       <PagesTab
         projectId={projectId}
+        languageCode={config.languageCode}
         target={config.domain}
         hostname={config.domain}
         scope="subdomains"
@@ -143,7 +147,7 @@ function LoadedKeywords({
 }: {
   config: RankTrackingConfig;
   projectId: string;
-  rows: readonly { keyword: string }[] | undefined;
+  rows: readonly { keyword: string; matchCase?: boolean }[] | undefined;
   onKeywordsAdded: (result: KeywordsAddedResult) => void;
 }) {
   const state = useDomainTableState(config);
@@ -160,7 +164,9 @@ function LoadedKeywords({
         toast.info("That keyword is already tracked or too long to track");
         return;
       }
-      setAdded((current) => new Set(current).add(normalizeKeyword(keyword)));
+      setAdded(
+        (current) => new Set([...current, ...trackedKeywordSet([{ keyword }])]),
+      );
       onKeywordsAdded(result);
     },
   });
@@ -168,6 +174,7 @@ function LoadedKeywords({
     <div className="p-4">
       <KeywordsTab
         projectId={projectId}
+        languageCode={config.languageCode}
         target={config.domain}
         hostname={config.domain}
         scope="subdomains"
