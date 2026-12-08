@@ -49,6 +49,7 @@ var spaRoutes = []string{
 	"/p/$projectId/reports/$reportId",
 	"/p/$projectId/reports/new",
 	"/p/$projectId/reports/templates",
+	"/p/$projectId/rifza",
 	"/p/$projectId/sam",
 	"/p/$projectId/saved",
 	"/p/$projectId/search-performance",
