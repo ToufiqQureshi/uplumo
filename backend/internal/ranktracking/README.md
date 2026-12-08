@@ -12,6 +12,7 @@ schedule or on demand, and keeps what the paid SERP returned: the organic top
 | Configs, keywords, estimates, results | `service.go`, `results.go`, `keywords.go` |
 | Running a check (live and queued) | `checks.go`, `queued.go` |
 | Provider requests and SERP parsing | `serp.go`, `serp_queued.go` |
+| Day-1 domain report (Labs) | `report.go`, `store_report.go` |
 | Cost estimate | `cost.go` (prices from `platform/dataforseo/pricing.go`) |
 | Schedule | `schedule.go`, `scheduler.go`, `store_due.go` |
 | Storage | `store*.go` |
@@ -19,8 +20,8 @@ schedule or on demand, and keeps what the paid SERP returned: the organic top
 
 Routes: `configs/{list,summaries,create,update}`, `keywords/{list,add,remove}`,
 `keywords/metrics/refresh`, `estimate-cost`, `checks/start`,
-`results/{latest,history,trend,matrix}`, `runs/latest`.
+`results/{latest,history,trend,matrix}`, `runs/latest`, `report/{latest,generate}`.
 
 Tables: `go_rank_tracking_configs`, `go_rank_tracking_keywords`,
-`go_rank_check_runs`, `go_rank_check_tasks`, `go_rank_snapshots`
+`go_rank_check_runs`, `go_rank_check_tasks`, `go_rank_domain_reports`, `go_rank_snapshots`
 (`competitors`, `ai_overview` jsonb).

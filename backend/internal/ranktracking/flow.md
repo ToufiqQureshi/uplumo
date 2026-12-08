@@ -3,7 +3,9 @@
 **Paid calls per click.** "Check now": one DataForSEO Google Organic Live
 Advanced call per keyword and device (13 keywords on both devices = 26).
 Scheduled checks: the same lookups on the cheaper queued endpoint, posted in
-batches of up to 100. "Refresh metrics": the keyword metrics call. Opening the
+batches of up to 100. "Refresh metrics": the keyword metrics call. "Get
+domain report": 3 Labs calls (ranked keywords, 12-month history, competitors),
+or 0 when a report under 30 days old exists for the config's market. Opening the
 page, switching devices, filters, history, the AI Overview badge and summary:
 0 paid calls.
 
@@ -42,6 +44,17 @@ client timeout, so the breadcrumb fallback stays.
 
 A task that finishes with partial results (40106: some pages could not be
 fetched, only the returned pages are billed) is read like a complete one.
+
+## Day-1 domain report
+
+Detail screen -> `report/latest` (free; shows the stored report and the cost,
+or nothing where Labs has no data for the market) -> "Get domain report · up to
+N credits" -> `report/generate` with `maxCostCredits` -> fresh report? return it
+-> paid plan -> cost <= approved -> `ClaimReport` (row lock: a running claim or
+a fresh report means no purchase, so five clicks buy once) -> the three Labs
+calls at once, each with a stable idempotency key -> parsed sections stored,
+failed ones named -> `FinishReport`. "Track" on a report keyword calls
+`keywords/add` (free).
 
 ## Results
 

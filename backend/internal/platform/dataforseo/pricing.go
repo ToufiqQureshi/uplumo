@@ -32,6 +32,9 @@ const (
 	labsDefaultRows = 1000
 	// Historical Labs endpoints bill ten times the ordinary Labs rates.
 	labsHistoricalFactor = 10
+	// historyMonthsCeiling bounds a historical rank overview's rows: the
+	// callers ask for at most a year plus the current month.
+	historyMonthsCeiling = 13
 	backlinksTaskUSD     = 0.024
 	backlinksRowUSD      = 0.000036
 	backlinksDefaultRows = 1000
@@ -174,6 +177,10 @@ func taskCeiling(path string, task map[string]any) float64 {
 			price *= 2
 		}
 		return price
+	case strings.HasPrefix(path, "/v3/dataforseo_labs/google/historical_rank_overview/"):
+		// One row per month, and the request takes no limit: the default
+		// 1,000 rows would hold ten times what it can bill.
+		return (labsTaskUSD + labsRowUSD*historyMonthsCeiling) * labsHistoricalFactor
 	case strings.HasPrefix(path, "/v3/dataforseo_labs/"):
 		price := labsTaskUSD + labsRowUSD*rows(task, labsDefaultRows)
 		if clickstream, _ := task["include_clickstream_data"].(bool); clickstream {

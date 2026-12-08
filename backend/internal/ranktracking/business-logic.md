@@ -21,6 +21,12 @@
   returned, so the check reads those pages instead of failing.
 - **No paid async AI Overview.** `load_async_ai_overview` costs $0.002 more per
   call; it stays off until the owner decides otherwise.
+- **Day-1 report: buy once.** Three Labs calls, held at their ceiling (the
+  history request is held at 13 rows, not the 1,000-row default) and shown
+  before the click. A report is reused for 30 days per config and market; a
+  click while one is being bought buys nothing. Sections that did load are
+  kept even when another fails, because they were paid for. Markets Labs does
+  not serve are refused before any call.
 - **One active run per config**, and scheduled runs use the cheaper queue.
 - **Workspace scope.** Every route checks the config belongs to the project in
   the URL.
