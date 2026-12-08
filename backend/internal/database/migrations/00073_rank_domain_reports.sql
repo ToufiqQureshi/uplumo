@@ -5,6 +5,7 @@
 CREATE TABLE go_rank_domain_reports (
     config_id text PRIMARY KEY REFERENCES go_rank_tracking_configs (id) ON DELETE CASCADE,
     project_id text NOT NULL,
+    domain text NOT NULL,
     location_code integer NOT NULL,
     language_code text NOT NULL,
     status text NOT NULL CHECK (status IN ('pending', 'ready', 'failed')),

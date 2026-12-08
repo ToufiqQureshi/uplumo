@@ -176,9 +176,17 @@ func TestGenerateReportBuysOnceAndCaches(t *testing.T) {
 		t.Errorf("second click = %+v, %v, calls %d; a fresh report must be served without buying", again, err, provider.count())
 	}
 
+	// A new domain on the same config is a new report.
+	if _, err := f.checks.Repo.(Store).DB.Exec(ctx, `UPDATE go_rank_tracking_configs SET domain = 'shop.example.com' WHERE id = $1`, f.cfg.ID); err != nil {
+		t.Fatal(err)
+	}
+	if moved, err := f.generate(before.CostCredits); err != nil || provider.count() != 6 || moved.Report == nil || moved.Report.Domain != "shop.example.com" {
+		t.Fatalf("after a domain change: err %v, calls %d; want the new domain bought", err, provider.count())
+	}
+
 	// 30 days later the report is stale and may be bought again.
 	f.checks.Now = func() time.Time { return testNow.Add(ReportMaxAge + time.Hour) }
-	if _, err := f.generate(before.CostCredits); err != nil || provider.count() != 6 {
+	if _, err := f.generate(before.CostCredits); err != nil || provider.count() != 9 {
 		t.Errorf("after 30 days: err %v, calls %d; want a new purchase", err, provider.count())
 	}
 }

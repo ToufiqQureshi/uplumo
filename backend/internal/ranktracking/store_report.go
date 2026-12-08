@@ -12,9 +12,9 @@ import (
 // Report returns the stored report of a config, or nil when none was bought.
 func (s Store) Report(ctx context.Context, configID string) (*StoredReport, error) {
 	var r StoredReport
-	err := s.DB.QueryRow(ctx, `SELECT location_code, language_code, status, payload, error_message, started_at, fetched_at
+	err := s.DB.QueryRow(ctx, `SELECT domain, location_code, language_code, status, payload, error_message, started_at, fetched_at
 		FROM go_rank_domain_reports WHERE config_id = $1`, configID).
-		Scan(&r.LocationCode, &r.LanguageCode, &r.Status, &r.Payload, &r.Error, &r.StartedAt, &r.FetchedAt)
+		Scan(&r.Domain, &r.LocationCode, &r.LanguageCode, &r.Status, &r.Payload, &r.Error, &r.StartedAt, &r.FetchedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -29,16 +29,17 @@ func (s Store) Report(ctx context.Context, configID string) (*StoredReport, erro
 // clicks take turns, so only one of them buys.
 func (s Store) ClaimReport(ctx context.Context, cfg Config, now time.Time) (time.Time, bool, error) {
 	var claimedAt time.Time
-	err := s.DB.QueryRow(ctx, `INSERT INTO go_rank_domain_reports (config_id, project_id, location_code, language_code, status, started_at)
-		VALUES ($1, $2, $3, $4, 'pending', $5)
+	err := s.DB.QueryRow(ctx, `INSERT INTO go_rank_domain_reports (config_id, project_id, domain, location_code, language_code, status, started_at)
+		VALUES ($1, $2, $8, $3, $4, 'pending', $5)
 		ON CONFLICT (config_id) DO UPDATE SET status = 'pending', started_at = EXCLUDED.started_at,
-			location_code = EXCLUDED.location_code, language_code = EXCLUDED.language_code, error_message = NULL
+			domain = EXCLUDED.domain, location_code = EXCLUDED.location_code, language_code = EXCLUDED.language_code, error_message = NULL
 		WHERE NOT (go_rank_domain_reports.status = 'pending' AND go_rank_domain_reports.started_at > $5 - make_interval(secs => $6))
 			AND NOT (go_rank_domain_reports.status = 'ready' AND go_rank_domain_reports.fetched_at > $5 - make_interval(secs => $7)
+				AND go_rank_domain_reports.domain = EXCLUDED.domain
 				AND go_rank_domain_reports.location_code = EXCLUDED.location_code
 				AND go_rank_domain_reports.language_code = EXCLUDED.language_code)
 		RETURNING started_at`,
-		cfg.ID, cfg.ProjectID, cfg.LocationCode, cfg.LanguageCode, now.UTC(), reportClaimTTL.Seconds(), ReportMaxAge.Seconds()).Scan(&claimedAt)
+		cfg.ID, cfg.ProjectID, cfg.LocationCode, cfg.LanguageCode, now.UTC(), reportClaimTTL.Seconds(), ReportMaxAge.Seconds(), reportTarget(cfg.Domain)).Scan(&claimedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return time.Time{}, false, nil
 	}

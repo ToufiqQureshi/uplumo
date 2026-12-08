@@ -178,9 +178,9 @@ func taskCeiling(path string, task map[string]any) float64 {
 		}
 		return price
 	case strings.HasPrefix(path, "/v3/dataforseo_labs/google/historical_rank_overview/"):
-		// One row per month, and the request takes no limit: the default
-		// 1,000 rows would hold ten times what it can bill.
-		return (labsTaskUSD + labsRowUSD*historyMonthsCeiling) * labsHistoricalFactor
+		// One row per month: without a limit, hold a year plus the current
+		// month, not the 1,000-row default.
+		return (labsTaskUSD + labsRowUSD*rows(task, historyMonthsCeiling)) * labsHistoricalFactor
 	case strings.HasPrefix(path, "/v3/dataforseo_labs/"):
 		price := labsTaskUSD + labsRowUSD*rows(task, labsDefaultRows)
 		if clickstream, _ := task["include_clickstream_data"].(bool); clickstream {

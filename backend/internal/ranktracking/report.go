@@ -100,6 +100,7 @@ type ReportState struct {
 
 // StoredReport is a report row.
 type StoredReport struct {
+	Domain       string
 	LocationCode int
 	LanguageCode string
 	Status       string
@@ -165,7 +166,7 @@ func (c *Checks) ReportState(ctx context.Context, projectID, configID string) (R
 
 func isFresh(r *StoredReport, cfg Config, now time.Time) bool {
 	return r != nil && r.Status == "ready" && r.FetchedAt != nil && now.Sub(*r.FetchedAt) < ReportMaxAge &&
-		r.LocationCode == cfg.LocationCode && r.LanguageCode == cfg.LanguageCode
+		r.Domain == reportTarget(cfg.Domain) && r.LocationCode == cfg.LocationCode && r.LanguageCode == cfg.LanguageCode
 }
 
 // GenerateReport buys the report unless a fresh one for the config's market is
