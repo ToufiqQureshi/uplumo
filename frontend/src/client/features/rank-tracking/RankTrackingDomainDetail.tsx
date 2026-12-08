@@ -18,8 +18,7 @@ import { useHostedPlanGate } from "@/client/features/billing/HostedPlanGate";
 import { captureClientEvent } from "@/client/lib/posthog";
 import { FreePlanAlert } from "./FreePlanAlert";
 import { RankTrackingDetailHeader } from "./RankTrackingDetailHeader";
-import { RankTrackingOverview } from "./RankTrackingOverview";
-import { AIOverviewSummary } from "./AIOverviewSummary";
+import { RankTrackingInsights } from "./RankTrackingInsights";
 import { RankTrackingTable } from "./RankTrackingTable";
 import {
   countMatrixRuns,
@@ -298,22 +297,14 @@ export function RankTrackingDomainDetail({
           </div>
         )}
 
-        {/* Portfolio overview */}
-        {(rows?.length ?? 0) > 0 && (
-          <RankTrackingOverview
-            device={activeDevice}
-            projectId={projectId}
-            configId={config.id}
-          />
-        )}
-
-        {rows && (
-          <AIOverviewSummary
-            rows={rows}
-            device={activeDevice}
-            domain={config.domain}
-          />
-        )}
+        <RankTrackingInsights
+          projectId={projectId}
+          configId={config.id}
+          domain={config.domain}
+          device={activeDevice}
+          rows={rows}
+          onKeywordsAdded={handleKeywordsAdded}
+        />
 
         {/* Table toolbar */}
         <RankTrackingTableToolbar

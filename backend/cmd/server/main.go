@@ -794,6 +794,7 @@ func buildRankChecks(ctx context.Context, logger *slog.Logger, db *pgxpool.Pool,
 		Repo: store, Results: store, Runs: store, Serp: ranktracking.DataForSEOSerp{Client: dfClient},
 		Queued: ranktracking.DataForSEOSerp{Client: dfClient}, Tasks: store,
 		Scheduler: ranktracking.QueueScheduler{Queue: queue}, Plans: plans, DepthLimits: depthLimits, Logger: logger, Now: time.Now,
+		Labs: dfClient, Reports: store,
 	}
 	worker := jobs.Worker{
 		Queue: queue, QueueName: ranktracking.QueueName, Handle: checks.JobHandler(),
