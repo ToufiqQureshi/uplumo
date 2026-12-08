@@ -140,8 +140,8 @@ export function KeywordResearchPage({
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 md:px-6">
       <PageHeader
-        title="Keyword Research"
-        description="Type a keyword and pick a country. You get every number we have on it, the ideas around it, and who ranks now."
+        title="Find keywords"
+        description="Type a keyword and pick a country. You get every number we have on it, the ideas around it, and who ranks now. Then write about it in the editor."
       />
 
       {isFree ? (
@@ -198,9 +198,25 @@ export function KeywordResearchPage({
                 <Card>
                   <CardContent className="space-y-4">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <h2 className="font-serif text-3xl">
-                        {focus?.keyword ?? request.keyword}
-                      </h2>
+                      <div className="flex flex-wrap items-baseline gap-3">
+                        <h2 className="font-serif text-3xl">
+                          {focus?.keyword ?? request.keyword}
+                        </h2>
+                        <Button
+                          size="sm"
+                          render={
+                            <Link
+                              to="/p/$projectId/content-editor"
+                              params={{ projectId }}
+                              search={{
+                                keyword: focus?.keyword ?? request.keyword,
+                              }}
+                            />
+                          }
+                        >
+                          Write about this
+                        </Button>
+                      </div>
                       <p className="text-sm text-muted-foreground">
                         {LOCATION_OPTIONS.find(
                           (o) => o.code === request.locationCode,
