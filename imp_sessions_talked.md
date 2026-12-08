@@ -7,7 +7,8 @@
   - Create the Loops transactional template (sender e.g. "Rifza from Uplumo", rifza@uplumo.com) with the variables in `backend/internal/analyst/job.go` `variables()`, then set `LOOPS_TRANSACTIONAL_ANALYST_WEEKLY_ID` in Railway. Without it Rifza only previews.
   - Who writes a fix in fix-it: default built is the user writes it (0 credits). An AI-written fix or AI summary in Rifza needs a credit price and "haan".
   - Rifza plan highlight on the pricing page is a public promise: confirm the wording in `plans/catalog.go` `AnalystHighlight`.
-- Flagged, not fixed: `backend/internal/audit/pagereporters.go:179-190` counts title and description length in bytes, so Hindi and other non-ASCII titles are wrongly flagged as too long.
+- PR2 (fix-it core + Webflow) built: customer pastes a Webflow site token, picks the site, edits title/description per page, Uplumo saves to Webflow, history with undo; "Publish site" is a separate explicit button (Webflow publishes the whole site). Gated by the `Publishing` feature. 0 credits.
+- Fixed in PR2: `audit/pagereporters.go` counted title and description length in bytes, so Hindi and other non-ASCII titles were flagged as too long; fix-it uses the same ranges.
 
 ## 7 Dec 2026 — DataForSEO status codes and Nov 2026 docs
 

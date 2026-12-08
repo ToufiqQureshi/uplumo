@@ -53,6 +53,7 @@ import { Route as AppPProjectIdBrandLookupRouteImport } from './routes/_app/p/$p
 import { Route as AppPProjectIdContentEditorRouteImport } from './routes/_app/p/$projectId/content-editor'
 import { Route as AppPProjectIdContextRouteImport } from './routes/_app/p/$projectId/context'
 import { Route as AppPProjectIdDomainRouteImport } from './routes/_app/p/$projectId/domain'
+import { Route as AppPProjectIdFixItRouteImport } from './routes/_app/p/$projectId/fix-it'
 import { Route as AppPProjectIdKeywordsRouteImport } from './routes/_app/p/$projectId/keywords'
 import { Route as AppPProjectIdLocalVisibilityRouteImport } from './routes/_app/p/$projectId/local-visibility'
 import { Route as AppPProjectIdNextActionsRouteImport } from './routes/_app/p/$projectId/next-actions'
@@ -310,6 +311,11 @@ const AppPProjectIdDomainRoute = AppPProjectIdDomainRouteImport.update({
   path: '/domain',
   getParentRoute: () => AppPProjectIdRouteRoute,
 } as any)
+const AppPProjectIdFixItRoute = AppPProjectIdFixItRouteImport.update({
+  id: '/fix-it',
+  path: '/fix-it',
+  getParentRoute: () => AppPProjectIdRouteRoute,
+} as any)
 const AppPProjectIdKeywordsRoute = AppPProjectIdKeywordsRouteImport.update({
   id: '/keywords',
   path: '/keywords',
@@ -531,6 +537,7 @@ export interface FileRoutesByFullPath {
   '/p/$projectId/content-editor': typeof AppPProjectIdContentEditorRoute
   '/p/$projectId/context': typeof AppPProjectIdContextRoute
   '/p/$projectId/domain': typeof AppPProjectIdDomainRoute
+  '/p/$projectId/fix-it': typeof AppPProjectIdFixItRoute
   '/p/$projectId/keywords': typeof AppPProjectIdKeywordsRoute
   '/p/$projectId/local-visibility': typeof AppPProjectIdLocalVisibilityRoute
   '/p/$projectId/next-actions': typeof AppPProjectIdNextActionsRoute
@@ -601,6 +608,7 @@ export interface FileRoutesByTo {
   '/p/$projectId/content-editor': typeof AppPProjectIdContentEditorRoute
   '/p/$projectId/context': typeof AppPProjectIdContextRoute
   '/p/$projectId/domain': typeof AppPProjectIdDomainRoute
+  '/p/$projectId/fix-it': typeof AppPProjectIdFixItRoute
   '/p/$projectId/keywords': typeof AppPProjectIdKeywordsRoute
   '/p/$projectId/local-visibility': typeof AppPProjectIdLocalVisibilityRoute
   '/p/$projectId/next-actions': typeof AppPProjectIdNextActionsRoute
@@ -677,6 +685,7 @@ export interface FileRoutesById {
   '/_app/p/$projectId/content-editor': typeof AppPProjectIdContentEditorRoute
   '/_app/p/$projectId/context': typeof AppPProjectIdContextRoute
   '/_app/p/$projectId/domain': typeof AppPProjectIdDomainRoute
+  '/_app/p/$projectId/fix-it': typeof AppPProjectIdFixItRoute
   '/_app/p/$projectId/keywords': typeof AppPProjectIdKeywordsRoute
   '/_app/p/$projectId/local-visibility': typeof AppPProjectIdLocalVisibilityRoute
   '/_app/p/$projectId/next-actions': typeof AppPProjectIdNextActionsRoute
@@ -753,6 +762,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/content-editor'
     | '/p/$projectId/context'
     | '/p/$projectId/domain'
+    | '/p/$projectId/fix-it'
     | '/p/$projectId/keywords'
     | '/p/$projectId/local-visibility'
     | '/p/$projectId/next-actions'
@@ -823,6 +833,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/content-editor'
     | '/p/$projectId/context'
     | '/p/$projectId/domain'
+    | '/p/$projectId/fix-it'
     | '/p/$projectId/keywords'
     | '/p/$projectId/local-visibility'
     | '/p/$projectId/next-actions'
@@ -898,6 +909,7 @@ export interface FileRouteTypes {
     | '/_app/p/$projectId/content-editor'
     | '/_app/p/$projectId/context'
     | '/_app/p/$projectId/domain'
+    | '/_app/p/$projectId/fix-it'
     | '/_app/p/$projectId/keywords'
     | '/_app/p/$projectId/local-visibility'
     | '/_app/p/$projectId/next-actions'
@@ -1255,6 +1267,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPProjectIdDomainRouteImport
       parentRoute: typeof AppPProjectIdRouteRoute
     }
+    '/_app/p/$projectId/fix-it': {
+      id: '/_app/p/$projectId/fix-it'
+      path: '/fix-it'
+      fullPath: '/p/$projectId/fix-it'
+      preLoaderRoute: typeof AppPProjectIdFixItRouteImport
+      parentRoute: typeof AppPProjectIdRouteRoute
+    }
     '/_app/p/$projectId/keywords': {
       id: '/_app/p/$projectId/keywords'
       path: '/keywords'
@@ -1568,6 +1587,7 @@ interface AppPProjectIdRouteRouteChildren {
   AppPProjectIdContentEditorRoute: typeof AppPProjectIdContentEditorRoute
   AppPProjectIdContextRoute: typeof AppPProjectIdContextRoute
   AppPProjectIdDomainRoute: typeof AppPProjectIdDomainRoute
+  AppPProjectIdFixItRoute: typeof AppPProjectIdFixItRoute
   AppPProjectIdKeywordsRoute: typeof AppPProjectIdKeywordsRoute
   AppPProjectIdLocalVisibilityRoute: typeof AppPProjectIdLocalVisibilityRoute
   AppPProjectIdNextActionsRoute: typeof AppPProjectIdNextActionsRoute
@@ -1599,6 +1619,7 @@ const AppPProjectIdRouteRouteChildren: AppPProjectIdRouteRouteChildren = {
   AppPProjectIdContentEditorRoute: AppPProjectIdContentEditorRoute,
   AppPProjectIdContextRoute: AppPProjectIdContextRoute,
   AppPProjectIdDomainRoute: AppPProjectIdDomainRoute,
+  AppPProjectIdFixItRoute: AppPProjectIdFixItRoute,
   AppPProjectIdKeywordsRoute: AppPProjectIdKeywordsRoute,
   AppPProjectIdLocalVisibilityRoute: AppPProjectIdLocalVisibilityRoute,
   AppPProjectIdNextActionsRoute: AppPProjectIdNextActionsRoute,

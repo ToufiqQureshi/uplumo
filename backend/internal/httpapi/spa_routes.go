@@ -37,6 +37,7 @@ var spaRoutes = []string{
 	"/p/$projectId/content-editor",
 	"/p/$projectId/context",
 	"/p/$projectId/domain",
+	"/p/$projectId/fix-it",
 	"/p/$projectId/keywords",
 	"/p/$projectId/local-visibility",
 	"/p/$projectId/next-actions",
