@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
+	"unicode"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/dataforseo"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/spend"
@@ -96,6 +98,11 @@ type SerpProvider interface {
 	CheckLive(ctx context.Context, organizationID string, req CheckRequest) (CheckResult, error)
 }
 
+// SerpTimeout bounds one rank-check SERP call. Resolving Google's redirect
+// links adds up to 40 s and DataForSEO allows 260 s in all; checks run in
+// background jobs, so waiting does not hold a browser request.
+const SerpTimeout = 4 * time.Minute
+
 const (
 	serpLivePath = "/v3/serp/google/organic/live/advanced"
 	// noResultsStatus is "No Search Results" (40102): a billed, valid empty SERP,
@@ -125,6 +132,10 @@ func (p DataForSEOSerp) CheckLive(ctx context.Context, organizationID string, re
 		// Without it an overview Google loads after the page has no
 		// sources; the extra is refunded when it was not asynchronous.
 		"load_async_ai_overview": true,
+		// Google serves many results and AI Overview sources as
+		// google.com/goto redirects; resolving them names the real site.
+		// No extra charge; up to 40 s slower.
+		"resolve_goto_urls": true,
 	}
 	if req.LocationName != nil && *req.LocationName != "" {
 		task["location_name"] = *req.LocationName
@@ -271,14 +282,18 @@ func addMapPackItem(out *CheckResult, target string, rankGroup, rankAbsolute *in
 // resultSite returns the site a result belongs to. Google sometimes serves
 // results (mostly mobile) as google.com/goto redirects; the provider then
 // reports google.com as the domain, and the real site is only in the
-// breadcrumb Google shows. Resolving the redirects instead
-// (resolve_goto_urls) can push a live call past the client timeout.
+// breadcrumb Google shows. Checks ask DataForSEO to resolve the redirects
+// (resolve_goto_urls), so this is the fallback for any left unresolved. A
+// breadcrumb that is not a site ("16.6K+ followers" on Instagram) is ignored.
 func resultSite(domain, rawURL, breadcrumb string) (string, string) {
 	if !isGoogleRedirect(rawURL) {
 		return domain, rawURL
 	}
 	// "https://www.example.com › blog › post": the first part is the site.
 	first, _, _ := strings.Cut(strings.TrimSpace(breadcrumb), " ")
+	if !looksLikeSite(first) {
+		return domain, rawURL
+	}
 	if first != "" && !strings.Contains(first, "://") {
 		first = "https://" + first
 	}
@@ -287,6 +302,33 @@ func resultSite(domain, rawURL, breadcrumb string) (string, string) {
 		return domain, rawURL
 	}
 	return strings.ToLower(u.Hostname()), first
+}
+
+// looksLikeSite accepts "https://host…" or a bare "host.tld", where the host
+// is letters, digits, dots and hyphens with a letter-only last label.
+func looksLikeSite(s string) bool {
+	host := strings.TrimPrefix(strings.TrimPrefix(s, "https://"), "http://")
+	host, _, _ = strings.Cut(host, "/")
+	labels := strings.Split(host, ".")
+	if len(labels) < 2 {
+		return false
+	}
+	for _, label := range labels {
+		if label == "" {
+			return false
+		}
+		for _, r := range label {
+			if !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '-' {
+				return false
+			}
+		}
+	}
+	for _, r := range labels[len(labels)-1] {
+		if !unicode.IsLetter(r) {
+			return false
+		}
+	}
+	return true
 }
 
 func isGoogleRedirect(rawURL string) bool {
