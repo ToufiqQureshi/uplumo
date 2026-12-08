@@ -159,6 +159,7 @@ describe("summarizeCompetitors", () => {
     ];
     const s = summarizeCompetitors(rows, "desktop", "me.com");
     expect(s.competitors.map((c) => c.domain)).toEqual(["google.com"]);
-    expect(s.competitors[0].keywords).toBe(1);
+    // Only the real google.com page (rank 3) counts, not the redirects.
+    expect(s.competitors[0].bestRank).toBe(3);
   });
 });
