@@ -133,4 +133,32 @@ describe("summarizeCompetitors", () => {
   it("exports the tab component", () => {
     expect(typeof CompetitorsTab).toBe("function");
   });
+
+  it("skips google.com redirect results stored before breadcrumbs were read", () => {
+    const rows = [
+      row("k", null, [
+        {
+          rank: 1,
+          url: "https://google.com/goto?url=abc",
+          domain: "google.com",
+          title: "",
+        },
+        {
+          rank: 2,
+          url: "https://www.google.com/goto?url=x",
+          domain: "google.com",
+          title: "",
+        },
+        {
+          rank: 3,
+          url: "https://google.com/travel/hotels",
+          domain: "google.com",
+          title: "",
+        },
+      ]),
+    ];
+    const s = summarizeCompetitors(rows, "desktop", "me.com");
+    expect(s.competitors.map((c) => c.domain)).toEqual(["google.com"]);
+    expect(s.competitors[0].keywords).toBe(1);
+  });
 });
