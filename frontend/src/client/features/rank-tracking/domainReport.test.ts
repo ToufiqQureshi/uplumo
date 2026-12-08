@@ -74,6 +74,12 @@ describe("hasNoRankings", () => {
       hasNoRankings({ ...reportWith([]), trend: [month("2026-11", 5, 3)] }),
     ).toBe(false);
     expect(hasNoRankings(reportWith(["a"]))).toBe(false);
+    expect(
+      hasNoRankings({
+        ...reportWith(null),
+        errors: ["keywords did not load", "history did not load"],
+      }),
+    ).toBe(false);
   });
 });
 

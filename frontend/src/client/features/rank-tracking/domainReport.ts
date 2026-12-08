@@ -47,9 +47,12 @@ export function untrackedKeywords(
  */
 export function hasNoRankings(report: DomainReport): boolean {
   if (report.noData) return true;
+  // A section that failed to load is unknown, not empty.
+  if (report.errors.length > 0 || !report.keywords || !report.trend) {
+    return false;
+  }
   return (
-    (report.keywords?.length ?? 0) === 0 &&
-    (report.trend ?? []).every((m) => m.keywords === 0)
+    report.keywords.length === 0 && report.trend.every((m) => m.keywords === 0)
   );
 }
 
