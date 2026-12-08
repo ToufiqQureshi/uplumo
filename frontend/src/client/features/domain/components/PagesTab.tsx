@@ -64,6 +64,8 @@ type Props = {
   routeState: DomainOverviewRouteState;
   /** The Top Keywords / Top Pages tabs, shown at the top of the table card. */
   tabs: ReactNode;
+  /** Plain prev/next buttons instead of links to the Domain Overview route. */
+  plainPagination?: boolean;
   setSearchParams: (updates: SearchUpdate) => void;
   onSortClick: (sort: DomainSortMode) => void;
   onPageChange: (nextPage: number) => void;
@@ -77,6 +79,7 @@ export function PagesTab({
   scope,
   routeState,
   tabs,
+  plainPagination = false,
   setSearchParams,
   onSortClick,
   onPageChange,
@@ -226,7 +229,7 @@ export function PagesTab({
           isLoading={isFetching}
           onPageChange={onPageChange}
           onPageSizeChange={onPageSizeChange}
-          renderPageButton={DomainPageLink}
+          renderPageButton={plainPagination ? undefined : DomainPageLink}
         />
       }
     />

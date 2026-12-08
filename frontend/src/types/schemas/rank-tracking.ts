@@ -45,6 +45,23 @@ export interface RankTrackingAIOverview {
   sources: RankTrackingAIOverviewSource[];
 }
 
+export interface RankTrackingMapPackEntry {
+  rank: number;
+  title: string;
+  domain?: string;
+  rating?: number | null;
+  reviews?: number | null;
+}
+
+/** Google's Maps pack on the SERP; position is null when the domain is not in it. */
+export interface RankTrackingMapPack {
+  position: number | null;
+  title?: string;
+  rating?: number | null;
+  reviews?: number | null;
+  entries: RankTrackingMapPackEntry[];
+}
+
 export interface RankTrackingDeviceResult {
   position: number | null;
   previousPosition: number | null;
@@ -57,6 +74,8 @@ export interface RankTrackingDeviceResult {
    * were kept (then serpFeatures still lists "ai_overview").
    */
   aiOverview?: RankTrackingAIOverview | null;
+  /** Null when the SERP had no Maps pack or was checked before packs were kept. */
+  mapPack?: RankTrackingMapPack | null;
 }
 
 export interface RankTrackingRow {

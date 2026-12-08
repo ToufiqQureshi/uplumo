@@ -33,6 +33,7 @@ type Snapshot struct {
 	SerpFeatures      []string           `json:"serpFeatures"`
 	Competitors       []CompetitorResult `json:"competitors"`
 	AIOverview        *AIOverview        `json:"aiOverview"`
+	MapPack           *MapPack           `json:"mapPack"`
 	CheckedAt         time.Time          `json:"checkedAt"`
 }
 
@@ -49,7 +50,10 @@ type DeviceResult struct {
 	// AIOverview is nil when the SERP had no AI Overview or was checked
 	// before overviews were kept; SerpFeatures tells the two apart.
 	AIOverview *AIOverview `json:"aiOverview"`
-	CheckedAt  *time.Time  `json:"-"`
+	// MapPack is nil when the SERP had no Maps pack or was checked before
+	// packs were kept; SerpFeatures tells the two apart.
+	MapPack   *MapPack   `json:"mapPack"`
+	CheckedAt *time.Time `json:"-"`
 }
 
 // ResultRow is one tracked keyword with its latest positions.
@@ -227,7 +231,7 @@ func (s *Service) results(ctx context.Context, projectID, configID string, asOf 
 		}
 		result := DeviceResult{
 			Position: snap.Position, PreviousPosition: previous[snap.TrackingKeywordID+":"+snap.Device], PreviousChecked: checked(snap.TrackingKeywordID + ":" + snap.Device),
-			RankingURL: snap.URL, SerpFeatures: snap.SerpFeatures, Competitors: snap.Competitors, AIOverview: snap.AIOverview, CheckedAt: &snap.CheckedAt,
+			RankingURL: snap.URL, SerpFeatures: snap.SerpFeatures, Competitors: snap.Competitors, AIOverview: snap.AIOverview, MapPack: snap.MapPack, CheckedAt: &snap.CheckedAt,
 		}
 		if result.SerpFeatures == nil {
 			result.SerpFeatures = []string{}

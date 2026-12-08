@@ -61,6 +61,26 @@ const deviceResultSchema = z.object({
     .nullable()
     .optional()
     .default(null),
+  // Missing in responses from before Maps packs were kept.
+  mapPack: z
+    .object({
+      position: z.number().nullable(),
+      title: z.string().optional(),
+      rating: z.number().nullable().optional(),
+      reviews: z.number().nullable().optional(),
+      entries: z.array(
+        z.object({
+          rank: z.number(),
+          title: z.string(),
+          domain: z.string().optional(),
+          rating: z.number().nullable().optional(),
+          reviews: z.number().nullable().optional(),
+        }),
+      ),
+    })
+    .nullable()
+    .optional()
+    .default(null),
 });
 const latestResultsSchema = z.object({
   rows: z.array(

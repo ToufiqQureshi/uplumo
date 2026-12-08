@@ -17,7 +17,10 @@ import {
 import { QueryError } from "@/client/components/QueryState";
 import { TablePagination } from "@/client/components/table/TablePagination";
 import { DomainPageLink } from "@/client/features/domain/components/DomainPageLink";
-import { DomainKeywordsTable } from "@/client/features/domain/components/DomainKeywordsTable";
+import {
+  DomainKeywordsTable,
+  type KeywordTracking,
+} from "@/client/features/domain/components/DomainKeywordsTable";
 import { DomainFilterPanel } from "@/client/features/domain/components/DomainFilterPanel";
 import { DomainTableToolbar } from "@/client/features/domain/components/DomainTableToolbar";
 import { saveSelectedKeywords } from "@/client/features/domain/domainActions";
@@ -82,6 +85,10 @@ type Props = {
   /** The Top Keywords / Top Pages tabs, shown at the top of the table card. */
   tabs: ReactNode;
   canSaveKeywords: boolean;
+  /** Adds a "Track" action to each row (used inside a tracked domain's page). */
+  tracking?: KeywordTracking;
+  /** Plain prev/next buttons instead of links to the Domain Overview route. */
+  plainPagination?: boolean;
   setSearchParams: (updates: SearchUpdate) => void;
   onSortClick: (sort: DomainSortMode) => void;
   onPageChange: (nextPage: number) => void;
@@ -96,6 +103,8 @@ export function KeywordsTab({
   routeState,
   tabs,
   canSaveKeywords,
+  tracking,
+  plainPagination = false,
   setSearchParams,
   onSortClick,
   onPageChange,
@@ -271,6 +280,7 @@ export function KeywordsTab({
         currentSortOrder={routeState.order}
         onSortClick={onSortClick}
         onToggleKeyword={toggleKeywordSelection}
+        tracking={tracking}
         isLoading={isFetching && (showFilters || rows.length === 0)}
         isFiltered={!filtersOverBudget && activeFilterCount > 0}
         onClearFilters={resetFilters}
@@ -333,7 +343,7 @@ export function KeywordsTab({
             isLoading={isFetching}
             onPageChange={onPageChange}
             onPageSizeChange={onPageSizeChange}
-            renderPageButton={DomainPageLink}
+            renderPageButton={plainPagination ? undefined : DomainPageLink}
           />
         }
       />
