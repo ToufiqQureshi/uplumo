@@ -873,7 +873,8 @@ func (noopRecorder) RecordDataForSEO(context.Context, string, dataforseo.Cost) e
 func TestLooksLikeSite(t *testing.T) {
 	for in, want := range map[string]bool{
 		"https://www.example.com": true, "example.co.uk": true, "https://Blog.Example.com": true,
-		"https://tést.example.org": true, "16.6K+ followers": false, "16.6K+": false, "": false,
+		"https://tést.example.org": true, "https://example.xn--p1ai": true, "пример.рф": true,
+		"xn--": false, "a.xn--": false, "16.6K+ followers": false, "16.6K+": false, "": false,
 		"https://": false, "localhost": false, "1.2.3.4": false, "a..b.com": false,
 	} {
 		if got := looksLikeSite(in); got != want {

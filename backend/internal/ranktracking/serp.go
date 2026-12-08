@@ -305,7 +305,8 @@ func resultSite(domain, rawURL, breadcrumb string) (string, string) {
 }
 
 // looksLikeSite accepts "https://host…" or a bare "host.tld", where the host
-// is letters, digits, dots and hyphens with a letter-only last label.
+// is letters, digits, dots and hyphens and the last label is letters only or
+// a punycode TLD ("xn--p1ai").
 func looksLikeSite(s string) bool {
 	host := strings.TrimPrefix(strings.TrimPrefix(s, "https://"), "http://")
 	host, _, _ = strings.Cut(host, "/")
@@ -323,7 +324,11 @@ func looksLikeSite(s string) bool {
 			}
 		}
 	}
-	for _, r := range labels[len(labels)-1] {
+	tld := strings.ToLower(labels[len(labels)-1])
+	if strings.HasPrefix(tld, "xn--") && len(tld) > 4 {
+		return true
+	}
+	for _, r := range tld {
 		if !unicode.IsLetter(r) {
 			return false
 		}
