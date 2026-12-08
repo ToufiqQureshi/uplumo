@@ -55,6 +55,8 @@ const PAGE_RANGE_FILTERS = [
 ] as const;
 
 type Props = {
+  /** Research language; omitted, the project's. */
+  languageCode?: string;
   projectId: string;
   /** Research target as displayed: hostname, plus the path for URL scopes. */
   target: string;
@@ -64,6 +66,8 @@ type Props = {
   routeState: DomainOverviewRouteState;
   /** The Top Keywords / Top Pages tabs, shown at the top of the table card. */
   tabs: ReactNode;
+  /** Plain prev/next buttons instead of links to the Domain Overview route. */
+  plainPagination?: boolean;
   setSearchParams: (updates: SearchUpdate) => void;
   onSortClick: (sort: DomainSortMode) => void;
   onPageChange: (nextPage: number) => void;
@@ -71,12 +75,14 @@ type Props = {
 };
 
 export function PagesTab({
+  languageCode,
   projectId,
   target,
   hostname,
   scope,
   routeState,
   tabs,
+  plainPagination = false,
   setSearchParams,
   onSortClick,
   onPageChange,
@@ -119,6 +125,7 @@ export function PagesTab({
     domain: target,
     scope,
     locationCode: routeState.sentLocationCode,
+    languageCode,
     page: routeState.page,
     pageSize: routeState.pageSize,
     sortMode: routeState.sort,
@@ -226,7 +233,7 @@ export function PagesTab({
           isLoading={isFetching}
           onPageChange={onPageChange}
           onPageSizeChange={onPageSizeChange}
-          renderPageButton={DomainPageLink}
+          renderPageButton={plainPagination ? undefined : DomainPageLink}
         />
       }
     />

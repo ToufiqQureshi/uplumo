@@ -10,6 +10,7 @@ import {
   CpcCell,
   DeviceRankCell,
   DeviceUrlCell,
+  MapPackCell,
   SerpFeatureTags,
   VolumeCell,
 } from "./RankTrackingTableParts";
@@ -28,6 +29,7 @@ const HEADER_TOOLTIPS: Record<string, string> = {
   mobilePosition:
     "Current Google ranking position, showing change from the comparison period",
   url: "The page on your site that ranks for this keyword",
+  maps: "Your position in Google's Maps pack (with rating and reviews) when the results show one; hover for the businesses in it",
   serp: "Special result features appearing on the search results page (e.g. AI Overview, People Also Ask)",
 };
 
@@ -178,6 +180,25 @@ function makeUrlColumn(
   };
 }
 
+function makeMapPackColumn(
+  device: "desktop" | "mobile",
+): ColumnDef<RankTrackingRow> {
+  return {
+    id: device === "desktop" ? "desktopMaps" : "mobileMaps",
+    enableSorting: false,
+    header: () => (
+      <span
+        className="cursor-help text-xs font-medium tracking-wide uppercase text-muted-foreground"
+        title={HEADER_TOOLTIPS.maps}
+      >
+        Maps
+      </span>
+    ),
+    size: 130,
+    cell: ({ row }) => <MapPackCell result={row.original[device]} />,
+  };
+}
+
 function makeSerpColumn(
   device: "desktop" | "mobile",
 ): ColumnDef<RankTrackingRow> {
@@ -229,10 +250,12 @@ export function useRankTrackingColumns(options: {
     if (showDesktop) {
       cols.push(makeDeviceColumn("desktop"));
       cols.push(makeUrlColumn("desktop", domain));
+      cols.push(makeMapPackColumn("desktop"));
     }
     if (showMobile) {
       cols.push(makeDeviceColumn("mobile"));
       cols.push(makeUrlColumn("mobile", domain));
+      cols.push(makeMapPackColumn("mobile"));
     }
     cols.push(makeVolumeColumn(locationLabel), kdColumn, cpcColumn);
     if (showDesktop) {

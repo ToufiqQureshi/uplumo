@@ -423,6 +423,41 @@ func TestExecuteStoresAIOverview(t *testing.T) {
 	}
 }
 
+func TestExecuteStoresMapPack(t *testing.T) {
+	f := newCheckFixture(t, "one")
+	two, stars, votes := 2, 4.1, 3100
+	f.serp.fn = func(_ int, req CheckRequest) (CheckResult, error) {
+		if req.Device == "mobile" {
+			return CheckResult{SerpFeatures: []string{"organic"}}, nil // no pack
+		}
+		return CheckResult{SerpFeatures: []string{"local_pack", "organic"}, MapPack: &MapPack{
+			Position: &two, Title: "Café ünïcode", Rating: &stars, Reviews: &votes,
+			Entries: []MapPackEntry{{Rank: 1, Title: "A", Domain: "a.com"}, {Rank: 2, Title: "Café ünïcode", Domain: "example.com", Rating: &stars, Reviews: &votes}},
+		}}, nil
+	}
+	if _, err := f.start(t, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := execute(t, f, f.sched.jobs[0]); err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.s.LatestResults(context.Background(), f.project, f.cfg.ID, "7d")
+	if err != nil || len(got.Rows) != 1 {
+		t.Fatalf("results = %+v, %v", got, err)
+	}
+	desktop, mobile := got.Rows[0].Desktop.MapPack, got.Rows[0].Mobile.MapPack
+	if desktop == nil || pos(desktop.Position) != 2 || desktop.Title != "Café ünïcode" || desktop.Rating == nil || *desktop.Rating != 4.1 ||
+		desktop.Reviews == nil || *desktop.Reviews != 3100 || len(desktop.Entries) != 2 || desktop.Entries[0].Domain != "a.com" {
+		t.Errorf("desktop Maps pack = %+v, want the stored pack", desktop)
+	}
+	if mobile != nil {
+		t.Errorf("mobile Maps pack = %+v, want nil for a SERP without one", mobile)
+	}
+	if f.serp.count() != 2 {
+		t.Errorf("provider calls = %d, want 2: keeping the pack adds none", f.serp.count())
+	}
+}
+
 func TestExecuteSkipsPairsAlreadyChecked(t *testing.T) {
 	f := newCheckFixture(t, "one", "two")
 	id, _ := f.start(t, nil)

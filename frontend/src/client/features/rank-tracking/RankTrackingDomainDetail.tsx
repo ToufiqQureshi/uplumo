@@ -10,16 +10,15 @@ import {
   getRankPositionMatrix,
   estimateRankCheckCost,
 } from "./rankTrackingApi";
-import { AlertTriangle } from "lucide-react";
 import { QueryState } from "@/client/components/QueryState";
 import { SkeletonCard } from "@/client/components/SkeletonPresets";
-import { Alert, AlertDescription } from "@/client/components/ui/alert";
 import { useHostedPlanGate } from "@/client/features/billing/HostedPlanGate";
 import { captureClientEvent } from "@/client/lib/posthog";
-import { FreePlanAlert } from "./FreePlanAlert";
+import { RankTrackingDetailAlerts } from "./RankTrackingDetailAlerts";
+import { RankTrackingTabs } from "./RankTrackingTabs";
+import { parseRankTrackingTab, tabToSearchParam } from "./detailTabs";
 import { RankTrackingDetailHeader } from "./RankTrackingDetailHeader";
-import { RankTrackingOverview } from "./RankTrackingOverview";
-import { AIOverviewSummary } from "./AIOverviewSummary";
+import { RankTrackingInsights } from "./RankTrackingInsights";
 import { RankTrackingTable } from "./RankTrackingTable";
 import {
   countMatrixRuns,
@@ -235,178 +234,153 @@ export function RankTrackingDomainDetail({
 
   return (
     <div className="space-y-3">
-      {config.lastSkipReason === "insufficient_credits" && (
-        <Alert variant="warning">
-          <AlertTriangle />
-          <AlertDescription className="text-foreground">
-            Last scheduled check was skipped due to insufficient credits. Top up
-            your balance to resume automatic tracking.
-          </AlertDescription>
-        </Alert>
-      )}
+      <RankTrackingDetailAlerts
+        config={config}
+        latestRun={latestRun}
+        isFreePlan={planStatus === "free"}
+      />
 
-      {latestRun?.maybeStale && (
-        <Alert variant="warning">
-          <AlertTriangle />
-          <AlertDescription className="text-foreground">
-            This run may be unresponsive and will be cleaned up automatically.
-          </AlertDescription>
-        </Alert>
-      )}
+      <RankTrackingTabs
+        tab={parseRankTrackingTab(search.tab)}
+        onTabChange={(tab) => onSearchChange({ tab: tabToSearchParam(tab) })}
+        config={config}
+        projectId={projectId}
+        rows={rows}
+        device={activeDevice}
+        onKeywordsAdded={handleKeywordsAdded}
+      >
+        {/* Results card */}
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+          {/* Domain header */}
+          <RankTrackingDetailHeader
+            config={config}
+            run={run}
+            costEstimate={costEstimate}
+            hasBothDevices={hasBothDevices}
+            activeDevice={activeDevice}
+            onActiveDeviceChange={(device) =>
+              // The sort column is per device, so a device switch resets it.
+              onSearchChange({ device, sort: undefined, order: undefined })
+            }
+            comparePeriod={comparePeriod}
+            onComparePeriodChange={(compare) => onSearchChange({ compare })}
+            onEdit={onEdit}
+            onToggleAddKeywords={() => setShowAddKeywords((c) => !c)}
+          />
 
-      {latestRun?.status === "failed" && (
-        <Alert variant="destructive">
-          <AlertTriangle />
-          <AlertDescription className="text-foreground">
-            <p>
-              <span className="font-medium">Last check failed.</span>{" "}
-              {latestRun.errorMessage}
-            </p>
-          </AlertDescription>
-        </Alert>
-      )}
+          {showAddKeywords && (
+            <div className="px-4 pb-3">
+              <AddKeywordsPanel
+                configId={config.id}
+                projectId={projectId}
+                onSuccess={handleKeywordsAdded}
+                onCancel={() => setShowAddKeywords(false)}
+              />
+            </div>
+          )}
 
-      <FreePlanAlert visible={planStatus === "free"} />
-
-      {/* Results card */}
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-        {/* Domain header */}
-        <RankTrackingDetailHeader
-          config={config}
-          run={run}
-          costEstimate={costEstimate}
-          hasBothDevices={hasBothDevices}
-          activeDevice={activeDevice}
-          onActiveDeviceChange={(device) =>
-            // The sort column is per device, so a device switch resets it.
-            onSearchChange({ device, sort: undefined, order: undefined })
-          }
-          comparePeriod={comparePeriod}
-          onComparePeriodChange={(compare) => onSearchChange({ compare })}
-          onEdit={onEdit}
-          onToggleAddKeywords={() => setShowAddKeywords((c) => !c)}
-        />
-
-        {showAddKeywords && (
-          <div className="px-4 pb-3">
-            <AddKeywordsPanel
-              configId={config.id}
-              projectId={projectId}
-              onSuccess={handleKeywordsAdded}
-              onCancel={() => setShowAddKeywords(false)}
-            />
-          </div>
-        )}
-
-        {/* Portfolio overview */}
-        {(rows?.length ?? 0) > 0 && (
-          <RankTrackingOverview
-            device={activeDevice}
+          <RankTrackingInsights
             projectId={projectId}
             configId={config.id}
-          />
-        )}
-
-        {rows && (
-          <AIOverviewSummary
-            rows={rows}
-            device={activeDevice}
             domain={config.domain}
+            device={activeDevice}
+            rows={rows}
+            onKeywordsAdded={handleKeywordsAdded}
           />
-        )}
 
-        {/* Table toolbar */}
-        <RankTrackingTableToolbar
-          showFilters={showFilters}
-          onToggleFilters={() => setShowFilters((c) => !c)}
-          activeFilterCount={activeFilterCount}
-          isRunning={isRunning}
-          latestRun={latestRun}
-          keywordCount={filtered.length}
-          viewMode={effectiveViewMode}
-          onViewModeChange={(view) =>
-            onSearchChange({ view: view === "history" ? view : undefined })
-          }
-          historyAvailable={historyAvailable}
-          onExport={(action) => {
-            if (action !== "copy-list") return exportFiltered(action);
-            void navigator.clipboard.writeText(
-              filtered.map((r) => r.keyword).join("\n"),
-            );
-            toast.success("Keywords copied to clipboard");
-          }}
-          onCheckNow={() => {
-            if (trackedKeywordCount > 0) requestCheck(trackedKeywordCount);
-          }}
-          onRefreshMetrics={refreshMetrics}
-          metricsRefreshing={metricsRefreshing}
-          trackedKeywordCount={trackedKeywordCount}
-          checkBusy={isBusy}
-          checkDisabled={planStatus !== "paid"}
-          hasData={filtered.length > 0}
-        />
-
-        {/* Filters panel */}
-        {showFilters && (
-          <FilterPanel
-            draft={filterDraft}
-            setDraft={setFilterDraft}
+          {/* Table toolbar */}
+          <RankTrackingTableToolbar
+            showFilters={showFilters}
+            onToggleFilters={() => setShowFilters((c) => !c)}
             activeFilterCount={activeFilterCount}
-            onReset={() => setFilters(EMPTY_FILTERS)}
+            isRunning={isRunning}
+            latestRun={latestRun}
+            keywordCount={filtered.length}
+            viewMode={effectiveViewMode}
+            onViewModeChange={(view) =>
+              onSearchChange({ view: view === "history" ? view : undefined })
+            }
+            historyAvailable={historyAvailable}
+            onExport={(action) => {
+              if (action !== "copy-list") return exportFiltered(action);
+              void navigator.clipboard.writeText(
+                filtered.map((r) => r.keyword).join("\n"),
+              );
+              toast.success("Keywords copied to clipboard");
+            }}
+            onCheckNow={() => {
+              if (trackedKeywordCount > 0) requestCheck(trackedKeywordCount);
+            }}
+            onRefreshMetrics={refreshMetrics}
+            metricsRefreshing={metricsRefreshing}
+            trackedKeywordCount={trackedKeywordCount}
+            checkBusy={isBusy}
+            checkDisabled={planStatus !== "paid"}
+            hasData={filtered.length > 0}
           />
-        )}
 
-        {/* Table */}
-        <div className="p-4">
-          {effectiveViewMode === "history" ? (
-            <RankTrackingHistoryMatrix
-              cells={matrixCells ?? []}
-              keywords={filtered.map((r) => ({
-                trackingKeywordId: r.trackingKeywordId,
-                keyword: r.keyword,
-              }))}
-              onClearFilters={() => setFilters(EMPTY_FILTERS)}
+          {/* Filters panel */}
+          {showFilters && (
+            <FilterPanel
+              draft={filterDraft}
+              setDraft={setFilterDraft}
+              activeFilterCount={activeFilterCount}
+              onReset={() => setFilters(EMPTY_FILTERS)}
             />
-          ) : (
-            <QueryState
-              query={resultsQuery}
-              errorFallback="Failed to load rank data"
-              loading={<SkeletonCard />}
-            >
-              {(results) => (
-                <RankTrackingTable
-                  key={defaultSortId}
-                  totalCount={results.rows.length}
-                  rows={filtered}
-                  showDesktop={showDesktop}
-                  showMobile={showMobile}
-                  sorting={
-                    sortId
-                      ? [{ id: sortId, desc: search.order === "desc" }]
-                      : [{ id: defaultSortId, desc: false }]
-                  }
-                  onSortingChange={(sorting) => {
-                    onSearchChange({
-                      sort: rankTrackingDetailSearchSchema.shape.sort.parse(
-                        sorting[0]?.id,
-                      ),
-                      order: sorting[0]?.desc ? "desc" : undefined,
-                    });
-                  }}
-                  domain={config.domain}
-                  configId={config.id}
-                  projectId={projectId}
-                  locationCode={config.locationCode}
-                  locationName={config.locationName}
-                  serpDepth={config.serpDepth}
-                  onAddKeywords={() => setShowAddKeywords(true)}
-                  onClearFilters={() => setFilters(EMPTY_FILTERS)}
-                />
-              )}
-            </QueryState>
           )}
+
+          {/* Table */}
+          <div className="p-4">
+            {effectiveViewMode === "history" ? (
+              <RankTrackingHistoryMatrix
+                cells={matrixCells ?? []}
+                keywords={filtered.map((r) => ({
+                  trackingKeywordId: r.trackingKeywordId,
+                  keyword: r.keyword,
+                }))}
+                onClearFilters={() => setFilters(EMPTY_FILTERS)}
+              />
+            ) : (
+              <QueryState
+                query={resultsQuery}
+                errorFallback="Failed to load rank data"
+                loading={<SkeletonCard />}
+              >
+                {(results) => (
+                  <RankTrackingTable
+                    key={defaultSortId}
+                    totalCount={results.rows.length}
+                    rows={filtered}
+                    showDesktop={showDesktop}
+                    showMobile={showMobile}
+                    sorting={
+                      sortId
+                        ? [{ id: sortId, desc: search.order === "desc" }]
+                        : [{ id: defaultSortId, desc: false }]
+                    }
+                    onSortingChange={(sorting) => {
+                      onSearchChange({
+                        sort: rankTrackingDetailSearchSchema.shape.sort.parse(
+                          sorting[0]?.id,
+                        ),
+                        order: sorting[0]?.desc ? "desc" : undefined,
+                      });
+                    }}
+                    domain={config.domain}
+                    configId={config.id}
+                    projectId={projectId}
+                    locationCode={config.locationCode}
+                    locationName={config.locationName}
+                    serpDepth={config.serpDepth}
+                    onAddKeywords={() => setShowAddKeywords(true)}
+                    onClearFilters={() => setFilters(EMPTY_FILTERS)}
+                  />
+                )}
+              </QueryState>
+            )}
+          </div>
         </div>
-      </div>
+      </RankTrackingTabs>
 
       {pendingCheck && (
         <CheckConfirmModal

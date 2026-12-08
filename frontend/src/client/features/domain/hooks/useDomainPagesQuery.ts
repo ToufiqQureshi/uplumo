@@ -20,6 +20,8 @@ type DomainPagesQueryInput = {
   domain: string;
   scope: ResearchScope;
   locationCode: number | undefined;
+  /** The market's language; omitted, the server picks the project's. */
+  languageCode?: string;
   page: number;
   pageSize: number;
   sortMode: DomainSortMode;
@@ -50,6 +52,7 @@ export function useDomainPagesQuery(input: DomainPagesQueryInput) {
       input.domain,
       input.scope,
       input.locationCode,
+      input.languageCode,
       input.page,
       input.pageSize,
       pageSortMode,
@@ -66,6 +69,7 @@ export function useDomainPagesQuery(input: DomainPagesQueryInput) {
           ),
           scope: input.scope,
           locationCode: input.locationCode,
+          languageCode: input.languageCode,
           page: input.page,
           pageSize: input.pageSize,
           sortMode: pageSortMode,
