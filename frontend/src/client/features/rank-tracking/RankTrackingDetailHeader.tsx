@@ -1,4 +1,5 @@
 import { Monitor, Plus, Settings, Smartphone } from "lucide-react";
+import { formatCredits } from "@/client/features/billing/credits/format";
 import { SegmentedToggle } from "@/client/components/SegmentedToggle";
 import { Button } from "@/client/components/ui/button";
 import {
@@ -39,7 +40,7 @@ export function RankTrackingDetailHeader({
 }: {
   config: RankTrackingConfig;
   run: { lastCheckedAt: string | null } | null | undefined;
-  costEstimate: { keywordCount: number; costUsd: number } | undefined;
+  costEstimate: { keywordCount: number; costCredits: number } | undefined;
   hasBothDevices: boolean;
   activeDevice: "desktop" | "mobile";
   onActiveDeviceChange: (v: "desktop" | "mobile") => void;
@@ -68,7 +69,11 @@ export function RankTrackingDetailHeader({
             </>
           )}
           {costEstimate && costEstimate.keywordCount > 0 && (
-            <> &middot; ~${costEstimate.costUsd.toFixed(2)}/check</>
+            <>
+              {" "}
+              &middot; ~{formatCredits(costEstimate.costCredits)} credits per
+              check
+            </>
           )}
         </p>
       </div>

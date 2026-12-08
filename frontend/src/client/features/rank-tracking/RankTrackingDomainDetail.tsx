@@ -386,7 +386,7 @@ export function RankTrackingDomainDetail({
         <CheckConfirmModal
           keywordCount={pendingCheck.count}
           devices={config.devices}
-          costUsd={costEstimate?.costUsd}
+          costCredits={costEstimate?.costCredits}
           isPending={isPending}
           onRunNow={() =>
             startCheck({
