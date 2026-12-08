@@ -44,6 +44,12 @@ const projectNavItems = [
     activeOptions: { exact: true, includeSearch: false },
   },
   {
+    to: "/p/$projectId/rifza" as const,
+    label: "Rifza",
+    icon: Bot,
+    badge: "New",
+  },
+  {
     to: "/p/$projectId/next-actions" as const,
     label: "Next Actions",
     icon: ListChecks,

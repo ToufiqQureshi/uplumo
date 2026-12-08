@@ -15,6 +15,7 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/activation"
 	"github.com/toufiqqureshi/uplumo/backend/internal/ahrefs"
 	"github.com/toufiqqureshi/uplumo/backend/internal/aisearch"
+	"github.com/toufiqqureshi/uplumo/backend/internal/analyst"
 	"github.com/toufiqqureshi/uplumo/backend/internal/analytics"
 	"github.com/toufiqqureshi/uplumo/backend/internal/apikeys"
 	"github.com/toufiqqureshi/uplumo/backend/internal/audit"
@@ -141,7 +142,9 @@ type Deps struct {
 	ContentWriter contenteditor.WriterService
 	ContentBriefs contenteditor.BriefGetter
 	// Opportunities serves the weekly SEO opportunities; nil answers 503.
-	Opportunities       *opportunities.Service
+	Opportunities *opportunities.Service
+	// Analyst serves Rifza, the weekly SEO analyst; nil answers 503.
+	Analyst             *analyst.Service
 	ProjectsRepo        contenteditor.ProjectMarket
 	ContentImages       contenteditor.ImageStore
 	ContentImageLimiter contenteditor.ImageUploadLimiter
@@ -470,6 +473,10 @@ func NewHandler(d Deps) http.Handler {
 	})
 	opportunities.Mount(mux, opportunities.Deps{
 		Logger: d.Logger, Service: d.Opportunities, WithSession: withSession,
+		WithProjectAccess: func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) },
+	})
+	analyst.Mount(mux, analyst.Deps{
+		Logger: d.Logger, Service: d.Analyst, WithSession: withSession,
 		WithProjectAccess: func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) },
 	})
 	gsc.MountPerformance(mux, gsc.PerformanceDeps{

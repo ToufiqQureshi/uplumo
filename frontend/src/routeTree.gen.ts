@@ -60,6 +60,7 @@ import { Route as AppPProjectIdPromptExplorerRouteImport } from './routes/_app/p
 import { Route as AppPProjectIdPromptIdeasRouteImport } from './routes/_app/p/$projectId/prompt-ideas'
 import { Route as AppPProjectIdPromptTrackingRouteImport } from './routes/_app/p/$projectId/prompt-tracking'
 import { Route as AppPProjectIdRankTrackingRouteImport } from './routes/_app/p/$projectId/rank-tracking'
+import { Route as AppPProjectIdRifzaRouteImport } from './routes/_app/p/$projectId/rifza'
 import { Route as AppPProjectIdSamRouteImport } from './routes/_app/p/$projectId/sam'
 import { Route as AppPProjectIdSavedRouteImport } from './routes/_app/p/$projectId/saved'
 import { Route as AppPProjectIdSearchPerformanceRouteImport } from './routes/_app/p/$projectId/search-performance'
@@ -350,6 +351,11 @@ const AppPProjectIdRankTrackingRoute =
     path: '/rank-tracking',
     getParentRoute: () => AppPProjectIdRouteRoute,
   } as any)
+const AppPProjectIdRifzaRoute = AppPProjectIdRifzaRouteImport.update({
+  id: '/rifza',
+  path: '/rifza',
+  getParentRoute: () => AppPProjectIdRouteRoute,
+} as any)
 const AppPProjectIdSamRoute = AppPProjectIdSamRouteImport.update({
   id: '/sam',
   path: '/sam',
@@ -532,6 +538,7 @@ export interface FileRoutesByFullPath {
   '/p/$projectId/prompt-ideas': typeof AppPProjectIdPromptIdeasRoute
   '/p/$projectId/prompt-tracking': typeof AppPProjectIdPromptTrackingRoute
   '/p/$projectId/rank-tracking': typeof AppPProjectIdRankTrackingRouteWithChildren
+  '/p/$projectId/rifza': typeof AppPProjectIdRifzaRoute
   '/p/$projectId/sam': typeof AppPProjectIdSamRoute
   '/p/$projectId/saved': typeof AppPProjectIdSavedRoute
   '/p/$projectId/search-performance': typeof AppPProjectIdSearchPerformanceRoute
@@ -600,6 +607,7 @@ export interface FileRoutesByTo {
   '/p/$projectId/prompt-explorer': typeof AppPProjectIdPromptExplorerRoute
   '/p/$projectId/prompt-ideas': typeof AppPProjectIdPromptIdeasRoute
   '/p/$projectId/prompt-tracking': typeof AppPProjectIdPromptTrackingRoute
+  '/p/$projectId/rifza': typeof AppPProjectIdRifzaRoute
   '/p/$projectId/sam': typeof AppPProjectIdSamRoute
   '/p/$projectId/saved': typeof AppPProjectIdSavedRoute
   '/p/$projectId/search-performance': typeof AppPProjectIdSearchPerformanceRoute
@@ -676,6 +684,7 @@ export interface FileRoutesById {
   '/_app/p/$projectId/prompt-ideas': typeof AppPProjectIdPromptIdeasRoute
   '/_app/p/$projectId/prompt-tracking': typeof AppPProjectIdPromptTrackingRoute
   '/_app/p/$projectId/rank-tracking': typeof AppPProjectIdRankTrackingRouteWithChildren
+  '/_app/p/$projectId/rifza': typeof AppPProjectIdRifzaRoute
   '/_app/p/$projectId/sam': typeof AppPProjectIdSamRoute
   '/_app/p/$projectId/saved': typeof AppPProjectIdSavedRoute
   '/_app/p/$projectId/search-performance': typeof AppPProjectIdSearchPerformanceRoute
@@ -751,6 +760,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/prompt-ideas'
     | '/p/$projectId/prompt-tracking'
     | '/p/$projectId/rank-tracking'
+    | '/p/$projectId/rifza'
     | '/p/$projectId/sam'
     | '/p/$projectId/saved'
     | '/p/$projectId/search-performance'
@@ -819,6 +829,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/prompt-explorer'
     | '/p/$projectId/prompt-ideas'
     | '/p/$projectId/prompt-tracking'
+    | '/p/$projectId/rifza'
     | '/p/$projectId/sam'
     | '/p/$projectId/saved'
     | '/p/$projectId/search-performance'
@@ -894,6 +905,7 @@ export interface FileRouteTypes {
     | '/_app/p/$projectId/prompt-ideas'
     | '/_app/p/$projectId/prompt-tracking'
     | '/_app/p/$projectId/rank-tracking'
+    | '/_app/p/$projectId/rifza'
     | '/_app/p/$projectId/sam'
     | '/_app/p/$projectId/saved'
     | '/_app/p/$projectId/search-performance'
@@ -1292,6 +1304,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPProjectIdRankTrackingRouteImport
       parentRoute: typeof AppPProjectIdRouteRoute
     }
+    '/_app/p/$projectId/rifza': {
+      id: '/_app/p/$projectId/rifza'
+      path: '/rifza'
+      fullPath: '/p/$projectId/rifza'
+      preLoaderRoute: typeof AppPProjectIdRifzaRouteImport
+      parentRoute: typeof AppPProjectIdRouteRoute
+    }
     '/_app/p/$projectId/sam': {
       id: '/_app/p/$projectId/sam'
       path: '/sam'
@@ -1556,6 +1575,7 @@ interface AppPProjectIdRouteRouteChildren {
   AppPProjectIdPromptIdeasRoute: typeof AppPProjectIdPromptIdeasRoute
   AppPProjectIdPromptTrackingRoute: typeof AppPProjectIdPromptTrackingRoute
   AppPProjectIdRankTrackingRoute: typeof AppPProjectIdRankTrackingRouteWithChildren
+  AppPProjectIdRifzaRoute: typeof AppPProjectIdRifzaRoute
   AppPProjectIdSamRoute: typeof AppPProjectIdSamRoute
   AppPProjectIdSavedRoute: typeof AppPProjectIdSavedRoute
   AppPProjectIdSearchPerformanceRoute: typeof AppPProjectIdSearchPerformanceRoute
@@ -1586,6 +1606,7 @@ const AppPProjectIdRouteRouteChildren: AppPProjectIdRouteRouteChildren = {
   AppPProjectIdPromptIdeasRoute: AppPProjectIdPromptIdeasRoute,
   AppPProjectIdPromptTrackingRoute: AppPProjectIdPromptTrackingRoute,
   AppPProjectIdRankTrackingRoute: AppPProjectIdRankTrackingRouteWithChildren,
+  AppPProjectIdRifzaRoute: AppPProjectIdRifzaRoute,
   AppPProjectIdSamRoute: AppPProjectIdSamRoute,
   AppPProjectIdSavedRoute: AppPProjectIdSavedRoute,
   AppPProjectIdSearchPerformanceRoute: AppPProjectIdSearchPerformanceRoute,
