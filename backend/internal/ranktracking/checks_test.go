@@ -822,6 +822,7 @@ func TestParseSerpGoogleRedirects(t *testing.T) {
 		{"type":"organic","rank_group":2,"domain":"google.com","url":"https://www.google.com/goto?url=def","breadcrumb":"https://Blog.Example.com › guides › seo","title":"Me"},
 		{"type":"organic","rank_group":3,"domain":"google.com","url":"https://google.com/goto?url=ghi","breadcrumb":"","title":"Unknown"},
 		{"type":"organic","rank_group":4,"domain":"google.com","url":"https://google.com/search/about","breadcrumb":"https://example.com","title":"Google page"},
+		{"type":"organic","rank_group":6,"domain":"google.com","url":"https://google.com/goto?url=insta","breadcrumb":"16.6K+ followers","title":"Insta"},
 		{"type":"organic","rank_group":5,"domain":"tést.example.org","url":"https://tést.example.org/","breadcrumb":"","title":"Ünïcode"}
 	]}`)}
 	got, err := parseSerp(raw, "example.com")
@@ -831,7 +832,7 @@ func TestParseSerpGoogleRedirects(t *testing.T) {
 	if pos(got.Position) != 2 || got.URL == nil || *got.URL != "https://Blog.Example.com" {
 		t.Fatalf("position = %v, url = %v; want 2 at the breadcrumb site", got.Position, got.URL)
 	}
-	want := []string{"www.rival.com", "blog.example.com", "google.com", "google.com", "tést.example.org"}
+	want := []string{"www.rival.com", "blog.example.com", "google.com", "google.com", "google.com", "tést.example.org"}
 	for i, c := range got.Competitors {
 		if c.Domain != want[i] {
 			t.Errorf("competitor %d domain = %q, want %q", i, c.Domain, want[i])
@@ -869,6 +870,19 @@ type noopRecorder struct{}
 
 func (noopRecorder) RecordDataForSEO(context.Context, string, dataforseo.Cost) error { return nil }
 
+func TestLooksLikeSite(t *testing.T) {
+	for in, want := range map[string]bool{
+		"https://www.example.com": true, "example.co.uk": true, "https://Blog.Example.com": true,
+		"https://tést.example.org": true, "https://example.xn--p1ai": true, "пример.рф": true,
+		"xn--": false, "a.xn--": false, "16.6K+ followers": false, "16.6K+": false, "": false,
+		"https://": false, "localhost": false, "1.2.3.4": false, "a..b.com": false,
+	} {
+		if got := looksLikeSite(in); got != want {
+			t.Errorf("looksLikeSite(%q) = %v, want %v", in, got, want)
+		}
+	}
+}
+
 func TestDataForSEOSerp(t *testing.T) {
 	var seen []map[string]any
 	var status atomic.Int32
@@ -898,7 +912,7 @@ func TestDataForSEOSerp(t *testing.T) {
 	task := seen[0]
 	if task["location_name"] != "Mumbai" || task["location_code"] != nil || task["device"] != "mobile" || task["os"] != "android" ||
 		task["depth"] != float64(20) || task["find_targets_in"] != nil || task["stop_crawl_on_match"] != nil ||
-		task["load_async_ai_overview"] != true {
+		task["load_async_ai_overview"] != true || task["resolve_goto_urls"] != true {
 		t.Errorf("request = %v", task)
 	}
 	if _, err := p.CheckLive(ctx, "org", CheckRequest{Keyword: "seo", Device: "desktop", LocationCode: 2356, LanguageCode: "en", TargetDomain: "example.com", Depth: 10}); err != nil {

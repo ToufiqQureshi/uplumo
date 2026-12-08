@@ -253,12 +253,20 @@ func run(logger *slog.Logger) (err error) {
 	var rankLocationChecker ranktracking.LocationChecker // stays a nil interface without a provider key
 	var keywordResearch *keywords.ResearchService
 	var dfClient *dataforseo.Client
+	// Rank checks run in background jobs and ask DataForSEO to resolve
+	// Google's redirect links, which can add 40 s to a SERP; they get their own
+	// client with a longer timeout so a paid lookup is not cut off.
+	var rankSerpClient *dataforseo.Client
 	if cfg.DataForSEOAPIKey != "" {
 		client, err := dataforseo.NewClient(dataforseo.Options{APIKey: cfg.DataForSEOAPIKey, Recorder: dataforseo.NewUsageRecorder(db), Guard: spendGuard})
 		if err != nil {
 			return fmt.Errorf("create DataForSEO client: %w", err)
 		}
 		dfClient = client
+		rankSerpClient, err = dataforseo.NewClient(dataforseo.Options{APIKey: cfg.DataForSEOAPIKey, Recorder: dataforseo.NewUsageRecorder(db), Guard: spendGuard, Timeout: ranktracking.SerpTimeout})
+		if err != nil {
+			return fmt.Errorf("create rank tracking DataForSEO client: %w", err)
+		}
 		aiSearchSvc = aisearch.NewService(client, rdb, logger)
 		aiSearchSvc.DB = db
 		backlinksSvc = backlinks.NewService(client, rdb, logger)
@@ -331,7 +339,7 @@ func run(logger *slog.Logger) (err error) {
 		indexNowService.Plans = gateSvc.Gate(planCatalog.IndexNow)
 	}
 
-	rankChecks, err := buildRankChecks(ctx, logger, db, gateSvc, dfClient)
+	rankChecks, err := buildRankChecks(ctx, logger, db, gateSvc, dfClient, rankSerpClient)
 	if err != nil {
 		return err
 	}
@@ -775,7 +783,7 @@ func buildGSCConnectionOperations(db *pgxpool.Pool, api *google.APIClient, oauth
 // buildRankChecks starts the rank check worker and returns the service that
 // queues checks. Without a DataForSEO key it returns nil and the check route
 // answers 503. Checks run ungated only in self-hosted development.
-func buildRankChecks(ctx context.Context, logger *slog.Logger, db *pgxpool.Pool, billingSvc *billing.Service, dfClient *dataforseo.Client) (*ranktracking.Checks, error) {
+func buildRankChecks(ctx context.Context, logger *slog.Logger, db *pgxpool.Pool, billingSvc *billing.Service, dfClient, serpClient *dataforseo.Client) (*ranktracking.Checks, error) {
 	if dfClient == nil {
 		return nil, nil
 	}
@@ -791,8 +799,8 @@ func buildRankChecks(ctx context.Context, logger *slog.Logger, db *pgxpool.Pool,
 		depthLimits = billingSvc
 	}
 	checks := &ranktracking.Checks{
-		Repo: store, Results: store, Runs: store, Serp: ranktracking.DataForSEOSerp{Client: dfClient},
-		Queued: ranktracking.DataForSEOSerp{Client: dfClient}, Tasks: store,
+		Repo: store, Results: store, Runs: store, Serp: ranktracking.DataForSEOSerp{Client: serpClient},
+		Queued: ranktracking.DataForSEOSerp{Client: serpClient}, Tasks: store,
 		Scheduler: ranktracking.QueueScheduler{Queue: queue}, Plans: plans, DepthLimits: depthLimits, Logger: logger, Now: time.Now,
 		Labs: dfClient, Reports: store,
 	}
