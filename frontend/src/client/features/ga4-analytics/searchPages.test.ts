@@ -17,6 +17,13 @@ function page(
   };
 }
 
+const visits = (keyEvents: number) => ({
+  sessions: 100,
+  engagementRate: 0.5,
+  keyEvents,
+  sessionKeyEventRate: keyEvents / 100,
+});
+
 let data: Ga4SearchPages;
 
 beforeEach(() => {
@@ -79,12 +86,6 @@ describe("search pages analysis", () => {
   });
 
   it("calls a page a good converter only at twice the site's rate", () => {
-    const visits = (keyEvents: number) => ({
-      sessions: 100,
-      engagementRate: 0.5,
-      keyEvents,
-      sessionKeyEventRate: keyEvents / 100,
-    });
     // Site rate: 12 / 300 = 4%. 5% is better, but not twice as good.
     const { notes } = analyseSearchPages({
       ...data,
