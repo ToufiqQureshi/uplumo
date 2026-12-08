@@ -54,7 +54,10 @@ type DomainReport struct {
 	Keywords      []ReportKeyword    `json:"keywords"`
 	Trend         []ReportMonth      `json:"trend"`
 	Competitors   []ReportCompetitor `json:"competitors"`
-	Errors        []string           `json:"errors"`
+	// NoData is a domain with no Google rankings in this market: the history
+	// and competitors were not bought.
+	NoData bool     `json:"noData"`
+	Errors []string `json:"errors"`
 }
 
 // ReportKeyword is one keyword the domain ranks for.
@@ -258,11 +261,23 @@ func reportRequests(cfg Config, now time.Time) []reportRequest {
 	}
 }
 
-// fetchReport sends the three requests at once. Each carries a key stable for
-// this claim, so a retried request cannot be billed twice.
+// fetchReport buys the keywords first. A domain with no rankings has no
+// history or competitors worth $0.15 more, so those two are bought only when
+// it ranks for something (or the keywords failed to load); they go at once.
+// Each request carries a key stable for this claim, so a retry cannot bill twice.
 func (c *Checks) fetchReport(ctx context.Context, organizationID string, cfg Config, now, claimedAt time.Time) *DomainReport {
 	report := &DomainReport{Domain: reportTarget(cfg.Domain), LocationCode: cfg.LocationCode, LanguageCode: cfg.LanguageCode, Errors: []string{}}
 	requests := reportRequests(cfg, now)
+	c.fetchParts(ctx, organizationID, cfg, claimedAt, report, requests[:1])
+	if report.Keywords != nil && len(report.Keywords) == 0 {
+		report.NoData = true
+		return report
+	}
+	c.fetchParts(ctx, organizationID, cfg, claimedAt, report, requests[1:])
+	return report
+}
+
+func (c *Checks) fetchParts(ctx context.Context, organizationID string, cfg Config, claimedAt time.Time, report *DomainReport, requests []reportRequest) {
 	results := make([][]json.RawMessage, len(requests))
 	errs := make([]error, len(requests))
 	var wg sync.WaitGroup
@@ -297,7 +312,6 @@ func (c *Checks) fetchReport(ctx context.Context, organizationID string, cfg Con
 			report.Errors = append(report.Errors, r.name+" did not load")
 		}
 	}
-	return report
 }
 
 func parseReportKeywords(results []json.RawMessage) (*int, []ReportKeyword, error) {

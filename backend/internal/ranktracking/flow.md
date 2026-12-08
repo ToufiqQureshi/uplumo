@@ -5,7 +5,9 @@ Advanced call per keyword and device (13 keywords on both devices = 26).
 Scheduled checks: the same lookups on the cheaper queued endpoint, posted in
 batches of up to 100. "Refresh metrics": the keyword metrics call. "Get
 domain report": 3 Labs calls (ranked keywords, 12-month history, competitors),
-or 0 when a report under 30 days old exists for the config's market. Opening the
+or 0 when a report under 30 days old exists for the config's market. The
+keywords call goes first; a domain with no rankings stops there (1 call), since
+its history and competitors would be empty. Opening the
 page, switching devices, filters, history, the AI Overview badge and summary:
 0 paid calls.
 

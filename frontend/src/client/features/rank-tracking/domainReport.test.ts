@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { DomainReport } from "./domainReportApi";
-import { monthLabel, summarizeTrend, untrackedKeywords } from "./domainReport";
+import {
+  hasNoRankings,
+  monthLabel,
+  summarizeTrend,
+  untrackedKeywords,
+} from "./domainReport";
 
 const month = (m: string, traffic: number, keywords: number) => ({
   month: m,
@@ -56,6 +61,20 @@ const reportWith = (keywords: string[] | null): DomainReport => ({
   trend: null,
   competitors: null,
   errors: [],
+  noData: false,
+});
+
+describe("hasNoRankings", () => {
+  it("is true for a flagged or an all-zero report", () => {
+    expect(hasNoRankings({ ...reportWith([]), noData: true })).toBe(true);
+    expect(
+      hasNoRankings({ ...reportWith([]), trend: [month("2026-11", 0, 0)] }),
+    ).toBe(true);
+    expect(
+      hasNoRankings({ ...reportWith([]), trend: [month("2026-11", 5, 3)] }),
+    ).toBe(false);
+    expect(hasNoRankings(reportWith(["a"]))).toBe(false);
+  });
 });
 
 describe("untrackedKeywords", () => {

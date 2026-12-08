@@ -46,6 +46,8 @@ const domainReportSchema = z.object({
     )
     .nullable(),
   errors: z.array(z.string()),
+  // Missing on reports stored before it existed.
+  noData: z.boolean().optional().default(false),
 });
 
 const reportStateSchema = z.object({

@@ -97,6 +97,7 @@ type reportProvider struct {
 	calls  map[string]int
 	bodies map[string]map[string]any
 	fail   string // a path that answers 500
+	ranked string // replaces the ranked keywords result
 	delay  time.Duration
 }
 
@@ -128,7 +129,11 @@ func newReportFixture(t *testing.T, provider *reportProvider) checkFixture {
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
-		result := map[string]string{reportRankedPath: rankedFixture, reportHistoryPath: historyFixture, reportCompetitorsPath: competitorsFixture}[r.URL.Path]
+		ranked := rankedFixture
+		if provider.ranked != "" {
+			ranked = provider.ranked
+		}
+		result := map[string]string{reportRankedPath: ranked, reportHistoryPath: historyFixture, reportCompetitorsPath: competitorsFixture}[r.URL.Path]
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"status_code":20000,"tasks":[{"status_code":20000,"status_message":"Ok.","cost":0.02,"path":["v3"],"result":[` + result + `]}]}`))
 	}))
@@ -254,4 +259,29 @@ func deref(s *string) string {
 		return ""
 	}
 	return *s
+}
+
+func TestGenerateReportSkipsHistoryForADomainWithNoRankings(t *testing.T) {
+	provider := &reportProvider{ranked: `{"total_count":0,"items":null}`}
+	f := newReportFixture(t, provider)
+	got, err := f.generate(1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if provider.count() != 1 || provider.calls[reportRankedPath] != 1 || got.Status != "ready" || got.Report == nil ||
+		!got.Report.NoData || got.Report.Trend != nil || got.Report.Competitors != nil {
+		t.Errorf("report = %+v, calls %v; want only the keywords bought and the report marked as no data", got.Report, provider.calls)
+	}
+}
+
+func TestGenerateReportStillBuysHistoryWhenKeywordsFail(t *testing.T) {
+	provider := &reportProvider{fail: reportRankedPath}
+	f := newReportFixture(t, provider)
+	got, err := f.generate(1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if provider.count() != 3 || got.Report == nil || got.Report.NoData || len(got.Report.Trend) != 2 {
+		t.Errorf("report = %+v, calls %d; a failed keywords call is not 'no rankings'", got.Report, provider.count())
+	}
 }
