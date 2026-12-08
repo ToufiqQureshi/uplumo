@@ -44,7 +44,7 @@ rating and reviews, plus the first 5 businesses. Paid calls for this: 0.
 Google serves many results and AI Overview sources, mostly on mobile, as
 `google.com/goto` redirects. Live and queued checks set `resolve_goto_urls`
 (no extra charge, up to 40 s slower), so DataForSEO returns the real pages;
-rank checks use their own client with `SerpTimeout` (4 min) since they run in
+rank checks use their own client with `SerpTimeout` (5 min, more than DataForSEO's 260 s limit, so a paid call is never cut off before its answer) since they run in
 background jobs. `resultSite` still reads the breadcrumb for any redirect left
 unresolved, and ignores breadcrumbs that are not a site.
 

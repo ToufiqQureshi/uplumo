@@ -102,10 +102,12 @@ type SerpProvider interface {
 	CheckLive(ctx context.Context, organizationID string, req CheckRequest) (CheckResult, error)
 }
 
-// SerpTimeout bounds one rank-check SERP call. Resolving Google's redirect
-// links adds up to 40 s and DataForSEO allows 260 s in all; checks run in
-// background jobs, so waiting does not hold a browser request.
-const SerpTimeout = 4 * time.Minute
+// SerpTimeout bounds one rank-check SERP call. With redirects resolved and
+// asynchronous AI Overviews loaded, DataForSEO answers within its own 260 s
+// limit; waiting longer than that (the client's 5 min maximum) means a paid
+// call is never cut off before its answer, which would leave its charge
+// unknown. Checks run in background jobs, so no browser request waits.
+const SerpTimeout = 5 * time.Minute
 
 const (
 	serpLivePath = "/v3/serp/google/organic/live/advanced"

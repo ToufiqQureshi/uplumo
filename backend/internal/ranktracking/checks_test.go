@@ -913,6 +913,28 @@ func TestParseSerpAIOverviewCitesMapsListing(t *testing.T) {
 	}
 }
 
+func TestRunErrorTextExplainsATimedOutLookup(t *testing.T) {
+	err := fmt.Errorf("DataForSEO %s: %w", serpLivePath, errors.Join(dataforseo.ErrBillingIssue, dataforseo.ErrOutcomeUnknown, context.DeadlineExceeded))
+	got := runErrorText(err)
+	if strings.Contains(got, "billing") || !strings.Contains(got, "did not arrive in time") {
+		t.Errorf("runErrorText() = %q, want the timeout explained without a billing scare", got)
+	}
+	if got := runErrorText(errors.New("plain")); got != "plain" {
+		t.Errorf("other errors keep their text, got %q", got)
+	}
+}
+
+func TestSerpTimeoutOutlastsDataForSEO(t *testing.T) {
+	// DataForSEO answers within 260 s even with redirects resolved; a client
+	// that gives up sooner leaves a paid call's outcome unknown.
+	if SerpTimeout <= 260*time.Second {
+		t.Fatalf("SerpTimeout = %s, want more than DataForSEO's 260 s", SerpTimeout)
+	}
+	if _, err := dataforseo.NewClient(dataforseo.Options{Guard: &spendtest.Guard{}, APIKey: base64.StdEncoding.EncodeToString([]byte("fixture-user:fixture-password")), Recorder: noopRecorder{}, Timeout: SerpTimeout}); err != nil {
+		t.Fatalf("the client refuses SerpTimeout: %v", err)
+	}
+}
+
 type noopRecorder struct{}
 
 func (noopRecorder) RecordDataForSEO(context.Context, string, dataforseo.Cost) error { return nil }
