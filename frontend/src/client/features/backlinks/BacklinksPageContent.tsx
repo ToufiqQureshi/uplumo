@@ -2,6 +2,8 @@ import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { Info, Link2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/client/components/ui/alert";
+import { Button } from "@/client/components/ui/button";
+import { isRefreshRequired } from "./backlinksPageUtils";
 import type { OnChangeFn, SortingState } from "@tanstack/react-table";
 import {
   BacklinksOverviewPanels,
@@ -153,6 +155,28 @@ export function BacklinksBody({
       <>
         {tabControls}
         <BacklinksLoadingState />
+      </>
+    );
+  }
+
+  if (!overviewData && isRefreshRequired(data.overviewQuery.error)) {
+    return (
+      <>
+        {tabControls}
+        <Alert variant="info">
+          <Info />
+          <AlertDescription className="flex flex-wrap items-center gap-3 text-foreground">
+            The saved backlinks report for this site is older than its cache
+            window. Refresh it to see today&apos;s links; that uses credits.
+            <Button
+              size="sm"
+              onClick={() => data.buyFresh(data.overviewQuery)}
+              disabled={data.overviewQuery.isFetching}
+            >
+              Refresh report
+            </Button>
+          </AlertDescription>
+        </Alert>
       </>
     );
   }
