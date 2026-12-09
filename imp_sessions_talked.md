@@ -10,10 +10,13 @@
 - PR2 (fix-it core + Webflow) built: customer pastes a Webflow site token, picks the site, edits title/description per page, Uplumo saves to Webflow, history with undo; "Publish site" is a separate explicit button (Webflow publishes the whole site). Gated by the `Publishing` feature. 0 credits.
 - Fixed in PR2: `audit/pagereporters.go` counted title and description length in bytes, so Hindi and other non-ASCII titles were flagged as too long; fix-it uses the same ranges.
 - PR3 (fix-it Wix + Shopify) built: both connect by installing Uplumo's app (no token to paste). Wix edits static pages (Item SEO Tags, each save publishes that page). Shopify edits products (SEO fields) and pages (title/description metafields), live at once. 0 credits. Each platform turns on only when its app variables are set.
-- Open (owner) for PR3:
-  - Create the Shopify app (Partner dashboard, public or custom distribution), scopes `read_products,write_products,read_content,write_content`, redirect URL `https://uplumo.com/api/v1/site-fix/oauth/shopify/callback`; set `SHOPIFY_CLIENT_ID` and `SHOPIFY_CLIENT_SECRET` in Railway.
-  - Create the Wix app (Wix Dev Center) with permission to manage SEO settings, redirect URL `https://uplumo.com/api/v1/site-fix/oauth/wix/callback`; set `WIX_APP_ID` and `WIX_APP_SECRET` in Railway.
-  - Wix install round trip (install link, code exchange, instance check) is built from Wix's docs but not yet tested against a live Wix app: test it first in Chrome. Shopify app review is needed before strangers can install a public app.
+- 9 Dec 2026, owner: "sab tu hi kar Chrome se, me login kar dunga". Done in Chrome (owner logged in):
+  - Loops: transactional "Rifza weekly brief" published (sender "Rifza from Uplumo", rifza@mail.uplumo.com, reply support@uplumo.com, MJML with every variable from `analyst/job.go`).
+  - Shopify: new Partner/Dev organization "uplumo" (owner's OK); app "Uplumo", legacy install flow, not embedded, the four scopes, redirect `https://uplumo.com/api/v1/site-fix/oauth/shopify/callback`, version uplumo-1 released.
+  - Wix: account switched to Wix Studio (owner's "haan"); self-managed app "Uplumo" with Manage SEO Settings, version 1.0 released, share install link created.
+  - Railway `uplumo`: `LOOPS_TRANSACTIONAL_ANALYST_WEEKLY_ID`, `SHOPIFY_CLIENT_ID`, `SHOPIFY_CLIENT_SECRET`, `WIX_APP_ID`, `WIX_APP_SECRET`, `WIX_SHARE_URL_ID` staged (secrets pasted from clipboard, never shown).
+  - Found: Wix no longer allows the code-exchange install for new apps. PR3 now uses the external install flow (`app-installer` + `postInstallationUrl`, verified `signedInstance`).
+- Open (owner) for PR3: Shopify needs app review before stores outside the Partner org can install; Wix needs an App Market listing (description, icon, features: public copy, owner's call) to be listed, but the share link works unlisted. Test both installs live in Chrome after deploy.
 
 ## 7 Dec 2026 — DataForSEO status codes and Nov 2026 docs
 
@@ -29,6 +32,7 @@
 - Paid calls per run are not higher: one keyword per card whatever its size, and a run with nothing worth a click, or only free cards, makes 0 calls and gives the free run back.
 - Also fixed: Content Editor import names why a page could not be read and drops breadcrumb/description/byline chrome; Pages tab Edit opens with the page's top search; Billing usage list uses the last 30 days for unlimited workspaces like the chart; Site Audit start box begins with the project's website; Google Search says Search Console data arrives about 2 days late.
 - Checked, nothing to change: no code or prompt in the repo seeds "India-based / INR" positioning for Project Context; that text is stored data written by an AI client.
+
 ## 7 Dec 2026: Paddle for international customers
 
 - Owner: India pays via Razorpay (INR); everyone else via Paddle (USD). Remove Razorpay's USD path. No users yet, so no migration. Country comes from IP; a VPN user seeing USD is fine.
@@ -120,6 +124,7 @@
 - Found live: "Last month" compared with 31 Aug–30 Sep, not September; title did not follow the period; small sites showed no earlier number; only headline cards compared.
 - Built (one PR): Compare with previous period / previous month / same period last year, This month preset; every table, chart and saved check compares with the same window; charts labelled with totals, legend, axes; builder split into title bar + period/compare bar + Style button; cover scorecard, page takeaways, Wins block, What happened grouped as Improved / Declined / Next steps. Default layout now has every source in full detail (25 rows); the client's copy leaves out widgets with no data. 0 paid calls.
 - Owner said scheduled monthly auto-email "sab okay"; not built yet: needs a Loops template and a decision on where the client's email is stored.
+
 ## 28–30 Nov 2026 — Content editor QA and stronger SEO / AI-answer scoring
 
 - Owner: "content editor me bhohat bugs ha ... seo and aeo scoring ha lekin not good ... isko or strong karna hai", asked for a full click-through QA, then "we should be best and us skill se sab lele" (the open-source claude-seo content and GEO skills, MIT). Also asked to install the jeffallan/claude-skills pack as global skills (done: 71 skills copied to `~/.claude/skills`, plugin hooks not installed).

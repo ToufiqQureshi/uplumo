@@ -34,9 +34,13 @@ signed state names the project; access is checked again before storing.
 | -------------------------------------------- | ------------------------------ |
 | none                                         | Webflow (token per customer)   |
 | `WIX_APP_ID`, `WIX_APP_SECRET`               | Wix                            |
+| `WIX_SHARE_URL_ID` (optional)                | Wix install while unlisted     |
 | `SHOPIFY_CLIENT_ID`, `SHOPIFY_CLIENT_SECRET` | Shopify                        |
 
-Each app's redirect URL is `{PUBLIC_URL}/api/v1/site-fix/oauth/{wix|shopify}/callback`.
+Shopify's allowed redirect URL is `{PUBLIC_URL}/api/v1/site-fix/oauth/shopify/callback`
+(legacy install flow on). Wix needs no redirect setting: the install link
+carries `{PUBLIC_URL}/api/v1/site-fix/oauth/wix/callback` as `postInstallationUrl`.
+`WIX_SHARE_URL_ID` is the GUID the app's share install link resolves to.
 
 ## Tables
 

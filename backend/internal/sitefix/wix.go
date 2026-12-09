@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -16,7 +19,7 @@ import (
 
 const (
 	wixAPI       = "https://www.wixapis.com"
-	wixInstaller = "https://www.wix.com/installer/install"
+	wixInstaller = "https://www.wix.com/app-installer"
 	wixPageSize  = 100
 	wixItemType  = "STATIC_PAGE"
 	// wixTokenEarly renews an app token this long before it lapses.
@@ -32,7 +35,10 @@ const (
 type Wix struct {
 	AppID     string
 	AppSecret string
-	HTTP      *http.Client
+	// ShareURLID lets the install link work while the app is unlisted on
+	// the Wix App Market (from the app's share install link).
+	ShareURLID string
+	HTTP       *http.Client
 	// BaseURL and Installer replace Wix's hosts in tests.
 	BaseURL   string
 	Installer string
@@ -63,47 +69,85 @@ func (w *Wix) now() time.Time {
 
 func (w *Wix) api() string { return cmp.Or(w.BaseURL, wixAPI) }
 
-// AuthorizeURL is Wix's install screen for Uplumo's app.
+// AuthorizeURL is Wix's external install flow: Wix installs the app, then
+// sends the customer to postInstallationUrl with our state still on it.
 func (w *Wix) AuthorizeURL(state, redirectURI, _ string) (string, error) {
-	q := url.Values{"appId": {w.AppID}, "redirectUrl": {redirectURI}, "state": {state}}
+	back, err := url.Parse(redirectURI)
+	if err != nil {
+		return "", fmt.Errorf("parse wix callback url: %w", err)
+	}
+	bq := back.Query()
+	bq.Set("state", state)
+	back.RawQuery = bq.Encode()
+	q := url.Values{"appId": {w.AppID}, "postInstallationUrl": {back.String()}}
+	if w.ShareURLID != "" {
+		q.Set("shareUrlId", w.ShareURLID)
+	}
 	return cmp.Or(w.Installer, wixInstaller) + "?" + q.Encode(), nil
 }
 
-// Exchange swaps the install's code for a token, then asks Wix which app
-// instance and site that token belongs to. The instance ID Wix reports, not
-// the one in the URL, is what gets stored.
+var errWixUnverified = ValidationError("Wix's answer could not be verified. Start the install again.")
+
+// verifySignedInstance checks Wix's signedInstance (base64url HMAC-SHA256 of
+// the data part, keyed by the app secret) and returns its instance ID. A
+// signature older than an install round trip is refused, so a leaked
+// callback URL cannot bind that site to another project later.
+func (w *Wix) verifySignedInstance(signed string) (string, error) {
+	sigPart, dataPart, ok := strings.Cut(signed, ".")
+	if !ok || w.AppSecret == "" {
+		return "", errWixUnverified
+	}
+	dec := func(s string) ([]byte, error) { return base64.RawURLEncoding.DecodeString(strings.TrimRight(s, "=")) }
+	sig, err1 := dec(sigPart)
+	raw, err2 := dec(dataPart)
+	if err1 != nil || err2 != nil {
+		return "", errWixUnverified
+	}
+	mac := hmac.New(sha256.New, []byte(w.AppSecret))
+	mac.Write([]byte(dataPart))
+	if !hmac.Equal(sig, mac.Sum(nil)) {
+		return "", errWixUnverified
+	}
+	var data struct {
+		InstanceID string    `json:"instanceId"`
+		SignDate   time.Time `json:"signDate"`
+	}
+	if err := json.Unmarshal(raw, &data); err != nil || data.InstanceID == "" {
+		return "", errWixUnverified
+	}
+	if age := w.now().Sub(data.SignDate); data.SignDate.IsZero() || age > stateLifetime || age < -time.Minute {
+		return "", errWixUnverified
+	}
+	return data.InstanceID, nil
+}
+
+// Exchange verifies the instance Wix signed, then reads the site it belongs
+// to with an app token for that instance. Only the signed instance ID is
+// stored.
 func (w *Wix) Exchange(ctx context.Context, q url.Values, _ string) (string, Site, error) {
-	if q.Get("code") == "" {
+	if q.Get("instanceId") == "" || q.Get("signedInstance") == "" {
 		return "", Site{}, ValidationError("Wix did not finish the install. Start it again.")
 	}
-	var tok struct {
-		AccessToken string `json:"access_token"`
-	}
-	err := w.call(ctx, http.MethodPost, "/oauth/access", "", map[string]string{
-		"grant_type": "authorization_code", "client_id": w.AppID, "client_secret": w.AppSecret, "code": q.Get("code"),
-	}, &tok)
+	id, err := w.verifySignedInstance(q.Get("signedInstance"))
 	if err != nil {
 		return "", Site{}, err
 	}
-	if tok.AccessToken == "" {
-		return "", Site{}, ErrBadToken
+	if id != q.Get("instanceId") {
+		return "", Site{}, errWixUnverified
+	}
+	token, err := w.token(ctx, Credentials{Secret: id})
+	if err != nil {
+		return "", Site{}, err
 	}
 	var inst struct {
-		Instance struct {
-			InstanceID string `json:"instanceId"`
-		} `json:"instance"`
 		Site struct {
 			SiteID      string `json:"siteId"`
 			DisplayName string `json:"siteDisplayName"`
 			URL         string `json:"url"`
 		} `json:"site"`
 	}
-	if err := w.call(ctx, http.MethodGet, "/apps/v1/instance", tok.AccessToken, nil, &inst); err != nil {
+	if err := w.call(ctx, http.MethodGet, "/apps/v1/instance", token, nil, &inst); err != nil {
 		return "", Site{}, err
-	}
-	id := inst.Instance.InstanceID
-	if id == "" || (q.Get("instanceId") != "" && q.Get("instanceId") != id) {
-		return "", Site{}, ValidationError("Wix's answer could not be verified. Start the install again.")
 	}
 	return id, Site{ID: cmp.Or(inst.Site.SiteID, id), Name: cmp.Or(inst.Site.DisplayName, "Wix site"), URL: inst.Site.URL}, nil
 }

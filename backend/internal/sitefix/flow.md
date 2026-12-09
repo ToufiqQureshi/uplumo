@@ -19,9 +19,13 @@ platform read of up to 500 pages).
   - Shopify: callback HMAC verified with the app secret and `shop` must be
     an exact `*.myshopify.com`; code exchanged with `expiring=1` (1 hour
     access token, 90 day refresh token).
-  - Wix: code exchanged at `/oauth/access`, then `/apps/v1/instance` says
-    which instance and site the install belongs to; that instance ID is
-    stored. A different `instanceId` in the URL is rejected.
+  - Wix: external install flow. The install link is
+    `https://www.wix.com/app-installer?appId=…&postInstallationUrl=<callback?state=…>`
+    (+ `shareUrlId` while the app is unlisted). Wix returns `instanceId` and
+    `signedInstance`; the signature (HMAC-SHA256 with the app secret) must
+    verify, be under 15 minutes old and name the same instance. Then an app
+    token for that instance reads the site name from `/apps/v1/instance`.
+    The instance ID is stored.
 
 ## Apply (one click)
 

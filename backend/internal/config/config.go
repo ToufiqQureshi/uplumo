@@ -73,6 +73,7 @@ type Config struct {
 	// are set.
 	WixAppID            string
 	WixAppSecret        string
+	WixShareURLID       string
 	ShopifyClientID     string
 	ShopifyClientSecret string
 	// Loops templates for the sign-up verification and password reset emails.
@@ -268,6 +269,7 @@ func Load(getenv func(string) string) (Config, error) {
 		LoopsInvitationTemplateID:    strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_INVITATION_ID")),
 		WixAppID:                     strings.TrimSpace(getenv("WIX_APP_ID")),
 		WixAppSecret:                 strings.TrimSpace(getenv("WIX_APP_SECRET")),
+		WixShareURLID:                strings.TrimSpace(getenv("WIX_SHARE_URL_ID")),
 		ShopifyClientID:              strings.TrimSpace(getenv("SHOPIFY_CLIENT_ID")),
 		ShopifyClientSecret:          strings.TrimSpace(getenv("SHOPIFY_CLIENT_SECRET")),
 		LoopsVerifyEmailTemplateID:   strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_VERIFY_EMAIL_ID")),

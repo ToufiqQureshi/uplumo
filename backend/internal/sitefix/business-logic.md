@@ -17,8 +17,8 @@
 - **An install cannot be hijacked.** The state is HMAC-signed, expires in
   15 minutes and is bound to the person, project, organization and
   platform; the callback re-checks project access. Shopify's own HMAC and
-  an exact `myshopify.com` host are required; Wix's instance comes from Wix,
-  not from the URL.
+  an exact `myshopify.com` host are required; Wix's instance is trusted only
+  inside a fresh `signedInstance` signed with the app secret.
 - **A spent refresh token never locks a store out.** Shopify refresh tokens
   work once, so rotation is serialized and the new pair stored at once.
 - **Secrets stay on the server.** Encrypted at rest, never returned, never

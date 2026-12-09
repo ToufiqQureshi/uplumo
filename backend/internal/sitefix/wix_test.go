@@ -1,6 +1,9 @@
 package sitefix
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -11,28 +14,30 @@ import (
 	"time"
 )
 
-const wixInstance = "inst-1"
+const (
+	wixInstance   = "inst-1"
+	wixTestSecret = "wix-test-secret"
+)
 
-// fakeWix serves the OAuth, instance and Item SEO Tags endpoints.
+// fakeWix serves the token, instance and Item SEO Tags endpoints.
 type fakeWix struct {
 	mu          sync.Mutex
 	tokenCalls  int
 	items       map[string][]wixTag
 	draftOnly   bool
 	lastPatch   map[string]any
-	reportedID  string
 	listCursors []string
 }
 
 func newFakeWix(t *testing.T) (*fakeWix, *Wix) {
 	t.Helper()
-	f := &fakeWix{reportedID: wixInstance, items: map[string][]wixTag{
+	f := &fakeWix{items: map[string][]wixTag{
 		"home":  {{Type: "meta", Props: map[string]string{"name": "robots", "content": "noindex"}}, {Type: "title", Children: "Old home"}},
 		"about": nil,
 	}}
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
-	w := NewWix("app-1", "wix-test-secret", srv.Client())
+	w := NewWix("app-1", wixTestSecret, srv.Client())
 	w.BaseURL, w.Installer = srv.URL, srv.URL+"/installer"
 	return f, w
 }
@@ -44,15 +49,8 @@ func (f *fakeWix) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewDecoder(r.Body).Decode(&in)
 	write := func(v any) { _ = json.NewEncoder(w).Encode(v) }
 	switch r.URL.Path {
-	case "/oauth/access":
-		if in["code"] != "good" || in["client_secret"] != "wix-test-secret" {
-			w.WriteHeader(http.StatusBadRequest)
-			return
-		}
-		write(map[string]string{"access_token": "install-token"})
-		return
 	case "/oauth2/token":
-		if in["instance_id"] != wixInstance {
+		if in["instance_id"] != wixInstance || in["client_secret"] != wixTestSecret {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -60,11 +58,11 @@ func (f *fakeWix) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		write(map[string]any{"access_token": "app-token", "expires_in": 14400})
 		return
 	case "/apps/v1/instance":
-		if r.Header.Get("Authorization") != "install-token" {
+		if r.Header.Get("Authorization") != "app-token" {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
-		write(map[string]any{"instance": map[string]string{"instanceId": f.reportedID},
+		write(map[string]any{"instance": map[string]string{"instanceId": wixInstance},
 			"site": map[string]string{"siteId": "site-9", "siteDisplayName": "Studio", "url": "https://studio.com"}})
 		return
 	}
@@ -107,25 +105,61 @@ func (f *fakeWix) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func TestWixInstallBindsTheInstanceWixReports(t *testing.T) {
-	f, w := newFakeWix(t)
-	link, _ := w.AuthorizeURL("st", "https://uplumo.com/cb", "")
-	if u, _ := url.Parse(link); u.Query().Get("state") != "st" || u.Query().Get("appId") != "app-1" || u.Query().Get("redirectUrl") != "https://uplumo.com/cb" {
+// signInstance builds a signedInstance the way Wix does: base64url
+// HMAC-SHA256 of the base64url JSON, no padding.
+func signInstance(secret, instanceID string, at time.Time) string {
+	raw, _ := json.Marshal(map[string]any{"instanceId": instanceID, "signDate": at.UTC().Format(time.RFC3339Nano), "permissions": "OWNER"})
+	data := base64.RawURLEncoding.EncodeToString(raw)
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(data))
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil)) + "." + data
+}
+
+func TestWixInstallLinkKeepsStateOnTheReturnURL(t *testing.T) {
+	_, w := newFakeWix(t)
+	w.ShareURLID = "share-1"
+	link, err := w.AuthorizeURL("st", "https://uplumo.com/cb?x=1", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _ := url.Parse(link)
+	back, _ := url.Parse(u.Query().Get("postInstallationUrl"))
+	if u.Query().Get("appId") != "app-1" || u.Query().Get("shareUrlId") != "share-1" ||
+		back.Host != "uplumo.com" || back.Path != "/cb" || back.Query().Get("state") != "st" || back.Query().Get("x") != "1" {
 		t.Errorf("install link = %s", link)
 	}
-	if _, _, err := w.Exchange(t.Context(), url.Values{"code": {"bad"}}, ""); !matches(err, ValidationError("")) {
-		t.Errorf("bad code err = %v", err)
+	w.ShareURLID = ""
+	if link, _ := w.AuthorizeURL("st", "https://uplumo.com/cb", ""); strings.Contains(link, "shareUrlId") {
+		t.Errorf("listed app link carries shareUrlId: %s", link)
 	}
-	if _, _, err := w.Exchange(t.Context(), url.Values{"code": {"good"}, "instanceId": {"someone-else"}}, ""); !matches(err, ValidationError("")) {
-		t.Errorf("mismatched instance err = %v", err)
+}
+
+func TestWixInstallTrustsOnlyAFreshInstanceWixSigned(t *testing.T) {
+	f, w := newFakeWix(t)
+	now := time.Unix(1_800_000_000, 0)
+	w.Now = func() time.Time { return now }
+	good := signInstance(wixTestSecret, wixInstance, now.Add(-time.Minute))
+	tampered := good[:len(good)-2] + "AA"
+	for name, q := range map[string]url.Values{
+		"missing signature":   {"instanceId": {wixInstance}},
+		"missing instance":    {"signedInstance": {good}},
+		"wrong secret":        {"instanceId": {wixInstance}, "signedInstance": {signInstance("other-secret", wixInstance, now)}},
+		"tampered data":       {"instanceId": {wixInstance}, "signedInstance": {tampered}},
+		"other instance":      {"instanceId": {"someone-else"}, "signedInstance": {good}},
+		"old signature":       {"instanceId": {wixInstance}, "signedInstance": {signInstance(wixTestSecret, wixInstance, now.Add(-stateLifetime-time.Minute))}},
+		"signed in future":    {"instanceId": {wixInstance}, "signedInstance": {signInstance(wixTestSecret, wixInstance, now.Add(time.Hour))}},
+		"not a signed string": {"instanceId": {wixInstance}, "signedInstance": {"nodot"}},
+	} {
+		if _, _, err := w.Exchange(t.Context(), q, ""); !matches(err, ValidationError("")) {
+			t.Errorf("%s: err = %v", name, err)
+		}
 	}
-	secret, site, err := w.Exchange(t.Context(), url.Values{"code": {"good"}, "instanceId": {wixInstance}}, "")
+	if f.tokenCalls != 0 {
+		t.Fatalf("token requested for an unverified install: %d", f.tokenCalls)
+	}
+	secret, site, err := w.Exchange(t.Context(), url.Values{"instanceId": {wixInstance}, "signedInstance": {good}, "state": {"st"}}, "")
 	if err != nil || secret != wixInstance || site != (Site{ID: "site-9", Name: "Studio", URL: "https://studio.com"}) {
 		t.Fatalf("exchange = %q, %+v, %v", secret, site, err)
-	}
-	f.reportedID = ""
-	if _, _, err := w.Exchange(t.Context(), url.Values{"code": {"good"}}, ""); !matches(err, ValidationError("")) {
-		t.Errorf("no instance err = %v", err)
 	}
 }
 

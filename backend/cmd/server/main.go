@@ -628,7 +628,9 @@ func buildSiteFix(cfg config.Config, db *pgxpool.Pool) (*sitefix.Service, error)
 	client := &http.Client{Timeout: 30 * time.Second}
 	providers := map[string]sitefix.Provider{sitefix.PlatformWebflow: sitefix.Webflow{HTTP: client}}
 	if cfg.WixAppID != "" && cfg.WixAppSecret != "" {
-		providers[sitefix.PlatformWix] = sitefix.NewWix(cfg.WixAppID, cfg.WixAppSecret, client)
+		wix := sitefix.NewWix(cfg.WixAppID, cfg.WixAppSecret, client)
+		wix.ShareURLID = cfg.WixShareURLID
+		providers[sitefix.PlatformWix] = wix
 	}
 	if cfg.ShopifyClientID != "" && cfg.ShopifyClientSecret != "" {
 		providers[sitefix.PlatformShopify] = sitefix.NewShopify(cfg.ShopifyClientID, cfg.ShopifyClientSecret, client)
