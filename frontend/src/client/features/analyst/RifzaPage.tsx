@@ -39,6 +39,45 @@ import {
   type BriefItem,
 } from "./analystApi";
 
+// Passed to Select as items so the closed trigger shows "Monday", not "1".
+const WEEKDAY_ITEMS = WEEKDAYS.map((label, index) => ({
+  value: String(index),
+  label,
+}));
+
+/** The day Rifza's weekly email goes out. */
+export function WeekdaySelect({
+  weekday,
+  disabled,
+  onChange,
+}: {
+  weekday: number;
+  disabled?: boolean;
+  onChange: (weekday: number) => void;
+}) {
+  return (
+    <Select
+      items={WEEKDAY_ITEMS}
+      value={String(weekday)}
+      disabled={disabled}
+      onValueChange={(value) => {
+        if (value !== null) onChange(Number(value));
+      }}
+    >
+      <SelectTrigger className="w-40" aria-label="Day">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {WEEKDAY_ITEMS.map((item) => (
+          <SelectItem key={item.value} value={item.value}>
+            {item.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 /** Rifza's page: this week's brief and the weekly email. Nothing here spends
  *  credits: the brief is built from free reads and stored data. */
 export function RifzaPage({ projectId }: { projectId: string }) {
@@ -69,7 +108,7 @@ export function RifzaPage({ projectId }: { projectId: string }) {
             onClick={() => preview.mutate()}
           >
             {preview.isPending
-              ? "Reading your data…"
+              ? "Reading your dataâ€¦"
               : "Preview this week's brief"}
           </Button>
         }
@@ -97,7 +136,7 @@ export function RifzaPage({ projectId }: { projectId: string }) {
       ) : data?.allowed ? (
         <Card>
           <CardContent className="py-8 text-sm text-muted-foreground">
-            No brief yet. Click “Preview this week's brief” to see what Rifza
+            No brief yet. Click â€œPreview this week's briefâ€ to see what Rifza
             finds.
           </CardContent>
         </Card>
@@ -248,22 +287,11 @@ function ScheduleCard({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-4">
-          <Select
-            value={String(weekday)}
+          <WeekdaySelect
+            weekday={weekday}
             disabled={disabled}
-            onValueChange={(value) => setWeekday(Number(value))}
-          >
-            <SelectTrigger className="w-40" aria-label="Day">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {WEEKDAYS.map((day, index) => (
-                <SelectItem key={day} value={String(index)}>
-                  {day}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            onChange={setWeekday}
+          />
           <label className="flex items-center gap-2 text-sm">
             <Switch
               checked={enabled}
@@ -322,7 +350,7 @@ function History({ state }: { state: AnalystOverview }) {
                 <span>{r.brief?.headline ?? r.week}</span>
                 <span className="shrink-0 text-muted-foreground">
                   {STATUS[r.status] ?? r.status}
-                  {r.error ? ` · ${r.error}` : ""}
+                  {r.error ? ` Â· ${r.error}` : ""}
                 </span>
               </li>
             ))}
