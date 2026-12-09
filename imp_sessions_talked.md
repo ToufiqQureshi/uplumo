@@ -1,3 +1,11 @@
+## 9 Dec 2026 — What customers miss, launch skill, marketing context
+
+- Owner asked whether Uplumo misses what people need. Agent's view: features are broad; the gap is users (none yet). Suggested next builds: AEO action loop (why a rival is cited, what to change), wider fix-it (schema, alt text, WordPress), ROI from GA4, instant alerts.
+- Owner asked for Claude skills from the web, then "Launch marketing skills ko yaha load kar": vendored `launch` from coreyhaines31/marketingskills (MIT) into `.agents/skills/launch`, marked internal (PR #408).
+- Owner OK'd ("Okay bana") `.agents/product-marketing.md`, the context the marketing skills read, written from `plans/catalog.go`, the homepage and the blog. Allowed in `docs-map.test.ts` and CLAUDE.md §7.
+- Open (owner): first segment (agency or small business) and market (India first or global); proof points, channels and launch date in `.agents/product-marketing.md` (lines marked "Owner to fill").
+- Flagged: homepage sample data is India-only (`acme-dental.in`, "price and EMI", "Dental services in Pune") on a global site; homepage says "Shopify is coming soon" while fix-it Shopify is built; `create-repo-skill` points at paths that no longer exist.
+
 ## 8 Dec 2026 — Rifza (weekly SEO analyst) and fix-it for Webflow, Wix, Shopify
 
 - Owner: build **Rifza**, an AI SEO analyst that acts like an SEO executive: weekly report, informs, emails, has its own name and email. Use DataForSEO data plus GSC, GA4 and everything Uplumo has. Then fix-it for Webflow, Wix and Shopify. Three PRs, done overnight; owner tests live in Chrome next day. Owner adds the plan in Razorpay and Paddle himself.
