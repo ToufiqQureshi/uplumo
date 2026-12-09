@@ -25,6 +25,7 @@ type fakeWix struct {
 	tokenCalls  int
 	items       map[string][]wixTag
 	draftOnly   bool
+	notReady    bool
 	lastPatch   map[string]any
 	listCursors []string
 }
@@ -79,6 +80,9 @@ func (f *fakeWix) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}}
 	}
 	switch {
+	case f.notReady:
+		w.WriteHeader(http.StatusPreconditionRequired)
+		write(map[string]any{"message": "site is not published"})
 	case id == "":
 		f.listCursors = append(f.listCursors, r.URL.Query().Get("paging.cursor"))
 		if r.URL.Query().Get("paging.cursor") == "" {
@@ -219,5 +223,17 @@ func TestWixUpdateKeepsOtherTagsAndPublishesThePage(t *testing.T) {
 	}
 	if err := w.Publish(t.Context(), c); !matches(err, ErrNoPublish) {
 		t.Errorf("publish err = %v", err)
+	}
+}
+
+func TestWixSiteNotReadyIsExplainedNotAnOutage(t *testing.T) {
+	f, w := newFakeWix(t)
+	c := Credentials{SiteID: "site-9", Secret: wixInstance}
+	f.notReady = true
+	if _, err := w.Pages(t.Context(), c); !matches(err, errWixNotReady) || matches(err, ErrPlatformDown) {
+		t.Errorf("pages err = %v", err)
+	}
+	if err := w.Update(t.Context(), c, Page{ID: "home"}, SEO{Title: ptr("x")}); !matches(err, ValidationError("")) {
+		t.Errorf("update err = %v", err)
 	}
 }
