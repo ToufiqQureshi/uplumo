@@ -773,7 +773,7 @@ func TestAnInterruptedFreeRunGivesTheFreeRunBack(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if _, err := fx.pool.Exec(ctx, `UPDATE go_opportunity_runs SET started_at = now() - interval '3 hours' WHERE id = $1`, run.ID); err != nil {
+		if _, err := fx.pool.Exec(ctx, `UPDATE go_opportunity_runs SET started_at = $2::timestamptz - interval '3 hours' WHERE id = $1`, run.ID, fx.now); err != nil {
 			t.Fatal(err)
 		}
 		sum, err := (&Ticker{Service: fx.svc, Logger: fx.svc.Logger}).Tick(ctx)
@@ -794,7 +794,7 @@ func TestInterruptedRunsAreClosedAndNeverRestarted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fx.pool.Exec(ctx, `UPDATE go_opportunity_runs SET started_at = now() - interval '3 hours' WHERE id = $1`, run.ID); err != nil {
+	if _, err := fx.pool.Exec(ctx, `UPDATE go_opportunity_runs SET started_at = $2::timestamptz - interval '3 hours' WHERE id = $1`, run.ID, fx.now); err != nil {
 		t.Fatal(err)
 	}
 	if err := fx.svc.Store.FinishRun(ctx, fx.org, "someone-elses-run", RunCompleted, "", "", 0, 0); err != nil {
