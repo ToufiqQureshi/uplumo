@@ -26,3 +26,6 @@
 - **Same ranges as the audit.** Lengths are counted in characters so
   non-Latin titles are judged fairly.
 - **Workspace scope.** Every query is keyed by organization and project.
+- **Only the connected site.** A Webflow token can reach several sites, so
+  every page read checks the page's `siteId` against the connected site
+  before anything is written.
