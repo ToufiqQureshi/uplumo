@@ -45,7 +45,10 @@ type Service struct {
 	Providers map[string]Provider
 	// Plans is nil when billing is not configured: fixing is then open.
 	Plans PaidPlans
-	Now   func() time.Time
+	// States signs install round trips; PublicURL builds their callback.
+	States    States
+	PublicURL string
+	Now       func() time.Time
 }
 
 func (s *Service) now() time.Time {
@@ -114,11 +117,20 @@ var ranges = Ranges{
 	TitleLimit: maxTitleRunes, DescLimit: maxDescriptionRunes,
 }
 
+// PlatformInfo says how a platform set up on this server connects.
+type PlatformInfo struct {
+	ID string `json:"id"`
+	// Install is true when the customer installs Uplumo's app instead of
+	// pasting a token; NeedsShop when the install needs the store address.
+	Install   bool `json:"install"`
+	NeedsShop bool `json:"needsShop"`
+}
+
 // StatusView is what the fix-it screen opens with.
 type StatusView struct {
 	Ranges     Ranges          `json:"ranges"`
 	Allowed    bool            `json:"allowed"`
-	Platforms  []string        `json:"platforms"`
+	Platforms  []PlatformInfo  `json:"platforms"`
 	Connection *ConnectionView `json:"connection"`
 }
 
@@ -136,11 +148,14 @@ func (s *Service) Status(ctx context.Context, org, projectID string) (StatusView
 	if err != nil {
 		return StatusView{}, err
 	}
-	out := StatusView{Ranges: ranges, Allowed: allowed, Platforms: []string{}}
-	for _, p := range []string{PlatformWebflow, PlatformWix, PlatformShopify} {
-		if _, err := s.provider(p); err == nil {
-			out.Platforms = append(out.Platforms, p)
+	out := StatusView{Ranges: ranges, Allowed: allowed, Platforms: []PlatformInfo{}}
+	for _, id := range []string{PlatformWebflow, PlatformWix, PlatformShopify} {
+		p, err := s.provider(id)
+		if err != nil {
+			continue
 		}
+		_, install := p.(OAuthProvider)
+		out.Platforms = append(out.Platforms, PlatformInfo{ID: id, Install: install, NeedsShop: id == PlatformShopify})
 	}
 	c, err := s.Repo.connection(ctx, org, projectID)
 	if err != nil && !errors.Is(err, ErrNotConnected) {
@@ -236,7 +251,14 @@ func (s *Service) open(ctx context.Context, org, projectID string) (Connection, 
 	if err != nil {
 		return Connection{}, nil, Credentials{}, fmt.Errorf("decrypt site token: %w", err)
 	}
-	return c, p, Credentials{SiteID: c.SiteID, Secret: secret}, nil
+	creds := Credentials{SiteID: c.SiteID, Secret: secret, Save: func(ctx context.Context, next string) error {
+		enc, err := s.Cipher.Encrypt(next)
+		if err != nil {
+			return fmt.Errorf("encrypt rotated site token: %w", err)
+		}
+		return s.Repo.replaceSecret(ctx, org, projectID, c.SecretCiphertext, enc)
+	}}
+	return c, p, creds, nil
 }
 
 // PageView is a page with what is wrong with its title and description.

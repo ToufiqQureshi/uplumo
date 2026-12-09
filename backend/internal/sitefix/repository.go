@@ -124,3 +124,13 @@ func markUndone(ctx context.Context, tx pgx.Tx, id string, at time.Time) error {
 	}
 	return nil
 }
+
+// replaceSecret stores a rotated token, only while the connection still
+// holds the token it replaced (a reconnect in between wins).
+func (r Repository) replaceSecret(ctx context.Context, org, projectID, old, next string) error {
+	if _, err := r.DB.Exec(ctx, `UPDATE go_site_fix_connections SET secret_ciphertext = $4
+		WHERE project_id = $1 AND organization_id = $2 AND secret_ciphertext = $3`, projectID, org, old, next); err != nil {
+		return fmt.Errorf("store rotated site token: %w", err)
+	}
+	return nil
+}

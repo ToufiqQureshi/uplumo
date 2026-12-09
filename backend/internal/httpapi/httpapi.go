@@ -438,7 +438,7 @@ func NewHandler(d Deps) http.Handler {
 		pageSubmitter = d.IndexNow
 	}
 	sitefix.Mount(mux, sitefix.Deps{
-		Logger: d.Logger, Service: d.SiteFix, WithSession: withSession,
+		Logger: d.Logger, Service: d.SiteFix, WithSession: withSession, AuthorizeProject: d.Auth.AuthorizeProject,
 		WithProjectAccess: func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) },
 	})
 	sitepublish.Mount(mux, sitepublish.Deps{
