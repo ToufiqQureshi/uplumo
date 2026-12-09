@@ -356,11 +356,6 @@ func (w *Wix) call(ctx context.Context, method, path, token string, in, out any)
 	if token != "" {
 		req.Header.Set("Authorization", token)
 	}
-	if method != http.MethodPatch {
-		return send(w.HTTP, req, out)
-	}
-	// A site that was never published answers 428 with the change saved;
-	// that is a success for the customer.
 	res, err := w.HTTP.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -370,15 +365,25 @@ func (w *Wix) call(ctx context.Context, method, path, token string, in, out any)
 	}
 	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode == http.StatusPreconditionRequired {
+		// 428 means the site is not in a state Wix serves SEO tags for. A
+		// write to a never-published site is still saved: a success.
 		raw, _ := io.ReadAll(io.LimitReader(res.Body, maxErrorBody))
-		if bytes.Contains(raw, []byte(wixDraftOnly)) {
+		if method == http.MethodPatch && bytes.Contains(raw, []byte(wixDraftOnly)) {
 			return nil
 		}
-		return fmt.Errorf("%w: status %d", ErrPlatformDown, res.StatusCode)
+		return errWixNotReady
 	}
 	if err := statusError(res); err != nil {
 		return err
 	}
-	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, maxBody))
+	if out == nil {
+		_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, maxBody))
+		return nil
+	}
+	if err := json.NewDecoder(io.LimitReader(res.Body, maxBody)).Decode(out); err != nil {
+		return fmt.Errorf("%w: unreadable answer: %w", ErrPlatformDown, err)
+	}
 	return nil
 }
+
+var errWixNotReady = ValidationError("Wix cannot show this site's SEO settings yet. Publish the site once in Wix, then reload this page.")
