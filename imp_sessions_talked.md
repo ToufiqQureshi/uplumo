@@ -1,3 +1,14 @@
+## 8 Dec 2026 — Rifza (weekly SEO analyst) and fix-it for Webflow, Wix, Shopify
+
+- Owner: build **Rifza**, an AI SEO analyst that acts like an SEO executive: weekly report, informs, emails, has its own name and email. Use DataForSEO data plus GSC, GA4 and everything Uplumo has. Then fix-it for Webflow, Wix and Shopify. Three PRs, done overnight; owner tests live in Chrome next day. Owner adds the plan in Razorpay and Paddle himself.
+- Earlier the same day: no WordPress plugin (fix directly from Uplumo); easy platforms first, WordPress last; never ask customers to remove Yoast or Rank Math. Plan doc: https://claude.ai/artifact/LJUMLHb3b97SLR9xs3fUyM
+- PR1 (Rifza v1) built: rule-based weekly brief, 0 paid calls and 0 credits per brief (free Google reads + stored rank, opportunities and audit data), every paid plan (`GoogleData` gate), off until the owner of each website turns it on. Plan highlight added on paid plans.
+- Open (owner):
+  - Create the Loops transactional template (sender e.g. "Rifza from Uplumo", rifza@uplumo.com) with the variables in `backend/internal/analyst/job.go` `variables()`, then set `LOOPS_TRANSACTIONAL_ANALYST_WEEKLY_ID` in Railway. Without it Rifza only previews.
+  - Who writes a fix in fix-it: default built is the user writes it (0 credits). An AI-written fix or AI summary in Rifza needs a credit price and "haan".
+  - Rifza plan highlight on the pricing page is a public promise: confirm the wording in `plans/catalog.go` `AnalystHighlight`.
+- Flagged, not fixed: `backend/internal/audit/pagereporters.go:179-190` counts title and description length in bytes, so Hindi and other non-ASCII titles are wrongly flagged as too long.
+
 ## 7 Dec 2026 — DataForSEO status codes and Nov 2026 docs
 
 - Owner asked for a DataForSEO bug hunt against the latest docs (errors page updated 25 Nov 2026), then said "haan, ek PR me sab fix kar".

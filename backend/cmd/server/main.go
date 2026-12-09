@@ -20,6 +20,7 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/activation"
 	"github.com/toufiqqureshi/uplumo/backend/internal/ahrefs"
 	"github.com/toufiqqureshi/uplumo/backend/internal/aisearch"
+	"github.com/toufiqqureshi/uplumo/backend/internal/analyst"
 	"github.com/toufiqqureshi/uplumo/backend/internal/analytics"
 	"github.com/toufiqqureshi/uplumo/backend/internal/analytics/geo"
 	"github.com/toufiqqureshi/uplumo/backend/internal/apikeys"
@@ -452,6 +453,7 @@ func run(logger *slog.Logger) (err error) {
 	} else {
 		logger.Warn("monthly client reports not configured; they stay off until LOOPS_TRANSACTIONAL_MONTHLY_REPORT_ID and LOOPS_API_KEY are set")
 	}
+	analystSvc := buildAnalyst(ctx, cfg, logger, db, gscService, ga4Svc, rankTrackingService, gateSvc, planCatalog.GoogleData)
 	// The free audit reads Chrome field data only when a CrUX key is set;
 	// without one its Core Web Vitals check reports "not measured".
 	freeChecker := audit.NewPageChecker(audit.NewGuard())
@@ -512,6 +514,7 @@ func run(logger *slog.Logger) (err error) {
 			ContentWriter:       buildContentWriter(cfg, logger, spendGuard.AIMeter(spend.AIWriting, "openrouter/"+contenteditor.WriterModel), billingRoutes.Gate(planCatalog.AIWriting), db),
 			ContentBriefs:       buildContentBriefs(db, dfClient),
 			Opportunities:       opportunitiesSvc,
+			Analyst:             analystSvc,
 			ProjectsRepo:        projects.Repository{DB: db},
 			ContentImages:       contentImages,
 			ContentImageLimiter: contenteditor.RedisImageUploadLimiter{Client: rdb},
@@ -704,6 +707,26 @@ func buildOpportunities(ctx context.Context, logger *slog.Logger, db *pgxpool.Po
 		svc.Enricher = &opportunities.Enricher{Client: dfClient, Logger: logger}
 	}
 	go (&opportunities.Ticker{Service: svc, Logger: logger}).Run(ctx)
+	return svc
+}
+
+// buildAnalyst wires Rifza, the weekly SEO analyst. Briefs are written from
+// free reads only. Without the Loops template Rifza still previews briefs on
+// screen and sends nothing.
+func buildAnalyst(ctx context.Context, cfg config.Config, logger *slog.Logger, db *pgxpool.Pool, gscSvc *gsc.Service, ga4Svc *ga4.Service, ranks *ranktracking.Service, gate *billing.Service, feature planCatalog.Feature) *analyst.Service {
+	svc := &analyst.Service{
+		DB: db, Logger: logger, PublicURL: cfg.PublicURL.String(),
+		Reader: analyst.Services{GSC: gscSvc, GA4: ga4Svc, Ranks: ranks, Opps: &opportunities.Store{DB: db}, Audits: audit.NewRepository(db)},
+	}
+	if gate != nil {
+		svc.Plans = gate.Gate(feature)
+	}
+	if cfg.LoopsAPIKey != "" && cfg.LoopsAnalystTemplateID != "" {
+		svc.Mailer, svc.TemplateID = email.LoopsClient{APIKey: cfg.LoopsAPIKey}, cfg.LoopsAnalystTemplateID
+		go svc.Run(ctx)
+	} else {
+		logger.Warn("Rifza weekly emails not configured; they stay off until LOOPS_TRANSACTIONAL_ANALYST_WEEKLY_ID and LOOPS_API_KEY are set")
+	}
 	return svc
 }
 

@@ -66,6 +66,9 @@ type Config struct {
 	LoopsInvitationTemplateID    string
 	LoopsSupportReportTemplateID string
 	LoopsMonthlyReportTemplateID string
+	// LoopsAnalystTemplateID is Rifza's weekly brief email; without it Rifza
+	// still previews briefs on screen but sends nothing.
+	LoopsAnalystTemplateID string
 	// Loops templates for the sign-up verification and password reset emails.
 	LoopsVerifyEmailTemplateID   string
 	LoopsResetPasswordTemplateID string
@@ -255,6 +258,7 @@ func Load(getenv func(string) string) (Config, error) {
 		LoopsAPIKey:                  strings.TrimSpace(getenv("LOOPS_API_KEY")),
 		LoopsSupportReportTemplateID: strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_SUPPORT_REPORT_ID")),
 		LoopsMonthlyReportTemplateID: strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_MONTHLY_REPORT_ID")),
+		LoopsAnalystTemplateID:       strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_ANALYST_WEEKLY_ID")),
 		LoopsInvitationTemplateID:    strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_INVITATION_ID")),
 		LoopsVerifyEmailTemplateID:   strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_VERIFY_EMAIL_ID")),
 		LoopsResetPasswordTemplateID: strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_RESET_PASSWORD_ID")),

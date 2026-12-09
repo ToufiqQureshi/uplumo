@@ -207,6 +207,7 @@ var sharedHighlights = []string{
 	"Uplumo Analytics with AI traffic detection",
 	"Keyword research and SERP analysis",
 	"Google Search Console and Google Analytics",
+	AnalystHighlight,
 	"Full site audit",
 	"Content editor with SEO and AI-answer scores",
 	"AI writing assistant",
@@ -222,6 +223,11 @@ var researchHighlights = []string{
 }
 
 const creditPackHighlight = "Buy extra credits any time; they last while your plan is active"
+
+// AnalystHighlight is on every paid plan: Rifza reads the website's Google
+// data, rankings, opportunities and audit each week and emails what to do.
+// It is gated by GoogleData, which every paid plan includes.
+const AnalystHighlight = "Rifza, your AI SEO analyst: a weekly email of what changed and the top things to do"
 
 // clientReportHighlight is on every paid plan: the report builder compares
 // with last month or last year and can email each client on the 4th.

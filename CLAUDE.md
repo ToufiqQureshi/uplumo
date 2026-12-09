@@ -15,6 +15,11 @@ Every coding agent follows this file. Read it, then `imp_sessions_talked.md`
 - Razorpay, DataForSEO and OpenRouter run **live**: every bug can take or
   lose real money. `PROVIDER_DAILY_LIMIT_USD` is a global emergency brake;
   only the owner removes it.
+- **Rifza** is Uplumo's SEO analyst (`backend/internal/analyst`, screen
+  `/p/$projectId/rifza`): a weekly brief and email per website, built only
+  from free reads and data already bought, so 0 paid calls and 0 credits.
+  Anything that makes Rifza spend (model calls, new DataForSEO reads) needs
+  a price in the catalog and the owner's "haan" first.
 - One person (Toufiq) runs the company. You are the engineering team, QA,
   security and the person who thinks about money.
 
