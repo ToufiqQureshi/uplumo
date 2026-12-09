@@ -68,6 +68,7 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/razorpay"
 	"github.com/toufiqqureshi/uplumo/backend/internal/reports"
 	"github.com/toufiqqureshi/uplumo/backend/internal/site"
+	"github.com/toufiqqureshi/uplumo/backend/internal/sitefix"
 	"github.com/toufiqqureshi/uplumo/backend/internal/sitepublish"
 	"github.com/toufiqqureshi/uplumo/backend/internal/sitereport"
 	"github.com/toufiqqureshi/uplumo/backend/internal/staff"
@@ -330,6 +331,13 @@ func run(logger *slog.Logger) (err error) {
 	if err != nil {
 		return err
 	}
+	siteFix, err := buildSiteFix(cfg, db)
+	if err != nil {
+		return err
+	}
+	if gateSvc != nil {
+		siteFix.Plans = gateSvc.Gate(planCatalog.Publishing)
+	}
 	indexNowService := &indexnow.Service{
 		Logger: logger, Store: indexnow.Repository{DB: db}, Limiter: indexnow.RedisLimiter{Client: rdb},
 		Sites:     audit.NewGuard().NewClient(15 * time.Second),
@@ -510,6 +518,7 @@ func run(logger *slog.Logger) (err error) {
 			LinkSuggest:         linkSuggestSvc,
 			LocalVisibility:     localVisibility,
 			SitePublish:         sitePublish,
+			SiteFix:             siteFix,
 			IndexNow:            indexNowService,
 			ContentWriter:       buildContentWriter(cfg, logger, spendGuard.AIMeter(spend.AIWriting, "openrouter/"+contenteditor.WriterModel), billingRoutes.Gate(planCatalog.AIWriting), db),
 			ContentBriefs:       buildContentBriefs(db, dfClient),
@@ -604,6 +613,24 @@ func buildSitePublish(cfg config.Config, db *pgxpool.Pool) (*sitepublish.Service
 		Cipher:    cipher,
 		WordPress: sitepublish.WordPress{HTTP: audit.NewGuard().NewClient(30 * time.Second)},
 		Authors:   &contentauthors.Repository{DB: db},
+	}, nil
+}
+
+// buildSiteFix wires fixing page titles and descriptions on Webflow, Wix and
+// Shopify. Tokens are encrypted like site passwords, under their own derived
+// key.
+func buildSiteFix(cfg config.Config, db *pgxpool.Pool) (*sitefix.Service, error) {
+	derived := sha256.Sum256([]byte("uplumo-site-fix-v1:" + cfg.BetterAuthSecret))
+	cipher, err := google.NewTokenCipher("site-fix-v1", base64.StdEncoding.EncodeToString(derived[:]))
+	if err != nil {
+		return nil, fmt.Errorf("configure site fix encryption: %w", err)
+	}
+	return &sitefix.Service{
+		Repo:   sitefix.Repository{DB: db},
+		Cipher: cipher,
+		Providers: map[string]sitefix.Provider{
+			sitefix.PlatformWebflow: sitefix.Webflow{HTTP: &http.Client{Timeout: 30 * time.Second}},
+		},
 	}, nil
 }
 

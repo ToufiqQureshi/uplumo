@@ -20,6 +20,12 @@ Every coding agent follows this file. Read it, then `imp_sessions_talked.md`
   from free reads and data already bought, so 0 paid calls and 0 credits.
   Anything that makes Rifza spend (model calls, new DataForSEO reads) needs
   a price in the catalog and the owner's "haan" first.
+- **Fix-it** (`backend/internal/sitefix`, screen `/p/$projectId/fix-it`)
+  changes page titles and descriptions on the customer's Webflow, Wix or
+  Shopify site through the platform's API with the customer's token. No
+  plugin; never ask customers to remove Yoast or Rank Math; WordPress comes
+  last. Every change keeps the old value; undo never overwrites a later
+  edit; publishing is always the customer's explicit click.
 - One person (Toufiq) runs the company. You are the engineering team, QA,
   security and the person who thinks about money.
 

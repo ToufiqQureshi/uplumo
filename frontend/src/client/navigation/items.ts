@@ -17,6 +17,7 @@ import {
   Search,
   Sparkles,
   TrendingUp,
+  Wrench,
 } from "lucide-react";
 import {
   linkOptions,
@@ -47,6 +48,12 @@ const projectNavItems = [
     to: "/p/$projectId/rifza" as const,
     label: "Rifza",
     icon: Bot,
+    badge: "New",
+  },
+  {
+    to: "/p/$projectId/fix-it" as const,
+    label: "Fix it",
+    icon: Wrench,
     badge: "New",
   },
   {

@@ -50,6 +50,7 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/ranktracking"
 	"github.com/toufiqqureshi/uplumo/backend/internal/reports"
 	"github.com/toufiqqureshi/uplumo/backend/internal/site"
+	"github.com/toufiqqureshi/uplumo/backend/internal/sitefix"
 	"github.com/toufiqqureshi/uplumo/backend/internal/sitepublish"
 	"github.com/toufiqqureshi/uplumo/backend/internal/sitereport"
 	"github.com/toufiqqureshi/uplumo/backend/internal/staff"
@@ -150,6 +151,7 @@ type Deps struct {
 	ContentImageLimiter contenteditor.ImageUploadLimiter
 	// SitePublish connects a project's website and publishes drafts to it.
 	SitePublish *sitepublish.Service
+	SiteFix     *sitefix.Service
 	// IndexNow submits a project's new and changed pages to IndexNow
 	// engines; nil answers 503 and publishing does not submit.
 	IndexNow *indexnow.Service
@@ -435,6 +437,10 @@ func NewHandler(d Deps) http.Handler {
 	if d.IndexNow != nil {
 		pageSubmitter = d.IndexNow
 	}
+	sitefix.Mount(mux, sitefix.Deps{
+		Logger: d.Logger, Service: d.SiteFix, WithSession: withSession,
+		WithProjectAccess: func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) },
+	})
 	sitepublish.Mount(mux, sitepublish.Deps{
 		Logger: d.Logger, Service: d.SitePublish, Plans: publishPlans, IndexNow: pageSubmitter, WithSession: withSession,
 		WithProjectAccess: func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) },
