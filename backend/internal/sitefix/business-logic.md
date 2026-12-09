@@ -20,7 +20,8 @@
   an exact `myshopify.com` host are required; Wix's instance is trusted only
   inside a fresh `signedInstance` signed with the app secret.
 - **A spent refresh token never locks a store out.** Shopify refresh tokens
-  work once, so rotation is serialized and the new pair stored at once.
+  work once, so rotation is serialized and the new pair stored at once; if
+  storing fails, the next request stores it before using it.
 - **Secrets stay on the server.** Encrypted at rest, never returned, never
   logged; platform error bodies are drained and never shown.
 - **Same ranges as the audit.** Lengths are counted in characters so

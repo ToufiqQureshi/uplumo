@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -311,5 +312,29 @@ func TestShopifyPagesAndUpdates(t *testing.T) {
 	}
 	if err := s.Publish(t.Context(), c); !matches(err, ErrNoPublish) {
 		t.Errorf("publish err = %v", err)
+	}
+}
+
+// Codex review on #401: if storing the rotated pair fails once, a later
+// request stores it, so the spent refresh token never strands the store.
+func TestShopifyRetriesStoringARotatedToken(t *testing.T) {
+	f, s := newFakeShopify(t)
+	now := time.Unix(1_800_000_000, 0)
+	s.Now = func() time.Time { return now }
+	var saved []string
+	c := shopifyCreds(t, s, &saved)
+	failing := c
+	failing.Save = func(context.Context, string) error { return errors.New("database down") }
+	now = now.Add(58 * time.Minute)
+	if _, err := s.Page(t.Context(), failing, "product:gid://shopify/Product/1"); err == nil {
+		t.Fatal("a rotation that could not be stored reported success")
+	}
+	for range 2 {
+		if _, err := s.Page(t.Context(), c, "product:gid://shopify/Product/1"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if f.refreshes.Load() != 1 || len(saved) != 1 || !strings.Contains(saved[0], "ref-2") {
+		t.Fatalf("refreshes = %d, saved = %v", f.refreshes.Load(), saved)
 	}
 }
