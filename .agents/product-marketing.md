@@ -29,7 +29,7 @@ What exists today (only promise these):
 - **Google Search Console + GA4** connection.
 - **Opportunities**: each week, the top N things to do from the site's own
   Search Console data (Basic 2, Pro 5, Business 10).
-- **Rifza**: an AI SEO analyst, sold as a separate add-on (not in any plan)
+- **GrowMy** (code name Rifza): an AI SEO analyst, sold as a separate add-on (not in any plan)
   on paid plans: INR 5,499 / USD 69 for 30 days, with its own 15,000
   credits.
 - **Fix-it**: edit page titles and descriptions on Webflow, Wix (and Shopify,
@@ -56,7 +56,7 @@ added on top).
 
 Add-ons: extra website INR 999 / USD 12 a month; credit packs 5,000 for
 INR 1,499 / USD 19 and 15,000 for INR 3,999 / USD 59 (Pro and Business).
-Rifza add-on: INR 5,499 / USD 69 per 30 days, with 15,000 Rifza credits.
+GrowMy add-on: INR 5,499 / USD 69 per 30 days, with 15,000 GrowMy credits.
 Paid lookups use credits, and the cost is shown before the click.
 
 ## Who it is for
@@ -87,7 +87,7 @@ Defensible differences (true in the code today):
 - Price: Basic at USD 15 and Business at USD 69 a month.
 - AI traffic detection on the free plan.
 - Fixes saved straight to Webflow/Wix, with no plugin, and an optional AI
-  SEO analyst (Rifza add-on).
+  SEO analyst (GrowMy add-on).
 - Credits charged equal the cost shown before the click.
 
 Do not claim: guaranteed rankings or AI citations, causation from an edit,
