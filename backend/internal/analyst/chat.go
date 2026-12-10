@@ -189,7 +189,7 @@ func (s *Service) Ask(ctx context.Context, org, projectID, userID string, in Ask
 	case funding == FundedByRifza:
 		runCtx = spend.WithRifzaCredits(runCtx)
 	}
-	answer, tools, err := s.answer(runCtx, org, p, history, question)
+	answer, tools, err := s.answer(runCtx, org, userID, p, history, question)
 	if tools != nil {
 		turn.Tools = tools
 	}
@@ -281,15 +281,19 @@ func (s *Service) history20(ctx context.Context, org, projectID, except string) 
 
 // answer runs the model with the tools until it answers, at most maxSteps
 // model calls and maxPaidTools paid tool calls.
-func (s *Service) answer(ctx context.Context, org string, p project, history []openrouter.Message, question string) (string, []string, error) {
+func (s *Service) answer(ctx context.Context, org, userID string, p project, history []openrouter.Message, question string) (string, []string, error) {
 	site, err := s.siteSettings(ctx, p.ID)
 	if err != nil {
 		return "", nil, err
 	}
-	messages := append([]openrouter.Message{{Role: "system", Content: systemPrompt(p, site, s.now())}}, history...)
+	facts, err := s.facts(ctx, s.DB, org, p.ID)
+	if err != nil {
+		return "", nil, err
+	}
+	messages := append([]openrouter.Message{{Role: "system", Content: systemPrompt(p, site, s.now()) + memoryPrompt(facts)}}, history...)
 	messages = append(messages, openrouter.Message{Role: "user", Content: question})
 	var used []string
-	paid := 0
+	paid, saved := 0, 0
 	model := s.Chat.Model
 	if model == "" {
 		model = DefaultChatModel
@@ -319,7 +323,7 @@ func (s *Service) answer(ctx context.Context, org string, p project, history []o
 		}
 		messages = append(messages, openrouter.Message{Role: "assistant", Content: result.Text, ToolCalls: result.ToolCalls})
 		for _, call := range result.ToolCalls {
-			output := s.runTool(ctx, org, p, site, call, &paid)
+			output := s.runTool(ctx, org, userID, p, site, call, &paid, &saved)
 			if !slices.Contains(used, call.Function.Name) {
 				used = append(used, call.Function.Name)
 			}
@@ -392,6 +396,7 @@ func chatTools() []openrouter.Tool {
 		{Name: "rankings", Description: "Free. The latest stored rank checks of the tracked keywords, with moves since the previous check and AI Overview citations.", Parameters: none},
 		{Name: "opportunities", Description: "Free. This week's SEO opportunities Uplumo found for the website.", Parameters: none},
 		{Name: "site_audit", Description: "Free. Issue counts of the website's latest completed site audit, by issue type.", Parameters: none},
+		{Name: "remember", Description: "Free. Save one lasting fact the owner told you about the business, so every later answer knows it. The owner sees and can edit or delete it.", Parameters: json.RawMessage(`{"type":"object","properties":{"topic":{"type":"string","enum":["business","audience","competitors","pages","conversion","other"]},"fact":{"type":"string","maxLength":300,"description":"One short sentence in the owner's words."}},"required":["topic","fact"]}`)},
 		{Name: "keyword_metrics", Description: "Paid (credits). Live Google search volume, keyword difficulty, CPC and intent for up to 10 keywords in the website's market.", Parameters: json.RawMessage(`{"type":"object","properties":{"keywords":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":10}},"required":["keywords"]}`)},
 		{Name: "competitors", Description: "Paid (credits). The domains that rank for the most of the same Google searches as a domain (default: this website), with their shared keywords and traffic.", Parameters: json.RawMessage(`{"type":"object","properties":{"domain":{"type":"string","description":"A domain such as example.com; leave out for this website."}}}`)},
 		{Name: "google_results", Description: "Paid (credits). Google's live top 10 results for one search in the website's market, with the AI Overview when shown.", Parameters: json.RawMessage(`{"type":"object","properties":{"keyword":{"type":"string"}},"required":["keyword"]}`)},
@@ -401,12 +406,14 @@ func chatTools() []openrouter.Tool {
 // runTool runs one tool call and returns what to show the model. A tool
 // error becomes text the model can explain; a refusal to spend is returned
 // in words too, so the answer says what was not bought.
-func (s *Service) runTool(ctx context.Context, org string, p project, site siteInfo, call openrouter.ToolCall, paid *int) string {
+func (s *Service) runTool(ctx context.Context, org, userID string, p project, site siteInfo, call openrouter.ToolCall, paid, saved *int) string {
 	var args struct {
 		Days     int      `json:"days"`
 		Keywords []string `json:"keywords"`
 		Domain   string   `json:"domain"`
 		Keyword  string   `json:"keyword"`
+		Topic    string   `json:"topic"`
+		Fact     string   `json:"fact"`
 	}
 	_ = json.Unmarshal([]byte(call.Function.Arguments), &args)
 	days := args.Days
@@ -429,6 +436,8 @@ func (s *Service) runTool(ctx context.Context, org string, p project, site siteI
 		data = items
 	case "site_audit":
 		data, err = s.Reader.Audit(ctx, p.ID)
+	case "remember":
+		return s.remember(ctx, org, p.ID, userID, args.Topic, args.Fact, saved)
 	case "keyword_metrics", "competitors", "google_results":
 		if s.Chat.DFS == nil {
 			return "Live data is not set up on this server."

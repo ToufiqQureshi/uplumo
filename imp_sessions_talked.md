@@ -1,3 +1,9 @@
+## 10 Dec 2026 — GrowMy asks and remembers (PR c)
+
+- Owner said haan to: a "What GrowMy knows" list per website (30 facts, 300 characters each), five questions asked one at a time on the screen (free, no model call), GrowMy asks at most one question per chat answer, a free `remember` tool (3 per answer), owner can edit or delete anything. Not in this PR: blog writing (PR d), automatic chat summaries (would be paid).
+- Cost agreed: typical answer +2–3 GrowMy credits, worst case about +20.
+- Owner: staff workspaces chat for free (sponsored), done in #414.
+
 ## 10 Dec 2026 — Rifza is now GrowMy
 
 - Owner: the analyst's name is **GrowMy**, not Rifza. Done: every screen, URL `/p/$projectId/growmy` (`/rifza` redirects), pricing page, chat persona, Loops emails (sender `growmy@mail.uplumo.com`, name from `analystName`), Paddle product name. Code names (`rifza_30`, `go_rifza_*`, `PADDLE_PRICE_ID_RIFZA_30`) stay so payments and data keep working.
