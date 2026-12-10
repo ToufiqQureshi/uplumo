@@ -136,6 +136,9 @@ func TestPacksMatchTheOwnersPrices(t *testing.T) {
 		{ID: "credits_5000", PriceINR: 1499, Credits: 5000, Feature: CreditPacks},
 		{ID: "credits_15000", PriceINR: 3999, Credits: 15000, Feature: CreditPacks},
 		{ID: "sites_1", PriceINR: 999, PriceUSD: 12, Sites: 1, Feature: SiteAddOn},
+		// GrowMy (owner, 9 Dec 2026): ₹5,499 / $69 for 30 days and 15,000 of
+		// its own credits, never workspace credits.
+		{ID: "rifza_30", PriceINR: 5499, PriceUSD: 69, RifzaDays: 30, RifzaCredits: 15000, Feature: RifzaAddOn},
 	}
 	got := Packs()
 	if len(got) != len(want) {
@@ -143,11 +146,18 @@ func TestPacksMatchTheOwnersPrices(t *testing.T) {
 	}
 	for i, w := range want {
 		g := got[i]
-		if g.ID != w.ID || g.PriceINR != w.PriceINR || (w.PriceUSD != 0 && g.PriceUSD != w.PriceUSD) || g.Credits != w.Credits || g.Sites != w.Sites || g.Feature != w.Feature || g.Name == "" {
+		if g.ID != w.ID || g.PriceINR != w.PriceINR || (w.PriceUSD != 0 && g.PriceUSD != w.PriceUSD) || g.Credits != w.Credits || g.Sites != w.Sites ||
+			g.RifzaDays != w.RifzaDays || g.RifzaCredits != w.RifzaCredits || g.Feature != w.Feature || g.Name == "" {
 			t.Errorf("pack %d = %+v, want %+v", i, g, w)
 		}
-		if (g.Credits > 0) == (g.Sites > 0) {
-			t.Errorf("pack %s must add credits or sites, not both or neither", g.ID)
+		kinds := 0
+		for _, adds := range []bool{g.Credits > 0, g.Sites > 0, g.RifzaDays > 0} {
+			if adds {
+				kinds++
+			}
+		}
+		if kinds != 1 {
+			t.Errorf("pack %s must add exactly one of credits, sites or GrowMy days", g.ID)
 		}
 		if p, ok := GetPack(g.ID); !ok || p != g {
 			t.Errorf("GetPack(%q) = %+v, %v", g.ID, p, ok)

@@ -8,14 +8,20 @@ describe("getProjectNavGroups", () => {
   it("keeps every page reachable exactly once from the sidebar or a tab", () => {
     const routes = pages.map((page) => String(page.link.to));
     expect(new Set(routes).size).toBe(routes.length);
-    expect(routes).toHaveLength(15);
+    expect(routes).toHaveLength(17);
     expect(routes).not.toContain("/p/$projectId/sam");
   });
 
-  it("shows ten sidebar rows", () => {
+  it("links GrowMy and Fix it from the sidebar", () => {
+    const rows = items.map((item) => String(item.link.to));
+    expect(rows).toContain("/p/$projectId/growmy");
+    expect(rows).toContain("/p/$projectId/fix-it");
+  });
+
+  it("shows twelve sidebar rows", () => {
     // Keyword research is a tab of Content Editor; domain lookup and
     // backlinks are tabs of Rank Tracking.
-    expect(items).toHaveLength(10);
+    expect(items).toHaveLength(12);
   });
 
   it("opens a tabbed row on its first tab", () => {

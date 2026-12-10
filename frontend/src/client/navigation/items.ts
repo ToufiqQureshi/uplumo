@@ -17,6 +17,7 @@ import {
   Search,
   Sparkles,
   TrendingUp,
+  Wrench,
 } from "lucide-react";
 import {
   linkOptions,
@@ -42,6 +43,18 @@ const projectNavItems = [
     // Without exact matching, the index path is a prefix of every project
     // route and the Dashboard item would render active everywhere.
     activeOptions: { exact: true, includeSearch: false },
+  },
+  {
+    to: "/p/$projectId/growmy" as const,
+    label: "GrowMy",
+    icon: Bot,
+    badge: "New",
+  },
+  {
+    to: "/p/$projectId/fix-it" as const,
+    label: "Fix it",
+    icon: Wrench,
+    badge: "New",
   },
   {
     to: "/p/$projectId/next-actions" as const,
@@ -217,7 +230,9 @@ export function getProjectNavGroups(projectId: string): NavGroup[] {
   return [
     {
       label: "Home",
-      items: [item("/p/$projectId")],
+      // GrowMy's weekly brief sits with the dashboard: both say where the
+      // site stands.
+      items: [item("/p/$projectId"), item("/p/$projectId/growmy")],
     },
     {
       label: "Customers & traffic",
@@ -234,6 +249,8 @@ export function getProjectNavGroups(projectId: string): NavGroup[] {
       label: "Your website",
       items: [
         item("/p/$projectId/audit"),
+        // Fixing titles and descriptions follows the audit that finds them.
+        item("/p/$projectId/fix-it"),
         // One row for Google rankings: your tracked domains, a lookup of any
         // domain, and backlinks; none of them repeats elsewhere.
         tabbedItem("Rank Tracking", TrendingUp, [

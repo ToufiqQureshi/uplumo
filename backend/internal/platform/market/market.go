@@ -102,6 +102,27 @@ func LanguageCode(code int) string {
 	return "en"
 }
 
+// LookupCountry finds a country by its label ("India"), its short label
+// ("IN", "UK") or a common alias ("USA", "GB"), ignoring case and spaces.
+func LookupCountry(name string) (Location, bool) {
+	key := strings.ToLower(strings.TrimSpace(name))
+	if key == "" {
+		return Location{}, false
+	}
+	switch key {
+	case "usa", "united states of america":
+		key = "us"
+	case "gb", "great britain":
+		key = "uk"
+	}
+	for _, location := range data.Locations {
+		if strings.ToLower(location.Label) == key || strings.ToLower(location.ShortLabel) == key {
+			return location, true
+		}
+	}
+	return Location{}, false
+}
+
 // ISOCode returns the country code required by per-country provider endpoints.
 func ISOCode(code int) string {
 	location, ok := Lookup(code)

@@ -189,6 +189,23 @@ func TestRunPageReportersTitleLengths(t *testing.T) {
 	}
 }
 
+func TestRunPageReportersCountsCharactersNotBytes(t *testing.T) {
+	// 40 Hindi characters are 120 bytes: a fine title, not a long one.
+	hindi := okPage()
+	hindi.Title = strings.Repeat("चा", 20)
+	hindi.MetaDescription = strings.Repeat("मसाला ", 25)
+	set := issueTypes(runPageReporters(hindi))
+	if set[IssueTitleTooLong] || set[IssueMetaDescriptionTooLong] {
+		t.Fatalf("non-Latin text measured in bytes: %v", set)
+	}
+	// Three emoji are 12 bytes: still too short.
+	short := okPage()
+	short.Title = "🙂🙂🙂"
+	if set := issueTypes(runPageReporters(short)); !set[IssueTitleTooShort] {
+		t.Fatal("expected title-too-short for 3 characters")
+	}
+}
+
 func TestHasHeadingLevelSkip(t *testing.T) {
 	if from, to, ok := headingLevelSkip([]int{1, 3}); !ok || from != 1 || to != 3 {
 		t.Fatal("expected a skip")

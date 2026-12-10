@@ -25,6 +25,14 @@ const QUEUED_BASE_PAGE_COST_USD = 0.0006;
 const QUEUED_EXTRA_PAGE_COST_USD = 0.0006;
 
 /**
+ * Every rank check also loads Google's asynchronous AI Overview
+ * (load_async_ai_overview), billed per task and refunded when not needed.
+ * Must match RankSerpCostUSD in backend/internal/platform/dataforseo.
+ */
+const LIVE_AI_OVERVIEW_COST_USD = 0.002;
+const QUEUED_AI_OVERVIEW_COST_USD = 0.0006;
+
+/**
  * How a rank check reaches DataForSEO: "live" is the instant endpoint used for
  * manual checks; "queued" is the cheaper task queue used for scheduled checks.
  */
@@ -50,8 +58,12 @@ const MAX_TASKS_PER_POST = 100;
 function costPerSerpAtDepth(depth: number, method: RankCheckMethod): number {
   const pages = depth / 10;
   return method === "queued"
-    ? QUEUED_BASE_PAGE_COST_USD + (pages - 1) * QUEUED_EXTRA_PAGE_COST_USD
-    : LIVE_BASE_PAGE_COST_USD + (pages - 1) * LIVE_EXTRA_PAGE_COST_USD;
+    ? QUEUED_BASE_PAGE_COST_USD +
+        (pages - 1) * QUEUED_EXTRA_PAGE_COST_USD +
+        QUEUED_AI_OVERVIEW_COST_USD
+    : LIVE_BASE_PAGE_COST_USD +
+        (pages - 1) * LIVE_EXTRA_PAGE_COST_USD +
+        LIVE_AI_OVERVIEW_COST_USD;
 }
 
 export function pagesToDepth(pages: number): number {

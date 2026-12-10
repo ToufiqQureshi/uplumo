@@ -22,14 +22,20 @@ type DetectedIssue struct {
 	DedupeKey string `json:"dedupeKey,omitempty"`
 }
 
+// The ranges a page's title and meta description should fall in, counted
+// in characters (not bytes, so Hindi or Japanese text is measured fairly).
+// Fix-it uses the same ranges.
 const (
-	titleMaxChars           = 60
-	titleMinChars           = 10
-	metaDescriptionMaxChars = 160
-	metaDescriptionMinChars = 70
-	thinContentWords        = 150
-	slowResponseReportMs    = 1500
-	deepPageDepth           = 5
+	TitleMaxChars           = 60
+	TitleMinChars           = 10
+	MetaDescriptionMaxChars = 160
+	MetaDescriptionMinChars = 70
+)
+
+const (
+	thinContentWords     = 150
+	slowResponseReportMs = 1500
+	deepPageDepth        = 5
 )
 
 // runPageReporters runs the pure per-page checks over one crawled page and
@@ -171,26 +177,24 @@ func runPageReporters(page CrawledPageResult) []DetectedIssue {
 		return issues
 	}
 
-	// Lengths are in characters, not bytes: a Hindi or Arabic title of 40
-	// characters is 100+ bytes and is not too long.
-	titleLength := utf8.RuneCountInString(page.Title)
+	titleChars := utf8.RuneCountInString(page.Title)
 	switch {
 	case page.Title == "":
 		report(IssueMissingTitle, nil)
-	case titleLength > titleMaxChars:
-		report(IssueTitleTooLong, map[string]any{"length": titleLength, "title": page.Title})
-	case titleLength < titleMinChars:
-		report(IssueTitleTooShort, map[string]any{"length": titleLength, "title": page.Title})
+	case titleChars > TitleMaxChars:
+		report(IssueTitleTooLong, map[string]any{"length": titleChars, "title": page.Title})
+	case titleChars < TitleMinChars:
+		report(IssueTitleTooShort, map[string]any{"length": titleChars, "title": page.Title})
 	}
 
-	descriptionLength := utf8.RuneCountInString(page.MetaDescription)
+	descriptionChars := utf8.RuneCountInString(page.MetaDescription)
 	switch {
 	case page.MetaDescription == "":
 		report(IssueMissingMetaDescription, nil)
-	case descriptionLength > metaDescriptionMaxChars:
-		report(IssueMetaDescriptionTooLong, map[string]any{"length": descriptionLength, "description": page.MetaDescription})
-	case descriptionLength < metaDescriptionMinChars:
-		report(IssueMetaDescriptionTooShort, map[string]any{"length": descriptionLength, "description": page.MetaDescription})
+	case descriptionChars > MetaDescriptionMaxChars:
+		report(IssueMetaDescriptionTooLong, map[string]any{"length": descriptionChars, "description": page.MetaDescription})
+	case descriptionChars < MetaDescriptionMinChars:
+		report(IssueMetaDescriptionTooShort, map[string]any{"length": descriptionChars, "description": page.MetaDescription})
 	}
 
 	switch {

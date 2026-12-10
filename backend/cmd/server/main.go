@@ -20,6 +20,7 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/activation"
 	"github.com/toufiqqureshi/uplumo/backend/internal/ahrefs"
 	"github.com/toufiqqureshi/uplumo/backend/internal/aisearch"
+	"github.com/toufiqqureshi/uplumo/backend/internal/analyst"
 	"github.com/toufiqqureshi/uplumo/backend/internal/analytics"
 	"github.com/toufiqqureshi/uplumo/backend/internal/analytics/geo"
 	"github.com/toufiqqureshi/uplumo/backend/internal/apikeys"
@@ -67,6 +68,7 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/razorpay"
 	"github.com/toufiqqureshi/uplumo/backend/internal/reports"
 	"github.com/toufiqqureshi/uplumo/backend/internal/site"
+	"github.com/toufiqqureshi/uplumo/backend/internal/sitefix"
 	"github.com/toufiqqureshi/uplumo/backend/internal/sitepublish"
 	"github.com/toufiqqureshi/uplumo/backend/internal/sitereport"
 	"github.com/toufiqqureshi/uplumo/backend/internal/staff"
@@ -181,6 +183,11 @@ func run(logger *slog.Logger) (err error) {
 		} else if recovered > 0 {
 			logger.Info("reconciled stale credit reservations", "reservations", recovered)
 		}
+		if released, err := credits.ReleaseStaleRifzaHolds(ctx); err != nil {
+			logger.Error("release stale rifza holds", "err", err)
+		} else if released > 0 {
+			logger.Info("released stale rifza holds", "holds", released)
+		}
 	}
 	go func() {
 		reconcileCredits()
@@ -253,12 +260,20 @@ func run(logger *slog.Logger) (err error) {
 	var rankLocationChecker ranktracking.LocationChecker // stays a nil interface without a provider key
 	var keywordResearch *keywords.ResearchService
 	var dfClient *dataforseo.Client
+	// Rank checks run in background jobs and ask DataForSEO to resolve
+	// Google's redirect links, which can add 40 s to a SERP; they get their own
+	// client with a longer timeout so a paid lookup is not cut off.
+	var rankSerpClient *dataforseo.Client
 	if cfg.DataForSEOAPIKey != "" {
 		client, err := dataforseo.NewClient(dataforseo.Options{APIKey: cfg.DataForSEOAPIKey, Recorder: dataforseo.NewUsageRecorder(db), Guard: spendGuard})
 		if err != nil {
 			return fmt.Errorf("create DataForSEO client: %w", err)
 		}
 		dfClient = client
+		rankSerpClient, err = dataforseo.NewClient(dataforseo.Options{APIKey: cfg.DataForSEOAPIKey, Recorder: dataforseo.NewUsageRecorder(db), Guard: spendGuard, Timeout: ranktracking.SerpTimeout})
+		if err != nil {
+			return fmt.Errorf("create rank tracking DataForSEO client: %w", err)
+		}
 		aiSearchSvc = aisearch.NewService(client, rdb, logger)
 		aiSearchSvc.DB = db
 		backlinksSvc = backlinks.NewService(client, rdb, logger)
@@ -321,6 +336,13 @@ func run(logger *slog.Logger) (err error) {
 	if err != nil {
 		return err
 	}
+	siteFix, err := buildSiteFix(cfg, db)
+	if err != nil {
+		return err
+	}
+	if gateSvc != nil {
+		siteFix.Plans = gateSvc.Gate(planCatalog.Publishing)
+	}
 	indexNowService := &indexnow.Service{
 		Logger: logger, Store: indexnow.Repository{DB: db}, Limiter: indexnow.RedisLimiter{Client: rdb},
 		Sites:     audit.NewGuard().NewClient(15 * time.Second),
@@ -331,7 +353,7 @@ func run(logger *slog.Logger) (err error) {
 		indexNowService.Plans = gateSvc.Gate(planCatalog.IndexNow)
 	}
 
-	rankChecks, err := buildRankChecks(ctx, logger, db, gateSvc, dfClient)
+	rankChecks, err := buildRankChecks(ctx, logger, db, gateSvc, dfClient, rankSerpClient)
 	if err != nil {
 		return err
 	}
@@ -444,6 +466,15 @@ func run(logger *slog.Logger) (err error) {
 	} else {
 		logger.Warn("monthly client reports not configured; they stay off until LOOPS_TRANSACTIONAL_MONTHLY_REPORT_ID and LOOPS_API_KEY are set")
 	}
+	analystSvc := buildAnalyst(ctx, cfg, logger, db, gscService, ga4Svc, rankTrackingService, gateSvc)
+	if strings.TrimSpace(cfg.OpenRouterAPIKey) != "" {
+		// GrowMy's chat: DeepSeek on OpenRouter plus DataForSEO lookups, held
+		// and charged per step to the GrowMy add-on's credits.
+		analystSvc.Chat = analyst.Chat{LLM: &openrouter.Client{APIKey: cfg.OpenRouterAPIKey}, Meter: spendGuard.AIMeter(spend.AIAssistant, "openrouter/rifza"), Model: cfg.RifzaModel}
+		if dfClient != nil {
+			analystSvc.Chat.DFS = dfClient
+		}
+	}
 	// The free audit reads Chrome field data only when a CrUX key is set;
 	// without one its Core Web Vitals check reports "not measured".
 	freeChecker := audit.NewPageChecker(audit.NewGuard())
@@ -500,10 +531,12 @@ func run(logger *slog.Logger) (err error) {
 			LinkSuggest:         linkSuggestSvc,
 			LocalVisibility:     localVisibility,
 			SitePublish:         sitePublish,
+			SiteFix:             siteFix,
 			IndexNow:            indexNowService,
 			ContentWriter:       buildContentWriter(cfg, logger, spendGuard.AIMeter(spend.AIWriting, "openrouter/"+contenteditor.WriterModel), billingRoutes.Gate(planCatalog.AIWriting), db),
 			ContentBriefs:       buildContentBriefs(db, dfClient),
 			Opportunities:       opportunitiesSvc,
+			Analyst:             analystSvc,
 			ProjectsRepo:        projects.Repository{DB: db},
 			ContentImages:       contentImages,
 			ContentImageLimiter: contenteditor.RedisImageUploadLimiter{Client: rdb},
@@ -593,6 +626,39 @@ func buildSitePublish(cfg config.Config, db *pgxpool.Pool) (*sitepublish.Service
 		Cipher:    cipher,
 		WordPress: sitepublish.WordPress{HTTP: audit.NewGuard().NewClient(30 * time.Second)},
 		Authors:   &contentauthors.Repository{DB: db},
+	}, nil
+}
+
+// buildSiteFix wires fixing page titles and descriptions on Webflow, Wix and
+// Shopify. Tokens are encrypted like site passwords, under their own derived
+// key.
+func buildSiteFix(cfg config.Config, db *pgxpool.Pool) (*sitefix.Service, error) {
+	derived := sha256.Sum256([]byte("uplumo-site-fix-v1:" + cfg.BetterAuthSecret))
+	cipher, err := google.NewTokenCipher("site-fix-v1", base64.StdEncoding.EncodeToString(derived[:]))
+	if err != nil {
+		return nil, fmt.Errorf("configure site fix encryption: %w", err)
+	}
+	client := &http.Client{Timeout: 30 * time.Second}
+	providers := map[string]sitefix.Provider{sitefix.PlatformWebflow: sitefix.Webflow{HTTP: client}}
+	if cfg.WixAppID != "" && cfg.WixAppSecret != "" {
+		wix := sitefix.NewWix(cfg.WixAppID, cfg.WixAppSecret, client)
+		wix.ShareURLID = cfg.WixShareURLID
+		providers[sitefix.PlatformWix] = wix
+	}
+	if cfg.ShopifyClientID != "" && cfg.ShopifyClientSecret != "" {
+		providers[sitefix.PlatformShopify] = sitefix.NewShopify(cfg.ShopifyClientID, cfg.ShopifyClientSecret, client)
+	}
+	stateKey := sha256.Sum256([]byte("uplumo-site-fix-state-v1:" + cfg.BetterAuthSecret))
+	public := ""
+	if cfg.PublicURL != nil {
+		public = cfg.PublicURL.String()
+	}
+	return &sitefix.Service{
+		Repo:      sitefix.Repository{DB: db},
+		Cipher:    cipher,
+		Providers: providers,
+		States:    sitefix.States{Key: stateKey[:]},
+		PublicURL: public,
 	}, nil
 }
 
@@ -699,6 +765,39 @@ func buildOpportunities(ctx context.Context, logger *slog.Logger, db *pgxpool.Po
 	return svc
 }
 
+// buildAnalyst wires GrowMy, the weekly SEO analyst. Briefs are written from
+// free reads only. Without the Loops template GrowMy still previews briefs on
+// screen and sends nothing.
+func buildAnalyst(ctx context.Context, cfg config.Config, logger *slog.Logger, db *pgxpool.Pool, gscSvc *gsc.Service, ga4Svc *ga4.Service, ranks *ranktracking.Service, gate *billing.Service) *analyst.Service {
+	svc := &analyst.Service{
+		DB: db, Logger: logger, PublicURL: cfg.PublicURL.String(),
+		Reader: analyst.Services{GSC: gscSvc, GA4: ga4Svc, Ranks: ranks, Opps: &opportunities.Store{DB: db}, Audits: audit.NewRepository(db)},
+	}
+	if gate != nil {
+		// GrowMy is a paid add-on (owner, 9 Dec 2026), not part of any plan.
+		svc.Plans = gate.RifzaGate()
+		pack, _ := planCatalog.GetPack(planCatalog.RifzaPackID)
+		svc.AddOnStatus = func(ctx context.Context, org string) (analyst.AddOn, error) {
+			access, err := gate.RifzaStatus(ctx, org)
+			return analyst.AddOn{
+				Active: access.Active, ActiveUntil: access.ActiveUntil, CreditsLeft: access.CreditsLeft, Unlimited: access.Unlimited,
+				Pack: analyst.AddOnPack{ID: pack.ID, PriceINR: int(pack.PriceINR), PriceUSD: int(pack.PriceUSD), Days: pack.RifzaDays, Credits: pack.RifzaCredits},
+			}, err
+		}
+	}
+	if cfg.LoopsAPIKey != "" && cfg.LoopsAnalystTemplateID != "" {
+		svc.Mailer, svc.TemplateID = email.LoopsClient{APIKey: cfg.LoopsAPIKey}, cfg.LoopsAnalystTemplateID
+		svc.RenewTemplateID = cfg.LoopsRifzaRenewTemplateID
+		if svc.RenewTemplateID == "" {
+			logger.Warn("GrowMy renewal reminders not configured; set LOOPS_TRANSACTIONAL_RIFZA_RENEW_ID")
+		}
+		go svc.Run(ctx)
+	} else {
+		logger.Warn("GrowMy weekly emails not configured; they stay off until LOOPS_TRANSACTIONAL_ANALYST_WEEKLY_ID and LOOPS_API_KEY are set")
+	}
+	return svc
+}
+
 // rankTickInterval is how often the rank tracking scheduler looks for due checks.
 const rankTickInterval = 5 * time.Minute
 
@@ -775,7 +874,7 @@ func buildGSCConnectionOperations(db *pgxpool.Pool, api *google.APIClient, oauth
 // buildRankChecks starts the rank check worker and returns the service that
 // queues checks. Without a DataForSEO key it returns nil and the check route
 // answers 503. Checks run ungated only in self-hosted development.
-func buildRankChecks(ctx context.Context, logger *slog.Logger, db *pgxpool.Pool, billingSvc *billing.Service, dfClient *dataforseo.Client) (*ranktracking.Checks, error) {
+func buildRankChecks(ctx context.Context, logger *slog.Logger, db *pgxpool.Pool, billingSvc *billing.Service, dfClient, serpClient *dataforseo.Client) (*ranktracking.Checks, error) {
 	if dfClient == nil {
 		return nil, nil
 	}
@@ -791,8 +890,8 @@ func buildRankChecks(ctx context.Context, logger *slog.Logger, db *pgxpool.Pool,
 		depthLimits = billingSvc
 	}
 	checks := &ranktracking.Checks{
-		Repo: store, Results: store, Runs: store, Serp: ranktracking.DataForSEOSerp{Client: dfClient},
-		Queued: ranktracking.DataForSEOSerp{Client: dfClient}, Tasks: store,
+		Repo: store, Results: store, Runs: store, Serp: ranktracking.DataForSEOSerp{Client: serpClient},
+		Queued: ranktracking.DataForSEOSerp{Client: serpClient}, Tasks: store,
 		Scheduler: ranktracking.QueueScheduler{Queue: queue}, Plans: plans, DepthLimits: depthLimits, Logger: logger, Now: time.Now,
 		Labs: dfClient, Reports: store,
 	}
