@@ -9,9 +9,11 @@ import (
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/auth"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/httpx"
+	"github.com/toufiqqureshi/uplumo/backend/internal/platform/spend"
 )
 
-const maxBody = 4 << 10
+// maxBody fits a 2,000-character question in any script.
+const maxBody = 16 << 10
 
 // previewTimeout covers the free reads of every source.
 const previewTimeout = 90 * time.Second
@@ -24,9 +26,9 @@ type Deps struct {
 	WithProjectAccess func(http.Handler) http.Handler
 }
 
-// Mount registers Rifza's routes under a project. Every route is a POST with
-// a JSON body. None of them can start paid provider work: overview and save
-// read and write rows, and preview makes only free reads.
+// Mount registers GrowMy's routes under a project. Every route is a POST with
+// a JSON body. Only chat/ask can start paid work; overview, schedule, preview,
+// chat/turns, chat/clear and memory/* read and write rows or make free reads.
 func Mount(mux *http.ServeMux, d Deps) {
 	if d.Logger == nil {
 		d.Logger = slog.Default()
@@ -61,6 +63,65 @@ func Mount(mux *http.ServeMux, d Deps) {
 		_ = http.NewResponseController(r.w).SetWriteDeadline(time.Now().Add(previewTimeout + 10*time.Second))
 		return r.svc.Preview(ctx, r.org, r.project)
 	})))
+	mux.Handle(base+"chat/turns", protect(handle(d, func(r request) (any, error) {
+		if err := r.decode(&struct{}{}); err != nil {
+			return nil, err
+		}
+		turns, err := r.svc.Turns(r.ctx, r.org, r.project)
+		return map[string]any{"turns": turns, "available": r.svc.chatReady()}, err
+	})))
+	// ask is the one route that spends: model calls and, when GrowMy decides,
+	// up to three DataForSEO lookups, held and charged per step.
+	mux.Handle(base+"chat/ask", protect(handle(d, func(r request) (any, error) {
+		var in AskInput
+		if err := r.decode(&in); err != nil {
+			return nil, err
+		}
+		user, ok := auth.UserFromContext(r.ctx)
+		if !ok {
+			return nil, errors.New("rifza chat request without user")
+		}
+		_ = http.NewResponseController(r.w).SetWriteDeadline(time.Now().Add(chatTimeout + 15*time.Second))
+		return r.svc.Ask(r.ctx, r.org, r.project, user.ID, in)
+	})))
+	mux.Handle(base+"chat/clear", protect(handle(d, func(r request) (any, error) {
+		if err := r.decode(&struct{}{}); err != nil {
+			return nil, err
+		}
+		return map[string]bool{"ok": true}, r.svc.ClearTurns(r.ctx, r.org, r.project)
+	})))
+	// What GrowMy knows about the business: free reads and writes of rows.
+	mux.Handle(base+"memory", protect(handle(d, func(r request) (any, error) {
+		if err := r.decode(&struct{}{}); err != nil {
+			return nil, err
+		}
+		return r.svc.Memory(r.ctx, r.org, r.project)
+	})))
+	mux.Handle(base+"memory/add", protect(handle(d, func(r request) (any, error) {
+		var in FactInput
+		if err := r.decode(&in); err != nil {
+			return nil, err
+		}
+		user, ok := auth.UserFromContext(r.ctx)
+		if !ok {
+			return nil, errors.New("growmy memory request without user")
+		}
+		return r.svc.AddFact(r.ctx, r.org, r.project, user.ID, in)
+	})))
+	mux.Handle(base+"memory/update", protect(handle(d, func(r request) (any, error) {
+		var in FactInput
+		if err := r.decode(&in); err != nil {
+			return nil, err
+		}
+		return r.svc.UpdateFact(r.ctx, r.org, r.project, in)
+	})))
+	mux.Handle(base+"memory/delete", protect(handle(d, func(r request) (any, error) {
+		var in FactInput
+		if err := r.decode(&in); err != nil {
+			return nil, err
+		}
+		return r.svc.DeleteFact(r.ctx, r.org, r.project, in.ID)
+	})))
 }
 
 type request struct {
@@ -75,7 +136,7 @@ type request struct {
 func handle(d Deps, fn func(request) (any, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if d.Service == nil {
-			httpx.WriteError(w, http.StatusServiceUnavailable, "analyst_unavailable", "Rifza is not set up on this server.")
+			httpx.WriteError(w, http.StatusServiceUnavailable, "analyst_unavailable", "GrowMy is not set up on this server.")
 			return
 		}
 		org, ok := auth.ProjectOrganizationFromContext(r.Context())
@@ -97,9 +158,14 @@ func writeResult(logger *slog.Logger, w http.ResponseWriter, r *http.Request, re
 	case isInvalid:
 		httpx.WriteError(w, http.StatusBadRequest, "invalid_request", invalid.Error())
 	case errors.Is(err, ErrPlanRequired):
-		httpx.WriteError(w, http.StatusPaymentRequired, "plan_required", "Upgrade to a paid plan to get Rifza's weekly brief.")
+		httpx.WriteError(w, http.StatusPaymentRequired, "plan_required", "Get the GrowMy add-on to use GrowMy.")
+	case spend.WriteHTTPError(w, err):
+	case errors.Is(err, ErrChatUnavailable):
+		httpx.WriteError(w, http.StatusServiceUnavailable, "chat_unavailable", "GrowMy's chat is not set up on this server yet.")
+	case errors.Is(err, ErrTurnRunning):
+		httpx.WriteError(w, http.StatusConflict, "turn_running", "GrowMy is still answering this question.")
 	case errors.Is(err, ErrUnavailable):
-		httpx.WriteError(w, http.StatusServiceUnavailable, "analyst_unavailable", "Rifza's weekly email is not set up on this server yet.")
+		httpx.WriteError(w, http.StatusServiceUnavailable, "analyst_unavailable", "GrowMy's weekly email is not set up on this server yet.")
 	case errors.Is(err, ErrNotFound):
 		httpx.WriteError(w, http.StatusNotFound, "not_found", "Not found.")
 	case errors.Is(err, context.DeadlineExceeded):

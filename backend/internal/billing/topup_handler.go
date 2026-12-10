@@ -64,6 +64,19 @@ func mountTopUps(mux *http.ServeMux, d Deps) {
 			httpx.WriteError(w, 503, "payment_unavailable", "Could not start checkout. Try again shortly.")
 		}
 	})))
+	mux.Handle("GET /api/v1/billing/rifza", d.WithSession(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, ok := billingUser(w, r, d.Service)
+		if !ok {
+			return
+		}
+		out, err := d.Service.RifzaOffer(r.Context(), user.OrganizationID)
+		if err != nil {
+			d.Logger.ErrorContext(r.Context(), "read rifza add-on", "err", err)
+			httpx.WriteError(w, 500, "internal", "Could not load GrowMy.")
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})))
 	mux.Handle("GET /api/v1/billing/topups/{topupId}", d.WithSession(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, ok := billingUser(w, r, d.Service)
 		if !ok {

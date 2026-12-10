@@ -63,6 +63,16 @@ const overviewSchema = z.object({
   }),
   latest: recordSchema.nullable(),
   history: z.array(recordSchema),
+  // The GrowMy add-on; null when billing is not set up on this server.
+  addOn: z
+    .object({
+      active: z.boolean(),
+      activeUntil: z.string().nullable(),
+      creditsLeft: z.number(),
+      unlimited: z.boolean(),
+    })
+    .nullable()
+    .optional(),
 });
 export type AnalystOverview = z.infer<typeof overviewSchema>;
 

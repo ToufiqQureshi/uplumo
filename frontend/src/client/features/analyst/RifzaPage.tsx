@@ -38,11 +38,55 @@ import {
   type Brief,
   type BriefItem,
 } from "./analystApi";
+import { daysLeft, RifzaAddOnCard } from "./RifzaAddOnCard";
+import { GrowMyMemory } from "./GrowMyMemory";
+import { RifzaChat } from "./RifzaChat";
+import { useCanManageBilling } from "@/client/features/team/organizationQueries";
 
-/** Rifza's page: this week's brief and the weekly email. Nothing here spends
+// Passed to Select as items so the closed trigger shows "Monday", not "1".
+const WEEKDAY_ITEMS = WEEKDAYS.map((label, index) => ({
+  value: String(index),
+  label,
+}));
+
+/** The day GrowMy's weekly email goes out. */
+export function WeekdaySelect({
+  weekday,
+  disabled,
+  onChange,
+}: {
+  weekday: number;
+  disabled?: boolean;
+  onChange: (weekday: number) => void;
+}) {
+  return (
+    <Select
+      items={WEEKDAY_ITEMS}
+      value={String(weekday)}
+      disabled={disabled}
+      onValueChange={(value) => {
+        if (value !== null) onChange(Number(value));
+      }}
+    >
+      <SelectTrigger className="w-40" aria-label="Day">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {WEEKDAY_ITEMS.map((item) => (
+          <SelectItem key={item.value} value={item.value}>
+            {item.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** GrowMy's page: this week's brief and the weekly email. Nothing here spends
  *  credits: the brief is built from free reads and stored data. */
 export function RifzaPage({ projectId }: { projectId: string }) {
   const client = useQueryClient();
+  const canManageBilling = useCanManageBilling();
   const overview = useQuery({
     queryKey: analystKey(projectId),
     queryFn: () => getOverview(projectId),
@@ -61,8 +105,8 @@ export function RifzaPage({ projectId }: { projectId: string }) {
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-6">
       <PageHeader
-        title="Rifza"
-        description="Your SEO analyst. Every week Rifza reads your Google data, tracked keywords, opportunities and site audit, and tells you what changed and what to do first. No credits used."
+        title="GrowMy"
+        description="Your AI SEO analyst. Every week GrowMy reads your Google data, tracked keywords, opportunities and site audit and tells you what changed and what to do first (no credits). Ask GrowMy anything about your website below."
         actions={
           <Button
             disabled={preview.isPending || data?.allowed === false}
@@ -80,10 +124,20 @@ export function RifzaPage({ projectId }: { projectId: string }) {
         </p>
       ) : null}
       {data && !data.allowed ? (
+        <RifzaAddOnCard canManageBilling={canManageBilling} />
+      ) : null}
+      {data?.addOn?.active &&
+      !data.addOn.unlimited &&
+      data.addOn.activeUntil ? (
         <p role="status" className="text-sm text-muted-foreground">
-          Rifza needs a paid plan.{" "}
-          <Link to="/billing/plan" className="underline underline-offset-4">
-            See plans
+          GrowMy add-on: {daysLeft(data.addOn.activeUntil)} days and{" "}
+          {data.addOn.creditsLeft.toLocaleString("en-US")} GrowMy credits left.{" "}
+          <Link
+            to="/billing"
+            hash="rifza"
+            className="underline underline-offset-4"
+          >
+            Renew
           </Link>
         </p>
       ) : null}
@@ -97,10 +151,14 @@ export function RifzaPage({ projectId }: { projectId: string }) {
       ) : data?.allowed ? (
         <Card>
           <CardContent className="py-8 text-sm text-muted-foreground">
-            No brief yet. Click “Preview this week's brief” to see what Rifza
+            No brief yet. Click “Preview this week's brief” to see what GrowMy
             finds.
           </CardContent>
         </Card>
+      ) : null}
+      {data?.allowed ? <GrowMyMemory projectId={projectId} /> : null}
+      {data?.allowed ? (
+        <RifzaChat projectId={projectId} brief={shown?.brief ?? null} />
       ) : null}
       {data ? (
         <ScheduleCard
@@ -213,7 +271,7 @@ function ScheduleCard({
       <CardHeader>
         <CardTitle>Weekly email</CardTitle>
         <CardDescription>
-          Rifza emails the brief after 08:00 UTC on the day you choose. Weeks
+          GrowMy emails the brief after 08:00 UTC on the day you choose. Weeks
           with nothing to report send nothing.
         </CardDescription>
       </CardHeader>
@@ -248,22 +306,11 @@ function ScheduleCard({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-4">
-          <Select
-            value={String(weekday)}
+          <WeekdaySelect
+            weekday={weekday}
             disabled={disabled}
-            onValueChange={(value) => setWeekday(Number(value))}
-          >
-            <SelectTrigger className="w-40" aria-label="Day">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {WEEKDAYS.map((day, index) => (
-                <SelectItem key={day} value={String(index)}>
-                  {day}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            onChange={setWeekday}
+          />
           <label className="flex items-center gap-2 text-sm">
             <Switch
               checked={enabled}
