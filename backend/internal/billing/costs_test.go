@@ -17,6 +17,8 @@ func TestTypicalCostHintsAreNotBelowWhatALiveClickBilled(t *testing.T) {
 		// 21 Oct: summary 0.024036 + history 0.024432 + a 1,000-row table at the
 		// measured $0.024 + $0.000036 a row (200 rows billed 0.0312).
 		string(spend.Backlinks): 0.024036 + 0.024432 + 0.024 + 1000*0.000036,
+		// The site audit's off-page check buys the summary and history only.
+		string(spend.Backlinks) + ":" + ActionBacklinksOverview: 0.024036 + 0.024432,
 		// Brand lookup, 22 Oct (dellaresorts.com, India): target metrics 0.101 +
 		// the Google prompt sample of 82 rows 0.182.
 		string(spend.AIVisibility) + ":" + ActionBrandLookup: 0.101 + 0.182,
@@ -48,6 +50,15 @@ func TestPublishedMaximumsMatchTheirWorstCaseHolds(t *testing.T) {
 		if cost.Feature == spend.SiteAudit && cost.Action == ActionJavaScriptRender {
 			if cost.Credits != CreditsForUSD(dataforseo.OnPageJavaScriptCostUSD(1)) || cost.MaxCredits != 39 {
 				t.Errorf("JavaScript rendering price = %d/%d credits, want %d/39", cost.Credits, cost.MaxCredits, CreditsForUSD(dataforseo.OnPageJavaScriptCostUSD(1)))
+			}
+			continue
+		}
+		if cost.Feature == spend.Backlinks && cost.Action == ActionBacklinksOverview {
+			// Two tasks, each held at its list estimate: 77 + 77 credits.
+			summary := CreditsForUSD(dataforseo.EstimateUSD("/v3/backlinks/summary/live", []byte(`[{"target":"example.com"}]`)))
+			history := CreditsForUSD(dataforseo.EstimateUSD("/v3/backlinks/history/live", []byte(`[{"target":"example.com"}]`)))
+			if cost.MaxCredits != summary+history || cost.MaxCredits <= cost.Credits {
+				t.Errorf("backlinks overview max = %d credits, want %d", cost.MaxCredits, summary+history)
 			}
 			continue
 		}
@@ -110,6 +121,15 @@ func TestJavaScriptRenderPriceIsFromThePublishedBatchCost(t *testing.T) {
 func TestSearchBriefQuoteIncludesItsMaximumCustomerCharge(t *testing.T) {
 	want := CreditsForUSD(ContentBriefMaxUSD())
 	for _, cost := range ActionCosts() {
+		if cost.Feature == spend.Backlinks && cost.Action == ActionBacklinksOverview {
+			// Two tasks, each held at its list estimate: 77 + 77 credits.
+			summary := CreditsForUSD(dataforseo.EstimateUSD("/v3/backlinks/summary/live", []byte(`[{"target":"example.com"}]`)))
+			history := CreditsForUSD(dataforseo.EstimateUSD("/v3/backlinks/history/live", []byte(`[{"target":"example.com"}]`)))
+			if cost.MaxCredits != summary+history || cost.MaxCredits <= cost.Credits {
+				t.Errorf("backlinks overview max = %d credits, want %d", cost.MaxCredits, summary+history)
+			}
+			continue
+		}
 		if cost.Feature == spend.KeywordResearch && cost.Action == ActionContentBrief {
 			if cost.Credits != want || cost.MaxCredits != want {
 				t.Fatalf("search brief quote = %d/%d credits, want %d for its full SERP and eight page reads", cost.Credits, cost.MaxCredits, want)

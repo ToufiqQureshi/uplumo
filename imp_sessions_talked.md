@@ -57,6 +57,12 @@
 - Correction given to the owner: the Brand tab, Discover/News and Google Lens (`webMultimodal`) already shipped in #344; only the filter was missing.
 - Research for the owner's choice (not built): `filterLists` lets one read cover several countries or devices (regions like EMEA); hourly data (`hour` + `dataState: hourly_all`); Search Console's new AI Overview / AI Mode clicks, query groups and property groups (1 Dec 2026) are in the Search Console screen only, not in the API yet; GA4 Data API added data-truncation reasons (Sep 2026).
 
+## 7 Dec 2026 — Site audit upgrade (technical, on-page, content, off-page)
+
+- Owner: the audit is "basic", reports sent to developer / SEO / content confuse the team; asked for one PR that makes it an advanced audit and fixes "10-page site shows 50 pages used". Said "cost tu apne hisab se laga de", "sab kuch ek PR me", "dhyan se code karna".
+- Done: pages used = pages crawled (migration 00081 gives back old over-counts); root causes reported once (www/non-www, HTTP→HTTPS, site-wide HSTS/canonical, links to the other host); broken links name the linking pages + anchor; orphan pages only on a complete crawl; evidence on every issue; "Fix these first" plan with owner; owner filter; off-page backlink card (free from cache, "Check backlinks" = 2 DataForSEO calls ≈63 credits, max 154).
+- Open for owner: GSC clicks per page in the plan's priority (not built); whether the off-page check should be part of the audit price instead of a separate click.
+
 ## 7 Dec 2026 — DataForSEO status codes and Nov 2026 docs
 
 - Owner asked for a DataForSEO bug hunt against the latest docs (errors page updated 25 Nov 2026), then said "haan, ek PR me sab fix kar".

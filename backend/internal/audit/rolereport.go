@@ -189,10 +189,18 @@ type coverage struct {
 	anyHreflang  bool
 	anySitemap   bool
 	anyImages    bool
+	// graphChecks: the audit ran the whole-site checks (error pages with the
+	// pages linking to them, the www and HTTPS redirects, canonical tags).
+	// Audits saved before them carry no crawlComplete.
+	graphChecks bool
+	// crawlComplete: the crawl reached every page it found, so "no page links
+	// here" can be true.
+	crawlComplete bool
 }
 
 func newCoverage(results ResultsPayload) coverage {
-	c := coverage{externalDone: true, signalsFresh: !results.ChecksNeedRescan}
+	c := coverage{externalDone: true, signalsFresh: !results.ChecksNeedRescan, graphChecks: results.Audit.CrawlComplete != nil}
+	c.crawlComplete = c.graphChecks && *results.Audit.CrawlComplete
 	for _, issue := range results.Issues {
 		switch IssueType(issue.IssueType) {
 		case IssueExternalChecksPending, IssueExternalChecksIncomplete:
@@ -215,6 +223,7 @@ var (
 	signalChecks   = []IssueType{IssueMissingBusinessSchema, IssueNoQuestionAnswers, IssueSeveralPhoneNumbers}
 	hreflangChecks = []IssueType{IssueHreflangNoSelf, IssueHreflangNoDefault, IssueHreflangNotReciprocal, IssueHreflangBadTarget}
 	sitemapChecks  = []IssueType{IssueSitemapNoindex, IssueSitemapBlocked, IssueSitemapNoncanonical}
+	graphChecks    = []IssueType{IssueBrokenInternalLink, IssueMissingCanonical, IssueLinksToOtherHost}
 	// shellSkipped are the checks the crawler skips on pages that look like an
 	// unrendered app shell.
 	shellSkipped = []IssueType{
@@ -229,6 +238,13 @@ var (
 
 func (c coverage) ran(it IssueType) bool {
 	switch {
+	case it == IssueOrphanPage:
+		return c.crawlComplete && c.anySitemap && !c.jsShellPages
+	case it == IssueHostNotRedirected, it == IssueHTTPNotRedirected:
+		// A skipped or failed probe reports nothing, which is not a pass.
+		return false
+	case slices.Contains(graphChecks, it):
+		return c.graphChecks
 	case slices.Contains(externalChecks, it):
 		return c.externalDone
 	case slices.Contains(signalChecks, it):

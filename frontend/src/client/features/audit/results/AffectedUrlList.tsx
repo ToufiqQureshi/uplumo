@@ -4,6 +4,7 @@ import { EditPageButton } from "@/client/features/content-editor/EditPageButton"
 import type { AuditResultsData } from "@/client/features/audit/results/types";
 import { useIgnoreActions } from "@/client/features/audit/results/useIgnoredIssues";
 import { Button } from "@/client/components/ui/button";
+import { parseIssueDetails } from "./actionPlan";
 
 type AuditIssueRow = AuditResultsData["issues"][number];
 
@@ -142,14 +143,15 @@ export function AffectedUrlList({
   );
 }
 
-// AuditRepository is the only writer and always stores JSON.stringify of a
-// details object, so the parse cannot throw.
-function parseDetails(detailsJson: string): Array<[string, unknown]> | null {
-  const parsed: unknown = JSON.parse(detailsJson);
-  if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
-    return Object.entries(parsed);
-  }
-  return null;
+const plural = (count: number, word: string) =>
+  `${count} ${count === 1 ? word : `${word}s`}`;
+
+function linkSourceText(value: unknown): string {
+  if (typeof value !== "object" || value === null) return String(value);
+  const { url, anchor } = value as { url?: unknown; anchor?: unknown };
+  return typeof anchor === "string" && anchor !== ""
+    ? `${String(url)} (“${anchor}”)`
+    : String(url);
 }
 
 /**
@@ -157,10 +159,15 @@ function parseDetails(detailsJson: string): Array<[string, unknown]> | null {
  * Handles special keys and transforms raw data into readable strings.
  */
 export function formatIssueDetail(key: string, value: unknown): string {
-  // Handle arrays
+  if (key === "linkedFrom" && Array.isArray(value)) {
+    return `Linked from: ${value.map(linkSourceText).join(", ")}`;
+  }
   if (Array.isArray(value)) {
     const joined =
       key === "hops" ? value.join(" → ") : value.map(String).join(", ");
+    if (key === "otherUrls") return `Same as: ${joined}`;
+    if (key === "examples") return `For example: ${joined}`;
+    if (key === "images") return `Images: ${joined}`;
     return joined;
   }
 
@@ -200,6 +207,24 @@ export function formatIssueDetail(key: string, value: unknown): string {
   if (key === "crawlers") {
     return `Crawlers: ${stringValue}`;
   }
+  if (key === "statusCode") return `HTTP ${stringValue}`;
+  if (key === "linkCount") {
+    return `Linked from ${plural(Number(stringValue), "page")}`;
+  }
+  if (key === "inSitemap") {
+    return value === true ? "Listed in the sitemap" : "Not in the sitemap";
+  }
+  if (key === "groupSize") {
+    return `${plural(Number(stringValue), "page")} share it`;
+  }
+  if (key === "pages") return plural(Number(stringValue), "page");
+  if (key === "jump") return `Heading jump: ${stringValue}`;
+  if (key === "title") return `Title: “${stringValue}”`;
+  if (key === "description") return `Description: “${stringValue}”`;
+  if (key === "shared") return `Shared text: “${stringValue}”`;
+  if (key === "url") return `Opens at: ${stringValue}`;
+  if (key === "shouldRedirectTo") return `Should redirect to: ${stringValue}`;
+  if (key === "otherHost") return `Other address: ${stringValue}`;
 
   // Humanize unknown camelCase keys
   const humanized = key
@@ -211,22 +236,49 @@ export function formatIssueDetail(key: string, value: unknown): string {
   return `${capitalized}: ${stringValue}`;
 }
 
+/**
+ * Every detail of one issue row as readable phrases. Site-wide issues say how
+ * many pages they were seen on in one phrase; the siteWide flag itself is
+ * shown by the issue's label, not here.
+ */
+export function formatIssueDetails(details: Record<string, unknown>): string[] {
+  const entries = Object.entries(details).filter(
+    ([key, value]) =>
+      value !== null &&
+      value !== undefined &&
+      key !== "siteWide" &&
+      !(Array.isArray(value) && value.length === 0),
+  );
+  const without = details.pagesWithout;
+  const checked = details.pagesChecked;
+  const lines: string[] = [];
+  for (const [key, value] of entries) {
+    if (key === "pagesChecked" && typeof without === "number") continue;
+    if (key === "pagesWithout") {
+      lines.push(
+        typeof checked === "number"
+          ? `Missing on ${Number(value)} of ${plural(checked, "page")} checked`
+          : `Missing on ${plural(Number(value), "page")}`,
+      );
+      continue;
+    }
+    lines.push(formatIssueDetail(key, value));
+  }
+  return lines;
+}
+
 function IssueDetails({ detailsJson }: { detailsJson: string | null }) {
-  const details = useMemo(
-    () => (detailsJson ? parseDetails(detailsJson) : null),
+  const lines = useMemo(
+    () => formatIssueDetails(parseIssueDetails(detailsJson)),
     [detailsJson],
   );
+  if (lines.length === 0) return null;
 
-  if (!details) return null;
-
-  const entries = details.filter(
-    ([, value]) => value !== null && value !== undefined,
-  );
-  if (entries.length === 0) return null;
-
+  // Evidence wraps instead of truncating: "linked from" and the duplicate
+  // lists are the part the reader needs.
   return (
-    <span className="text-xs text-muted-foreground truncate">
-      {entries.map(([key, value]) => formatIssueDetail(key, value)).join(" · ")}
+    <span className="text-xs text-muted-foreground break-words">
+      {lines.join(" · ")}
     </span>
   );
 }
