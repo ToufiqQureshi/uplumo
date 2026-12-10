@@ -38,6 +38,8 @@ import {
   type Brief,
   type BriefItem,
 } from "./analystApi";
+import { daysLeft, RifzaAddOnCard } from "./RifzaAddOnCard";
+import { useCanManageBilling } from "@/client/features/team/organizationQueries";
 
 // Passed to Select as items so the closed trigger shows "Monday", not "1".
 const WEEKDAY_ITEMS = WEEKDAYS.map((label, index) => ({
@@ -82,6 +84,7 @@ export function WeekdaySelect({
  *  credits: the brief is built from free reads and stored data. */
 export function RifzaPage({ projectId }: { projectId: string }) {
   const client = useQueryClient();
+  const canManageBilling = useCanManageBilling();
   const overview = useQuery({
     queryKey: analystKey(projectId),
     queryFn: () => getOverview(projectId),
@@ -119,10 +122,20 @@ export function RifzaPage({ projectId }: { projectId: string }) {
         </p>
       ) : null}
       {data && !data.allowed ? (
+        <RifzaAddOnCard canManageBilling={canManageBilling} />
+      ) : null}
+      {data?.addOn?.active &&
+      !data.addOn.unlimited &&
+      data.addOn.activeUntil ? (
         <p role="status" className="text-sm text-muted-foreground">
-          Rifza needs a paid plan.{" "}
-          <Link to="/billing/plan" className="underline underline-offset-4">
-            See plans
+          Rifza add-on: {daysLeft(data.addOn.activeUntil)} days and{" "}
+          {data.addOn.creditsLeft.toLocaleString("en-US")} Rifza credits left.{" "}
+          <Link
+            to="/billing"
+            hash="rifza"
+            className="underline underline-offset-4"
+          >
+            Renew
           </Link>
         </p>
       ) : null}
