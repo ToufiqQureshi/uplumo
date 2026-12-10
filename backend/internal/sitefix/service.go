@@ -357,7 +357,8 @@ func (s *Service) Apply(ctx context.Context, org, projectID, userID string, in A
 	if err != nil {
 		return ApplyResult{}, err
 	}
-	var result ApplyResult
+	// Fixes is never null: the screen expects a list, empty when nothing changed.
+	result := ApplyResult{Fixes: []Fix{}}
 	err = pgx.BeginFunc(ctx, s.Repo.DB, func(tx pgx.Tx) error {
 		if err := lockPage(ctx, tx, projectID, in.PageID); err != nil {
 			return err
