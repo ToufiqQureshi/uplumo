@@ -28,7 +28,7 @@ type Deps struct {
 
 // Mount registers GrowMy's routes under a project. Every route is a POST with
 // a JSON body. Only chat/ask can start paid work; overview, schedule, preview,
-// chat/turns and chat/clear read and write rows or make free reads.
+// chat/turns, chat/clear and memory/* read and write rows or make free reads.
 func Mount(mux *http.ServeMux, d Deps) {
 	if d.Logger == nil {
 		d.Logger = slog.Default()
@@ -89,6 +89,38 @@ func Mount(mux *http.ServeMux, d Deps) {
 			return nil, err
 		}
 		return map[string]bool{"ok": true}, r.svc.ClearTurns(r.ctx, r.org, r.project)
+	})))
+	// What GrowMy knows about the business: free reads and writes of rows.
+	mux.Handle(base+"memory", protect(handle(d, func(r request) (any, error) {
+		if err := r.decode(&struct{}{}); err != nil {
+			return nil, err
+		}
+		return r.svc.Memory(r.ctx, r.org, r.project)
+	})))
+	mux.Handle(base+"memory/add", protect(handle(d, func(r request) (any, error) {
+		var in FactInput
+		if err := r.decode(&in); err != nil {
+			return nil, err
+		}
+		user, ok := auth.UserFromContext(r.ctx)
+		if !ok {
+			return nil, errors.New("growmy memory request without user")
+		}
+		return r.svc.AddFact(r.ctx, r.org, r.project, user.ID, in)
+	})))
+	mux.Handle(base+"memory/update", protect(handle(d, func(r request) (any, error) {
+		var in FactInput
+		if err := r.decode(&in); err != nil {
+			return nil, err
+		}
+		return r.svc.UpdateFact(r.ctx, r.org, r.project, in)
+	})))
+	mux.Handle(base+"memory/delete", protect(handle(d, func(r request) (any, error) {
+		var in FactInput
+		if err := r.decode(&in); err != nil {
+			return nil, err
+		}
+		return r.svc.DeleteFact(r.ctx, r.org, r.project, in.ID)
 	})))
 }
 

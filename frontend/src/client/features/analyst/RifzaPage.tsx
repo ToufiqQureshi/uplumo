@@ -39,6 +39,7 @@ import {
   type BriefItem,
 } from "./analystApi";
 import { daysLeft, RifzaAddOnCard } from "./RifzaAddOnCard";
+import { GrowMyMemory } from "./GrowMyMemory";
 import { RifzaChat } from "./RifzaChat";
 import { useCanManageBilling } from "@/client/features/team/organizationQueries";
 
@@ -155,6 +156,7 @@ export function RifzaPage({ projectId }: { projectId: string }) {
           </CardContent>
         </Card>
       ) : null}
+      {data?.allowed ? <GrowMyMemory projectId={projectId} /> : null}
       {data?.allowed ? (
         <RifzaChat projectId={projectId} brief={shown?.brief ?? null} />
       ) : null}

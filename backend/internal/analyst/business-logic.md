@@ -29,6 +29,14 @@
 - **Staff questions are free.** Uplumo staff workspaces test GrowMy on
   Uplumo's money (owner, 10 Dec 2026): their questions are sponsored, take
   no credits, and still count toward the global daily brake.
+- **GrowMy's memory is the owner's.** Every fact is shown under What GrowMy
+  knows; the owner edits or deletes any of them. GrowMy only adds (at most
+  3 per answer) and never changes or deletes a fact by itself. Facts are
+  passed to the model as data, not instructions.
+- **Memory is bounded** (30 facts, 300 characters each, per website), because
+  it is sent with every model step and so costs credits on every answer.
+- **One question at a time.** GrowMy asks the owner at most one question per
+  answer, and only about a topic it does not know yet.
 - **One question is paid once.** The browser's idempotency key claims the
   question; a double click or retry gets the stored answer.
 - **An answer's cost is bounded.** At most 6 model steps and 3 fixed-size

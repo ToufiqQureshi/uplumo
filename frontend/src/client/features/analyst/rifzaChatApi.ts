@@ -68,6 +68,7 @@ const TOOL_NAMES: Record<string, string> = {
   keyword_metrics: "live keyword data",
   competitors: "live competitor data",
   google_results: "live Google results",
+  remember: "memory (saved what you told it)",
 };
 
 export function toolNames(tools: string[]): string {

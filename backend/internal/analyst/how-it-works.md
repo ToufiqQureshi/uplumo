@@ -25,7 +25,13 @@
    lookups) and answers with next steps. Under each answer it shows what it
    used and how many GrowMy credits it cost. If GrowMy's credits run out, it
    asks whether to use your plan's credits for that question.
-8. Three days before the add-on ends, and again on the last day, owners and
+8. **What GrowMy knows**, above the chat: GrowMy asks five short questions,
+   one at a time (what you sell, your customers and markets, competitors,
+   key pages, what counts as a lead or sale). Answer, or click Later. Add
+   anything else, and edit or delete any line. When you tell GrowMy something
+   lasting in the chat, it saves it here too and says so. All of this is
+   free; GrowMy reads it before every answer.
+9. Three days before the add-on ends, and again on the last day, owners and
    admins get an email with a link to **Renew** (Usage & credits page).
    Renewing early adds 30 days to the time left and keeps unused GrowMy
    credits. When it ends, the brief and the email stop until it is renewed;

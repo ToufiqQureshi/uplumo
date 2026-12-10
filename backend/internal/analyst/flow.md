@@ -77,6 +77,19 @@ idempotencyKey, useWorkspaceCredits}` -> `Service.Ask`
 at the price cap, 3 lookups): about $0.13, ~170 GrowMy credits. 15,000 GrowMy
 credits are ~90 worst-case or several hundred typical answers.
 
+## What GrowMy knows (memory)
+
+Screen card -> `POST /analyst/memory`, `memory/add`, `memory/update`,
+`memory/delete` -> `memory.go` -> `go_rifza_facts`. Rows only: **0 paid calls,
+0 credits.** `add` takes a per-website advisory lock, so the 30-fact limit
+holds under concurrent requests.
+
+In the chat, the facts and the still-open questions go into GrowMy's
+instructions for every model step. `remember` (free tool, at most 3 per
+answer) saves a fact with source `growmy`. Cost: the facts add at most
+~3,000 input tokens per step: typically 2–3 GrowMy credits per answer,
+at most ~20 (6 steps at the price cap).
+
 ## Renewal reminders (same 10-minute job)
 
 `RemindRenewals`: for add-ons ending within a day (then within three days,
