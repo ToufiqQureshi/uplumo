@@ -74,28 +74,52 @@ func (s *Service) RunDue(ctx context.Context) (int, error) {
 }
 
 // queue inserts this week's brief for every enabled schedule that is due and
-// was on before its due time. The partial unique index on (project, week)
-// makes a second insert, from any replica, a no-op.
+// was on before its due time, reading schedules a page at a time so none is
+// starved however many there are. Schedules already queued this week are
+// skipped. The partial unique index on (project, week) makes a second insert,
+// from any replica, a no-op.
 func (s *Service) queue(ctx context.Context, now time.Time) error {
-	rows, err := s.DB.Query(ctx, `SELECT project_id, organization_id, weekday, recipients, active_since
-		FROM go_analyst_schedules WHERE enabled ORDER BY project_id LIMIT $1`, maxQueuePerRun)
+	return s.queuePages(ctx, now, maxQueuePerRun)
+}
+
+func (s *Service) queuePages(ctx context.Context, now time.Time, page int) error {
+	after := ""
+	for {
+		read, last, err := s.queuePage(ctx, now, after, page)
+		if err != nil || read < page {
+			return err
+		}
+		after = last
+	}
+}
+
+// queuePage queues the due schedules among the next page after the project
+// ID after, and returns how many it read and the last project ID.
+func (s *Service) queuePage(ctx context.Context, now time.Time, after string, page int) (int, string, error) {
+	week := Week(now)
+	rows, err := s.DB.Query(ctx, `SELECT s.project_id, s.organization_id, s.weekday, s.recipients, s.active_since
+		FROM go_analyst_schedules s
+		WHERE s.enabled AND s.project_id > $2
+			AND NOT EXISTS (SELECT 1 FROM go_analyst_briefs b WHERE b.project_id = s.project_id AND b.week = $3 AND b.trigger = 'schedule')
+		ORDER BY s.project_id LIMIT $1`, page, after, week)
 	if err != nil {
-		return fmt.Errorf("list analyst schedules: %w", err)
+		return 0, "", fmt.Errorf("list analyst schedules: %w", err)
 	}
 	type due struct {
 		project, org string
 		recipients   []string
 	}
 	var list []due
-	week := Week(now)
+	read, last := 0, after
 	for rows.Next() {
 		var d due
 		var weekday int
 		var since time.Time
 		if err := rows.Scan(&d.project, &d.org, &weekday, &d.recipients, &since); err != nil {
 			rows.Close()
-			return fmt.Errorf("read analyst schedule: %w", err)
+			return 0, "", fmt.Errorf("read analyst schedule: %w", err)
 		}
+		read, last = read+1, d.project
 		at := dueAt(now, weekday)
 		if now.Before(at) || !since.Before(at) || len(d.recipients) == 0 {
 			continue
@@ -104,16 +128,16 @@ func (s *Service) queue(ctx context.Context, now time.Time) error {
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return fmt.Errorf("iterate analyst schedules: %w", err)
+		return 0, "", fmt.Errorf("iterate analyst schedules: %w", err)
 	}
 	for _, d := range list {
 		if _, err := s.DB.Exec(ctx, `INSERT INTO go_analyst_briefs (id, organization_id, project_id, week, trigger, status, recipients, next_attempt_at, created_at)
 			VALUES ($1,$2,$3,$4,'schedule','pending',$5,$6,$6) ON CONFLICT (project_id, week) WHERE trigger = 'schedule' DO NOTHING`,
 			"brief-"+rand.Text(), d.org, d.project, week, d.recipients, now); err != nil {
-			return fmt.Errorf("queue analyst brief: %w", err)
+			return 0, "", fmt.Errorf("queue analyst brief: %w", err)
 		}
 	}
-	return nil
+	return read, last, nil
 }
 
 type job struct {

@@ -39,6 +39,7 @@ func mountExplorer(mux *http.ServeMux, d Deps, protect func(http.Handler) http.H
 	mux.Handle(base+"overview", protect(explorerRoute(d, (*Service).GetExplorerOverview)))
 	mux.Handle(base+"report", protect(explorerRoute(d, (*Service).RunExplorerReport)))
 	mux.Handle(base+"compatibility", protect(explorerRoute(d, (*Service).CheckExplorerCompatibility)))
+	mux.Handle(base+"search-pages", protect(http.HandlerFunc(d.searchPages)))
 	mux.Handle(base+"metadata", protect(explorerRoute(d, func(s *Service, ctx context.Context, projectID string, _ struct{}) (ExplorerMetadata, error) {
 		return s.GetExplorerMetadata(ctx, projectID)
 	})))

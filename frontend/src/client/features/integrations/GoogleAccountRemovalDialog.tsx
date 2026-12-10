@@ -48,6 +48,7 @@ export function GoogleAccountRemovalDialog({
               "searchPerformance",
               "searchPerformanceTable",
               "dashboardGscReport",
+              "ga4SearchPages",
               "dashboardActivation",
             ]
           : [
@@ -57,6 +58,7 @@ export function GoogleAccountRemovalDialog({
               "ga4Report",
               "ga4Metadata",
               "ga4Compatibility",
+              "ga4SearchPages",
               "dashboardActivation",
             ];
       await Promise.all(

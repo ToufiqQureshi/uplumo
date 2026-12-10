@@ -74,6 +74,39 @@ export function hasNoDataForSearchType(
   );
 }
 
+/** Why a report came back with no impressions at all: a brand filter on a
+ *  property Google gives no brand split for, or a search type the site has
+ *  no data in. Null when filters simply narrowed it to nothing. */
+export function emptyReportReason(
+  searchType: GscSearchType,
+  impressions: number,
+  previousImpressions: number,
+  filters: {
+    pageFilter?: unknown;
+    queryFilter?: unknown;
+    country?: string;
+    device?: string;
+    brand?: string;
+  },
+): "brand" | "type" | null {
+  if (impressions !== 0 || previousImpressions !== 0) return null;
+  if (filters.brand) return "brand";
+  const narrowed = Boolean(
+    filters.pageFilter ||
+    filters.queryFilter ||
+    filters.country ||
+    filters.device,
+  );
+  return hasNoDataForSearchType(
+    searchType,
+    impressions,
+    previousImpressions,
+    narrowed,
+  )
+    ? "type"
+    : null;
+}
+
 export function noDataForSearchTypeMessage(searchType: GscSearchType): string {
   return `Google has no ${SEARCH_TYPE_LABELS[searchType]} data for this site in this period.`;
 }

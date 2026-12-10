@@ -21,6 +21,8 @@ build any report from the property's own dimensions and metrics. The dashboard
 | `ga4ReportInsights.ts`     | What stands out in an Explore report                                                                                           |
 | `ga4Fields.ts`             | Formatting by Google's metric type, presets                                                                                    |
 | `ga4Api.ts`                | Calls and Zod schemas; `ga4OverviewQueryOptions` shared with the dashboard                                                     |
+| `SearchPagesCard.tsx`      | "From Google search to results": top search pages, their searches, organic visits, engagement, key events                      |
+| `searchPages.ts`           | Notes on those pages: clicks but no key events, converts well, visitors leave fast, not seen in Analytics                      |
 | `../dashboard/Ga4Card.tsx` | Dashboard card, same query as the tab                                                                                          |
 
 ## Routes (all `POST`, project access required)
@@ -33,5 +35,6 @@ Backend: `backend/internal/ga4/explorer.go`, `explorer_handler.go`.
 | `.../explorer/report`                         | 1-4 dimensions, 1-10 metrics, sort, filter, 50 rows a page, both periods and totals                                                         |
 | `.../explorer/metadata`                       | Every dimension and metric of the property, custom ones included                                                                            |
 | `.../explorer/compatibility`                  | Fields Google cannot combine with the current selection                                                                                     |
+| `.../explorer/search-pages`                   | Search Console pages + their top 3 searches joined by page URL with Analytics organic landing pages (`search_pages.go`), top 50 by clicks   |
 
 No tables of our own; nothing is stored.
