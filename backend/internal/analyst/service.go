@@ -62,9 +62,11 @@ type Service struct {
 	// RenewTemplateID is the Loops email reminding owners to renew the
 	// add-on; empty means no reminders are sent.
 	RenewTemplateID string
-	PublicURL       string
-	Logger          *slog.Logger
-	Now             func() time.Time
+	// Chat is Rifza's chat; without a model it answers ErrChatUnavailable.
+	Chat      Chat
+	PublicURL string
+	Logger    *slog.Logger
+	Now       func() time.Time
 }
 
 func (s *Service) now() time.Time {

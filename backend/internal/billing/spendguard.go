@@ -91,6 +91,9 @@ func (g *SpendGuard) Hold(ctx context.Context, req spend.Request) (spend.Hold, e
 		}
 	}
 	credits := CreditsForUSD(req.EstimateUSD)
+	if spend.RifzaCredits(ctx) && g.chargeCredits && credits > 0 && !h.sponsored {
+		return g.holdRifza(ctx, req, h, credits)
+	}
 	if !g.chargeCredits || credits == 0 || h.sponsored {
 		// Nothing is reserved, so there is nothing to make atomic.
 		if err := g.checkDaily(ctx, g.db, req.EstimateUSD); err != nil {
@@ -197,6 +200,9 @@ func spendTodayUSD(ctx context.Context, q querier, orgID string) (float64, error
 			+ (SELECT COALESCE(sum(amount_credits), 0)::float8 FROM go_billing_credit_reservations
 			 WHERE status = 'reserved' AND created_at >= date_trunc('day', now(), 'UTC') AND ($1 = '' OR organization_id = $1))
 			  / $2
+			+ (SELECT COALESCE(sum(held_credits), 0)::float8 FROM go_rifza_holds
+			 WHERE status = 'held' AND created_at >= date_trunc('day', now(), 'UTC') AND ($1 = '' OR organization_id = $1))
+			  / $2
 	`, orgID, CreditMarkupMultiplier*CreditsPerUSD).Scan(&spent)
 	if err != nil {
 		return 0, fmt.Errorf("read today's provider spend: %w", err)
@@ -210,7 +216,10 @@ type creditHold struct {
 	feature       spend.Feature
 	endpoint      string
 	reservationID string
-	reserved      int64
+	// rifzaHoldID is set when the hold spends Rifza add-on credits
+	// (spend.WithRifzaCredits); reserved is then the Rifza credits held.
+	rifzaHoldID string
+	reserved    int64
 	// sponsored work is paid by Uplumo (a free run): nothing is reserved from
 	// the workspace and the customer is never charged.
 	sponsored bool
@@ -275,6 +284,11 @@ func (h *creditHold) SettleProviderCost(ctx context.Context, providerCostUSD, cu
 	h.stopHeartbeat()
 	if providerCostUSD < 0 || math.IsNaN(providerCostUSD) || math.IsInf(providerCostUSD, 0) || customerCostUSD < 0 || math.IsNaN(customerCostUSD) || math.IsInf(customerCostUSD, 0) {
 		// The cost is unknown, so keep the whole hold rather than give it back.
+		if h.rifzaHoldID != "" {
+			if err := h.guard.settleRifza(ctx, h, 0, float64(h.reserved)/CreditsPerProviderUSD, endpoint); err != nil {
+				return fmt.Errorf("settle rifza hold at its ceiling: %w", err)
+			}
+		}
 		if h.reservationID != "" {
 			if _, err := h.guard.ledger.SettleUpTo(ctx, h.reservationID, h.reserved); err != nil {
 				return fmt.Errorf("settle hold at its ceiling: %w", err)
@@ -284,6 +298,9 @@ func (h *creditHold) SettleProviderCost(ctx context.Context, providerCostUSD, cu
 	}
 	if endpoint == "" {
 		endpoint = h.endpoint
+	}
+	if h.rifzaHoldID != "" {
+		return h.guard.settleRifza(ctx, h, providerCostUSD, customerCostUSD, endpoint)
 	}
 	if h.sponsored {
 		// Uplumo pays for this work on purpose: record it, never charge it.

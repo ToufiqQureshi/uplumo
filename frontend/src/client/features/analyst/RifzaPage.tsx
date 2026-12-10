@@ -39,6 +39,7 @@ import {
   type BriefItem,
 } from "./analystApi";
 import { daysLeft, RifzaAddOnCard } from "./RifzaAddOnCard";
+import { RifzaChat } from "./RifzaChat";
 import { useCanManageBilling } from "@/client/features/team/organizationQueries";
 
 // Passed to Select as items so the closed trigger shows "Monday", not "1".
@@ -104,7 +105,7 @@ export function RifzaPage({ projectId }: { projectId: string }) {
     <div className="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-6">
       <PageHeader
         title="Rifza"
-        description="Your SEO analyst. Every week Rifza reads your Google data, tracked keywords, opportunities and site audit, and tells you what changed and what to do first. No credits used."
+        description="Your AI SEO analyst. Every week Rifza reads your Google data, tracked keywords, opportunities and site audit and tells you what changed and what to do first (no credits). Ask Rifza anything about your website below."
         actions={
           <Button
             disabled={preview.isPending || data?.allowed === false}
@@ -153,6 +154,9 @@ export function RifzaPage({ projectId }: { projectId: string }) {
             finds.
           </CardContent>
         </Card>
+      ) : null}
+      {data?.allowed ? (
+        <RifzaChat projectId={projectId} brief={shown?.brief ?? null} />
       ) : null}
       {data ? (
         <ScheduleCard

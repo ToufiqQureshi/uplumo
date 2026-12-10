@@ -18,7 +18,14 @@
 5. A week with nothing to report sends no email.
 6. Rifza never starts a paid check. Rankings and opportunities come from the
    checks you already run; to see more, run those.
-7. Three days before the add-on ends, and again on the last day, owners and
+7. **Ask Rifza** under the brief. Quick replies ("What should I do first?",
+   "What went well?", "What should I watch?") come from the brief and are
+   free. Type any question about your website: Rifza reads your data, buys
+   live keyword, competitor or Google data only when needed (at most three
+   lookups) and answers with next steps. Under each answer it shows what it
+   used and how many Rifza credits it cost. If Rifza's credits run out, it
+   asks whether to use your plan's credits for that question.
+8. Three days before the add-on ends, and again on the last day, owners and
    admins get an email with a link to **Renew** (Usage & credits page).
    Renewing early adds 30 days to the time left and keeps unused Rifza
    credits. When it ends, the brief and the email stop until it is renewed;

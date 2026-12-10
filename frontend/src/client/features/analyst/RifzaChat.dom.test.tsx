@@ -1,0 +1,166 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ApiError } from "@/client/lib/uplumoApi";
+import type * as ChatApi from "./rifzaChatApi";
+import { askRifza, getTurns, type RifzaTurn } from "./rifzaChatApi";
+import type { Brief } from "./analystApi";
+import { RifzaChat } from "./RifzaChat";
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children }: { children?: React.ReactNode }) => <a>{children}</a>,
+}));
+vi.mock("./rifzaChatApi", async (importOriginal) => ({
+  ...(await importOriginal<typeof ChatApi>()),
+  getTurns: vi.fn(),
+  askRifza: vi.fn(),
+  clearTurns: vi.fn(),
+}));
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+const brief: Brief = {
+  week: "2026-W50",
+  projectName: "Acme",
+  generatedAt: "2026-12-07T08:00:00Z",
+  periodStart: "2026-11-08",
+  periodEnd: "2026-12-05",
+  headline: "Clicks are up.",
+  numbers: [],
+  actions: [
+    { kind: "x", title: "Rewrite the pricing title", detail: "", path: "/" },
+  ],
+  wins: [],
+  watch: [],
+  sources: {
+    searchConsole: true,
+    analytics: false,
+    rankings: false,
+    opportunities: false,
+    audit: false,
+  },
+  empty: false,
+};
+
+const answered: RifzaTurn = {
+  id: "t1",
+  question: "How is my site?",
+  answer: "**Clicks rose 20%.**",
+  tools: ["search_console", "keyword_metrics"],
+  credits: 37,
+  fundedBy: "rifza",
+  status: "done",
+  error: "",
+  createdAt: "2026-12-07T08:00:00Z",
+};
+
+let host: HTMLDivElement;
+let root: Root;
+
+async function settle() {
+  for (let i = 0; i < 6; i++) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+}
+
+async function show() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={client}>
+        <RifzaChat projectId="p1" brief={brief} />
+      </QueryClientProvider>,
+    );
+  });
+  await settle();
+}
+
+function button(name: string) {
+  const found = [...host.querySelectorAll("button")].find((b) =>
+    b.textContent?.includes(name),
+  );
+  if (!found) throw new Error(`no button ${name}`);
+  return found;
+}
+
+async function type(text: string) {
+  const box = host.querySelector("textarea")!;
+  await act(async () => {
+    // React ignores a plain `box.value = ...`, so the native setter is used.
+    /* oxlint-disable typescript-eslint(unbound-method) */
+    const set = Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      "value",
+    )?.set;
+    set?.call(box, text);
+    /* oxlint-enable typescript-eslint(unbound-method) */
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+beforeEach(() => {
+  vi.mocked(getTurns).mockReset().mockResolvedValue({
+    turns: [],
+    available: true,
+  });
+  vi.mocked(askRifza).mockReset();
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+});
+
+it("answers quick replies from the brief without asking the server", async () => {
+  await show();
+  await act(async () => button("What should I do first?").click());
+  expect(host.textContent).toContain("Rewrite the pricing title");
+  expect(askRifza).not.toHaveBeenCalled();
+});
+
+it("shows an answer with the tools it used and what it cost", async () => {
+  vi.mocked(getTurns).mockResolvedValue({ turns: [answered], available: true });
+  await show();
+  const text = host.textContent ?? "";
+  expect(text).toContain("Clicks rose 20%.");
+  expect(text).toContain("Used Search Console, live keyword data.");
+  expect(text).toContain("37 Rifza credits.");
+});
+
+it("asks before using the plan's credits when Rifza's run out", async () => {
+  vi.mocked(askRifza)
+    .mockRejectedValueOnce(new ApiError(402, "rifza_credits", "out"))
+    .mockResolvedValueOnce({ ...answered, fundedBy: "workspace" });
+  await show();
+  await type("Who are my competitors?");
+  await act(async () => button("Ask").click());
+  await settle();
+  expect(host.textContent).toContain("Use your plan's credits");
+  const first = vi.mocked(askRifza).mock.calls[0][1];
+  expect(first.useWorkspaceCredits).toBe(false);
+  await act(async () => button("Use plan credits").click());
+  await settle();
+  const second = vi.mocked(askRifza).mock.calls[1][1];
+  expect(second).toMatchObject({
+    question: "Who are my competitors?",
+    useWorkspaceCredits: true,
+  });
+  expect(second.idempotencyKey).not.toBe(first.idempotencyKey);
+});
+
+it("keeps quick replies when typed questions are not set up", async () => {
+  vi.mocked(getTurns).mockResolvedValue({ turns: [], available: false });
+  await show();
+  expect(host.querySelector("textarea")).toBeNull();
+  expect(host.textContent).toContain("not set up on this server yet");
+  expect(host.textContent).toContain("What should I do first?");
+});

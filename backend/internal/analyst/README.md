@@ -24,6 +24,7 @@ Rifza is a paid add-on (`plans.RifzaPackID`, ₹5,499 / $69 for 30 days and
 | `service.go`  | Schedule save, overview, preview (reused for an hour), `Build`                |
 | `job.go`      | The ten-minute job: queue the week's brief, claim, write once, email, retry   |
 | `renew.go`    | Renewal reminders: three days before and on the last day, once each           |
+| `chat.go`     | Ask Rifza: model steps, free and paid tools, turns, Rifza-credit funding      |
 | `handler.go`  | The HTTP routes                                                               |
 
 Also used: `gsc/totals.go` (`GetTotals`) and `audit/summary.go`
@@ -34,6 +35,7 @@ Also used: `gsc/totals.go` (`GetTotals`) and `audit/summary.go`
 - `/api/v1/projects/{projectId}/analyst/overview`
 - `/api/v1/projects/{projectId}/analyst/schedule`
 - `/api/v1/projects/{projectId}/analyst/preview`
+- `/api/v1/projects/{projectId}/analyst/chat/turns`, `chat/ask` (the only one that spends), `chat/clear`
 
 Billing: `GET /api/v1/billing/rifza` (the add-on, its price and whether
 this workspace can buy it).
@@ -46,6 +48,8 @@ this workspace can buy it).
 - `go_rifza_access`: one row per workspace that ever bought Rifza: until
   when it runs, Rifza credits left, and which end date each reminder was
   sent for.
+- `go_rifza_holds`: Rifza credits held for each paid call and what it really cost.
+- `go_rifza_turns`: each question and answer, unique per website and idempotency key.
 
 ## Configuration
 
@@ -57,3 +61,5 @@ this workspace can buy it).
 - `PADDLE_PRICE_ID_RIFZA_30`: a one-time $69 Paddle price, tax added on
   top. **Required before deploying**: without it Paddle selling is turned
   off for every pack and plan (`EnablePaddle` is all or nothing).
+- `OPENROUTER_API_KEY` turns typed questions on; `RIFZA_MODEL` overrides the model.
+  `DATAFORSEO_API_KEY` turns on the paid lookups.
