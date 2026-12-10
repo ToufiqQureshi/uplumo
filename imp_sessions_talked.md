@@ -1,3 +1,9 @@
+## 10 Dec 2026 — Rifza is now GrowMy
+
+- Owner: the analyst's name is **GrowMy**, not Rifza. Done: every screen, URL `/p/$projectId/growmy` (`/rifza` redirects), pricing page, chat persona, Loops emails (sender `growmy@mail.uplumo.com`, name from `analystName`), Paddle product name. Code names (`rifza_30`, `go_rifza_*`, `PADDLE_PRICE_ID_RIFZA_30`) stay so payments and data keep working.
+- Live QA after #410–#412: chat answered from Search Console but could not list pages by clicks; GrowMy now reads the top 10 pages (free). "Quick replies are free" no longer shows without a brief. #410, #411, #412 live; Paddle $69 price `pri_01m9ffd9wqearbpccbp7qe4pbn`; Railway variables set.
+- Open: staff workspace chat spends plan credits (no add-on row for staff); owner to say if staff should be free.
+
 ## 9–10 Dec 2026 — Rifza becomes a paid AI add-on
 
 - Owner: Rifza is **not part of any plan**; it is a separate add-on at **₹5,499 (Razorpay) and $69 + tax (Paddle)**. Rifza is AI: it calls **DataForSEO** and **OpenRouter DeepSeek V4 Pro**, knows the whole site (GSC, GA4, audit, competitors), chats with the user and asks questions, writes blogs from the user's images in the site's theme and **publishes only after approval**, runs technical audits. "Sabse best banana, kuch incomplete mat chodna."

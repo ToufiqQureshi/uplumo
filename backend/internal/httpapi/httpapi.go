@@ -144,7 +144,7 @@ type Deps struct {
 	ContentBriefs contenteditor.BriefGetter
 	// Opportunities serves the weekly SEO opportunities; nil answers 503.
 	Opportunities *opportunities.Service
-	// Analyst serves Rifza, the weekly SEO analyst; nil answers 503.
+	// Analyst serves GrowMy, the weekly SEO analyst; nil answers 503.
 	Analyst             *analyst.Service
 	ProjectsRepo        contenteditor.ProjectMarket
 	ContentImages       contenteditor.ImageStore

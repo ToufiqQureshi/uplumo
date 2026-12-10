@@ -654,7 +654,7 @@ func planLimits(plan planCatalog.Definition, currency string) []string {
 	}
 	if plan.Allows(planCatalog.RifzaAddOn) {
 		if pack, ok := planCatalog.GetPack(planCatalog.RifzaPackID); ok {
-			limits = append(limits, fmt.Sprintf("Add Rifza, your AI SEO analyst, for %s%s per %d days", formatMoney(pack.Price(currency), currency), taxNote(currency), pack.RifzaDays))
+			limits = append(limits, fmt.Sprintf("Add GrowMy, your AI SEO analyst, for %s%s per %d days", formatMoney(pack.Price(currency), currency), taxNote(currency), pack.RifzaDays))
 		}
 	}
 	if plan.TrackedKeywords > 0 {
@@ -867,7 +867,7 @@ func packOffers(currency string) []PackOffer {
 		case pack.Sites > 0:
 			detail = fmt.Sprintf("Raises your website limit by %d for %d days from payment. Buy one for each extra website.", pack.Sites, planCatalog.SiteAddOnDays)
 		case pack.RifzaDays > 0:
-			detail = fmt.Sprintf("Rifza, your AI SEO analyst, for %d days from payment, with %s Rifza credits of its own; your plan's credits are not used without asking. Renewing early adds the days. One payment, not a subscription.",
+			detail = fmt.Sprintf("GrowMy, your AI SEO analyst, for %d days from payment, with %s GrowMy credits of its own; your plan's credits are not used without asking. Renewing early adds the days. One payment, not a subscription.",
 				pack.RifzaDays, formatNumber(pack.RifzaCredits))
 		}
 		offers = append(offers, PackOffer{

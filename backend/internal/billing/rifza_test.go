@@ -24,7 +24,7 @@ func (f *fixture) rifza(t *testing.T) RifzaAccess {
 	return got
 }
 
-// buyRifza pays for the Rifza add-on in rupees through the signed webhook.
+// buyRifza pays for the GrowMy add-on in rupees through the signed webhook.
 func (f *fixture) buyRifza(ctx context.Context, t *testing.T) TopUpCheckout {
 	t.Helper()
 	order, err := f.svc.CheckoutTopUp(ctx, f.org, plans.RifzaPackID, plans.INR)
@@ -60,11 +60,11 @@ func TestRifzaAddOnStartsAfterPaymentWithItsOwnCredits(t *testing.T) {
 
 	got := f.rifza(t)
 	if !got.Active || got.CreditsLeft != plans.RifzaAddOnCredits {
-		t.Fatalf("after purchase = %+v, want active with %d Rifza credits", got, plans.RifzaAddOnCredits)
+		t.Fatalf("after purchase = %+v, want active with %d GrowMy credits", got, plans.RifzaAddOnCredits)
 	}
 	near(t, got.ActiveUntil, time.Now().AddDate(0, 0, plans.RifzaAddOnDays))
 	if after := f.balance(t); after != before {
-		t.Fatalf("workspace credits %d -> %d; Rifza's credits must stay apart", before, after)
+		t.Fatalf("workspace credits %d -> %d; GrowMy's credits must stay apart", before, after)
 	}
 	if ok, err := f.svc.RifzaGate().HasPaidPlan(ctx, f.org); !ok || err != nil {
 		t.Fatalf("gate after purchase = %v, %v", ok, err)
@@ -75,7 +75,7 @@ func TestRifzaAddOnStartsAfterPaymentWithItsOwnCredits(t *testing.T) {
 		t.Fatalf("second capture on the same order = %q, %v; want duplicate", got, err)
 	}
 	if again := f.rifza(t); again.CreditsLeft != plans.RifzaAddOnCredits {
-		t.Fatalf("redelivered payment changed Rifza to %+v", again)
+		t.Fatalf("redelivered payment changed GrowMy to %+v", again)
 	}
 }
 
@@ -126,7 +126,7 @@ func TestRifzaOfferFollowsThePlan(t *testing.T) {
 		t.Fatalf("free workspace offer = %+v, %v; want the pack shown but not buyable", free, err)
 	}
 	if _, err := f.svc.CheckoutTopUp(ctx, f.org, plans.RifzaPackID, plans.INR); err == nil {
-		t.Fatal("a free workspace bought Rifza")
+		t.Fatal("a free workspace bought GrowMy")
 	}
 	f.onPlan(ctx, t, PlanBasic)
 	if paid, err := f.svc.RifzaOffer(ctx, f.org); err != nil || !paid.CanBuy {
@@ -142,7 +142,7 @@ func TestStaffWorkspaceAlwaysHasRifza(t *testing.T) {
 	f.addMember(ctx, t, staff, "owner", true)
 	got := f.rifza(t)
 	if !got.Active || !got.Unlimited {
-		t.Fatalf("staff Rifza = %+v, want active and unlimited", got)
+		t.Fatalf("staff GrowMy = %+v, want active and unlimited", got)
 	}
 	if offer, err := f.svc.RifzaOffer(ctx, f.org); err != nil || offer.CanBuy {
 		t.Fatalf("staff offer = %+v, %v; staff never pays", offer, err)
@@ -190,6 +190,6 @@ func TestRifzaInDollarsThroughPaddle(t *testing.T) {
 		t.Fatalf("after Paddle payment = %+v", got)
 	}
 	if got := f.balance(t); got != 0 {
-		t.Fatalf("workspace balance = %d, want 0: the add-on grants Rifza credits only", got)
+		t.Fatalf("workspace balance = %d, want 0: the add-on grants GrowMy credits only", got)
 	}
 }

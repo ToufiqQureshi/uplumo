@@ -48,7 +48,7 @@ const WEEKDAY_ITEMS = WEEKDAYS.map((label, index) => ({
   label,
 }));
 
-/** The day Rifza's weekly email goes out. */
+/** The day GrowMy's weekly email goes out. */
 export function WeekdaySelect({
   weekday,
   disabled,
@@ -81,7 +81,7 @@ export function WeekdaySelect({
   );
 }
 
-/** Rifza's page: this week's brief and the weekly email. Nothing here spends
+/** GrowMy's page: this week's brief and the weekly email. Nothing here spends
  *  credits: the brief is built from free reads and stored data. */
 export function RifzaPage({ projectId }: { projectId: string }) {
   const client = useQueryClient();
@@ -104,8 +104,8 @@ export function RifzaPage({ projectId }: { projectId: string }) {
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-6">
       <PageHeader
-        title="Rifza"
-        description="Your AI SEO analyst. Every week Rifza reads your Google data, tracked keywords, opportunities and site audit and tells you what changed and what to do first (no credits). Ask Rifza anything about your website below."
+        title="GrowMy"
+        description="Your AI SEO analyst. Every week GrowMy reads your Google data, tracked keywords, opportunities and site audit and tells you what changed and what to do first (no credits). Ask GrowMy anything about your website below."
         actions={
           <Button
             disabled={preview.isPending || data?.allowed === false}
@@ -129,8 +129,8 @@ export function RifzaPage({ projectId }: { projectId: string }) {
       !data.addOn.unlimited &&
       data.addOn.activeUntil ? (
         <p role="status" className="text-sm text-muted-foreground">
-          Rifza add-on: {daysLeft(data.addOn.activeUntil)} days and{" "}
-          {data.addOn.creditsLeft.toLocaleString("en-US")} Rifza credits left.{" "}
+          GrowMy add-on: {daysLeft(data.addOn.activeUntil)} days and{" "}
+          {data.addOn.creditsLeft.toLocaleString("en-US")} GrowMy credits left.{" "}
           <Link
             to="/billing"
             hash="rifza"
@@ -150,7 +150,7 @@ export function RifzaPage({ projectId }: { projectId: string }) {
       ) : data?.allowed ? (
         <Card>
           <CardContent className="py-8 text-sm text-muted-foreground">
-            No brief yet. Click “Preview this week's brief” to see what Rifza
+            No brief yet. Click “Preview this week's brief” to see what GrowMy
             finds.
           </CardContent>
         </Card>
@@ -269,7 +269,7 @@ function ScheduleCard({
       <CardHeader>
         <CardTitle>Weekly email</CardTitle>
         <CardDescription>
-          Rifza emails the brief after 08:00 UTC on the day you choose. Weeks
+          GrowMy emails the brief after 08:00 UTC on the day you choose. Weeks
           with nothing to report send nothing.
         </CardDescription>
       </CardHeader>

@@ -53,7 +53,7 @@ func askTools(calls ...openrouter.ToolCall) openrouter.Result {
 	return openrouter.Result{ToolCalls: calls, Usage: openrouter.Usage{CostUSD: 0.002}}
 }
 
-// fakeMeter records each hold: its ceiling, whether it was on Rifza's
+// fakeMeter records each hold: its ceiling, whether it was on GrowMy's
 // credits, and the cost it settled.
 type fakeMeter struct {
 	mu      sync.Mutex
@@ -136,10 +136,10 @@ func TestRifzaAnswersFromTheWebsitesDataOnRifzaCredits(t *testing.T) {
 		t.Fatalf("turn = %+v", turn)
 	}
 	if turn.Credits != 3+4 {
-		t.Fatalf("credits = %d, want the two steps' 3 + 4 Rifza credits", turn.Credits)
+		t.Fatalf("credits = %d, want the two steps' 3 + 4 GrowMy credits", turn.Credits)
 	}
 	if len(c.meter.holds) != 2 || !c.meter.holds[0].rifza || !c.meter.holds[1].rifza {
-		t.Fatalf("holds = %+v, want two model steps on Rifza credits", c.meter.holds)
+		t.Fatalf("holds = %+v, want two model steps on GrowMy credits", c.meter.holds)
 	}
 	tool := c.llm.reqs[1].Messages[len(c.llm.reqs[1].Messages)-1]
 	if tool.Role != "tool" || !strings.Contains(tool.Content, "pricing") {
@@ -187,7 +187,7 @@ func TestAnAnswerBuysAtMostThreeLookupsWithBoundedRequests(t *testing.T) {
 	}
 	for i, rifza := range c.dfs.rifza {
 		if !rifza {
-			t.Errorf("lookup %d was not on Rifza credits", i)
+			t.Errorf("lookup %d was not on GrowMy credits", i)
 		}
 	}
 	var kw []map[string]any
@@ -220,7 +220,7 @@ func TestOutOfRifzaCreditsAsksBeforeUsingThePlans(t *testing.T) {
 		t.Fatal("the model was called without credits")
 	}
 	turns, _ := c.svc.Turns(t.Context(), c.org, c.project)
-	if len(turns) != 1 || turns[0].Status != "failed" || !strings.Contains(turns[0].Error, "Rifza credits") {
+	if len(turns) != 1 || turns[0].Status != "failed" || !strings.Contains(turns[0].Error, "GrowMy credits") {
 		t.Fatalf("failed turn = %+v", turns)
 	}
 	turn, err := c.ask(t, "k2", "Anything new?", true)
@@ -285,7 +285,7 @@ func TestTheLastStepMustAnswer(t *testing.T) {
 }
 
 func TestChatRoutes(t *testing.T) {
-	c := newChatEnv(t, openrouter.Result{Text: "Hello from Rifza.", Usage: openrouter.Usage{CostUSD: 0.001}})
+	c := newChatEnv(t, openrouter.Result{Text: "Hello from GrowMy.", Usage: openrouter.Usage{CostUSD: 0.001}})
 	mux := http.NewServeMux()
 	withUser := func(h http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -299,7 +299,7 @@ func TestChatRoutes(t *testing.T) {
 		mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/projects/"+c.project+"/analyst/"+path, bytes.NewBufferString(body)))
 		return rec
 	}
-	if rec := post("chat/ask", `{"question":"hi","idempotencyKey":"r1"}`); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Hello from Rifza") {
+	if rec := post("chat/ask", `{"question":"hi","idempotencyKey":"r1"}`); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Hello from GrowMy") {
 		t.Fatalf("ask = %d %s", rec.Code, rec.Body)
 	}
 	if rec := post("chat/turns", `{}`); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"available":true`) {
@@ -307,7 +307,7 @@ func TestChatRoutes(t *testing.T) {
 	}
 	c.meter.refuse = spend.ErrNoRifzaCredits
 	if rec := post("chat/ask", `{"question":"more","idempotencyKey":"r2"}`); rec.Code != http.StatusPaymentRequired || !strings.Contains(rec.Body.String(), "rifza_credits") {
-		t.Fatalf("out of Rifza credits = %d %s", rec.Code, rec.Body)
+		t.Fatalf("out of GrowMy credits = %d %s", rec.Code, rec.Body)
 	}
 	if rec := post("chat/clear", `{}`); rec.Code != http.StatusOK {
 		t.Fatalf("clear = %d %s", rec.Code, rec.Body)

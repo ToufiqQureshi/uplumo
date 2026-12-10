@@ -23,7 +23,7 @@ func (e *env) member(t *testing.T, role, email string) {
 	}
 }
 
-// addOnUntil gives the workspace a Rifza add-on that ends at until.
+// addOnUntil gives the workspace a GrowMy add-on that ends at until.
 func (e *env) addOnUntil(t *testing.T, until time.Time) {
 	t.Helper()
 	if _, err := e.db.Exec(t.Context(), `INSERT INTO go_rifza_access(organization_id, active_until, credits_left) VALUES($1,$2,100)

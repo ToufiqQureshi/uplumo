@@ -259,9 +259,9 @@ func TestEnablePaddleFailsClosed(t *testing.T) {
 		override func(*paddle.Price)
 		down     bool
 	}{
-		"a pack has no price":           {prices: map[string]string{PlanBasic: "pri_basic", PlanPro: "pri_pro", plans.Business: "pri_business", "credits_5000": "pri_c5", "credits_15000": "pri_c15"}},
-		"a plan has no price":           {prices: map[string]string{PlanBasic: "pri_basic", plans.Business: "pri_business", "credits_5000": "pri_c5", "credits_15000": "pri_c15", plans.SiteAddOnPackID: "pri_site", plans.RifzaPackID: "pri_rifza"}},
-		"the Rifza add-on has no price": {prices: map[string]string{PlanBasic: "pri_basic", PlanPro: "pri_pro", plans.Business: "pri_business", "credits_5000": "pri_c5", "credits_15000": "pri_c15", plans.SiteAddOnPackID: "pri_site"}},
+		"a pack has no price":            {prices: map[string]string{PlanBasic: "pri_basic", PlanPro: "pri_pro", plans.Business: "pri_business", "credits_5000": "pri_c5", "credits_15000": "pri_c15"}},
+		"a plan has no price":            {prices: map[string]string{PlanBasic: "pri_basic", plans.Business: "pri_business", "credits_5000": "pri_c5", "credits_15000": "pri_c15", plans.SiteAddOnPackID: "pri_site", plans.RifzaPackID: "pri_rifza"}},
+		"the GrowMy add-on has no price": {prices: map[string]string{PlanBasic: "pri_basic", PlanPro: "pri_pro", plans.Business: "pri_business", "credits_5000": "pri_c5", "credits_15000": "pri_c15", plans.SiteAddOnPackID: "pri_site"}},
 		"a price has the wrong amount": {override: func(p *paddle.Price) {
 			if p.ID == "pri_pro" {
 				p.UnitPrice.Amount = "3800"

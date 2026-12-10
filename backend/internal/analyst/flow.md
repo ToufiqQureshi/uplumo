@@ -1,13 +1,14 @@
 # Flow
 
-## Preview (button on the Rifza screen)
+## Preview (button on the GrowMy screen)
 
 screen -> `POST /analyst/preview` -> `Service.Preview`
 
-1. Add-on check: the workspace's Rifza add-on is running (`go_rifza_access`).
+1. Add-on check: the workspace's GrowMy add-on is running (`go_rifza_access`).
 2. A preview made in the last hour is returned as it is: no reads.
 3. Otherwise `Build` reads each source once, each with a 45 s timeout:
-   - Search Console: one insights read and two totals reads (free Google API).
+   - Search Console: one insights read, two totals reads and one page read
+     (top 10 pages by clicks, used by the chat) (free Google API).
    - Google Analytics: one overview batch with a compare range (free Google API).
    - Rank tracking: stored results of up to 3 tracked domains (database).
    - Opportunities: cards of the latest completed run under 14 days old (database).
@@ -34,9 +35,9 @@ the brief and logged; it never fails the whole brief.
 **Paid calls per week per website: 0. Credits: 0.** Emails: one per
 recipient (max 5) per week.
 
-## Buying or renewing Rifza (one click)
+## Buying or renewing GrowMy (one click)
 
-Rifza screen or Billing -> `POST /api/v1/billing/topups/checkout`
+GrowMy screen or Billing -> `POST /api/v1/billing/topups/checkout`
 `{packId: "rifza_30"}` -> a Razorpay order (₹5,499) or a Paddle transaction
 ($69 + tax) -> payment window -> signed webhook -> `grantTopUp` ->
 `grantRifzaTx`: `active_until = max(active_until, now) + 30 days`,
@@ -44,7 +45,7 @@ Rifza screen or Billing -> `POST /api/v1/billing/topups/checkout`
 No workspace credits are granted. A second click reuses the open order;
 only the signed webhook grants, once per order.
 
-## Ask Rifza (chat)
+## Ask GrowMy (chat)
 
 Quick replies ("What should I do first?" and the like) are answered on the
 screen from this week's brief: **0 paid calls, 0 credits.**
@@ -66,14 +67,14 @@ idempotencyKey, useWorkspaceCredits}` -> `Service.Ask`
    - `keyword_metrics`: Labs keyword overview, ≤ 10 keywords, ≤ $0.0132.
    - `competitors`: Labs competitors, limit 10, ≤ $0.0132.
    - `google_results`: live SERP depth 10, $0.002.
-4. Every hold carries `spend.WithRifzaCredits`: the guard spends the Rifza
-   add-on's credits (`go_rifza_holds`), never the workspace's. Out of Rifza
+4. Every hold carries `spend.WithRifzaCredits`: the guard spends the GrowMy
+   add-on's credits (`go_rifza_holds`), never the workspace's. Out of GrowMy
    credits answers 402 `rifza_credits`; the screen asks, and only a yes
    resends with `useWorkspaceCredits` (new key), spending plan credits.
 
 **Paid calls per answer: 1–6 model steps + 0–3 lookups.** Typical answer
-(2–3 steps, no lookup): about $0.01, ~15 Rifza credits. Worst case (6 steps
-at the price cap, 3 lookups): about $0.13, ~170 Rifza credits. 15,000 Rifza
+(2–3 steps, no lookup): about $0.01, ~15 GrowMy credits. Worst case (6 steps
+at the price cap, 3 lookups): about $0.13, ~170 GrowMy credits. 15,000 GrowMy
 credits are ~90 worst-case or several hundred typical answers.
 
 ## Renewal reminders (same 10-minute job)

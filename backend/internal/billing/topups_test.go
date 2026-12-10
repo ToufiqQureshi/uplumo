@@ -62,7 +62,7 @@ func TestPacksFollowThePlan(t *testing.T) {
 			if !slices.Equal(got, tc.want) {
 				t.Fatalf("offers = %v, want %v", got, tc.want)
 			}
-			// Rifza has its own card, not a place in the packs list, but every
+			// GrowMy has its own card, not a place in the packs list, but every
 			// paid plan can buy it.
 			buyable := slices.Clone(tc.want)
 			if tc.plan != PlanFree {

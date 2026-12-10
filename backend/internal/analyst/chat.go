@@ -16,10 +16,10 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/spend"
 )
 
-// Rifza's chat: the customer asks a question about their website and Rifza
+// GrowMy's chat: the customer asks a question about their website and GrowMy
 // answers from the website's own data, calling tools to read it. Free tools
 // read Google data and what Uplumo already stored; paid tools buy DataForSEO
-// data. Every model step and paid tool is held and charged to the Rifza
+// data. Every model step and paid tool is held and charged to the GrowMy
 // add-on's credits, or, after the customer says yes, to the plan's credits.
 const (
 	// DefaultChatModel is DeepSeek V4 Pro's GA release on OpenRouter (owner,
@@ -72,7 +72,7 @@ type DataForSEO interface {
 	Do(ctx context.Context, organizationID string, feature spend.Feature, method, path string, body []byte, retrySafe bool) (json.RawMessage, error)
 }
 
-// Chat is what Rifza's chat needs; nil fields turn the chat off.
+// Chat is what GrowMy's chat needs; nil fields turn the chat off.
 type Chat struct {
 	LLM   ChatLLM
 	Meter ChatMeter
@@ -85,11 +85,11 @@ type AskInput struct {
 	Question       string `json:"question"`
 	IdempotencyKey string `json:"idempotencyKey"`
 	// UseWorkspaceCredits is the customer's yes to spending the plan's
-	// credits once the Rifza credits are not enough.
+	// credits once the GrowMy credits are not enough.
 	UseWorkspaceCredits bool `json:"useWorkspaceCredits"`
 }
 
-// Turn is one question and Rifza's answer.
+// Turn is one question and GrowMy's answer.
 type Turn struct {
 	ID        string    `json:"id"`
 	Question  string    `json:"question"`
@@ -148,7 +148,7 @@ func (s *Service) Ask(ctx context.Context, org, projectID, userID string, in Ask
 	question := strings.TrimSpace(in.Question)
 	switch {
 	case question == "":
-		return Turn{}, ValidationError("Ask Rifza a question.")
+		return Turn{}, ValidationError("Ask GrowMy a question.")
 	case utf8.RuneCountInString(question) > maxQuestionRunes || !utf8.ValidString(question):
 		return Turn{}, ValidationError("Keep the question under 2,000 characters.")
 	case strings.TrimSpace(in.IdempotencyKey) == "" || len(in.IdempotencyKey) > 128:
@@ -235,12 +235,12 @@ func (s *Service) startTurn(ctx context.Context, org, projectID, userID, key, qu
 }
 
 // failTurn records why a question was not answered and returns err. A
-// refusal for lack of Rifza credits is returned as is, so the screen can ask
+// refusal for lack of GrowMy credits is returned as is, so the screen can ask
 // whether to use the plan's credits.
 func (s *Service) failTurn(ctx context.Context, t Turn, cause error) (Turn, error) {
 	save, done := context.WithTimeout(context.WithoutCancel(ctx), chatChargeWait)
 	defer done()
-	message := "Rifza could not answer. Try again in a minute."
+	message := "GrowMy could not answer. Try again in a minute."
 	if m := spend.Message(cause); m != "" {
 		message = m
 	}
@@ -363,7 +363,7 @@ func (s *Service) siteSettings(ctx context.Context, projectID string) (siteInfo,
 }
 
 func systemPrompt(p project, site siteInfo, now time.Time) string {
-	return fmt.Sprintf(`You are Rifza, the SEO and AI-search analyst inside Uplumo, working for the owner of %s (%s).
+	return fmt.Sprintf(`You are GrowMy, the SEO and AI-search analyst inside Uplumo, working for the owner of %s (%s).
 Today is %s. The website's market is DataForSEO location %d, language %q.
 
 How you work:

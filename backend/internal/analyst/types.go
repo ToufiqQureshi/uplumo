@@ -1,5 +1,5 @@
-// Package analyst is Rifza, Uplumo's weekly SEO analyst. Once a week, on a day
-// the customer picks, Rifza reads what Uplumo already knows about one website
+// Package analyst is GrowMy, Uplumo's weekly SEO analyst. Once a week, on a day
+// the customer picks, GrowMy reads what Uplumo already knows about one website
 // (Search Console, Google Analytics, tracked rankings and AI Overviews, the
 // week's opportunities and the latest site audit), writes a short brief by
 // rules (no model call) and emails it. A brief never buys provider work: every
@@ -12,7 +12,7 @@ import (
 )
 
 // Name is the analyst's name in the product and in the email.
-const Name = "Rifza"
+const Name = "GrowMy"
 
 // Errors the handler turns into answers a customer can act on.
 var (
@@ -80,7 +80,7 @@ type Sources struct {
 	Audit         bool `json:"audit"`
 }
 
-// Brief is what Rifza wrote for one website.
+// Brief is what GrowMy wrote for one website.
 type Brief struct {
 	Week        string    `json:"week"`
 	ProjectName string    `json:"projectName"`
@@ -141,7 +141,7 @@ type Schedule struct {
 	NextSendAt *time.Time `json:"nextSendAt"`
 }
 
-// Overview is everything the Rifza screen shows.
+// Overview is everything the GrowMy screen shows.
 type Overview struct {
 	// Available is false until this server can send the email.
 	Available bool          `json:"available"`
@@ -149,11 +149,11 @@ type Overview struct {
 	Schedule  Schedule      `json:"schedule"`
 	Latest    *BriefRecord  `json:"latest"`
 	History   []BriefRecord `json:"history"`
-	// AddOn is the workspace's Rifza add-on; nil when billing is not set up.
+	// AddOn is the workspace's GrowMy add-on; nil when billing is not set up.
 	AddOn *AddOn `json:"addOn"`
 }
 
-// AddOn is the Rifza add-on as the screen shows it: days left, credits left
+// AddOn is the GrowMy add-on as the screen shows it: days left, credits left
 // and whether a renewal can be bought now.
 type AddOn struct {
 	Active      bool       `json:"active"`
@@ -165,7 +165,7 @@ type AddOn struct {
 	Pack AddOnPack `json:"pack"`
 }
 
-// AddOnPack is one Rifza purchase as the catalog sells it.
+// AddOnPack is one GrowMy purchase as the catalog sells it.
 type AddOnPack struct {
 	ID       string `json:"id"`
 	PriceINR int    `json:"priceInr"`

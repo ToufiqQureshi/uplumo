@@ -44,9 +44,9 @@ const BRIEF_REPLIES: {
 type Local = { question: string; items: BriefItem[]; empty: string };
 
 /**
- * Rifza's chat. Quick replies come from this week's brief and cost nothing;
- * a typed question is answered by Rifza from the website's data and spends
- * Rifza credits. When those run out, Rifza asks before using the plan's.
+ * GrowMy's chat. Quick replies come from this week's brief and cost nothing;
+ * a typed question is answered by GrowMy from the website's data and spends
+ * GrowMy credits. When those run out, GrowMy asks before using the plan's.
  */
 export function RifzaChat({
   projectId,
@@ -116,7 +116,7 @@ export function RifzaChat({
 
   return (
     <section
-      aria-label="Chat with Rifza"
+      aria-label="Chat with GrowMy"
       className="space-y-4 rounded-xl border border-border p-4 md:p-5"
     >
       <header className="flex items-center gap-3">
@@ -124,7 +124,7 @@ export function RifzaChat({
           <Bot className="size-5" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="font-semibold">Ask Rifza</h2>
+          <h2 className="font-semibold">Ask GrowMy</h2>
           <p className="text-xs text-muted-foreground">
             Answers from your Search Console, Analytics, rankings, opportunities
             and site audit, and live data when needed.
@@ -201,8 +201,8 @@ export function RifzaChat({
           className="space-y-2 rounded-lg border border-border p-3 text-sm"
         >
           <p>
-            Rifza has used this period's Rifza credits. Use your plan's credits
-            for this answer?
+            GrowMy has used this period's GrowMy credits. Use your plan's
+            credits for this answer?
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -219,7 +219,7 @@ export function RifzaChat({
               variant="outline"
               render={<Link to="/billing" hash="rifza" />}
             >
-              Renew Rifza
+              Renew GrowMy
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setNeedsYes(null)}>
               Not now
@@ -260,8 +260,9 @@ export function RifzaChat({
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">
-              Each answer uses Rifza credits for what it really costs, usually a
-              few; live data lookups cost more. Quick replies above are free.
+              Each answer uses GrowMy credits for what it really costs, usually
+              a few; live data lookups cost more.
+              {brief ? " Quick replies above are free." : ""}
             </p>
             <Button type="submit" disabled={!question || ask.isPending}>
               <Send className="size-4" aria-hidden /> Ask
@@ -288,7 +289,7 @@ function TurnView({ turn }: { turn: RifzaTurn }) {
             {turn.tools.length > 0 ? `Used ${toolNames(turn.tools)}. ` : ""}
             {turn.credits > 0
               ? `${turn.credits.toLocaleString("en-US")} ${
-                  turn.fundedBy === "rifza" ? "Rifza" : "plan"
+                  turn.fundedBy === "rifza" ? "GrowMy" : "plan"
                 } credits.`
               : ""}
           </p>
@@ -322,7 +323,7 @@ function Bubble({
             : "max-w-[85%] rounded-2xl rounded-bl-sm bg-muted px-4 py-2 text-sm"
         }
       >
-        <span className="sr-only">{from === "you" ? "You: " : "Rifza: "}</span>
+        <span className="sr-only">{from === "you" ? "You: " : "GrowMy: "}</span>
         {children}
       </div>
     </div>

@@ -72,7 +72,7 @@ func mountTopUps(mux *http.ServeMux, d Deps) {
 		out, err := d.Service.RifzaOffer(r.Context(), user.OrganizationID)
 		if err != nil {
 			d.Logger.ErrorContext(r.Context(), "read rifza add-on", "err", err)
-			httpx.WriteError(w, 500, "internal", "Could not load Rifza.")
+			httpx.WriteError(w, 500, "internal", "Could not load GrowMy.")
 			return
 		}
 		httpx.WriteJSON(w, 200, out)

@@ -10,11 +10,11 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/spend"
 )
 
-// holdRifza sets credits aside from the workspace's Rifza add-on for one
-// paid call (DataForSEO or a model) Rifza makes. The daily limits are checked
+// holdRifza sets credits aside from the workspace's GrowMy add-on for one
+// paid call (DataForSEO or a model) GrowMy makes. The daily limits are checked
 // under the same per-workspace lock as any other hold. The workspace's own
-// credits are not touched; a running add-on without enough Rifza credits is
-// refused with spend.ErrNoRifzaCredits so Rifza can ask first.
+// credits are not touched; a running add-on without enough GrowMy credits is
+// refused with spend.ErrNoRifzaCredits so GrowMy can ask first.
 func (g *SpendGuard) holdRifza(ctx context.Context, req spend.Request, h *creditHold, credits int64) (spend.Hold, error) {
 	tx, err := g.db.Begin(ctx)
 	if err != nil {
@@ -50,7 +50,7 @@ func (g *SpendGuard) holdRifza(ctx context.Context, req spend.Request, h *credit
 	return h, nil
 }
 
-// settleRifza charges the call's real cost to the Rifza hold, gives the rest
+// settleRifza charges the call's real cost to the GrowMy hold, gives the rest
 // back to the add-on and records the provider spend. A hold already settled
 // or released changes nothing, so it can never refund twice.
 func (g *SpendGuard) settleRifza(ctx context.Context, h *creditHold, providerCostUSD, customerCostUSD float64, endpoint string) error {
@@ -87,12 +87,12 @@ func (g *SpendGuard) settleRifza(ctx context.Context, h *creditHold, providerCos
 	return nil
 }
 
-// rifzaHoldStaleAge is how long a Rifza hold may stay open. Rifza calls are
+// rifzaHoldStaleAge is how long a GrowMy hold may stay open. GrowMy calls are
 // bounded far below it; one still open was cut off by a restart.
 const rifzaHoldStaleAge = time.Hour
 
-// ReleaseStaleRifzaHolds gives back the Rifza credits of holds a restart
-// left open. Rifza credits are an allowance, not money, so the customer gets
+// ReleaseStaleRifzaHolds gives back the GrowMy credits of holds a restart
+// left open. GrowMy credits are an allowance, not money, so the customer gets
 // the benefit of the doubt; the provider cost of such a call, if any, is
 // Uplumo's. It returns how many holds it released.
 func (s *CreditLedgerService) ReleaseStaleRifzaHolds(ctx context.Context) (int64, error) {

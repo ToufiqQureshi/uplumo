@@ -40,7 +40,8 @@ type Services struct {
 var _ Reader = Services{}
 
 // Search reads Search Console: the free insights pass (it compares the
-// window with the 28 days before by itself) and two free totals reads.
+// window with the 28 days before by itself), two free totals reads and one
+// free page read for the pages with the most clicks.
 func (s Services) Search(ctx context.Context, org, projectID string, brand []string, w Window) (*SearchData, error) {
 	if s.GSC == nil {
 		return nil, nil
@@ -81,6 +82,11 @@ func (s Services) Search(ctx context.Context, org, projectID string, brand []str
 	for _, g := range insights.QueryGains {
 		out.Gains = append(out.Gains, QueryGain{Query: g.Query, Clicks: g.Clicks, PrevClicks: g.PrevClicks})
 	}
+	_, pages, err := s.GSC.GetPageRows(ctx, org, projectID, w.Start, w.End)
+	if err != nil {
+		return nil, fmt.Errorf("read search pages: %w", err)
+	}
+	out.TopPages = topPages(pages, maxTopPages)
 	return out, nil
 }
 
@@ -276,4 +282,20 @@ func (s Services) Audit(ctx context.Context, projectID string) (*AuditData, erro
 		out.Issues = append(out.Issues, AuditIssue{Type: string(issue.IssueType), Title: issue.Title, Severity: string(issue.Severity), Pages: issue.Pages})
 	}
 	return out, nil
+}
+
+// maxTopPages bounds the pages GrowMy is shown, to keep the model input small.
+const maxTopPages = 10
+
+// topPages keeps the n pages with the most clicks, most first.
+func topPages(rows []gsc.SearchRow, n int) []PageClicks {
+	out := make([]PageClicks, 0, len(rows))
+	for _, r := range rows {
+		if len(r.Keys) == 0 || r.Clicks <= 0 {
+			continue
+		}
+		out = append(out, PageClicks{Page: r.Keys[0], Clicks: r.Clicks, Impressions: r.Impressions, Position: r.Position})
+	}
+	slices.SortStableFunc(out, func(a, b PageClicks) int { return cmp.Compare(b.Clicks, a.Clicks) })
+	return out[:min(n, len(out))]
 }

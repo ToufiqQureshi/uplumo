@@ -31,7 +31,7 @@ export type RifzaOffer = z.infer<typeof offerSchema>;
 
 const rifzaOfferKey = ["billing", "rifza"] as const;
 
-// A granted purchase changes the card and Rifza's own page.
+// A granted purchase changes the card and GrowMy's own page.
 const RIFZA_GRANTED = [rifzaOfferKey, ["analyst"]] as const;
 
 /** Whole days left until `until`, counting a part day as a day. */
@@ -46,7 +46,7 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 });
 
 /**
- * The Rifza add-on: what it costs, whether it is running, its days and
+ * The GrowMy add-on: what it costs, whether it is running, its days and
  * credits left, and the button that buys or renews it. Renewing early adds
  * the days to the time left, so the button is always offered.
  */
@@ -68,7 +68,7 @@ export function RifzaAddOnCard({
   if (offer.isError)
     return (
       <p role="alert" className="text-sm">
-        Could not load Rifza.{" "}
+        Could not load GrowMy.{" "}
         <Button variant="ghost" onClick={() => void offer.refetch()}>
           Retry
         </Button>
@@ -88,7 +88,7 @@ export function RifzaAddOnCard({
       className="space-y-3 rounded-xl border border-border p-5"
     >
       <h2 id="rifza-addon" className="text-lg font-semibold">
-        Rifza, your AI SEO analyst
+        GrowMy, your AI SEO analyst
       </h2>
       {data.unlimited ? (
         <p className="text-sm text-muted-foreground">
@@ -104,29 +104,29 @@ export function RifzaAddOnCard({
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
-          Every week Rifza reads your Google data, tracked keywords,
+          Every week GrowMy reads your Google data, tracked keywords,
           opportunities and site audit, tells you what changed and what to do
           first, and emails it to you. Each purchase gives {pack.rifzaDays} days
-          and {pack.rifzaCredits.toLocaleString("en-US")} Rifza credits of its
+          and {pack.rifzaCredits.toLocaleString("en-US")} GrowMy credits of its
           own; your plan's credits are never used without asking.
         </p>
       )}
       {data.unlimited ? null : !data.canBuy ? (
         <p className="text-sm">
-          Rifza is an add-on for paid plans.{" "}
+          GrowMy is an add-on for paid plans.{" "}
           <Link to="/billing/plan" className="underline underline-offset-4">
             See plans
           </Link>
         </p>
       ) : !canManageBilling ? (
-        <p className="text-sm">Ask a workspace owner or admin to buy Rifza.</p>
+        <p className="text-sm">Ask a workspace owner or admin to buy GrowMy.</p>
       ) : price ? (
         <div className="flex flex-wrap items-center gap-3">
           <Button
             disabled={checkout.isPending || waiting}
             onClick={() => checkout.mutate({ id: pack.id, name: pack.name })}
           >
-            {data.active ? `Renew for ${price}` : `Get Rifza for ${price}`}
+            {data.active ? `Renew for ${price}` : `Get GrowMy for ${price}`}
           </Button>
           <span className="text-xs text-muted-foreground">
             One-time payment for {pack.rifzaDays} days, not a subscription.
@@ -158,7 +158,7 @@ export function RifzaAddOnCard({
       ) : null}
       {granted ? (
         <p role="status" className="text-sm">
-          Payment verified. Rifza is ready.{" "}
+          Payment verified. GrowMy is ready.{" "}
           <Button variant="ghost" onClick={reset}>
             Close
           </Button>
@@ -174,7 +174,7 @@ function CreditsBar({ left, total }: { left: number; total: number }) {
     <div className="space-y-1">
       <div
         role="progressbar"
-        aria-label="Rifza credits left"
+        aria-label="GrowMy credits left"
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={left}
@@ -183,7 +183,7 @@ function CreditsBar({ left, total }: { left: number; total: number }) {
         <div className="h-full bg-primary" style={{ width: `${share}%` }} />
       </div>
       <p className="text-xs text-muted-foreground">
-        {left.toLocaleString("en-US")} Rifza credits left
+        {left.toLocaleString("en-US")} GrowMy credits left
         {left > total ? "" : ` of ${total.toLocaleString("en-US")}`}
       </p>
     </div>

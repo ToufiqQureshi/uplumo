@@ -26,7 +26,7 @@ type Deps struct {
 	WithProjectAccess func(http.Handler) http.Handler
 }
 
-// Mount registers Rifza's routes under a project. Every route is a POST with
+// Mount registers GrowMy's routes under a project. Every route is a POST with
 // a JSON body. Only chat/ask can start paid work; overview, schedule, preview,
 // chat/turns and chat/clear read and write rows or make free reads.
 func Mount(mux *http.ServeMux, d Deps) {
@@ -70,7 +70,7 @@ func Mount(mux *http.ServeMux, d Deps) {
 		turns, err := r.svc.Turns(r.ctx, r.org, r.project)
 		return map[string]any{"turns": turns, "available": r.svc.chatReady()}, err
 	})))
-	// ask is the one route that spends: model calls and, when Rifza decides,
+	// ask is the one route that spends: model calls and, when GrowMy decides,
 	// up to three DataForSEO lookups, held and charged per step.
 	mux.Handle(base+"chat/ask", protect(handle(d, func(r request) (any, error) {
 		var in AskInput
@@ -104,7 +104,7 @@ type request struct {
 func handle(d Deps, fn func(request) (any, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if d.Service == nil {
-			httpx.WriteError(w, http.StatusServiceUnavailable, "analyst_unavailable", "Rifza is not set up on this server.")
+			httpx.WriteError(w, http.StatusServiceUnavailable, "analyst_unavailable", "GrowMy is not set up on this server.")
 			return
 		}
 		org, ok := auth.ProjectOrganizationFromContext(r.Context())
@@ -126,14 +126,14 @@ func writeResult(logger *slog.Logger, w http.ResponseWriter, r *http.Request, re
 	case isInvalid:
 		httpx.WriteError(w, http.StatusBadRequest, "invalid_request", invalid.Error())
 	case errors.Is(err, ErrPlanRequired):
-		httpx.WriteError(w, http.StatusPaymentRequired, "plan_required", "Get the Rifza add-on to use Rifza.")
+		httpx.WriteError(w, http.StatusPaymentRequired, "plan_required", "Get the GrowMy add-on to use GrowMy.")
 	case spend.WriteHTTPError(w, err):
 	case errors.Is(err, ErrChatUnavailable):
-		httpx.WriteError(w, http.StatusServiceUnavailable, "chat_unavailable", "Rifza's chat is not set up on this server yet.")
+		httpx.WriteError(w, http.StatusServiceUnavailable, "chat_unavailable", "GrowMy's chat is not set up on this server yet.")
 	case errors.Is(err, ErrTurnRunning):
-		httpx.WriteError(w, http.StatusConflict, "turn_running", "Rifza is still answering this question.")
+		httpx.WriteError(w, http.StatusConflict, "turn_running", "GrowMy is still answering this question.")
 	case errors.Is(err, ErrUnavailable):
-		httpx.WriteError(w, http.StatusServiceUnavailable, "analyst_unavailable", "Rifza's weekly email is not set up on this server yet.")
+		httpx.WriteError(w, http.StatusServiceUnavailable, "analyst_unavailable", "GrowMy's weekly email is not set up on this server yet.")
 	case errors.Is(err, ErrNotFound):
 		httpx.WriteError(w, http.StatusNotFound, "not_found", "Not found.")
 	case errors.Is(err, context.DeadlineExceeded):
