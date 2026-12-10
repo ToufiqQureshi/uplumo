@@ -106,7 +106,7 @@ export function GrowMyMemory({ projectId }: { projectId: string }) {
             key={question.topic}
             label={question.question}
             placeholder={question.placeholder}
-            step={`${data.questions.length - open.length + 1} of ${data.questions.length}`}
+            left={open.length}
             pending={add.isPending}
             onSave={(fact) => add.mutate({ topic: question.topic, fact })}
             onLater={() => setLater([...later, question.topic])}
@@ -148,7 +148,7 @@ export function GrowMyMemory({ projectId }: { projectId: string }) {
 function AnswerForm(props: {
   label: string;
   placeholder: string;
-  step: string;
+  left: number;
   pending: boolean;
   onSave: (fact: string) => void;
   onLater: () => void;
@@ -163,7 +163,10 @@ function AnswerForm(props: {
       }}
     >
       <label htmlFor="growmy-question" className="block text-sm font-medium">
-        GrowMy asks ({props.step}): {props.label}
+        GrowMy asks: {props.label}
+        <span className="ml-2 font-normal text-muted-foreground">
+          {props.left} {props.left === 1 ? "question" : "questions"} left
+        </span>
       </label>
       <div className="flex flex-wrap gap-2">
         <Input

@@ -112,10 +112,14 @@ afterEach(() => {
 });
 
 it("asks one question at a time and saves the answer under its topic", async () => {
-  vi.mocked(addFact).mockResolvedValue(known);
+  vi.mocked(addFact).mockResolvedValue({
+    facts: [known.facts[0]],
+    questions: [questions[1]],
+    max: 30,
+  });
   await show();
   expect(host.textContent).toContain(
-    "GrowMy asks (1 of 2): What does this website sell?",
+    "GrowMy asks: What does this website sell?2 questions left",
   );
   expect(host.textContent).not.toContain("Who are your customers?");
   await type(
@@ -129,14 +133,17 @@ it("asks one question at a time and saves the answer under its topic", async () 
     fact: "Leather bags",
   });
   expect(host.textContent).toContain("Leather bags");
-  expect(host.textContent).toContain("saved from the chat");
+  // The next question, with what is really left.
+  expect(host.textContent).toContain(
+    "GrowMy asks: Who are your customers?1 question left",
+  );
 });
 
 it("moves to the next question on Later without asking the server", async () => {
   await show();
   await act(async () => button("Later").click());
   expect(host.textContent).toContain(
-    "GrowMy asks (2 of 2): Who are your customers?",
+    "GrowMy asks: Who are your customers?1 question left",
   );
   expect(addFact).not.toHaveBeenCalled();
 });
@@ -149,6 +156,7 @@ it("deletes a fact", async () => {
   });
   await show();
   expect(host.textContent).not.toContain("GrowMy asks");
+  expect(host.textContent).toContain("saved from the chat");
   await act(async () => button("Delete: Leather bags").click());
   await settle();
   expect(deleteFact).toHaveBeenCalledWith("p1", "f1");
