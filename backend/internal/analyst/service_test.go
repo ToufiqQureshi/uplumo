@@ -184,7 +184,7 @@ func TestWeeklyBriefIsSentOncePerWeek(t *testing.T) {
 		t.Fatalf("source reads = %d, want one per week", got)
 	}
 	first := e.mail.sent[0]
-	if first.template != "tpl-rifza" || first.to != "a@example.test" || first.vars["briefUrl"] != "https://app.example.test/p/"+e.project+"/rifza" ||
+	if first.template != "tpl-rifza" || first.to != "a@example.test" || first.vars["briefUrl"] != "https://app.example.test/p/"+e.project+"/growmy" ||
 		first.vars["replyTo"] != "owner@example.test" || first.vars["action1Title"] != "Win back clicks on /pricing" || first.vars["action2Title"] != "-" {
 		t.Fatalf("first email = %+v", first)
 	}

@@ -1,13 +1,14 @@
 # Flow
 
-## Preview (button on the Rifza screen)
+## Preview (button on the GrowMy screen)
 
 screen -> `POST /analyst/preview` -> `Service.Preview`
 
-1. Plan check (`GoogleData` feature, every paid plan).
+1. Add-on check: the workspace's GrowMy add-on is running (`go_rifza_access`).
 2. A preview made in the last hour is returned as it is: no reads.
 3. Otherwise `Build` reads each source once, each with a 45 s timeout:
-   - Search Console: one insights read and two totals reads (free Google API).
+   - Search Console: one insights read, two totals reads and one page read
+     (top 10 pages by clicks, used by the chat) (free Google API).
    - Google Analytics: one overview batch with a compare range (free Google API).
    - Rank tracking: stored results of up to 3 tracked domains (database).
    - Opportunities: cards of the latest completed run under 14 days old (database).
@@ -27,7 +28,7 @@ the brief and logged; it never fails the whole brief.
    Schedules are read 500 at a time by project ID, skipping those already
    queued this week, so every schedule is reached however many there are.
 2. `claim`: one pending row with `FOR UPDATE SKIP LOCKED` and a 15-minute lease.
-3. `work`: plan still paid? schedule still on? Build the brief once and store
+3. `work`: add-on still running? schedule still on? Build the brief once and store
    it; an empty brief is skipped; email each recipient not yet sent; record
    each send.
 4. A failed send is retried after 5 min, doubling to 2 h, at most 6 attempts.
@@ -35,3 +36,66 @@ the brief and logged; it never fails the whole brief.
 
 **Paid calls per week per website: 0. Credits: 0.** Emails: one per
 recipient (max 5) per week.
+
+## Buying or renewing GrowMy (one click)
+
+GrowMy screen or Billing -> `POST /api/v1/billing/topups/checkout`
+`{packId: "rifza_30"}` -> a Razorpay order (₹5,499) or a Paddle transaction
+($69 + tax) -> payment window -> signed webhook -> `grantTopUp` ->
+`grantRifzaTx`: `active_until = max(active_until, now) + 30 days`,
+`credits_left += 15,000` (an ended period's credits are dropped first).
+No workspace credits are granted. A second click reuses the open order;
+only the signed webhook grants, once per order.
+
+## Ask GrowMy (chat)
+
+Quick replies ("What should I do first?" and the like) are answered on the
+screen from this week's brief: **0 paid calls, 0 credits.**
+
+A typed question: screen -> `POST /analyst/chat/ask` `{question,
+idempotencyKey, useWorkspaceCredits}` -> `Service.Ask`
+
+1. Add-on check, question checks (1–2,000 characters), claim the turn row by
+   `(project, idempotencyKey)`: a replay returns the stored answer, one still
+   running answers 409. Nothing is paid twice.
+2. Up to **6 model steps** on OpenRouter (`deepseek/deepseek-v4-pro-0813`,
+   `RIFZA_MODEL` overrides; providers capped at $1 / $5 per million tokens,
+   no data collection). Each step is held at its ceiling (`MaxCostUSD`) and
+   settled at the cost OpenRouter reports. The last step has no tools, so
+   it must answer.
+3. Tools: five free reads (Search Console, Analytics, rank checks,
+   opportunities, site audit) and **at most 3 paid DataForSEO lookups** per
+   answer, each a fixed, bounded request:
+   - `keyword_metrics`: Labs keyword overview, ≤ 10 keywords, ≤ $0.0132.
+   - `competitors`: Labs competitors, limit 10, ≤ $0.0132.
+   - `google_results`: live SERP depth 10, $0.002.
+4. Every hold carries `spend.WithRifzaCredits`: the guard spends the GrowMy
+   add-on's credits (`go_rifza_holds`), never the workspace's. Out of GrowMy
+   credits answers 402 `rifza_credits`; the screen asks, and only a yes
+   resends with `useWorkspaceCredits` (new key), spending plan credits.
+
+**Paid calls per answer: 1–6 model steps + 0–3 lookups.** Typical answer
+(2–3 steps, no lookup): about $0.01, ~15 GrowMy credits. Worst case (6 steps
+at the price cap, 3 lookups): about $0.13, ~170 GrowMy credits. 15,000 GrowMy
+credits are ~90 worst-case or several hundred typical answers.
+
+## What GrowMy knows (memory)
+
+Screen card -> `POST /analyst/memory`, `memory/add`, `memory/update`,
+`memory/delete` -> `memory.go` -> `go_rifza_facts`. Rows only: **0 paid calls,
+0 credits.** `add` takes a per-website advisory lock, so the 30-fact limit
+holds under concurrent requests.
+
+In the chat, the facts and the still-open questions go into GrowMy's
+instructions for every model step. `remember` (free tool, at most 3 per
+answer) saves a fact with source `growmy`. Cost: the facts add at most
+~3,000 input tokens per step: typically 2–3 GrowMy credits per answer,
+at most ~20 (6 steps at the price cap).
+
+## Renewal reminders (same 10-minute job)
+
+`RemindRenewals`: for add-ons ending within a day (then within three days,
+but more than one), claim the reminder with a conditional update of
+`reminded_last_for` / `reminded_early_for` to the current end date, email
+every owner and admin, and release the claim if nobody was reached. Emails:
+at most two per period per owner or admin. Paid calls: 0.

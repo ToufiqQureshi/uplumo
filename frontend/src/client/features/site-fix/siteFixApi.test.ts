@@ -1,5 +1,10 @@
 import { expect, it } from "vitest";
-import { changedFields, charCount, issueText } from "./siteFixApi";
+import {
+  changedFields,
+  charCount,
+  installErrorText,
+  issueText,
+} from "./siteFixApi";
 
 it("sends only fields that changed, with spaces tidied", () => {
   const page = { seoTitle: "Home", description: "Old" };
@@ -20,4 +25,11 @@ it("counts characters, not bytes", () => {
 it("names audit issues in plain English", () => {
   expect(issueText("title-too-long")).toBe("Title too long");
   expect(issueText("something-new")).toBe("something-new");
+});
+
+it("explains an install that came back with an error", () => {
+  expect(installErrorText("install_failed")).toMatch(/verified/);
+  expect(installErrorText("<script>")).toBe(
+    "The install did not finish. Try again.",
+  );
 });

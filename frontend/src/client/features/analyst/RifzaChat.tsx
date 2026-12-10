@@ -1,0 +1,331 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { Bot, Send, Trash2 } from "lucide-react";
+import { Button } from "@/client/components/ui/button";
+import { Markdown } from "@/client/components/Markdown";
+import { getStandardErrorMessage } from "@/client/lib/error-messages";
+import { ApiError } from "@/client/lib/uplumoApi";
+import type { Brief, BriefItem } from "./analystApi";
+import {
+  askRifza,
+  clearTurns,
+  getTurns,
+  rifzaTurnsKey,
+  toolNames,
+  type RifzaTurn,
+} from "./rifzaChatApi";
+
+const MAX_QUESTION = 2000;
+
+/** Quick replies answered from this week's brief, on the screen: free. */
+const BRIEF_REPLIES: {
+  label: string;
+  pick: (b: Brief) => BriefItem[];
+  empty: string;
+}[] = [
+  {
+    label: "What should I do first?",
+    pick: (b) => b.actions,
+    empty: "Nothing urgent this week.",
+  },
+  {
+    label: "What went well?",
+    pick: (b) => b.wins,
+    empty: "No clear wins this week.",
+  },
+  {
+    label: "What should I watch?",
+    pick: (b) => b.watch,
+    empty: "Nothing to watch this week.",
+  },
+];
+
+type Local = { question: string; items: BriefItem[]; empty: string };
+
+/**
+ * GrowMy's chat. Quick replies come from this week's brief and cost nothing;
+ * a typed question is answered by GrowMy from the website's data and spends
+ * GrowMy credits. When those run out, GrowMy asks before using the plan's.
+ */
+export function RifzaChat({
+  projectId,
+  brief,
+}: {
+  projectId: string;
+  brief: Brief | null;
+}) {
+  const client = useQueryClient();
+  const [draft, setDraft] = useState("");
+  const [local, setLocal] = useState<Local[]>([]);
+  // The question waiting for a yes to the plan's credits, with its key.
+  const [needsYes, setNeedsYes] = useState<{
+    question: string;
+    key: string;
+  } | null>(null);
+  const turns = useQuery({
+    queryKey: rifzaTurnsKey(projectId),
+    queryFn: () => getTurns(projectId),
+    retry: false,
+  });
+  const ask = useMutation({
+    retry: false,
+    meta: { errorToast: false },
+    mutationFn: (input: {
+      question: string;
+      key: string;
+      useWorkspaceCredits: boolean;
+    }) =>
+      askRifza(projectId, {
+        question: input.question,
+        idempotencyKey: input.key,
+        useWorkspaceCredits: input.useWorkspaceCredits,
+      }),
+    onSuccess: () => {
+      setNeedsYes(null);
+      setDraft("");
+      return client.invalidateQueries({ queryKey: ["analyst", projectId] });
+    },
+    onError: (error, input) => {
+      if (error instanceof ApiError && error.code === "rifza_credits") {
+        // A new key: the refused attempt bought nothing.
+        setNeedsYes({ question: input.question, key: crypto.randomUUID() });
+      }
+      void client.invalidateQueries({ queryKey: rifzaTurnsKey(projectId) });
+    },
+  });
+  const clear = useMutation({
+    retry: false,
+    mutationFn: () => clearTurns(projectId),
+    onSuccess: () => {
+      setLocal([]);
+      return client.invalidateQueries({ queryKey: rifzaTurnsKey(projectId) });
+    },
+  });
+  const question = draft.trim();
+  const send = () => {
+    if (!question || ask.isPending) return;
+    ask.mutate({
+      question,
+      key: crypto.randomUUID(),
+      useWorkspaceCredits: false,
+    });
+  };
+  const list = turns.data?.turns ?? [];
+  const available = turns.data?.available ?? false;
+
+  return (
+    <section
+      aria-label="Chat with GrowMy"
+      className="space-y-4 rounded-xl border border-border p-4 md:p-5"
+    >
+      <header className="flex items-center gap-3">
+        <span className="flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
+          <Bot className="size-5" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="font-semibold">Ask GrowMy</h2>
+          <p className="text-xs text-muted-foreground">
+            Answers from your Search Console, Analytics, rankings, opportunities
+            and site audit, and live data when needed.
+          </p>
+        </div>
+        {list.length > 0 || local.length > 0 ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={clear.isPending || ask.isPending}
+            onClick={() => clear.mutate()}
+          >
+            <Trash2 className="size-4" aria-hidden /> New chat
+          </Button>
+        ) : null}
+      </header>
+
+      <ol className="space-y-4" aria-live="polite">
+        {list.map((t) => (
+          <TurnView key={t.id} turn={t} />
+        ))}
+        {local.map((l, i) => (
+          <li key={`local-${i}`} className="space-y-2">
+            <Bubble from="you">{l.question}</Bubble>
+            <Bubble from="rifza">
+              {l.items.length === 0 ? (
+                l.empty
+              ) : (
+                <ul className="list-disc space-y-1 pl-5">
+                  {l.items.map((item) => (
+                    <li key={item.title}>
+                      <span className="font-medium">{item.title}</span>
+                      {item.detail ? ` — ${item.detail}` : ""}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Bubble>
+          </li>
+        ))}
+        {ask.isPending && ask.variables ? (
+          <li className="space-y-2">
+            <Bubble from="you">{ask.variables.question}</Bubble>
+            <Bubble from="rifza">
+              <span className="text-muted-foreground">Reading your data…</span>
+            </Bubble>
+          </li>
+        ) : null}
+      </ol>
+
+      {brief ? (
+        <div className="flex flex-wrap gap-2">
+          {BRIEF_REPLIES.map((r) => (
+            <Button
+              key={r.label}
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                setLocal((prev) => [
+                  ...prev,
+                  { question: r.label, items: r.pick(brief), empty: r.empty },
+                ])
+              }
+            >
+              {r.label}
+            </Button>
+          ))}
+        </div>
+      ) : null}
+
+      {needsYes ? (
+        <div
+          role="alert"
+          className="space-y-2 rounded-lg border border-border p-3 text-sm"
+        >
+          <p>
+            GrowMy has used this period's GrowMy credits. Use your plan's
+            credits for this answer?
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              disabled={ask.isPending}
+              onClick={() =>
+                ask.mutate({ ...needsYes, useWorkspaceCredits: true })
+              }
+            >
+              Use plan credits
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              render={<Link to="/billing" hash="rifza" />}
+            >
+              Renew GrowMy
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setNeedsYes(null)}>
+              Not now
+            </Button>
+          </div>
+        </div>
+      ) : ask.isError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {getStandardErrorMessage(ask.error)}
+        </p>
+      ) : null}
+
+      {available ? (
+        <form
+          className="space-y-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            send();
+          }}
+        >
+          <label htmlFor="rifza-question" className="sr-only">
+            Your question
+          </label>
+          <textarea
+            id="rifza-question"
+            rows={2}
+            maxLength={MAX_QUESTION}
+            value={draft}
+            placeholder="Ask about your rankings, traffic, pages or competitors"
+            className="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm"
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                send();
+              }
+            }}
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">
+              Each answer uses GrowMy credits for what it really costs, usually
+              a few; live data lookups cost more.
+              {brief ? " Quick replies above are free." : ""}
+            </p>
+            <Button type="submit" disabled={!question || ask.isPending}>
+              <Send className="size-4" aria-hidden /> Ask
+            </Button>
+          </div>
+        </form>
+      ) : turns.isSuccess ? (
+        <p className="text-sm text-muted-foreground">
+          Typed questions are not set up on this server yet. Quick replies work.
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+function TurnView({ turn }: { turn: RifzaTurn }) {
+  return (
+    <li className="space-y-2">
+      <Bubble from="you">{turn.question}</Bubble>
+      {turn.status === "done" ? (
+        <Bubble from="rifza">
+          <Markdown className="space-y-2 text-sm">{turn.answer}</Markdown>
+          <p className="mt-2 text-xs text-muted-foreground">
+            {turn.tools.length > 0 ? `Used ${toolNames(turn.tools)}. ` : ""}
+            {turn.credits > 0
+              ? `${turn.credits.toLocaleString("en-US")} ${
+                  turn.fundedBy === "rifza" ? "GrowMy" : "plan"
+                } credits.`
+              : ""}
+          </p>
+        </Bubble>
+      ) : turn.status === "failed" ? (
+        <Bubble from="rifza">
+          <span className="text-destructive">{turn.error}</span>
+        </Bubble>
+      ) : (
+        <Bubble from="rifza">
+          <span className="text-muted-foreground">Still answering…</span>
+        </Bubble>
+      )}
+    </li>
+  );
+}
+
+function Bubble({
+  from,
+  children,
+}: {
+  from: "you" | "rifza";
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={from === "you" ? "flex justify-end" : "flex justify-start"}>
+      <div
+        className={
+          from === "you"
+            ? "max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2 text-sm whitespace-pre-wrap text-primary-foreground"
+            : "max-w-[85%] rounded-2xl rounded-bl-sm bg-muted px-4 py-2 text-sm"
+        }
+      >
+        <span className="sr-only">{from === "you" ? "You: " : "GrowMy: "}</span>
+        {children}
+      </div>
+    </div>
+  );
+}

@@ -66,9 +66,20 @@ type Config struct {
 	LoopsInvitationTemplateID    string
 	LoopsSupportReportTemplateID string
 	LoopsMonthlyReportTemplateID string
-	// LoopsAnalystTemplateID is Rifza's weekly brief email; without it Rifza
+	// LoopsAnalystTemplateID is GrowMy's weekly brief email; without it GrowMy
 	// still previews briefs on screen but sends nothing.
 	LoopsAnalystTemplateID string
+	// LoopsRifzaRenewTemplateID reminds owners to renew the GrowMy add-on.
+	LoopsRifzaRenewTemplateID string
+	// RifzaModel overrides the OpenRouter model of GrowMy's chat.
+	RifzaModel string
+	// Fix-it apps: each platform connects only when its app's credentials
+	// are set.
+	WixAppID            string
+	WixAppSecret        string
+	WixShareURLID       string
+	ShopifyClientID     string
+	ShopifyClientSecret string
 	// Loops templates for the sign-up verification and password reset emails.
 	LoopsVerifyEmailTemplateID   string
 	LoopsResetPasswordTemplateID string
@@ -259,7 +270,14 @@ func Load(getenv func(string) string) (Config, error) {
 		LoopsSupportReportTemplateID: strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_SUPPORT_REPORT_ID")),
 		LoopsMonthlyReportTemplateID: strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_MONTHLY_REPORT_ID")),
 		LoopsAnalystTemplateID:       strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_ANALYST_WEEKLY_ID")),
+		LoopsRifzaRenewTemplateID:    strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_RIFZA_RENEW_ID")),
+		RifzaModel:                   strings.TrimSpace(getenv("RIFZA_MODEL")),
 		LoopsInvitationTemplateID:    strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_INVITATION_ID")),
+		WixAppID:                     strings.TrimSpace(getenv("WIX_APP_ID")),
+		WixAppSecret:                 strings.TrimSpace(getenv("WIX_APP_SECRET")),
+		WixShareURLID:                strings.TrimSpace(getenv("WIX_SHARE_URL_ID")),
+		ShopifyClientID:              strings.TrimSpace(getenv("SHOPIFY_CLIENT_ID")),
+		ShopifyClientSecret:          strings.TrimSpace(getenv("SHOPIFY_CLIENT_SECRET")),
 		LoopsVerifyEmailTemplateID:   strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_VERIFY_EMAIL_ID")),
 		LoopsResetPasswordTemplateID: strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_RESET_PASSWORD_ID")),
 		TurnstileSecretKey:           strings.TrimSpace(getenv("TURNSTILE_SECRET_KEY")),

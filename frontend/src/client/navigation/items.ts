@@ -45,8 +45,8 @@ const projectNavItems = [
     activeOptions: { exact: true, includeSearch: false },
   },
   {
-    to: "/p/$projectId/rifza" as const,
-    label: "Rifza",
+    to: "/p/$projectId/growmy" as const,
+    label: "GrowMy",
     icon: Bot,
     badge: "New",
   },
@@ -230,7 +230,9 @@ export function getProjectNavGroups(projectId: string): NavGroup[] {
   return [
     {
       label: "Home",
-      items: [item("/p/$projectId")],
+      // GrowMy's weekly brief sits with the dashboard: both say where the
+      // site stands.
+      items: [item("/p/$projectId"), item("/p/$projectId/growmy")],
     },
     {
       label: "Customers & traffic",
@@ -247,6 +249,8 @@ export function getProjectNavGroups(projectId: string): NavGroup[] {
       label: "Your website",
       items: [
         item("/p/$projectId/audit"),
+        // Fixing titles and descriptions follows the audit that finds them.
+        item("/p/$projectId/fix-it"),
         // One row for Google rankings: your tracked domains, a lookup of any
         // domain, and backlinks; none of them repeats elsewhere.
         tabbedItem("Rank Tracking", TrendingUp, [

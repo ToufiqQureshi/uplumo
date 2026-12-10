@@ -2,7 +2,7 @@ import { z } from "zod";
 import { apiRequest } from "@/client/lib/uplumoApi";
 
 const platformSchema = z.enum(["webflow", "wix", "shopify"]);
-export type Platform = z.infer<typeof platformSchema>;
+type Platform = z.infer<typeof platformSchema>;
 
 const connectionSchema = z.object({
   platform: platformSchema,
@@ -26,10 +26,17 @@ export type Ranges = z.infer<typeof rangesSchema>;
 const statusSchema = z.object({
   ranges: rangesSchema,
   allowed: z.boolean(),
-  platforms: z.array(platformSchema),
+  platforms: z.array(
+    z.object({
+      id: platformSchema,
+      install: z.boolean(),
+      needsShop: z.boolean(),
+    }),
+  ),
   connection: connectionSchema.nullable(),
 });
 export type SiteFixStatus = z.infer<typeof statusSchema>;
+export type PlatformInfo = SiteFixStatus["platforms"][number];
 
 const siteSchema = z.object({
   id: z.string(),
@@ -87,6 +94,14 @@ export const siteFixApi = {
     projectId: string,
     input: { platform: Platform; token: string; siteId: string },
   ) => apiRequest(base(projectId, "connect"), connectionSchema, "POST", input),
+  /** The platform's install screen; the browser goes there next. */
+  startInstall: (projectId: string, platform: Platform, shop: string) =>
+    apiRequest(
+      base(projectId, "oauth/start"),
+      z.object({ url: z.string().url() }),
+      "POST",
+      { platform, shop },
+    ),
   disconnect: (projectId: string) =>
     apiRequest(
       base(projectId, "disconnect"),
@@ -134,6 +149,23 @@ export const PLATFORM_NAMES: Record<Platform, string> = {
   wix: "Wix",
   shopify: "Shopify",
 };
+
+const INSTALL_ERRORS: Record<string, string> = {
+  install_failed: "The install could not be verified. Start it again.",
+  plan_required: "Fixing pages needs a paid plan.",
+  platform_unavailable: "This platform is not set up on Uplumo yet.",
+  bad_token: "The platform did not accept the install. Start it again.",
+  missing_scope:
+    "The install is missing a permission. Start it again and allow every permission.",
+  rate_limited: "The platform asked us to slow down. Try again in a minute.",
+  platform_down:
+    "Your website platform did not answer. Try again in a few minutes.",
+};
+
+/** The message for an install that came back with an error code. */
+export function installErrorText(code: string) {
+  return INSTALL_ERRORS[code] ?? "The install did not finish. Try again.";
+}
 
 const ISSUE_TEXT: Record<string, string> = {
   "missing-title": "No title",

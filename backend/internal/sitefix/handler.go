@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/auth"
@@ -27,6 +28,9 @@ type Deps struct {
 	Service           *Service
 	WithSession       func(http.Handler) http.Handler
 	WithProjectAccess func(http.Handler) http.Handler
+	// AuthorizeProject returns the organization owning a project the user
+	// can open; the install callback carries no project in its path.
+	AuthorizeProject func(ctx context.Context, userID, projectID string) (string, error)
 }
 
 type request struct {
@@ -110,6 +114,18 @@ func Mount(mux *http.ServeMux, d Deps) {
 		}
 		return map[string]bool{"ok": true}, q.svc.Publish(q.ctx, q.org, q.project)
 	})
+	route("oauth/start", callTimeout, func(q request) (any, error) {
+		var in struct {
+			Platform string `json:"platform"`
+			Shop     string `json:"shop"`
+		}
+		if err := q.decode(&in); err != nil {
+			return nil, err
+		}
+		u, err := q.svc.StartOAuth(q.ctx, q.org, q.project, q.user, in.Platform, in.Shop)
+		return map[string]string{"url": u}, err
+	})
+	mux.Handle("GET /api/v1/site-fix/oauth/{platform}/callback", d.WithSession(callback(d)))
 	route("history", callTimeout, func(q request) (any, error) {
 		if err := q.decode(&struct{}{}); err != nil {
 			return nil, err
@@ -138,6 +154,48 @@ func handle(d Deps, timeout time.Duration, fn func(request) (any, error)) http.H
 		result, err := fn(request{ctx: ctx, r: r, svc: d.Service, org: org, project: r.PathValue("projectId"), user: user.ID})
 		writeResult(d.Logger, w, r, result, err)
 	}
+}
+
+// callback finishes a platform install and sends the customer back to the
+// fix-it screen, with the outcome in the query string.
+func callback(d Deps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		platform := r.PathValue("platform")
+		user, ok := auth.UserFromContext(r.Context())
+		if d.Service == nil || !ok || d.AuthorizeProject == nil {
+			http.Redirect(w, r, "/", http.StatusSeeOther)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), callTimeout)
+		defer cancel()
+		project, err := d.Service.FinishOAuth(ctx, user.ID, platform, r.URL.Query(), d.AuthorizeProject)
+		if project == "" {
+			d.Logger.InfoContext(r.Context(), "site fix install callback rejected", "platform", platform, "err", err)
+			http.Redirect(w, r, "/", http.StatusSeeOther)
+			return
+		}
+		q := url.Values{"connected": {platform}}
+		if err != nil {
+			q = url.Values{"error": {errorCode(err)}}
+			if errors.Is(err, ErrPlatformDown) || errorCode(err) == "internal" {
+				d.Logger.WarnContext(r.Context(), "site fix install failed", "platform", platform, "err", err)
+			}
+		}
+		http.Redirect(w, r, "/p/"+url.PathEscape(project)+"/fix-it?"+q.Encode(), http.StatusSeeOther)
+	}
+}
+
+// errorCode is the short code the screen turns back into a message.
+func errorCode(err error) string {
+	if _, ok := errors.AsType[ValidationError](err); ok {
+		return "install_failed"
+	}
+	for _, a := range answers {
+		if errors.Is(err, a.err) {
+			return a.code
+		}
+	}
+	return "internal"
 }
 
 // answers maps each error a customer can act on to its HTTP answer.

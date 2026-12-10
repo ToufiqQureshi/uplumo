@@ -183,6 +183,11 @@ func run(logger *slog.Logger) (err error) {
 		} else if recovered > 0 {
 			logger.Info("reconciled stale credit reservations", "reservations", recovered)
 		}
+		if released, err := credits.ReleaseStaleRifzaHolds(ctx); err != nil {
+			logger.Error("release stale rifza holds", "err", err)
+		} else if released > 0 {
+			logger.Info("released stale rifza holds", "holds", released)
+		}
 	}
 	go func() {
 		reconcileCredits()
@@ -461,7 +466,15 @@ func run(logger *slog.Logger) (err error) {
 	} else {
 		logger.Warn("monthly client reports not configured; they stay off until LOOPS_TRANSACTIONAL_MONTHLY_REPORT_ID and LOOPS_API_KEY are set")
 	}
-	analystSvc := buildAnalyst(ctx, cfg, logger, db, gscService, ga4Svc, rankTrackingService, gateSvc, planCatalog.GoogleData)
+	analystSvc := buildAnalyst(ctx, cfg, logger, db, gscService, ga4Svc, rankTrackingService, gateSvc)
+	if strings.TrimSpace(cfg.OpenRouterAPIKey) != "" {
+		// GrowMy's chat: DeepSeek on OpenRouter plus DataForSEO lookups, held
+		// and charged per step to the GrowMy add-on's credits.
+		analystSvc.Chat = analyst.Chat{LLM: &openrouter.Client{APIKey: cfg.OpenRouterAPIKey}, Meter: spendGuard.AIMeter(spend.AIAssistant, "openrouter/rifza"), Model: cfg.RifzaModel}
+		if dfClient != nil {
+			analystSvc.Chat.DFS = dfClient
+		}
+	}
 	// The free audit reads Chrome field data only when a CrUX key is set;
 	// without one its Core Web Vitals check reports "not measured".
 	freeChecker := audit.NewPageChecker(audit.NewGuard())
@@ -625,12 +638,27 @@ func buildSiteFix(cfg config.Config, db *pgxpool.Pool) (*sitefix.Service, error)
 	if err != nil {
 		return nil, fmt.Errorf("configure site fix encryption: %w", err)
 	}
+	client := &http.Client{Timeout: 30 * time.Second}
+	providers := map[string]sitefix.Provider{sitefix.PlatformWebflow: sitefix.Webflow{HTTP: client}}
+	if cfg.WixAppID != "" && cfg.WixAppSecret != "" {
+		wix := sitefix.NewWix(cfg.WixAppID, cfg.WixAppSecret, client)
+		wix.ShareURLID = cfg.WixShareURLID
+		providers[sitefix.PlatformWix] = wix
+	}
+	if cfg.ShopifyClientID != "" && cfg.ShopifyClientSecret != "" {
+		providers[sitefix.PlatformShopify] = sitefix.NewShopify(cfg.ShopifyClientID, cfg.ShopifyClientSecret, client)
+	}
+	stateKey := sha256.Sum256([]byte("uplumo-site-fix-state-v1:" + cfg.BetterAuthSecret))
+	public := ""
+	if cfg.PublicURL != nil {
+		public = cfg.PublicURL.String()
+	}
 	return &sitefix.Service{
-		Repo:   sitefix.Repository{DB: db},
-		Cipher: cipher,
-		Providers: map[string]sitefix.Provider{
-			sitefix.PlatformWebflow: sitefix.Webflow{HTTP: &http.Client{Timeout: 30 * time.Second}},
-		},
+		Repo:      sitefix.Repository{DB: db},
+		Cipher:    cipher,
+		Providers: providers,
+		States:    sitefix.States{Key: stateKey[:]},
+		PublicURL: public,
 	}, nil
 }
 
@@ -737,22 +765,35 @@ func buildOpportunities(ctx context.Context, logger *slog.Logger, db *pgxpool.Po
 	return svc
 }
 
-// buildAnalyst wires Rifza, the weekly SEO analyst. Briefs are written from
-// free reads only. Without the Loops template Rifza still previews briefs on
+// buildAnalyst wires GrowMy, the weekly SEO analyst. Briefs are written from
+// free reads only. Without the Loops template GrowMy still previews briefs on
 // screen and sends nothing.
-func buildAnalyst(ctx context.Context, cfg config.Config, logger *slog.Logger, db *pgxpool.Pool, gscSvc *gsc.Service, ga4Svc *ga4.Service, ranks *ranktracking.Service, gate *billing.Service, feature planCatalog.Feature) *analyst.Service {
+func buildAnalyst(ctx context.Context, cfg config.Config, logger *slog.Logger, db *pgxpool.Pool, gscSvc *gsc.Service, ga4Svc *ga4.Service, ranks *ranktracking.Service, gate *billing.Service) *analyst.Service {
 	svc := &analyst.Service{
 		DB: db, Logger: logger, PublicURL: cfg.PublicURL.String(),
 		Reader: analyst.Services{GSC: gscSvc, GA4: ga4Svc, Ranks: ranks, Opps: &opportunities.Store{DB: db}, Audits: audit.NewRepository(db)},
 	}
 	if gate != nil {
-		svc.Plans = gate.Gate(feature)
+		// GrowMy is a paid add-on (owner, 9 Dec 2026), not part of any plan.
+		svc.Plans = gate.RifzaGate()
+		pack, _ := planCatalog.GetPack(planCatalog.RifzaPackID)
+		svc.AddOnStatus = func(ctx context.Context, org string) (analyst.AddOn, error) {
+			access, err := gate.RifzaStatus(ctx, org)
+			return analyst.AddOn{
+				Active: access.Active, ActiveUntil: access.ActiveUntil, CreditsLeft: access.CreditsLeft, Unlimited: access.Unlimited,
+				Pack: analyst.AddOnPack{ID: pack.ID, PriceINR: int(pack.PriceINR), PriceUSD: int(pack.PriceUSD), Days: pack.RifzaDays, Credits: pack.RifzaCredits},
+			}, err
+		}
 	}
 	if cfg.LoopsAPIKey != "" && cfg.LoopsAnalystTemplateID != "" {
 		svc.Mailer, svc.TemplateID = email.LoopsClient{APIKey: cfg.LoopsAPIKey}, cfg.LoopsAnalystTemplateID
+		svc.RenewTemplateID = cfg.LoopsRifzaRenewTemplateID
+		if svc.RenewTemplateID == "" {
+			logger.Warn("GrowMy renewal reminders not configured; set LOOPS_TRANSACTIONAL_RIFZA_RENEW_ID")
+		}
 		go svc.Run(ctx)
 	} else {
-		logger.Warn("Rifza weekly emails not configured; they stay off until LOOPS_TRANSACTIONAL_ANALYST_WEEKLY_ID and LOOPS_API_KEY are set")
+		logger.Warn("GrowMy weekly emails not configured; they stay off until LOOPS_TRANSACTIONAL_ANALYST_WEEKLY_ID and LOOPS_API_KEY are set")
 	}
 	return svc
 }
