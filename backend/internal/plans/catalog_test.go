@@ -136,7 +136,7 @@ func TestPacksMatchTheOwnersPrices(t *testing.T) {
 		{ID: "credits_5000", PriceINR: 1499, Credits: 5000, Feature: CreditPacks},
 		{ID: "credits_15000", PriceINR: 3999, Credits: 15000, Feature: CreditPacks},
 		{ID: "sites_1", PriceINR: 999, PriceUSD: 12, Sites: 1, Feature: SiteAddOn},
-		// Rifza (owner, 9 Dec 2026): ₹5,499 / $69 for 30 days and 15,000 of
+		// GrowMy (owner, 9 Dec 2026): ₹5,499 / $69 for 30 days and 15,000 of
 		// its own credits, never workspace credits.
 		{ID: "rifza_30", PriceINR: 5499, PriceUSD: 69, RifzaDays: 30, RifzaCredits: 15000, Feature: RifzaAddOn},
 	}
@@ -157,7 +157,7 @@ func TestPacksMatchTheOwnersPrices(t *testing.T) {
 			}
 		}
 		if kinds != 1 {
-			t.Errorf("pack %s must add exactly one of credits, sites or Rifza days", g.ID)
+			t.Errorf("pack %s must add exactly one of credits, sites or GrowMy days", g.ID)
 		}
 		if p, ok := GetPack(g.ID); !ok || p != g {
 			t.Errorf("GetPack(%q) = %+v, %v", g.ID, p, ok)

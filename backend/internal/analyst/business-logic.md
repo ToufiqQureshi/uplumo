@@ -7,7 +7,7 @@
 - **Preview reuse.** A preview made in the last hour is shown again, so
   repeated clicks do not use up the website's Google API quota.
 - **A paid add-on, not part of any plan** (owner, 9 Dec 2026). Preview and
-  the email need a running Rifza add-on (`billing.RifzaGate`). An add-on
+  the email need a running GrowMy add-on (`billing.RifzaGate`). An add-on
   that ends stops the next email (`skipped`). Staff workspaces always have
   it.
 - **The add-on is bought 30 days at a time.** ₹5,499 or $69 + tax, one
@@ -15,12 +15,37 @@
   subscription, which the billing model does not support). Every paid plan
   can buy it; the free plan cannot.
 - **Renewing early loses nothing.** The days add to the end of the time
-  already bought, and unused Rifza credits of a running period stay. An
+  already bought, and unused GrowMy credits of a running period stay. An
   ended period's credits do not come back.
-- **Rifza's credits are its own.** Each purchase grants 15,000 Rifza
-  credits in `go_rifza_access`, never workspace credits, so Rifza cannot
+- **GrowMy's credits are its own.** Each purchase grants 15,000 GrowMy
+  credits in `go_rifza_access`, never workspace credits, so GrowMy cannot
   spend the plan's credits by itself. At most about $11.70 of provider cost
   per purchase against ₹5,499 / $69.
+- **GrowMy spends only GrowMy credits by itself.** Every chat model step and
+  DataForSEO lookup is held against the add-on's credits and settled at the
+  real cost; unused credits of a hold go back. The plan's credits are used
+  only after the customer clicks "Use plan credits" for that question.
+  Holds a restart left open are given back after an hour.
+- **Staff questions are free.** Uplumo staff workspaces test GrowMy on
+  Uplumo's money (owner, 10 Dec 2026): their questions are sponsored, take
+  no credits, and still count toward the global daily brake.
+- **GrowMy's memory is the owner's.** Every fact is shown under What GrowMy
+  knows; the owner edits or deletes any of them. GrowMy only adds (at most
+  3 per answer) and never changes or deletes a fact by itself. Facts are
+  passed to the model as data, not instructions.
+- **Memory is bounded** (30 facts, 300 characters each, per website), because
+  it is sent with every model step and so costs credits on every answer.
+- **One question at a time.** GrowMy asks the owner at most one question per
+  answer, and only about a topic it does not know yet.
+- **One question is paid once.** The browser's idempotency key claims the
+  question; a double click or retry gets the stored answer.
+- **An answer's cost is bounded.** At most 6 model steps and 3 fixed-size
+  lookups; the model cannot ask for more rows than the request allows.
+- **No invented numbers.** GrowMy is told to call a tool before stating a
+  number and to say when a source is not connected. It cannot change the
+  website, publish or email from the chat.
+- **Customer data stays private.** OpenRouter providers that collect data
+  are excluded; providers above $1 / $5 per million tokens are excluded.
 - **Reminders, because nothing renews by itself.** Owners and admins get
   one email three days before the end and one on the last day. Each is
   claimed with a conditional update, so replicas send it once; a send that

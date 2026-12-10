@@ -12,9 +12,9 @@ describe("getProjectNavGroups", () => {
     expect(routes).not.toContain("/p/$projectId/sam");
   });
 
-  it("links Rifza and Fix it from the sidebar", () => {
+  it("links GrowMy and Fix it from the sidebar", () => {
     const rows = items.map((item) => String(item.link.to));
-    expect(rows).toContain("/p/$projectId/rifza");
+    expect(rows).toContain("/p/$projectId/growmy");
     expect(rows).toContain("/p/$projectId/fix-it");
   });
 

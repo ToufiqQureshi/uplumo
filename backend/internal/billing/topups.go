@@ -62,7 +62,7 @@ func (s *Service) TopUpOffers(ctx context.Context, orgID string) ([]plans.Pack, 
 		return nil, err
 	}
 	for _, pack := range plans.Packs() {
-		// Rifza has its own card (GET /api/v1/billing/rifza), with its days
+		// GrowMy has its own card (GET /api/v1/billing/rifza), with its days
 		// and credits left.
 		if definition.Allows(pack.Feature) && pack.RifzaDays == 0 {
 			offers = append(offers, pack)

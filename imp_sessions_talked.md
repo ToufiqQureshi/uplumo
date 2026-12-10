@@ -1,3 +1,15 @@
+## 10 Dec 2026 — GrowMy asks and remembers (PR c)
+
+- Owner said haan to: a "What GrowMy knows" list per website (30 facts, 300 characters each), five questions asked one at a time on the screen (free, no model call), GrowMy asks at most one question per chat answer, a free `remember` tool (3 per answer), owner can edit or delete anything. Not in this PR: blog writing (PR d), automatic chat summaries (would be paid).
+- Cost agreed: typical answer +2–3 GrowMy credits, worst case about +20.
+- Owner: staff workspaces chat for free (sponsored), done in #414.
+
+## 10 Dec 2026 — Rifza is now GrowMy
+
+- Owner: the analyst's name is **GrowMy**, not Rifza. Done: every screen, URL `/p/$projectId/growmy` (`/rifza` redirects), pricing page, chat persona, Loops emails (sender `growmy@mail.uplumo.com`, name from `analystName`), Paddle product name. Code names (`rifza_30`, `go_rifza_*`, `PADDLE_PRICE_ID_RIFZA_30`) stay so payments and data keep working.
+- Live QA after #410–#412: chat answered from Search Console but could not list pages by clicks; GrowMy now reads the top 10 pages (free). "Quick replies are free" no longer shows without a brief. #410, #411, #412 live; Paddle $69 price `pri_01m9ffd9wqearbpccbp7qe4pbn`; Railway variables set.
+- Open: staff workspace chat spends plan credits (no add-on row for staff); owner to say if staff should be free.
+
 ## 9–10 Dec 2026 — Rifza becomes a paid AI add-on
 
 - Owner: Rifza is **not part of any plan**; it is a separate add-on at **₹5,499 (Razorpay) and $69 + tax (Paddle)**. Rifza is AI: it calls **DataForSEO** and **OpenRouter DeepSeek V4 Pro**, knows the whole site (GSC, GA4, audit, competitors), chats with the user and asks questions, writes blogs from the user's images in the site's theme and **publishes only after approval**, runs technical audits. "Sabse best banana, kuch incomplete mat chodna."
@@ -5,6 +17,9 @@
 - Order of PRs: (a) add-on billing, lock, renew, reminders; (b) chat + DeepSeek + all data; (c) Rifza asks and remembers; (d) blog writing, approval, WordPress upload; (e) Webflow, Wix, Shopify blog upload.
 - PR (a) built. Open before it can deploy: Paddle one-time price $69 (tax external) in `PADDLE_PRICE_ID_RIFZA_30`, else all dollar selling switches off; Loops template for `LOOPS_TRANSACTIONAL_RIFZA_RENEW_ID`.
 - Done in Chrome (9 Dec): Loops "Rifza weekly brief" template, Shopify Partner org + app "Uplumo", Wix Studio + app "Uplumo", Railway variables. Found and fixed live: Wix 428 message (#404), sidebar links (#406), weekday label (#407), Rifza page broken characters from a wrong-encoding test edit (#409, with a repo test that catches it), and an opportunities test that failed from 10 Dec on every branch (fixture clock).
+- PR (b) built: Ask Rifza chat. DeepSeek V4 Pro GA (`deepseek/deepseek-v4-pro-0813`) on OpenRouter, five free tools and three paid DataForSEO lookups (keyword metrics, competitors, live Google top 10), at most 6 model steps and 3 lookups per answer, everything on Rifza credits through the spend guard (`spend.WithRifzaCredits`, `go_rifza_holds`), "Use plan credits" only after the customer's click. Quick replies from the brief are free. Typical answer ~15 Rifza credits, worst ~170.
+- Could not do from this session: create the $69 Paddle price (Paddle login needs the owner; reading the production Paddle key through Railway and reading the production database were refused by the session's permissions). The 9 Dec reservation log still needs a look at `go_billing_credit_reservations WHERE status = 'reserved'`.
+- Flag: `platform/spend/spend.go` daily-limit message says "resets at 5:30 AM IST": India-only wording in a global product.
 - Open (owner): published Wix site test for pages/save; Shopify app review before customer stores can install; Railway log "provider outcome unknown; reservation needs reconciliation" (9 Dec 06:50 UTC) not yet investigated.
 
 ## 9 Dec 2026 — What customers miss, launch skill, marketing context

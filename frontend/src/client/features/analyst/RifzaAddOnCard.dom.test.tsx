@@ -27,7 +27,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const pack = {
   id: "rifza_30",
-  name: "Rifza, AI SEO analyst (30 days)",
+  name: "GrowMy, AI SEO analyst (30 days)",
   priceInr: 5499,
   priceUsd: 69,
   rifzaDays: 30,
@@ -94,14 +94,14 @@ it("counts a part day as a day left", () => {
   expect(daysLeft("2026-12-09T00:00:00Z", now)).toBe(0);
 });
 
-it("offers Rifza at the catalog price in rupees", async () => {
+it("offers GrowMy at the catalog price in rupees", async () => {
   respond(notBought);
-  expect(await show()).toContain("Get Rifza for ₹5,499");
+  expect(await show()).toContain("Get GrowMy for ₹5,499");
 });
 
-it("offers Rifza in dollars plus tax outside India", async () => {
+it("offers GrowMy in dollars plus tax outside India", async () => {
   respond(notBought, "USD");
-  expect(await show()).toContain("Get Rifza for $69 + tax");
+  expect(await show()).toContain("Get GrowMy for $69 + tax");
 });
 
 it("shows the days and credits left and offers a renewal", async () => {
@@ -114,7 +114,7 @@ it("shows the days and credits left and offers a renewal", async () => {
   });
   const text = await show();
   expect(text).toContain("12 days left");
-  expect(text).toContain("4,200 Rifza credits left of 15,000");
+  expect(text).toContain("4,200 GrowMy credits left of 15,000");
   expect(text).toContain("Renew for ₹5,499");
   expect(text).toContain("adds 30 days to the time left");
 });
@@ -122,15 +122,15 @@ it("shows the days and credits left and offers a renewal", async () => {
 it("sends a free workspace to the plans", async () => {
   respond({ ...notBought, canBuy: false });
   const text = await show();
-  expect(text).toContain("Rifza is an add-on for paid plans");
-  expect(text).not.toContain("Get Rifza");
+  expect(text).toContain("GrowMy is an add-on for paid plans");
+  expect(text).not.toContain("Get GrowMy");
 });
 
 it("asks a member to get an owner to buy it", async () => {
   respond(notBought);
   const text = await show(false);
   expect(text).toContain("Ask a workspace owner or admin");
-  expect(text).not.toContain("Get Rifza");
+  expect(text).not.toContain("Get GrowMy");
 });
 
 it("needs no purchase on a staff workspace", async () => {
