@@ -25,6 +25,8 @@ the brief and logged; it never fails the whole brief.
 1. `queue`: for each enabled schedule whose weekday 08:00 UTC has come this
    ISO week, and which was turned on before that time, insert the week's row
    (`ON CONFLICT DO NOTHING`: one per website per week, across replicas).
+   Schedules are read 500 at a time by project ID, skipping those already
+   queued this week, so every schedule is reached however many there are.
 2. `claim`: one pending row with `FOR UPDATE SKIP LOCKED` and a 15-minute lease.
 3. `work`: add-on still running? schedule still on? Build the brief once and store
    it; an empty brief is skipped; email each recipient not yet sent; record
