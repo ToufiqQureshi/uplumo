@@ -81,6 +81,12 @@
 - GSC export signals: white-label SEO reports query 813 impressions; google keyword rank tracker 300; free SEO audit 88; free AEO audit 6; existing ChatGPT GA4 blog 618 page impressions, AI citations blog 68, best SEO tools blog 65. These are site impressions, not total market keyword volumes. DataForSEO KD/volume was unavailable in this session.
 - Original blog-styled WebP visuals accompany each new guide. Blog assets require no paid calls or credits. This is a content PR, and merging to main publishes it.
 
+## 4 Dec 2026 — Agency and freelancer SEO/AEO blog visuals
+
+- Owner asked for a ~2,000-word Uplumo blog on independently managing clients, Search Console, Analytics, AI visibility and direct report links, then asked for images built after reading the repository blog publishing/style docs.
+- Prepared a new article in the existing Markdown renderer and four original WebP visuals (cover plus three section diagrams) matching the blog visual style. No paid provider calls or credits are used by the blog.
+- Draft PR opened for owner review; live publication requires merge to main. Keyword volume and difficulty were not verified through DataForSEO in this session.
+
 ## 4 Dec 2026 — Fix free SEO audit scoring
 
 - Owner asked to fix the bugs found while profiling Uplumo and open a PR. The free SEO audit estimates sentence length using Unicode punctuation and handles decimal points and common dotted abbreviations. Generic anchor advice describes the destination page. Both checks use the existing snapshot with zero paid calls and credits.
