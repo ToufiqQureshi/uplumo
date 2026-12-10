@@ -183,6 +183,11 @@ func run(logger *slog.Logger) (err error) {
 		} else if recovered > 0 {
 			logger.Info("reconciled stale credit reservations", "reservations", recovered)
 		}
+		if released, err := credits.ReleaseStaleRifzaHolds(ctx); err != nil {
+			logger.Error("release stale rifza holds", "err", err)
+		} else if released > 0 {
+			logger.Info("released stale rifza holds", "holds", released)
+		}
 	}
 	go func() {
 		reconcileCredits()
@@ -462,6 +467,14 @@ func run(logger *slog.Logger) (err error) {
 		logger.Warn("monthly client reports not configured; they stay off until LOOPS_TRANSACTIONAL_MONTHLY_REPORT_ID and LOOPS_API_KEY are set")
 	}
 	analystSvc := buildAnalyst(ctx, cfg, logger, db, gscService, ga4Svc, rankTrackingService, gateSvc)
+	if strings.TrimSpace(cfg.OpenRouterAPIKey) != "" {
+		// Rifza's chat: DeepSeek on OpenRouter plus DataForSEO lookups, held
+		// and charged per step to the Rifza add-on's credits.
+		analystSvc.Chat = analyst.Chat{LLM: &openrouter.Client{APIKey: cfg.OpenRouterAPIKey}, Meter: spendGuard.AIMeter(spend.AIAssistant, "openrouter/rifza"), Model: cfg.RifzaModel}
+		if dfClient != nil {
+			analystSvc.Chat.DFS = dfClient
+		}
+	}
 	// The free audit reads Chrome field data only when a CrUX key is set;
 	// without one its Core Web Vitals check reports "not measured".
 	freeChecker := audit.NewPageChecker(audit.NewGuard())

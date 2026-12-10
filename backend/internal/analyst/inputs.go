@@ -21,11 +21,14 @@ const searchDelayDays = 3
 
 // windowFor is the 28 days ending searchDelayDays before now and the 28 days
 // before those.
-func windowFor(now time.Time) Window {
+func windowFor(now time.Time) Window { return windowForDays(now, periodDays) }
+
+// windowForDays is windowFor for a period of days days, for Rifza's chat.
+func windowForDays(now time.Time, days int) Window {
 	end := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, -searchDelayDays)
-	start := end.AddDate(0, 0, -(periodDays - 1))
+	start := end.AddDate(0, 0, -(days - 1))
 	prevEnd := start.AddDate(0, 0, -1)
-	prevStart := prevEnd.AddDate(0, 0, -(periodDays - 1))
+	prevStart := prevEnd.AddDate(0, 0, -(days - 1))
 	const day = "2006-01-02"
 	return Window{Start: start.Format(day), End: end.Format(day), PrevStart: prevStart.Format(day), PrevEnd: prevEnd.Format(day)}
 }

@@ -21,6 +21,20 @@
   credits in `go_rifza_access`, never workspace credits, so Rifza cannot
   spend the plan's credits by itself. At most about $11.70 of provider cost
   per purchase against ₹5,499 / $69.
+- **Rifza spends only Rifza credits by itself.** Every chat model step and
+  DataForSEO lookup is held against the add-on's credits and settled at the
+  real cost; unused credits of a hold go back. The plan's credits are used
+  only after the customer clicks "Use plan credits" for that question.
+  Holds a restart left open are given back after an hour.
+- **One question is paid once.** The browser's idempotency key claims the
+  question; a double click or retry gets the stored answer.
+- **An answer's cost is bounded.** At most 6 model steps and 3 fixed-size
+  lookups; the model cannot ask for more rows than the request allows.
+- **No invented numbers.** Rifza is told to call a tool before stating a
+  number and to say when a source is not connected. It cannot change the
+  website, publish or email from the chat.
+- **Customer data stays private.** OpenRouter providers that collect data
+  are excluded; providers above $1 / $5 per million tokens are excluded.
 - **Reminders, because nothing renews by itself.** Owners and admins get
   one email three days before the end and one on the last day. Each is
   claimed with a conditional update, so replicas send it once; a send that

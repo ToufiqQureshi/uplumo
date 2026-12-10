@@ -71,6 +71,8 @@ type Config struct {
 	LoopsAnalystTemplateID string
 	// LoopsRifzaRenewTemplateID reminds owners to renew the Rifza add-on.
 	LoopsRifzaRenewTemplateID string
+	// RifzaModel overrides the OpenRouter model of Rifza's chat.
+	RifzaModel string
 	// Fix-it apps: each platform connects only when its app's credentials
 	// are set.
 	WixAppID            string
@@ -269,6 +271,7 @@ func Load(getenv func(string) string) (Config, error) {
 		LoopsMonthlyReportTemplateID: strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_MONTHLY_REPORT_ID")),
 		LoopsAnalystTemplateID:       strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_ANALYST_WEEKLY_ID")),
 		LoopsRifzaRenewTemplateID:    strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_RIFZA_RENEW_ID")),
+		RifzaModel:                   strings.TrimSpace(getenv("RIFZA_MODEL")),
 		LoopsInvitationTemplateID:    strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_INVITATION_ID")),
 		WixAppID:                     strings.TrimSpace(getenv("WIX_APP_ID")),
 		WixAppSecret:                 strings.TrimSpace(getenv("WIX_APP_SECRET")),

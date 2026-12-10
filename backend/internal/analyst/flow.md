@@ -44,6 +44,38 @@ Rifza screen or Billing -> `POST /api/v1/billing/topups/checkout`
 No workspace credits are granted. A second click reuses the open order;
 only the signed webhook grants, once per order.
 
+## Ask Rifza (chat)
+
+Quick replies ("What should I do first?" and the like) are answered on the
+screen from this week's brief: **0 paid calls, 0 credits.**
+
+A typed question: screen -> `POST /analyst/chat/ask` `{question,
+idempotencyKey, useWorkspaceCredits}` -> `Service.Ask`
+
+1. Add-on check, question checks (1–2,000 characters), claim the turn row by
+   `(project, idempotencyKey)`: a replay returns the stored answer, one still
+   running answers 409. Nothing is paid twice.
+2. Up to **6 model steps** on OpenRouter (`deepseek/deepseek-v4-pro-0813`,
+   `RIFZA_MODEL` overrides; providers capped at $1 / $5 per million tokens,
+   no data collection). Each step is held at its ceiling (`MaxCostUSD`) and
+   settled at the cost OpenRouter reports. The last step has no tools, so
+   it must answer.
+3. Tools: five free reads (Search Console, Analytics, rank checks,
+   opportunities, site audit) and **at most 3 paid DataForSEO lookups** per
+   answer, each a fixed, bounded request:
+   - `keyword_metrics`: Labs keyword overview, ≤ 10 keywords, ≤ $0.0132.
+   - `competitors`: Labs competitors, limit 10, ≤ $0.0132.
+   - `google_results`: live SERP depth 10, $0.002.
+4. Every hold carries `spend.WithRifzaCredits`: the guard spends the Rifza
+   add-on's credits (`go_rifza_holds`), never the workspace's. Out of Rifza
+   credits answers 402 `rifza_credits`; the screen asks, and only a yes
+   resends with `useWorkspaceCredits` (new key), spending plan credits.
+
+**Paid calls per answer: 1–6 model steps + 0–3 lookups.** Typical answer
+(2–3 steps, no lookup): about $0.01, ~15 Rifza credits. Worst case (6 steps
+at the price cap, 3 lookups): about $0.13, ~170 Rifza credits. 15,000 Rifza
+credits are ~90 worst-case or several hundred typical answers.
+
 ## Renewal reminders (same 10-minute job)
 
 `RemindRenewals`: for add-ons ending within a day (then within three days,
