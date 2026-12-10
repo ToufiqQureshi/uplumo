@@ -703,6 +703,37 @@ func TestPricesFollowTheVisitorsCountry(t *testing.T) {
 	}
 }
 
+func TestPricingPaymentFAQMatchesCurrency(t *testing.T) {
+	s := newSite(t, &url.URL{Scheme: "https", Host: "uplumo.com"})
+	for _, tc := range []struct {
+		country string
+		answer  string
+	}{
+		{"US", "Outside India, you pay in US dollars through Paddle. Paddle adds any applicable sales tax or VAT at checkout."},
+		{"IN", "Through Razorpay with UPI, cards or netbanking. Prices are in Indian rupees. Customers outside India pay in US dollars."},
+	} {
+		t.Run(tc.country, func(t *testing.T) {
+			s.ShowUSD(func(*http.Request) string { return tc.country })
+			body := get(s.ServePricing, "/pricing", nil).Body.String()
+			// Remove the JSON-LD before checking what customers see on the page.
+			visible := jsonLDBlock.ReplaceAllString(body, "")
+			if !strings.Contains(visible, tc.answer) {
+				t.Errorf("visible pricing FAQ lacks %q", tc.answer)
+			}
+			faq := parseJSONLD(t, body).node(t, "FAQPage")
+			for _, entry := range faq.MainEntity {
+				if entry.Name == "How do I pay?" {
+					if got := entry.AcceptedAnswer.Text; got != tc.answer {
+						t.Errorf("structured payment answer = %q, want %q", got, tc.answer)
+					}
+					return
+				}
+			}
+			t.Error("structured FAQ lacks the payment question")
+		})
+	}
+}
+
 func TestFormatMoney(t *testing.T) {
 	for _, tc := range []struct {
 		amount   int64

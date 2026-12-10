@@ -841,8 +841,7 @@ func pricingFAQ(currency string) []QA {
 
 func payment(currency string) QA {
 	if currency == planCatalog.USD {
-		return QA{"How do I pay?", "Through Razorpay with an international card, billed in US dollars. Your bank may add its own foreign transaction fee. " +
-			"Customers in India pay in Indian rupees with UPI, cards or netbanking."}
+		return QA{"How do I pay?", "Outside India, you pay in US dollars through Paddle. Paddle adds any applicable sales tax or VAT at checkout."}
 	}
 	return QA{"How do I pay?", "Through Razorpay with UPI, cards or netbanking. Prices are in Indian rupees. Customers outside India pay in US dollars."}
 }
