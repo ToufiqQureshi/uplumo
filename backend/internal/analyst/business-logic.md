@@ -26,6 +26,9 @@
   real cost; unused credits of a hold go back. The plan's credits are used
   only after the customer clicks "Use plan credits" for that question.
   Holds a restart left open are given back after an hour.
+- **Staff questions are free.** Uplumo staff workspaces test GrowMy on
+  Uplumo's money (owner, 10 Dec 2026): their questions are sponsored, take
+  no credits, and still count toward the global daily brake.
 - **One question is paid once.** The browser's idempotency key claims the
   question; a double click or retry gets the stored answer.
 - **An answer's cost is bounded.** At most 6 model steps and 3 fixed-size

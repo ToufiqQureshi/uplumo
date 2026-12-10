@@ -63,8 +63,9 @@ type fakeMeter struct {
 }
 
 type meterHold struct {
-	ceiling float64
-	rifza   bool
+	ceiling   float64
+	rifza     bool
+	sponsored bool
 }
 
 func (m *fakeMeter) Hold(ctx context.Context, _ string, ceiling float64) (spend.Hold, error) {
@@ -73,7 +74,7 @@ func (m *fakeMeter) Hold(ctx context.Context, _ string, ceiling float64) (spend.
 	if m.refuse != nil && spend.RifzaCredits(ctx) {
 		return nil, m.refuse
 	}
-	m.holds = append(m.holds, meterHold{ceiling: ceiling, rifza: spend.RifzaCredits(ctx)})
+	m.holds = append(m.holds, meterHold{ceiling: ceiling, rifza: spend.RifzaCredits(ctx), sponsored: spend.Sponsored(ctx)})
 	return holdFunc(func(ctx context.Context, cost float64) error {
 		m.mu.Lock()
 		defer m.mu.Unlock()
@@ -259,12 +260,17 @@ func matchesValidation(err error) bool {
 	return ok
 }
 
-func TestStaffWorkspacesUseTheirOwnCredits(t *testing.T) {
+// Staff questions are Uplumo's own testing: Uplumo pays, no credits are taken.
+func TestStaffQuestionsAreFree(t *testing.T) {
 	c := newChatEnv(t)
 	c.svc.AddOnStatus = func(context.Context, string) (AddOn, error) { return AddOn{Active: true, Unlimited: true}, nil }
 	turn, err := c.ask(t, "k1", "hi", false)
-	if err != nil || turn.FundedBy != FundedByWorkspace || c.meter.holds[0].rifza {
+	if err != nil || turn.FundedBy != FundedByWorkspace || c.meter.holds[0].rifza || !c.meter.holds[0].sponsored {
 		t.Fatalf("staff turn = %+v, %v", turn, err)
+	}
+	c.svc.AddOnStatus = func(context.Context, string) (AddOn, error) { return AddOn{Active: true}, nil }
+	if _, err := c.ask(t, "k2", "hi", true); err != nil || c.meter.holds[len(c.meter.holds)-1].sponsored {
+		t.Fatalf("a customer's question must never be sponsored: %v", err)
 	}
 }
 

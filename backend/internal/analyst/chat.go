@@ -166,7 +166,8 @@ func (s *Service) Ask(ctx context.Context, org, projectID, userID string, in Ask
 		return Turn{}, ErrPlanRequired
 	}
 	funding := FundedByRifza
-	if in.UseWorkspaceCredits || s.unlimited(ctx, org) {
+	staff := s.unlimited(ctx, org)
+	if in.UseWorkspaceCredits || staff {
 		funding = FundedByWorkspace
 	}
 	turn, fresh, err := s.startTurn(ctx, org, projectID, userID, in.IdempotencyKey, question, funding)
@@ -180,7 +181,12 @@ func (s *Service) Ask(ctx context.Context, org, projectID, userID string, in Ask
 	runCtx, cancel := context.WithTimeout(ctx, chatTimeout)
 	defer cancel()
 	runCtx = spend.WithUserID(spend.WithRifzaMeter(spend.WithCreditMeter(spend.WithIdempotencyKey(runCtx, "rifza:"+turn.ID))), userID)
-	if funding == FundedByRifza {
+	switch {
+	case staff:
+		// Staff questions are Uplumo's own testing: Uplumo pays, the daily
+		// brake still counts it.
+		runCtx = spend.WithSponsored(runCtx)
+	case funding == FundedByRifza:
 		runCtx = spend.WithRifzaCredits(runCtx)
 	}
 	answer, tools, err := s.answer(runCtx, org, p, history, question)
