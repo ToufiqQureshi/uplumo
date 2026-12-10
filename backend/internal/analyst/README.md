@@ -25,6 +25,8 @@ GrowMy is a paid add-on (`plans.RifzaPackID`, ₹5,499 / $69 for 30 days and
 | `job.go`      | The ten-minute job: queue the week's brief, claim, write once, email, retry   |
 | `renew.go`    | Renewal reminders: three days before and on the last day, once each           |
 | `chat.go`     | Ask GrowMy: model steps, free and paid tools, turns, GrowMy-credit funding      |
+| `report.go`   | The weekly report: brief explained by one model call, once per website per week |
+| `tasks.go`    | GrowMy's work: proposals (site audit), approve, dismiss, status from the audit |
 | `memory.go`   | What GrowMy knows: facts, its five questions, the `remember` tool, limits     |
 | `handler.go`  | The HTTP routes                                                               |
 
@@ -37,6 +39,8 @@ Also used: `gsc/totals.go` (`GetTotals`) and `audit/summary.go`
 - `/api/v1/projects/{projectId}/analyst/schedule`
 - `/api/v1/projects/{projectId}/analyst/preview`
 - `/api/v1/projects/{projectId}/analyst/chat/turns`, `chat/ask` (the only one that spends), `chat/clear`
+- `/api/v1/projects/{projectId}/analyst/report`, `report/write` (pays one model call per week)
+- `/api/v1/projects/{projectId}/analyst/tasks`, `tasks/approve`, `tasks/dismiss`
 - `/api/v1/projects/{projectId}/analyst/memory`, `memory/add`, `memory/update`, `memory/delete`
 
 Billing: `GET /api/v1/billing/rifza` (the add-on, its price and whether
@@ -52,6 +56,8 @@ this workspace can buy it).
   sent for.
 - `go_rifza_holds`: GrowMy credits held for each paid call and what it really cost.
 - `go_rifza_turns`: each question and answer, unique per website and idempotency key.
+- `go_growmy_reports`: one report per website per ISO week (the row is the claim).
+- `go_growmy_tasks`: GrowMy's proposals and their status; one open per kind.
 - `go_rifza_facts`: what GrowMy knows about a website's business (at most 30,
   300 characters each), from the owner or saved by GrowMy from the chat.
 

@@ -29,6 +29,17 @@
 - **Staff questions are free.** Uplumo staff workspaces test GrowMy on
   Uplumo's money (owner, 10 Dec 2026): their questions are sponsored, take
   no credits, and still count toward the global daily brake.
+- **The weekly report runs without a click** (owner's exception, 10 Dec
+  2026): one model call per website per ISO week, only on GrowMy credits, only
+  while the add-on runs with credits left. A failed week is not retried by the
+  job, so a broken provider cannot drain credits; the owner can retry.
+- **Nothing GrowMy proposes runs by itself.** A proposal waits for the owner's
+  Approve; it is approved once (a conditional update), and an audit started
+  this way follows the same plan limits as the Site Audit screen and costs no
+  credits.
+- **The report says only what the data says.** The model explains findings
+  computed by rules; it cannot add findings, pages or numbers, and anything
+  that is not the JSON asked for is dropped.
 - **GrowMy's memory is the owner's.** Every fact is shown under What GrowMy
   knows; the owner edits or deletes any of them. GrowMy only adds (at most
   3 per answer) and never changes or deletes a fact by itself. Facts are

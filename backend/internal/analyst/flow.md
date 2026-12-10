@@ -77,6 +77,34 @@ idempotencyKey, useWorkspaceCredits}` -> `Service.Ask`
 at the price cap, 3 lookups): about $0.13, ~170 GrowMy credits. 15,000 GrowMy
 credits are ~90 worst-case or several hundred typical answers.
 
+## Weekly report (job, and the Write report button)
+
+The 10-minute job (`RunReports`), for websites whose workspace has a running
+add-on with GrowMy credits left and no report this ISO week, at most 5 per
+tick; or the screen's `POST /analyst/report/write`.
+
+1. Claim the week: insert `(project, week)` as running. A second replica,
+   tick or click finds the row and pays nothing. The job never retries a
+   failed week; the owner's button may.
+2. Read the sources once (free, as the brief) and write the brief by rules.
+   Propose a site audit when there is none or it is over 30 days old.
+3. A week with nothing to say is stored without a model call: **0 credits**.
+4. Otherwise **one model call**, no tools, at most 1,400 output tokens, on
+   GrowMy credits (staff: sponsored): the summary and, per finding, why it
+   matters and the next step. Only refs that exist are kept; text that is not
+   the JSON asked for is dropped. About 10–20 GrowMy credits.
+
+**Paid calls per website per week: 0 or 1.** Opening the page reads rows only.
+
+## GrowMy's work (tasks)
+
+Proposed by the report or by the chat's free `propose_site_audit` tool;
+shown under GrowMy's work. `tasks/approve` claims the proposal (status
+proposed -> running, once) and starts the audit through the audit service
+with the Site Audit screen's plan limits, without JavaScript rendering:
+**0 paid calls, 0 credits**. `tasks` reads each running audit's status
+(a database read) and marks it done or failed.
+
 ## What GrowMy knows (memory)
 
 Screen card -> `POST /analyst/memory`, `memory/add`, `memory/update`,

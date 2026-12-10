@@ -3,10 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Bot, Send, Trash2 } from "lucide-react";
 import { Button } from "@/client/components/ui/button";
-import { Markdown } from "@/client/components/Markdown";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import { ApiError } from "@/client/lib/uplumoApi";
-import type { Brief, BriefItem } from "./analystApi";
+import type { BriefItem } from "./analystApi";
+import { GrowMyAnswer } from "./GrowMyAnswer";
 import {
   askRifza,
   clearTurns,
@@ -21,7 +21,7 @@ const MAX_QUESTION = 2000;
 /** Quick replies answered from this week's brief, on the screen: free. */
 const BRIEF_REPLIES: {
   label: string;
-  pick: (b: Brief) => BriefItem[];
+  pick: (b: QuickItems) => BriefItem[];
   empty: string;
 }[] = [
   {
@@ -43,6 +43,13 @@ const BRIEF_REPLIES: {
 
 type Local = { question: string; items: BriefItem[]; empty: string };
 
+/** The week's items the quick replies answer from: the report or the brief. */
+export type QuickItems = {
+  actions: BriefItem[];
+  wins: BriefItem[];
+  watch: BriefItem[];
+};
+
 /**
  * GrowMy's chat. Quick replies come from this week's brief and cost nothing;
  * a typed question is answered by GrowMy from the website's data and spends
@@ -51,12 +58,21 @@ type Local = { question: string; items: BriefItem[]; empty: string };
 export function RifzaChat({
   projectId,
   brief,
+  prefill = null,
 }: {
   projectId: string;
-  brief: Brief | null;
+  brief: QuickItems | null;
+  /** A question the page puts in the box, e.g. from a finding's Ask. */
+  prefill?: { text: string; at: number } | null;
 }) {
   const client = useQueryClient();
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(prefill?.text ?? "");
+  const [shownPrefill, setShownPrefill] = useState(prefill);
+  if (prefill !== shownPrefill) {
+    // A new Ask from the page fills the box; the owner still sends it.
+    setShownPrefill(prefill);
+    if (prefill) setDraft(prefill.text);
+  }
   const [local, setLocal] = useState<Local[]>([]);
   // The question waiting for a yes to the plan's credits, with its key.
   const [needsYes, setNeedsYes] = useState<{
@@ -144,7 +160,7 @@ export function RifzaChat({
 
       <ol className="space-y-4" aria-live="polite">
         {list.map((t) => (
-          <TurnView key={t.id} turn={t} />
+          <TurnView key={t.id} projectId={projectId} turn={t} />
         ))}
         {local.map((l, i) => (
           <li key={`local-${i}`} className="space-y-2">
@@ -278,13 +294,13 @@ export function RifzaChat({
   );
 }
 
-function TurnView({ turn }: { turn: RifzaTurn }) {
+function TurnView({ projectId, turn }: { projectId: string; turn: RifzaTurn }) {
   return (
     <li className="space-y-2">
       <Bubble from="you">{turn.question}</Bubble>
       {turn.status === "done" ? (
         <Bubble from="rifza">
-          <Markdown className="space-y-2 text-sm">{turn.answer}</Markdown>
+          <GrowMyAnswer projectId={projectId}>{turn.answer}</GrowMyAnswer>
           <p className="mt-2 text-xs text-muted-foreground">
             {turn.tools.length > 0 ? `Used ${toolNames(turn.tools)}. ` : ""}
             {turn.credits > 0

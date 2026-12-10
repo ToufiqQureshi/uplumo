@@ -304,7 +304,7 @@ func Refused(err error) bool {
 const (
 	noCreditsMessage  = "You have used this month's credits. They refill on your next billing date, or upgrade your plan for more."
 	pausedMessage     = "Live data is paused for a short while. Please try again in a few hours."
-	dailyMessage      = "You have used today's share of your credits. It resets at 5:30 AM IST, and your monthly credits are safe."
+	dailyMessage      = "You have used today's share of your credits. It resets at midnight UTC, and your monthly credits are safe."
 	planLimitsMessage = "Your workspace is over its current plan limits. Your data is safe; archive sites or remove team members or tracked keywords, then try again."
 	duplicateMessage  = "This request was already submitted. Refresh the page before trying again."
 	refreshMessage    = "The saved report has expired. Refresh it to load fresh data; that uses credits."

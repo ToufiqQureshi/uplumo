@@ -382,8 +382,11 @@ How you work:
 - Paid tools (keyword_metrics, competitors, google_results) buy live data and spend credits. Use one only when the free data cannot answer, and say in your answer that you bought it.
 - If a tool says the data is not connected or empty, say so plainly and say how the owner can connect or run it in Uplumo.
 - Be short and practical: the answer first, then at most five concrete next steps tied to pages or searches. Plain English unless the owner writes in another language; then answer in theirs.
-- You cannot change the website, publish or send email from this chat. Point to Uplumo's Fix it screen for titles and descriptions.`,
-		p.Name, p.Domain, now.Format("2 January 2006"), site.Location, site.Language)
+- You cannot change the website, publish or send email from this chat. Point to Uplumo's Fix it screen for titles and descriptions.
+- You are an agent, not only a chat: when a site audit would answer the question better (none yet, or an old one), call propose_site_audit; the owner approves it on the screen. It costs no credits.
+- Link Uplumo screens with Markdown links; the screen shows them as buttons. Use only these paths: [Fix it](/p/%[6]s/fix-it), [Site Audit](/p/%[6]s/audit), [Rank tracking](/p/%[6]s/rank-tracking), [Search performance](/p/%[6]s/search-performance), [Next actions](/p/%[6]s/next-actions).
+- To show a trend or a comparison, add one fenced block with the language chart and JSON {"title": "...", "kind": "bar" or "line", "points": [{"label": "...", "value": 123}]}, at most 31 points, only numbers from tools.`,
+		p.Name, p.Domain, now.Format("2 January 2006"), site.Location, site.Language, p.ID)
 }
 
 // chatTools describes the tools to the model.
@@ -397,6 +400,7 @@ func chatTools() []openrouter.Tool {
 		{Name: "opportunities", Description: "Free. This week's SEO opportunities Uplumo found for the website.", Parameters: none},
 		{Name: "site_audit", Description: "Free. Issue counts of the website's latest completed site audit, by issue type.", Parameters: none},
 		{Name: "remember", Description: "Free. Save one lasting fact the owner told you about the business, so every later answer knows it. The owner sees and can edit or delete it.", Parameters: json.RawMessage(`{"type":"object","properties":{"topic":{"type":"string","enum":["business","audience","competitors","pages","conversion","other"]},"fact":{"type":"string","maxLength":300,"description":"One short sentence in the owner's words."}},"required":["topic","fact"]}`)},
+		{Name: "propose_site_audit", Description: "Free. Propose a full site audit of the website for the owner to approve on the screen. Use when there is no audit or it is old and the question needs technical data.", Parameters: json.RawMessage(`{"type":"object","properties":{"reason":{"type":"string","maxLength":300,"description":"One sentence the owner sees: why the audit helps."}}}`)},
 		{Name: "keyword_metrics", Description: "Paid (credits). Live Google search volume, keyword difficulty, CPC and intent for up to 10 keywords in the website's market.", Parameters: json.RawMessage(`{"type":"object","properties":{"keywords":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":10}},"required":["keywords"]}`)},
 		{Name: "competitors", Description: "Paid (credits). The domains that rank for the most of the same Google searches as a domain (default: this website), with their shared keywords and traffic.", Parameters: json.RawMessage(`{"type":"object","properties":{"domain":{"type":"string","description":"A domain such as example.com; leave out for this website."}}}`)},
 		{Name: "google_results", Description: "Paid (credits). Google's live top 10 results for one search in the website's market, with the AI Overview when shown.", Parameters: json.RawMessage(`{"type":"object","properties":{"keyword":{"type":"string"}},"required":["keyword"]}`)},
@@ -436,6 +440,12 @@ func (s *Service) runTool(ctx context.Context, org, userID string, p project, si
 		data = items
 	case "site_audit":
 		data, err = s.Reader.Audit(ctx, p.ID)
+	case "propose_site_audit":
+		var in struct {
+			Reason string `json:"reason"`
+		}
+		_ = json.Unmarshal([]byte(call.Function.Arguments), &in)
+		return s.proposeAuditTool(ctx, org, p.ID, in.Reason)
 	case "remember":
 		return s.remember(ctx, org, p.ID, userID, args.Topic, args.Fact, saved)
 	case "keyword_metrics", "competitors", "google_results":

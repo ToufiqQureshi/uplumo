@@ -11,6 +11,7 @@ import { RifzaChat } from "./RifzaChat";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children?: React.ReactNode }) => <a>{children}</a>,
+  useNavigate: () => vi.fn(),
 }));
 vi.mock("./rifzaChatApi", async (importOriginal) => ({
   ...(await importOriginal<typeof ChatApi>()),
@@ -171,4 +172,26 @@ it("does not promise quick replies when there is no brief", async () => {
   expect(host.textContent).not.toContain("What should I do first?");
   await show();
   expect(host.textContent).toContain("Quick replies above are free.");
+});
+
+it("puts a question from the page in the box without sending it", async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={client}>
+        <RifzaChat
+          projectId="p1"
+          brief={brief}
+          prefill={{ text: "Tell me more about: pricing", at: 1 }}
+        />
+      </QueryClientProvider>,
+    );
+  });
+  await settle();
+  expect(host.querySelector("textarea")?.value).toBe(
+    "Tell me more about: pricing",
+  );
+  expect(askRifza).not.toHaveBeenCalled();
 });

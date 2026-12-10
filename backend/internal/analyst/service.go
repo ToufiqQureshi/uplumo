@@ -63,7 +63,9 @@ type Service struct {
 	// add-on; empty means no reminders are sent.
 	RenewTemplateID string
 	// Chat is GrowMy's chat; without a model it answers ErrChatUnavailable.
-	Chat      Chat
+	Chat Chat
+	// Audits starts the site audits the owner approves; nil turns them off.
+	Audits    AuditRunner
 	PublicURL string
 	Logger    *slog.Logger
 	Now       func() time.Time
@@ -342,12 +344,21 @@ func (s *Service) Preview(ctx context.Context, org, projectID string) (BriefReco
 // Build reads every source and writes the brief. A source that fails is left
 // out and logged: one broken connection must not stop the whole brief.
 func (s *Service) Build(ctx context.Context, org, projectID string, now time.Time) (Brief, error) {
+	in, err := s.readInputs(ctx, org, projectID, now)
+	if err != nil {
+		return Brief{}, err
+	}
+	return Compose(in), nil
+}
+
+// readInputs reads every source once, with free reads only.
+func (s *Service) readInputs(ctx context.Context, org, projectID string, now time.Time) (Inputs, error) {
 	if s.Reader == nil {
-		return Brief{}, ErrUnavailable
+		return Inputs{}, ErrUnavailable
 	}
 	p, err := s.project(ctx, org, projectID)
 	if err != nil {
-		return Brief{}, err
+		return Inputs{}, err
 	}
 	in := Inputs{ProjectID: p.ID, ProjectName: projectLabel(p), Week: Week(now), Window: windowFor(now), Now: now}
 	read := func(name string, fn func(context.Context) error) {
@@ -383,9 +394,9 @@ func (s *Service) Build(ctx context.Context, org, projectID string, now time.Tim
 		return keep(&in.Audit, v, err)
 	})
 	if err := ctx.Err(); err != nil {
-		return Brief{}, err
+		return Inputs{}, err
 	}
-	return Compose(in), nil
+	return in, nil
 }
 
 func keep[T any](dst **T, v *T, err error) error {
