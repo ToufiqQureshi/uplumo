@@ -13,6 +13,7 @@ import { Ga4DateRange } from "./Ga4DateRange";
 import { Ga4Explore } from "./Ga4Explore";
 import { buildOverviewInsights } from "./ga4Insights";
 import { InsightsCard } from "./Ga4InsightsCard";
+import { SearchPagesCard } from "./SearchPagesCard";
 import {
   AudienceCard,
   ChannelsCard,
@@ -99,6 +100,7 @@ export function Ga4View({
             <AudienceCard overview={overview} />
           </div>
           <ProblemPagesCard overview={overview} />
+          <SearchPagesCard projectId={projectId} dates={dates} />
         </>
       )}
       <Ga4Explore projectId={projectId} dates={dates} />

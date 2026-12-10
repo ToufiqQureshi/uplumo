@@ -28,7 +28,11 @@
 - **Brand split is Google's, not ours.** The Brand tab uses Google's own
   `brandedClassification`; Uplumo keeps no brand word list. It is never asked
   together with a keyword filter or for Discover and Google News, because
-  Google would refuse the read.
+  Google would refuse the read. The same holds for the **brand filter**
+  (`brand`: `BRANDED` or `NON_BRANDED`, sent as a `brandedClassification`
+  `equals` filter on every read of the report and tables): the handler refuses
+  it with a keyword filter or on a search type without keywords, and the
+  client validator refuses the read again before it reaches Google.
 - **Checks happen only on a click.** "Check with Google" is a URL Inspection
   call per page. Google allows 2,000 a day per property; Uplumo stops at 1,800
   per property per UTC day, counts once per page even when two tabs click
