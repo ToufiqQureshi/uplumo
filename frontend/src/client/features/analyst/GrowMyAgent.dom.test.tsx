@@ -224,9 +224,10 @@ it("links only this website's known screens as buttons", () => {
   expect(screenLink(undefined, "p1")).toBeNull();
 });
 
+const points = (n: number) =>
+  Array.from({ length: n }, (_, i) => ({ label: `d${i}`, value: i }));
+
 it("draws only valid charts", () => {
-  const points = (n: number) =>
-    Array.from({ length: n }, (_, i) => ({ label: `d${i}`, value: i }));
   expect(
     parseChart(
       JSON.stringify({ title: "Clicks", kind: "line", points: points(3) }),
