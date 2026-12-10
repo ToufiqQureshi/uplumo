@@ -1,3 +1,12 @@
+## 9–10 Dec 2026 — Rifza becomes a paid AI add-on
+
+- Owner: Rifza is **not part of any plan**; it is a separate add-on at **₹5,499 (Razorpay) and $69 + tax (Paddle)**. Rifza is AI: it calls **DataForSEO** and **OpenRouter DeepSeek V4 Pro**, knows the whole site (GSC, GA4, audit, competitors), chats with the user and asks questions, writes blogs from the user's images in the site's theme and **publishes only after approval**, runs technical audits. "Sabse best banana, kuch incomplete mat chodna."
+- Decided with the owner: (A) bought 30 days at a time, not a second recurring subscription (one subscription per workspace today); renew button, early renewal adds days, reminders 3 days and 1 day before. 15,000 Rifza credits per purchase (≈ $11.70 provider cost at most), spent before any workspace credits, and Rifza asks before using plan credits. UI: chat with Rifza (bubbles with charts and action buttons, question chips free, typed questions on credits), site health panel, blog flow inside the chat with "Approve & Publish".
+- Order of PRs: (a) add-on billing, lock, renew, reminders; (b) chat + DeepSeek + all data; (c) Rifza asks and remembers; (d) blog writing, approval, WordPress upload; (e) Webflow, Wix, Shopify blog upload.
+- PR (a) built. Open before it can deploy: Paddle one-time price $69 (tax external) in `PADDLE_PRICE_ID_RIFZA_30`, else all dollar selling switches off; Loops template for `LOOPS_TRANSACTIONAL_RIFZA_RENEW_ID`.
+- Done in Chrome (9 Dec): Loops "Rifza weekly brief" template, Shopify Partner org + app "Uplumo", Wix Studio + app "Uplumo", Railway variables. Found and fixed live: Wix 428 message (#404), sidebar links (#406), weekday label (#407), Rifza page broken characters from a wrong-encoding test edit (#409, with a repo test that catches it), and an opportunities test that failed from 10 Dec on every branch (fixture clock).
+- Open (owner): published Wix site test for pages/save; Shopify app review before customer stores can install; Railway log "provider outcome unknown; reservation needs reconciliation" (9 Dec 06:50 UTC) not yet investigated.
+
 ## 9 Dec 2026 — What customers miss, launch skill, marketing context
 
 - Owner asked whether Uplumo misses what people need. Agent's view: features are broad; the gap is users (none yet). Suggested next builds: AEO action loop (why a rival is cited, what to change), wider fix-it (schema, alt text, WordPress), ROI from GA4, instant alerts.

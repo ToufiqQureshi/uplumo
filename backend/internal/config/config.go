@@ -69,6 +69,8 @@ type Config struct {
 	// LoopsAnalystTemplateID is Rifza's weekly brief email; without it Rifza
 	// still previews briefs on screen but sends nothing.
 	LoopsAnalystTemplateID string
+	// LoopsRifzaRenewTemplateID reminds owners to renew the Rifza add-on.
+	LoopsRifzaRenewTemplateID string
 	// Fix-it apps: each platform connects only when its app's credentials
 	// are set.
 	WixAppID            string
@@ -266,6 +268,7 @@ func Load(getenv func(string) string) (Config, error) {
 		LoopsSupportReportTemplateID: strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_SUPPORT_REPORT_ID")),
 		LoopsMonthlyReportTemplateID: strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_MONTHLY_REPORT_ID")),
 		LoopsAnalystTemplateID:       strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_ANALYST_WEEKLY_ID")),
+		LoopsRifzaRenewTemplateID:    strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_RIFZA_RENEW_ID")),
 		LoopsInvitationTemplateID:    strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_INVITATION_ID")),
 		WixAppID:                     strings.TrimSpace(getenv("WIX_APP_ID")),
 		WixAppSecret:                 strings.TrimSpace(getenv("WIX_APP_SECRET")),

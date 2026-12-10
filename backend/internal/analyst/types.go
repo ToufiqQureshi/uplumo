@@ -149,4 +149,27 @@ type Overview struct {
 	Schedule  Schedule      `json:"schedule"`
 	Latest    *BriefRecord  `json:"latest"`
 	History   []BriefRecord `json:"history"`
+	// AddOn is the workspace's Rifza add-on; nil when billing is not set up.
+	AddOn *AddOn `json:"addOn"`
+}
+
+// AddOn is the Rifza add-on as the screen shows it: days left, credits left
+// and whether a renewal can be bought now.
+type AddOn struct {
+	Active      bool       `json:"active"`
+	ActiveUntil *time.Time `json:"activeUntil"`
+	CreditsLeft int64      `json:"creditsLeft"`
+	Unlimited   bool       `json:"unlimited"`
+	// PriceINR, PriceUSD, Days and Credits describe one purchase, from the
+	// plan catalog, so the screen states what the button sells.
+	Pack AddOnPack `json:"pack"`
+}
+
+// AddOnPack is one Rifza purchase as the catalog sells it.
+type AddOnPack struct {
+	ID       string `json:"id"`
+	PriceINR int    `json:"priceInr"`
+	PriceUSD int    `json:"priceUsd"`
+	Days     int    `json:"days"`
+	Credits  int64  `json:"credits"`
 }

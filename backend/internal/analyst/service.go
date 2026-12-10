@@ -52,13 +52,19 @@ type Service struct {
 	Reader Reader
 	// Plans is nil when billing is not configured: Rifza is then open.
 	Plans PaidPlans
+	// AddOnStatus reads the workspace's Rifza add-on for the screen; nil
+	// when billing is not configured.
+	AddOnStatus func(ctx context.Context, org string) (AddOn, error)
 	// Mailer and TemplateID are empty until the email is set up; the screen
 	// still previews briefs, and nothing is promised by email.
 	Mailer     Mailer
 	TemplateID string
-	PublicURL  string
-	Logger     *slog.Logger
-	Now        func() time.Time
+	// RenewTemplateID is the Loops email reminding owners to renew the
+	// add-on; empty means no reminders are sent.
+	RenewTemplateID string
+	PublicURL       string
+	Logger          *slog.Logger
+	Now             func() time.Time
 }
 
 func (s *Service) now() time.Time {
@@ -141,6 +147,13 @@ func (s *Service) Overview(ctx context.Context, org, projectID string) (Overview
 		return Overview{}, err
 	}
 	out := Overview{Available: s.canEmail(), Allowed: allowed, History: []BriefRecord{}}
+	if s.AddOnStatus != nil {
+		addOn, err := s.AddOnStatus(ctx, org)
+		if err != nil {
+			return Overview{}, fmt.Errorf("read rifza add-on: %w", err)
+		}
+		out.AddOn = &addOn
+	}
 	sch, err := s.schedule(ctx, org, projectID)
 	if err != nil {
 		return Overview{}, err

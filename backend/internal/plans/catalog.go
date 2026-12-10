@@ -58,6 +58,9 @@ const (
 	// LocalVisibility is the Google Business Profile checks (owner, 9 Nov
 	// 2026: Pro and above).
 	LocalVisibility Feature = "local_visibility"
+	// RifzaAddOn is buying Rifza, the AI SEO analyst, 30 days at a time
+	// (owner, 9 Dec 2026: an add-on on every paid plan, not part of a plan).
+	RifzaAddOn Feature = "rifza_add_on"
 )
 
 // Definition is one plan. A limit of zero means the plan has none of that
@@ -150,6 +153,10 @@ type Pack struct {
 	Credits int64 `json:"credits"`
 	// Sites is what a site add-on adds, for SiteAddOnDays after payment.
 	Sites int `json:"sites"`
+	// RifzaDays is how long the Rifza add-on lasts; RifzaCredits are Rifza's
+	// own credits for that time, kept apart from the workspace's credits.
+	RifzaDays    int   `json:"rifzaDays,omitempty"`
+	RifzaCredits int64 `json:"rifzaCredits,omitempty"`
 	// Feature is what the workspace's plan must include to buy the pack.
 	Feature Feature `json:"-"`
 }
@@ -163,10 +170,24 @@ const SiteAddOnPackID = "sites_1"
 // still gives the month that was paid for.
 const SiteAddOnDays = 30
 
+// RifzaPackID is Rifza, the AI SEO analyst, for RifzaAddOnDays. Buying it
+// again before it ends adds the days to the time left.
+const RifzaPackID = "rifza_30"
+
+const (
+	// RifzaAddOnDays is how long one Rifza purchase lasts, from the payment
+	// or from the end of the time already bought, whichever is later.
+	RifzaAddOnDays = 30
+	// RifzaAddOnCredits are Rifza's own credits per purchase (owner, 9 Dec
+	// 2026). At most about $11.70 of provider cost against ₹5,499 / $69.
+	RifzaAddOnCredits = 15000
+)
+
 var packs = []Pack{
 	{ID: "credits_5000", Name: "5,000 credits", PriceINR: 1499, PriceUSD: 19, Credits: 5000, Feature: CreditPacks},
 	{ID: "credits_15000", Name: "15,000 credits", PriceINR: 3999, PriceUSD: 59, Credits: 15000, Feature: CreditPacks},
 	{ID: SiteAddOnPackID, Name: "1 more website", PriceINR: 999, PriceUSD: 12, Sites: 1, Feature: SiteAddOn},
+	{ID: RifzaPackID, Name: "Rifza, AI SEO analyst (30 days)", PriceINR: 5499, PriceUSD: 69, RifzaDays: RifzaAddOnDays, RifzaCredits: RifzaAddOnCredits, Feature: RifzaAddOn},
 }
 
 // Packs lists every one-time purchase, credit packs first. The caller owns
@@ -197,7 +218,7 @@ func GetPack(id string) (Pack, bool) {
 }
 
 var (
-	basicFeatures    = []Feature{GoogleData, Keywords, RankTracking, FullAudit, Publishing, AIWriting, IndexNow, SiteAddOn}
+	basicFeatures    = []Feature{GoogleData, Keywords, RankTracking, FullAudit, Publishing, AIWriting, IndexNow, SiteAddOn, RifzaAddOn}
 	proFeatures      = append(slices.Clone(basicFeatures), Backlinks, DomainResearch, AIVisibility, LocalVisibility, CreditPacks)
 	businessFeatures = append(slices.Clone(proFeatures), WhiteLabel)
 )
@@ -207,7 +228,6 @@ var sharedHighlights = []string{
 	"Uplumo Analytics with AI traffic detection",
 	"Keyword research and SERP analysis",
 	"Google Search Console and Google Analytics",
-	AnalystHighlight,
 	"Full site audit",
 	"Content editor with SEO and AI-answer scores",
 	"AI writing assistant",
@@ -223,11 +243,6 @@ var researchHighlights = []string{
 }
 
 const creditPackHighlight = "Buy extra credits any time; they last while your plan is active"
-
-// AnalystHighlight is on every paid plan: Rifza reads the website's Google
-// data, rankings, opportunities and audit each week and emails what to do.
-// It is gated by GoogleData, which every paid plan includes.
-const AnalystHighlight = "Rifza, your AI SEO analyst: a weekly email of what changed and the top things to do"
 
 // clientReportHighlight is on every paid plan: the report builder compares
 // with last month or last year and can email each client on the 4th.
@@ -253,6 +268,7 @@ var catalog = []Definition{
 		Highlights: highlights([]string{
 			websites(1),
 			siteAddOnHighlight(INR),
+			rifzaHighlight(INR),
 			"1 team member",
 			"4,000 credits every month",
 			"Rank tracking for 100 keywords, checked weekly",
@@ -267,6 +283,7 @@ var catalog = []Definition{
 		Highlights: highlights([]string{
 			websites(3),
 			siteAddOnHighlight(INR),
+			rifzaHighlight(INR),
 			"3 team members",
 			"10,000 credits every month",
 			creditPackHighlight,
@@ -282,6 +299,7 @@ var catalog = []Definition{
 		Highlights: highlights([]string{
 			websites(10),
 			siteAddOnHighlight(INR),
+			rifzaHighlight(INR),
 			"5 team members",
 			"15,000 credits every month",
 			creditPackHighlight,
@@ -323,11 +341,28 @@ func siteAddOnHighlight(currency string) string {
 	return fmt.Sprintf("Add more websites for %s%d a month each", symbol, pack.Price(currency))
 }
 
+// rifzaHighlight states the Rifza add-on's price in currency on each paid
+// plan card, from the pack itself.
+func rifzaHighlight(currency string) string {
+	pack, _ := GetPack(RifzaPackID)
+	symbol := "₹"
+	price := fmt.Sprintf("%d", pack.Price(currency))
+	if currency == USD {
+		symbol = "$"
+	} else if pack.PriceINR >= 1000 {
+		price = fmt.Sprintf("%d,%03d", pack.PriceINR/1000, pack.PriceINR%1000)
+	}
+	return fmt.Sprintf("Add Rifza, your AI SEO analyst, for %s%s per %d days", symbol, price, pack.RifzaDays)
+}
+
 // HighlightsIn is Highlights with every price in currency.
 func (d Definition) HighlightsIn(currency string) []string {
 	out := slices.Clone(d.Highlights)
 	if i := slices.Index(out, siteAddOnHighlight(INR)); i >= 0 {
 		out[i] = siteAddOnHighlight(currency)
+	}
+	if i := slices.Index(out, rifzaHighlight(INR)); i >= 0 {
+		out[i] = rifzaHighlight(currency)
 	}
 	return out
 }
