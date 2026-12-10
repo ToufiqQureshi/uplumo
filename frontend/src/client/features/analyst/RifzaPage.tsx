@@ -108,7 +108,7 @@ export function RifzaPage({ projectId }: { projectId: string }) {
             onClick={() => preview.mutate()}
           >
             {preview.isPending
-              ? "Reading your dataâ€¦"
+              ? "Reading your data…"
               : "Preview this week's brief"}
           </Button>
         }
@@ -136,7 +136,7 @@ export function RifzaPage({ projectId }: { projectId: string }) {
       ) : data?.allowed ? (
         <Card>
           <CardContent className="py-8 text-sm text-muted-foreground">
-            No brief yet. Click â€œPreview this week's briefâ€ to see what Rifza
+            No brief yet. Click “Preview this week's brief” to see what Rifza
             finds.
           </CardContent>
         </Card>
@@ -350,7 +350,7 @@ function History({ state }: { state: AnalystOverview }) {
                 <span>{r.brief?.headline ?? r.week}</span>
                 <span className="shrink-0 text-muted-foreground">
                   {STATUS[r.status] ?? r.status}
-                  {r.error ? ` Â· ${r.error}` : ""}
+                  {r.error ? ` · ${r.error}` : ""}
                 </span>
               </li>
             ))}
