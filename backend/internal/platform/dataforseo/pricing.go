@@ -19,6 +19,9 @@ const (
 	serpQueuedPageUSD   = 0.0006
 	serpQueuedExtraUSD  = 0.0006
 	serpQueuedAIOUSD    = 0.0006
+	// serpLiveAIOUSD is load_async_ai_overview on a live task; DataForSEO
+	// refunds it when the overview was not asynchronous.
+	serpLiveAIOUSD = 0.002
 	// One Google AI Mode answer in the standard queue.
 	aiModeQueuedUSD    = 0.0012
 	aiModeLiveUSD      = 0.004
@@ -113,6 +116,16 @@ func SerpCostUSD(depth int, queued bool) float64 {
 		path = "/v3/serp/google/organic/task_post"
 	}
 	return serpCeiling(path, map[string]any{"depth": float64(depth)})
+}
+
+// RankSerpCostUSD is SerpCostUSD for a rank check, which also loads Google's
+// asynchronous AI Overview so its citations can be read.
+func RankSerpCostUSD(depth int, queued bool) float64 {
+	path := "/v3/serp/google/organic/live/advanced"
+	if queued {
+		path = "/v3/serp/google/organic/task_post"
+	}
+	return serpCeiling(path, map[string]any{"depth": float64(depth), "load_async_ai_overview": true})
 }
 
 // ContentParsingCostUSD returns the published cost of parsing the requested
@@ -237,6 +250,8 @@ func serpCeiling(path string, task map[string]any) float64 {
 		if async, _ := task["load_async_ai_overview"].(bool); async {
 			price += serpQueuedAIOUSD
 		}
+	} else if async, _ := task["load_async_ai_overview"].(bool); async {
+		price += serpLiveAIOUSD
 	}
 	if keyword, _ := task["keyword"].(string); serpOperator.MatchString(keyword) {
 		price *= serpOperatorFactor

@@ -28,12 +28,29 @@ type CompetitorsSummary = {
   competitors: CompetitorSummary[];
 };
 
-/** normalizeDomain lowercases a host and strips a leading "www.". */
+/**
+ * isGoogleRedirect spots results stored before checks read the site from the
+ * breadcrumb: their domain is google.com and their URL a /goto redirect, so
+ * they name no competitor.
+ */
+function isGoogleRedirect(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return /^(www\.)?google\./.test(u.hostname) && u.pathname === "/goto";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * normalizeDomain lowercases a host and strips a leading "www." or "m.", so a
+ * site's mobile host counts as the same competitor.
+ */
 function normalizeDomain(d: string): string {
   return d
     .trim()
     .toLowerCase()
-    .replace(/^www\./, "");
+    .replace(/^(www|m)\./, "");
 }
 
 type Acc = {
@@ -66,7 +83,14 @@ export function summarizeCompetitors(
     const best = new Map<string, number>();
     for (const c of results) {
       const d = normalizeDomain(c.domain);
-      if (!d || d === target || d.endsWith(`.${target}`)) continue;
+      if (
+        !d ||
+        d === target ||
+        d.endsWith(`.${target}`) ||
+        isGoogleRedirect(c.url)
+      ) {
+        continue;
+      }
       const prev = best.get(d);
       if (prev === undefined || c.rank < prev) best.set(d, c.rank);
     }

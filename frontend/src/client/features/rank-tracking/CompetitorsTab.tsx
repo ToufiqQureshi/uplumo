@@ -9,6 +9,9 @@ import { type CompetitorSummary, summarizeCompetitors } from "./competitors";
  * CompetitorsTab lists the sites that rank above the tracked domain on its
  * keywords, from the latest stored checks. Free: it makes no request.
  */
+// The rows shown before "Show all": the sites that beat you most often.
+const SHOWN = 10;
+
 export function CompetitorsTab({
   rows,
   device,
@@ -18,6 +21,7 @@ export function CompetitorsTab({
   device: "desktop" | "mobile";
   domain: string;
 }) {
+  const [showAll, setShowAll] = useState(false);
   const { checked, competitors } = summarizeCompetitors(rows, device, domain);
   if (competitors.length === 0) {
     return (
@@ -46,12 +50,17 @@ export function CompetitorsTab({
             </tr>
           </thead>
           <tbody>
-            {competitors.map((c) => (
+            {(showAll ? competitors : competitors.slice(0, SHOWN)).map((c) => (
               <CompetitorRow key={c.domain} competitor={c} />
             ))}
           </tbody>
         </table>
       </div>
+      {competitors.length > SHOWN && (
+        <Button size="sm" variant="link" onClick={() => setShowAll((v) => !v)}>
+          {showAll ? "Show the top 10" : `Show all ${competitors.length}`}
+        </Button>
+      )}
     </div>
   );
 }

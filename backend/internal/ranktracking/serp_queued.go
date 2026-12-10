@@ -81,6 +81,9 @@ func (p DataForSEOSerp) PostTasks(ctx context.Context, organizationID string, re
 			"device":        t.Device,
 			"os":            map[string]string{"desktop": "windows", "mobile": "android"}[t.Device],
 			"depth":         req.Depth,
+			// Without it an overview Google loads after the page has no
+			// sources; the extra is refunded when it was not asynchronous.
+			"load_async_ai_overview": true,
 			// Free on the standard queue (Aug 2026): google.com/goto results
 			// come back as the real page, so the page that ranks is known,
 			// not only its site from the breadcrumb.

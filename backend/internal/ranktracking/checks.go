@@ -487,6 +487,9 @@ func runErrorText(err error) string {
 	if errors.Is(err, spend.ErrIdempotentReplay) {
 		return "not checked (already paid in an earlier attempt), no charge"
 	}
+	if errors.Is(err, dataforseo.ErrOutcomeUnknown) {
+		return "Google's results did not arrive in time, so this keyword was not checked. Any charge for it is reviewed before it is kept."
+	}
 	if message := spend.Message(err); message != "" {
 		return message
 	}

@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
+	"unicode"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/dataforseo"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/spend"
@@ -39,9 +41,13 @@ type CompetitorResult struct {
 // charge per call), so a SERP can still show one here only from the provider's
 // cache.
 type AIOverview struct {
-	Cited    bool               `json:"cited"`
-	CitedURL string             `json:"citedUrl,omitempty"`
-	Sources  []AIOverviewSource `json:"sources"`
+	Cited    bool   `json:"cited"`
+	CitedURL string `json:"citedUrl,omitempty"`
+	// CitedListing is a citation of the target's Google Maps listing (a
+	// Maps card named like the target's entry in the Maps pack), not of a
+	// page on its site.
+	CitedListing bool               `json:"citedListing,omitempty"`
+	Sources      []AIOverviewSource `json:"sources"`
 }
 
 // AIOverviewSource is one page the AI Overview cites.
@@ -96,6 +102,13 @@ type SerpProvider interface {
 	CheckLive(ctx context.Context, organizationID string, req CheckRequest) (CheckResult, error)
 }
 
+// SerpTimeout bounds one rank-check SERP call. With redirects resolved and
+// asynchronous AI Overviews loaded, DataForSEO answers within its own 260 s
+// limit; waiting longer than that (the client's 5 min maximum) means a paid
+// call is never cut off before its answer, which would leave its charge
+// unknown. Checks run in background jobs, so no browser request waits.
+const SerpTimeout = 5 * time.Minute
+
 const (
 	serpLivePath = "/v3/serp/google/organic/live/advanced"
 	// noResultsStatus is "No Search Results" (40102): a billed, valid empty SERP,
@@ -122,6 +135,13 @@ func (p DataForSEOSerp) CheckLive(ctx context.Context, organizationID string, re
 		"device":        req.Device,
 		"os":            map[string]string{"desktop": "windows", "mobile": "android"}[req.Device],
 		"depth":         req.Depth,
+		// Without it an overview Google loads after the page has no
+		// sources; the extra is refunded when it was not asynchronous.
+		"load_async_ai_overview": true,
+		// Google serves many results and AI Overview sources as
+		// google.com/goto redirects; resolving them names the real site.
+		// No extra charge; up to 40 s slower.
+		"resolve_goto_urls": true,
 	}
 	if req.LocationName != nil && *req.LocationName != "" {
 		task["location_name"] = *req.LocationName
@@ -184,6 +204,10 @@ func parseSerp(results []json.RawMessage, targetDomain string) (CheckResult, err
 	}
 	target := strings.ToLower(targetDomain)
 	seen, matched := map[string]bool{}, false
+	// The overview is read after the loop: a Maps card it cites is matched
+	// against the Maps pack, which can come later in the items.
+	var overviewRefs []aiReference
+	overviewSeen := false
 	for _, item := range result.Items {
 		if item.Type != "" && !seen[item.Type] {
 			seen[item.Type] = true
@@ -211,8 +235,8 @@ func parseSerp(results []json.RawMessage, targetDomain string) (CheckResult, err
 			refs := aiReferences(item.References, item.Items)
 			// An unloaded async overview says nothing about citations: leave it
 			// unknown rather than report "not cited".
-			if out.AIOverview == nil && (!item.Async || len(refs) > 0) {
-				out.AIOverview = aiOverviewOf(refs, target)
+			if !overviewSeen && (!item.Async || len(refs) > 0) {
+				overviewSeen, overviewRefs = true, refs
 			}
 			continue
 		}
@@ -229,6 +253,13 @@ func parseSerp(results []json.RawMessage, targetDomain string) (CheckResult, err
 		if out.Position == nil {
 			out.Position = item.RankAbsolute
 		}
+	}
+	if overviewSeen {
+		listing := "" // MapPack.Title is set only when the target is in the pack
+		if out.MapPack != nil {
+			listing = out.MapPack.Title
+		}
+		out.AIOverview = aiOverviewOf(overviewRefs, target, listing)
 	}
 	return out, nil
 }
@@ -268,14 +299,18 @@ func addMapPackItem(out *CheckResult, target string, rankGroup, rankAbsolute *in
 // resultSite returns the site a result belongs to. Google sometimes serves
 // results (mostly mobile) as google.com/goto redirects; the provider then
 // reports google.com as the domain, and the real site is only in the
-// breadcrumb Google shows. Resolving the redirects instead
-// (resolve_goto_urls) can push a live call past the client timeout.
+// breadcrumb Google shows. Checks ask DataForSEO to resolve the redirects
+// (resolve_goto_urls), so this is the fallback for any left unresolved. A
+// breadcrumb that is not a site ("16.6K+ followers" on Instagram) is ignored.
 func resultSite(domain, rawURL, breadcrumb string) (string, string) {
 	if !isGoogleRedirect(rawURL) {
 		return domain, rawURL
 	}
 	// "https://www.example.com › blog › post": the first part is the site.
 	first, _, _ := strings.Cut(strings.TrimSpace(breadcrumb), " ")
+	if !looksLikeSite(first) {
+		return domain, rawURL
+	}
 	if first != "" && !strings.Contains(first, "://") {
 		first = "https://" + first
 	}
@@ -284,6 +319,38 @@ func resultSite(domain, rawURL, breadcrumb string) (string, string) {
 		return domain, rawURL
 	}
 	return strings.ToLower(u.Hostname()), first
+}
+
+// looksLikeSite accepts "https://host…" or a bare "host.tld", where the host
+// is letters, digits, dots and hyphens and the last label is letters only or
+// a punycode TLD ("xn--p1ai").
+func looksLikeSite(s string) bool {
+	host := strings.TrimPrefix(strings.TrimPrefix(s, "https://"), "http://")
+	host, _, _ = strings.Cut(host, "/")
+	labels := strings.Split(host, ".")
+	if len(labels) < 2 {
+		return false
+	}
+	for _, label := range labels {
+		if label == "" {
+			return false
+		}
+		for _, r := range label {
+			if !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '-' {
+				return false
+			}
+		}
+	}
+	tld := strings.ToLower(labels[len(labels)-1])
+	if strings.HasPrefix(tld, "xn--") && len(tld) > 4 {
+		return true
+	}
+	for _, r := range tld {
+		if !unicode.IsLetter(r) {
+			return false
+		}
+	}
+	return true
 }
 
 func isGoogleRedirect(rawURL string) bool {
@@ -326,27 +393,60 @@ func aiReferences(own []aiReference, elements json.RawMessage) []aiReference {
 // aiOverviewOf keeps the distinct cited pages, in Google's order, and whether
 // any of them is the target. The target counts as cited even past the stored
 // sources cap.
-func aiOverviewOf(refs []aiReference, target string) *AIOverview {
+//
+// Google often hands sources over as its own links: google.com/goto
+// redirects (the real site is hidden) and Google Maps cards. A redirect left
+// unresolved cannot say who is cited; when the target is not among the
+// readable sources and one was, the citation is unknown (nil), never "not
+// cited". A Maps card named like the target's Maps pack entry (listing) is a
+// citation of its listing; other Maps cards name businesses, not sites, and
+// are left out.
+func aiOverviewOf(refs []aiReference, target, listing string) *AIOverview {
 	out := &AIOverview{Sources: []AIOverviewSource{}}
 	seen := map[string]bool{}
+	unresolved := false
 	for _, ref := range refs {
 		url, domain := derefStr(ref.URL), derefStr(ref.Domain)
 		if url == "" || seen[url] {
 			continue
 		}
 		seen[url] = true
+		title := derefStr(ref.Title)
+		if title == "" {
+			title = derefStr(ref.Source)
+		}
+		if isGoogleRedirect(url) {
+			unresolved = true
+			continue
+		}
+		if isGoogleHosted(url) {
+			if !out.Cited && listing != "" && strings.EqualFold(strings.TrimSpace(title), strings.TrimSpace(listing)) {
+				out.Cited, out.CitedURL, out.CitedListing = true, url, true
+			}
+			continue
+		}
 		if !out.Cited && isTarget(domain, target) {
 			out.Cited, out.CitedURL = true, url
 		}
 		if len(out.Sources) < maxAIOverviewSources {
-			title := derefStr(ref.Title)
-			if title == "" {
-				title = derefStr(ref.Source)
-			}
 			out.Sources = append(out.Sources, AIOverviewSource{Domain: domain, URL: url, Title: title})
 		}
 	}
+	if !out.Cited && unresolved {
+		return nil
+	}
 	return out
+}
+
+// isGoogleHosted reports a link on a Google host (a redirect or a Maps card),
+// which names no site.
+func isGoogleHosted(rawURL string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return false
+	}
+	host := strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
+	return strings.HasPrefix(host, "google.")
 }
 
 // isTarget says whether a result's domain is the tracked domain or one of its

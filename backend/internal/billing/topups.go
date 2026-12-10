@@ -62,7 +62,9 @@ func (s *Service) TopUpOffers(ctx context.Context, orgID string) ([]plans.Pack, 
 		return nil, err
 	}
 	for _, pack := range plans.Packs() {
-		if definition.Allows(pack.Feature) {
+		// GrowMy has its own card (GET /api/v1/billing/rifza), with its days
+		// and credits left.
+		if definition.Allows(pack.Feature) && pack.RifzaDays == 0 {
 			offers = append(offers, pack)
 		}
 	}
@@ -95,8 +97,11 @@ func (s *Service) CheckoutTopUp(ctx context.Context, org, packID, currency strin
 		}
 	}
 	days := 0
-	if p.Sites > 0 {
+	switch {
+	case p.Sites > 0:
 		days = plans.SiteAddOnDays
+	case p.RifzaDays > 0:
+		days = p.RifzaDays
 	}
 	out := TopUpCheckout{ID: "tup_" + rand.Text(), PackID: p.ID, Provider: provider, Amount: p.Price(currency) * 100, Currency: currency, Credits: p.Credits, Sites: p.Sites, Status: "creating"}
 	fresh := false
@@ -288,6 +293,11 @@ func (s *Service) grantTopUp(ctx context.Context, orderID, paymentID, currency s
 		if sites > 0 {
 			until := now.AddDate(0, 0, days)
 			sitesUntil = &until
+		}
+		if p, ok := plans.GetPack(pack); ok && p.RifzaDays > 0 {
+			if err = grantRifzaTx(ctx, tx, org, days, p.RifzaCredits); err != nil {
+				return err
+			}
 		}
 		if _, err = tx.Exec(ctx, `UPDATE go_billing_topups SET status='paid',payment_id=$2,sites_until=$3 WHERE id=$1`, id, paymentID, sitesUntil); err != nil {
 			return err

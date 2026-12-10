@@ -61,9 +61,11 @@ export const AI_OVERVIEW_UNREAD =
 
 /** aiOverviewTitle is the hover text listing the pages an overview cites. */
 export function aiOverviewTitle(overview: RankTrackingAIOverview): string {
-  const head = overview.cited
-    ? "Google's AI Overview cites your site"
-    : "Google's AI Overview does not cite your site";
+  const head = overview.citedListing
+    ? "Google's AI Overview cites your Google Maps listing"
+    : overview.cited
+      ? "Google's AI Overview cites your site"
+      : "Google's AI Overview does not cite your site";
   if (overview.sources.length === 0) return head;
   return [
     `${head}. It cites:`,

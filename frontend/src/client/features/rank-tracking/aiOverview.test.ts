@@ -111,6 +111,9 @@ describe("summarizeAIOverviews", () => {
 
 describe("aiOverviewTitle", () => {
   it("names whether the site is cited and lists the sources", () => {
+    expect(
+      aiOverviewTitle({ cited: true, citedListing: true, sources: [] }),
+    ).toBe("Google's AI Overview cites your Google Maps listing");
     expect(aiOverviewTitle({ cited: false, sources: [] })).toBe(
       "Google's AI Overview does not cite your site",
     );

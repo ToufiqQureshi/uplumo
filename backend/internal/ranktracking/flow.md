@@ -32,21 +32,21 @@ are still billed by DataForSEO.
 `parseSerp` reads one response: the target's organic position (`rank_group`)
 and URL, the SERP feature types, the top 20 organic results, and the AI
 Overview's references (`ai_overview` item, its elements and their
-components). The request does not set `load_async_ai_overview` (+$0.002 per
-call), so an overview Google loads asynchronously (`asynchronous_ai_overview`)
-has no sources: it is stored as unknown, never as "not cited".
+components). The request sets `load_async_ai_overview` (+$0.002 live,
++$0.0006 queued, refunded when not needed), so an overview Google loads after
+the page also comes with its sources. One that still has none is stored as
+unknown, never as "not cited".
 
 The same response's `local_pack` items become the Maps pack
 (`go_rank_snapshots.map_pack`): the target's `rank_group` in the pack with its
 rating and reviews, plus the first 5 businesses. Paid calls for this: 0.
 
-Google sometimes serves results, mostly on mobile, as `google.com/goto`
-redirects; DataForSEO then reports `google.com` as the domain. `resultSite`
-takes the site from the breadcrumb Google shows, so the target still matches.
-Scheduled checks on the standard queue send `resolve_goto_urls: true` (free;
-latency does not matter there), so they get the real page that ranks. Live
-checks do not send it: it can add 40 s and push a paid live call past the 60 s
-client timeout, so the breadcrumb fallback stays.
+Google serves many results and AI Overview sources, mostly on mobile, as
+`google.com/goto` redirects. Live and queued checks set `resolve_goto_urls`
+(no extra charge, up to 40 s slower), so DataForSEO returns the real pages;
+rank checks use their own client with `SerpTimeout` (5 min, more than DataForSEO's 260 s limit, so a paid call is never cut off before its answer) since they run in
+background jobs. `resultSite` still reads the breadcrumb for any redirect left
+unresolved, and ignores breadcrumbs that are not a site.
 
 A task that finishes with partial results (40106: some pages could not be
 fetched, only the returned pages are billed) is read like a complete one.

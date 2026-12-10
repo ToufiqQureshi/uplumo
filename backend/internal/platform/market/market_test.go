@@ -148,3 +148,16 @@ func TestLanguageAndLabels(t *testing.T) {
 		t.Fatalf("India languages = %+v", got)
 	}
 }
+
+func TestLookupCountry(t *testing.T) {
+	for in, want := range map[string]int{
+		"India": 2356, " in ": 2356, "IN": 2356, "United States": 2840, "USA": 2840,
+		"united states of america": 2840, "us": 2840, "GB": 2826, "United Kingdom": 2826,
+		"Germany": 2276, "": 0, "Atlantis": 0, "Indïa": 0,
+	} {
+		got, ok := LookupCountry(in)
+		if ok != (want != 0) || (ok && got.Code != want) {
+			t.Errorf("LookupCountry(%q) = %d, %v; want %d", in, got.Code, ok, want)
+		}
+	}
+}

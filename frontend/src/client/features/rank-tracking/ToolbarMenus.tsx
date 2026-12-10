@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MoreHorizontal, Play, RefreshCw } from "lucide-react";
+import { MoreHorizontal, RefreshCw } from "lucide-react";
 import { ConfirmDialog } from "@/client/components/ConfirmDialog";
 import { Button } from "@/client/components/ui/button";
 import {
@@ -25,15 +25,11 @@ function ItemText({
 }
 
 export function MoreMenu({
-  onCheckNow,
-  checkBusy,
   onRefreshMetrics,
   metricsRefreshing,
   trackedKeywordCount,
   hasData,
 }: {
-  onCheckNow: () => void;
-  checkBusy: boolean;
   onRefreshMetrics: () => void;
   metricsRefreshing: boolean;
   trackedKeywordCount: number;
@@ -56,13 +52,6 @@ export function MoreMenu({
           <MoreHorizontal />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-60">
-          <DropdownMenuItem onClick={onCheckNow} disabled={checkBusy}>
-            <Play />
-            <ItemText
-              label={checkBusy ? "Running..." : "Check rankings"}
-              description="Fetch current Google positions"
-            />
-          </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => setConfirmingRefresh(true)}
             disabled={metricsRefreshing || !hasData}

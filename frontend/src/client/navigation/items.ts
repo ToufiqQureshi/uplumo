@@ -10,12 +10,14 @@ import {
   ClipboardCheck,
   CreditCard,
   FileText,
+  Globe,
   LayoutDashboard,
   Link2,
   PenLine,
   Search,
   Sparkles,
   TrendingUp,
+  Wrench,
 } from "lucide-react";
 import {
   linkOptions,
@@ -43,6 +45,18 @@ const projectNavItems = [
     activeOptions: { exact: true, includeSearch: false },
   },
   {
+    to: "/p/$projectId/growmy" as const,
+    label: "GrowMy",
+    icon: Bot,
+    badge: "New",
+  },
+  {
+    to: "/p/$projectId/fix-it" as const,
+    label: "Fix it",
+    icon: Wrench,
+    badge: "New",
+  },
+  {
     to: "/p/$projectId/next-actions" as const,
     label: "Next Actions",
     icon: ListChecks,
@@ -66,8 +80,13 @@ const projectNavItems = [
   },
   {
     to: "/p/$projectId/rank-tracking" as const,
-    label: "Rank Tracking",
+    label: "Tracked domains",
     icon: TrendingUp,
+  },
+  {
+    to: "/p/$projectId/domain" as const,
+    label: "Any domain",
+    icon: Globe,
   },
   {
     to: "/p/$projectId/audit" as const,
@@ -76,7 +95,7 @@ const projectNavItems = [
   },
   {
     to: "/p/$projectId/content-editor" as const,
-    label: "Content Editor",
+    label: "Editor",
     icon: PenLine,
   },
   {
@@ -86,7 +105,7 @@ const projectNavItems = [
   },
   {
     to: "/p/$projectId/keywords" as const,
-    label: "Keyword Research",
+    label: "Find keywords",
     icon: Search,
   },
   {
@@ -211,7 +230,9 @@ export function getProjectNavGroups(projectId: string): NavGroup[] {
   return [
     {
       label: "Home",
-      items: [item("/p/$projectId")],
+      // GrowMy's weekly brief sits with the dashboard: both say where the
+      // site stands.
+      items: [item("/p/$projectId"), item("/p/$projectId/growmy")],
     },
     {
       label: "Customers & traffic",
@@ -228,18 +249,21 @@ export function getProjectNavGroups(projectId: string): NavGroup[] {
       label: "Your website",
       items: [
         item("/p/$projectId/audit"),
-        item("/p/$projectId/rank-tracking"),
-        item("/p/$projectId/content-editor"),
-      ],
-    },
-    {
-      label: "Research",
-      items: [
-        tabbedItem("Keywords", Search, [
+        // Fixing titles and descriptions follows the audit that finds them.
+        item("/p/$projectId/fix-it"),
+        // One row for Google rankings: your tracked domains, a lookup of any
+        // domain, and backlinks; none of them repeats elsewhere.
+        tabbedItem("Rank Tracking", TrendingUp, [
+          item("/p/$projectId/rank-tracking"),
+          item("/p/$projectId/domain"),
+          item("/p/$projectId/backlinks"),
+        ]),
+        // Keyword research serves writing, so it sits with the editor.
+        tabbedItem("Content Editor", PenLine, [
+          item("/p/$projectId/content-editor"),
           item("/p/$projectId/keywords"),
           item("/p/$projectId/saved"),
         ]),
-        item("/p/$projectId/backlinks"),
       ],
     },
     {

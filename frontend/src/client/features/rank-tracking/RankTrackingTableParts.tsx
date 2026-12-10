@@ -57,7 +57,11 @@ export function SerpFeatureTags({
             title={aiOverviewTitle(aiOverview)}
           >
             <Sparkles />
-            {aiOverview.cited ? "AI · Cited" : "AI · Not cited"}
+            {aiOverview.citedListing
+              ? "AI · Cited (Maps)"
+              : aiOverview.cited
+                ? "AI · Cited"
+                : "AI · Not cited"}
           </Badge>
         ) : (
           <Badge

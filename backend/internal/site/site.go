@@ -652,6 +652,11 @@ func planLimits(plan planCatalog.Definition, currency string) []string {
 			}
 		}
 	}
+	if plan.Allows(planCatalog.RifzaAddOn) {
+		if pack, ok := planCatalog.GetPack(planCatalog.RifzaPackID); ok {
+			limits = append(limits, fmt.Sprintf("Add GrowMy, your AI SEO analyst, for %s%s per %d days", formatMoney(pack.Price(currency), currency), taxNote(currency), pack.RifzaDays))
+		}
+	}
 	if plan.TrackedKeywords > 0 {
 		limits = append(limits, fmt.Sprintf("%s tracked keywords, checked %s", formatNumber(int64(plan.TrackedKeywords)), plan.RankSchedule))
 	}
@@ -836,8 +841,7 @@ func pricingFAQ(currency string) []QA {
 
 func payment(currency string) QA {
 	if currency == planCatalog.USD {
-		return QA{"How do I pay?", "Through Razorpay with an international card, billed in US dollars. Your bank may add its own foreign transaction fee. " +
-			"Customers in India pay in Indian rupees with UPI, cards or netbanking."}
+		return QA{"How do I pay?", "Outside India, you pay in US dollars through Paddle. Paddle adds any applicable sales tax or VAT at checkout."}
 	}
 	return QA{"How do I pay?", "Through Razorpay with UPI, cards or netbanking. Prices are in Indian rupees. Customers outside India pay in US dollars."}
 }
@@ -858,8 +862,12 @@ func packOffers(currency string) []PackOffer {
 			}
 		}
 		detail := "Used after your monthly credits. Lasts while your paid plan is active and expires when it ends."
-		if pack.Sites > 0 {
+		switch {
+		case pack.Sites > 0:
 			detail = fmt.Sprintf("Raises your website limit by %d for %d days from payment. Buy one for each extra website.", pack.Sites, planCatalog.SiteAddOnDays)
+		case pack.RifzaDays > 0:
+			detail = fmt.Sprintf("GrowMy, your AI SEO analyst, for %d days from payment, with %s GrowMy credits of its own; your plan's credits are not used without asking. Renewing early adds the days. One payment, not a subscription.",
+				pack.RifzaDays, formatNumber(pack.RifzaCredits))
 		}
 		offers = append(offers, PackOffer{
 			Name: pack.Name, Price: formatMoney(pack.Price(currency), currency) + taxNote(currency), Detail: detail,

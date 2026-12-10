@@ -405,7 +405,11 @@ function CostEstimate({
     <div className="space-y-0.5 rounded-lg bg-muted px-3 py-2.5 text-xs text-muted-foreground">
       <div>
         <span className="font-mono font-semibold text-foreground">
-          ~${(estimate.costUsd / 50).toFixed(4)}
+          ~
+          {(estimate.costCredits / 50).toLocaleString(undefined, {
+            maximumFractionDigits: 1,
+          })}{" "}
+          credits
         </span>{" "}
         per keyword per check
       </div>
