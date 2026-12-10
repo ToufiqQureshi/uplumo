@@ -45,8 +45,8 @@ const projectNavItems = [
     activeOptions: { exact: true, includeSearch: false },
   },
   {
-    to: "/p/$projectId/rifza" as const,
-    label: "Rifza",
+    to: "/p/$projectId/growmy" as const,
+    label: "GrowMy",
     icon: Bot,
     badge: "New",
   },
@@ -230,9 +230,9 @@ export function getProjectNavGroups(projectId: string): NavGroup[] {
   return [
     {
       label: "Home",
-      // Rifza's weekly brief sits with the dashboard: both say where the
+      // GrowMy's weekly brief sits with the dashboard: both say where the
       // site stands.
-      items: [item("/p/$projectId"), item("/p/$projectId/rifza")],
+      items: [item("/p/$projectId"), item("/p/$projectId/growmy")],
     },
     {
       label: "Customers & traffic",

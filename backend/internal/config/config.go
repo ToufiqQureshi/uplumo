@@ -66,12 +66,12 @@ type Config struct {
 	LoopsInvitationTemplateID    string
 	LoopsSupportReportTemplateID string
 	LoopsMonthlyReportTemplateID string
-	// LoopsAnalystTemplateID is Rifza's weekly brief email; without it Rifza
+	// LoopsAnalystTemplateID is GrowMy's weekly brief email; without it GrowMy
 	// still previews briefs on screen but sends nothing.
 	LoopsAnalystTemplateID string
-	// LoopsRifzaRenewTemplateID reminds owners to renew the Rifza add-on.
+	// LoopsRifzaRenewTemplateID reminds owners to renew the GrowMy add-on.
 	LoopsRifzaRenewTemplateID string
-	// RifzaModel overrides the OpenRouter model of Rifza's chat.
+	// RifzaModel overrides the OpenRouter model of GrowMy's chat.
 	RifzaModel string
 	// Fix-it apps: each platform connects only when its app's credentials
 	// are set.

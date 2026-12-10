@@ -10,7 +10,7 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/spend"
 )
 
-// rifzaGuard is a charging guard and a workspace with a Rifza add-on that
+// rifzaGuard is a charging guard and a workspace with a GrowMy add-on that
 // has rifzaCredits left and workspaceCredits of its own.
 func rifzaGuard(t *testing.T, rifzaCredits, workspaceCredits int64) (*SpendGuard, string) {
 	t.Helper()
@@ -86,7 +86,7 @@ func TestRifzaWorkIsRefusedWhenRifzaCreditsRunOut(t *testing.T) {
 		t.Fatalf("hold on an ended add-on = %v, want ErrNoRifzaCredits", err)
 	}
 	// The customer said yes to the plan's credits: the same work without the
-	// Rifza mark spends workspace credits.
+	// GrowMy mark spends workspace credits.
 	hold, err := g.Hold(t.Context(), spend.Request{OrganizationID: org, Feature: spend.AIAssistant, EstimateUSD: 0.5})
 	if err != nil {
 		t.Fatal(err)

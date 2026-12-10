@@ -158,14 +158,14 @@ func (s *Service) work(ctx context.Context, j job) error {
 		return s.retry(ctx, j, "Could not check the plan.", err)
 	}
 	if !allowed {
-		return s.finish(ctx, j, StatusSkipped, "The workspace plan does not include Rifza.")
+		return s.finish(ctx, j, StatusSkipped, "The workspace plan does not include GrowMy.")
 	}
 	replyTo, enabled, err := s.replyTo(ctx, j)
 	if err != nil {
 		return s.retry(ctx, j, "Could not prepare the email.", err)
 	}
 	if !enabled {
-		return s.finish(ctx, j, StatusSkipped, "Rifza was turned off before the email went out.")
+		return s.finish(ctx, j, StatusSkipped, "GrowMy was turned off before the email went out.")
 	}
 	if j.brief == nil {
 		brief, err := s.Build(ctx, j.org, j.project, s.now())
@@ -233,7 +233,7 @@ func (s *Service) variables(j job, b Brief, replyTo string) map[string]string {
 		"weekLabel":   "Week " + j.week,
 		"periodLabel": periodLabel(b),
 		"headline":    b.Headline,
-		"briefUrl":    strings.TrimRight(s.PublicURL, "/") + "/p/" + j.project + "/rifza",
+		"briefUrl":    strings.TrimRight(s.PublicURL, "/") + "/p/" + j.project + "/growmy",
 		"replyTo":     replyTo,
 		"actionCount": fmt.Sprintf("%d", len(b.Actions)),
 	}

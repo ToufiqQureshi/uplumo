@@ -10,8 +10,8 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/plans"
 )
 
-// RifzaAccess is a workspace's Rifza add-on: until when it runs and the
-// Rifza credits left. Staff workspaces always have it.
+// RifzaAccess is a workspace's GrowMy add-on: until when it runs and the
+// GrowMy credits left. Staff workspaces always have it.
 type RifzaAccess struct {
 	Active      bool       `json:"active"`
 	ActiveUntil *time.Time `json:"activeUntil"`
@@ -19,7 +19,7 @@ type RifzaAccess struct {
 	Unlimited   bool       `json:"unlimited"`
 }
 
-// grantRifzaTx starts or extends the Rifza add-on after a paid purchase:
+// grantRifzaTx starts or extends the GrowMy add-on after a paid purchase:
 // the days count from the end of the time already bought when that is
 // later than now, so renewing early loses nothing. Unused credits of a
 // running period are kept; an ended period's are not.
@@ -41,7 +41,7 @@ func grantRifzaTx(ctx context.Context, tx pgx.Tx, org string, days int, credits 
 	return nil
 }
 
-// RifzaStatus is orgID's Rifza add-on now.
+// RifzaStatus is orgID's GrowMy add-on now.
 func (s *Service) RifzaStatus(ctx context.Context, orgID string) (RifzaAccess, error) {
 	unlimited, err := s.IsUnlimited(ctx, orgID)
 	if err != nil {
@@ -91,14 +91,14 @@ func (s *Service) RifzaOffer(ctx context.Context, orgID string) (RifzaOffer, err
 	return out, nil
 }
 
-// RifzaGate answers whether a workspace has the Rifza add-on; it is what
-// Rifza checks before every brief, email and chat.
+// RifzaGate answers whether a workspace has the GrowMy add-on; it is what
+// GrowMy checks before every brief, email and chat.
 type RifzaGate struct{ svc *Service }
 
-// RifzaGate returns the gate for the Rifza add-on.
+// RifzaGate returns the gate for the GrowMy add-on.
 func (s *Service) RifzaGate() RifzaGate { return RifzaGate{svc: s} }
 
-// HasPaidPlan reports whether orgID's Rifza add-on is running.
+// HasPaidPlan reports whether orgID's GrowMy add-on is running.
 func (g RifzaGate) HasPaidPlan(ctx context.Context, orgID string) (bool, error) {
 	access, err := g.svc.RifzaStatus(ctx, orgID)
 	return access.Active, err

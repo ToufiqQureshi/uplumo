@@ -640,8 +640,8 @@ func TestPricesFollowTheVisitorsCountry(t *testing.T) {
 		"<th scope=\"row\">15,000 credits</th><td>$59 &#43; tax</td>",
 		"<th scope=\"row\">1 more website</th><td>$12 &#43; tax</td>",
 		"Add more websites for $12 a month each",
-		"Add Rifza, your AI SEO analyst, for $69 &#43; tax per 30 days",
-		"<th scope=\"row\">Rifza, AI SEO analyst (30 days)</th><td>$69 &#43; tax</td>",
+		"Add GrowMy, your AI SEO analyst, for $69 &#43; tax per 30 days",
+		"<th scope=\"row\">GrowMy, AI SEO analyst (30 days)</th><td>$69 &#43; tax</td>",
 		"in US dollars, plus the sales tax or VAT of your country, which our reseller Paddle adds at checkout. In India, plans are priced and billed in Indian rupees",
 		"/month &#43; tax",
 		`"priceCurrency":"USD"`,
@@ -649,7 +649,7 @@ func TestPricesFollowTheVisitorsCountry(t *testing.T) {
 	inr := []string{
 		"<th scope=\"row\">Monthly price</th><td>Free</td><td>₹999</td><td>₹2,499</td><td>₹4,999</td>",
 		"Add more websites for ₹999 a month each",
-		"Add Rifza, your AI SEO analyst, for ₹5,499 per 30 days",
+		"Add GrowMy, your AI SEO analyst, for ₹5,499 per 30 days",
 		"in Indian rupees. Outside India, plans are priced and billed in US dollars",
 		`"priceCurrency":"INR"`,
 	}
@@ -856,17 +856,17 @@ func TestPricingPageDoesNotSellTheRemovedAssistant(t *testing.T) {
 	}
 }
 
-// The Rifza add-on is not a credit pack: the pricing page must not promise
+// The GrowMy add-on is not a credit pack: the pricing page must not promise
 // it works like one.
 func TestPricingDescribesTheRifzaAddOn(t *testing.T) {
 	for _, offer := range packOffers(planCatalog.INR) {
-		if offer.Name != "Rifza, AI SEO analyst (30 days)" {
+		if offer.Name != "GrowMy, AI SEO analyst (30 days)" {
 			continue
 		}
-		if !strings.Contains(offer.Detail, "for 30 days from payment, with 15,000 Rifza credits of its own") || strings.Contains(offer.Detail, "monthly credits") {
+		if !strings.Contains(offer.Detail, "for 30 days from payment, with 15,000 GrowMy credits of its own") || strings.Contains(offer.Detail, "monthly credits") {
 			t.Fatalf("rifza pack detail = %q", offer.Detail)
 		}
 		return
 	}
-	t.Fatal("the pricing page lists no Rifza add-on")
+	t.Fatal("the pricing page lists no GrowMy add-on")
 }

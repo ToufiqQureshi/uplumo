@@ -216,8 +216,8 @@ type creditHold struct {
 	feature       spend.Feature
 	endpoint      string
 	reservationID string
-	// rifzaHoldID is set when the hold spends Rifza add-on credits
-	// (spend.WithRifzaCredits); reserved is then the Rifza credits held.
+	// rifzaHoldID is set when the hold spends GrowMy add-on credits
+	// (spend.WithRifzaCredits); reserved is then the GrowMy credits held.
 	rifzaHoldID string
 	reserved    int64
 	// sponsored work is paid by Uplumo (a free run): nothing is reserved from

@@ -58,7 +58,7 @@ const (
 	// LocalVisibility is the Google Business Profile checks (owner, 9 Nov
 	// 2026: Pro and above).
 	LocalVisibility Feature = "local_visibility"
-	// RifzaAddOn is buying Rifza, the AI SEO analyst, 30 days at a time
+	// RifzaAddOn is buying GrowMy, the AI SEO analyst, 30 days at a time
 	// (owner, 9 Dec 2026: an add-on on every paid plan, not part of a plan).
 	RifzaAddOn Feature = "rifza_add_on"
 )
@@ -153,7 +153,7 @@ type Pack struct {
 	Credits int64 `json:"credits"`
 	// Sites is what a site add-on adds, for SiteAddOnDays after payment.
 	Sites int `json:"sites"`
-	// RifzaDays is how long the Rifza add-on lasts; RifzaCredits are Rifza's
+	// RifzaDays is how long the GrowMy add-on lasts; RifzaCredits are GrowMy's
 	// own credits for that time, kept apart from the workspace's credits.
 	RifzaDays    int   `json:"rifzaDays,omitempty"`
 	RifzaCredits int64 `json:"rifzaCredits,omitempty"`
@@ -170,15 +170,15 @@ const SiteAddOnPackID = "sites_1"
 // still gives the month that was paid for.
 const SiteAddOnDays = 30
 
-// RifzaPackID is Rifza, the AI SEO analyst, for RifzaAddOnDays. Buying it
+// RifzaPackID is GrowMy, the AI SEO analyst, for RifzaAddOnDays. Buying it
 // again before it ends adds the days to the time left.
 const RifzaPackID = "rifza_30"
 
 const (
-	// RifzaAddOnDays is how long one Rifza purchase lasts, from the payment
+	// RifzaAddOnDays is how long one GrowMy purchase lasts, from the payment
 	// or from the end of the time already bought, whichever is later.
 	RifzaAddOnDays = 30
-	// RifzaAddOnCredits are Rifza's own credits per purchase (owner, 9 Dec
+	// RifzaAddOnCredits are GrowMy's own credits per purchase (owner, 9 Dec
 	// 2026). At most about $11.70 of provider cost against ₹5,499 / $69.
 	RifzaAddOnCredits = 15000
 )
@@ -187,7 +187,7 @@ var packs = []Pack{
 	{ID: "credits_5000", Name: "5,000 credits", PriceINR: 1499, PriceUSD: 19, Credits: 5000, Feature: CreditPacks},
 	{ID: "credits_15000", Name: "15,000 credits", PriceINR: 3999, PriceUSD: 59, Credits: 15000, Feature: CreditPacks},
 	{ID: SiteAddOnPackID, Name: "1 more website", PriceINR: 999, PriceUSD: 12, Sites: 1, Feature: SiteAddOn},
-	{ID: RifzaPackID, Name: "Rifza, AI SEO analyst (30 days)", PriceINR: 5499, PriceUSD: 69, RifzaDays: RifzaAddOnDays, RifzaCredits: RifzaAddOnCredits, Feature: RifzaAddOn},
+	{ID: RifzaPackID, Name: "GrowMy, AI SEO analyst (30 days)", PriceINR: 5499, PriceUSD: 69, RifzaDays: RifzaAddOnDays, RifzaCredits: RifzaAddOnCredits, Feature: RifzaAddOn},
 }
 
 // Packs lists every one-time purchase, credit packs first. The caller owns
@@ -341,7 +341,7 @@ func siteAddOnHighlight(currency string) string {
 	return fmt.Sprintf("Add more websites for %s%d a month each", symbol, pack.Price(currency))
 }
 
-// rifzaHighlight states the Rifza add-on's price in currency on each paid
+// rifzaHighlight states the GrowMy add-on's price in currency on each paid
 // plan card, from the pack itself.
 func rifzaHighlight(currency string) string {
 	pack, _ := GetPack(RifzaPackID)
@@ -352,7 +352,7 @@ func rifzaHighlight(currency string) string {
 	} else if pack.PriceINR >= 1000 {
 		price = fmt.Sprintf("%d,%03d", pack.PriceINR/1000, pack.PriceINR%1000)
 	}
-	return fmt.Sprintf("Add Rifza, your AI SEO analyst, for %s%s per %d days", symbol, price, pack.RifzaDays)
+	return fmt.Sprintf("Add GrowMy, your AI SEO analyst, for %s%s per %d days", symbol, price, pack.RifzaDays)
 }
 
 // HighlightsIn is Highlights with every price in currency.

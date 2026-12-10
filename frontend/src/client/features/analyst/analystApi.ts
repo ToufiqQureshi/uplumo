@@ -63,7 +63,7 @@ const overviewSchema = z.object({
   }),
   latest: recordSchema.nullable(),
   history: z.array(recordSchema),
-  // The Rifza add-on; null when billing is not set up on this server.
+  // The GrowMy add-on; null when billing is not set up on this server.
   addOn: z
     .object({
       active: z.boolean(),

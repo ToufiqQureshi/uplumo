@@ -67,14 +67,14 @@ async function settle() {
   }
 }
 
-async function show() {
+async function show(withBrief: Brief | null = brief) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
-        <RifzaChat projectId="p1" brief={brief} />
+        <RifzaChat projectId="p1" brief={withBrief} />
       </QueryClientProvider>,
     );
   });
@@ -133,10 +133,10 @@ it("shows an answer with the tools it used and what it cost", async () => {
   const text = host.textContent ?? "";
   expect(text).toContain("Clicks rose 20%.");
   expect(text).toContain("Used Search Console, live keyword data.");
-  expect(text).toContain("37 Rifza credits.");
+  expect(text).toContain("37 GrowMy credits.");
 });
 
-it("asks before using the plan's credits when Rifza's run out", async () => {
+it("asks before using the plan's credits when GrowMy's run out", async () => {
   vi.mocked(askRifza)
     .mockRejectedValueOnce(new ApiError(402, "rifza_credits", "out"))
     .mockResolvedValueOnce({ ...answered, fundedBy: "workspace" });
@@ -163,4 +163,12 @@ it("keeps quick replies when typed questions are not set up", async () => {
   expect(host.querySelector("textarea")).toBeNull();
   expect(host.textContent).toContain("not set up on this server yet");
   expect(host.textContent).toContain("What should I do first?");
+});
+
+it("does not promise quick replies when there is no brief", async () => {
+  await show(null);
+  expect(host.textContent).not.toContain("Quick replies");
+  expect(host.textContent).not.toContain("What should I do first?");
+  await show();
+  expect(host.textContent).toContain("Quick replies above are free.");
 });

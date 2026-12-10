@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Rifza reminds the workspace's owners and admins before the add-on ends:
+// GrowMy reminds the workspace's owners and admins before the add-on ends:
 // once three days before and once on the last day. The add-on does not renew
 // by itself, so these emails are how a customer keeps it.
 const (

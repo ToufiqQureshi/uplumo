@@ -23,7 +23,7 @@ const searchDelayDays = 3
 // before those.
 func windowFor(now time.Time) Window { return windowForDays(now, periodDays) }
 
-// windowForDays is windowFor for a period of days days, for Rifza's chat.
+// windowForDays is windowFor for a period of days days, for GrowMy's chat.
 func windowForDays(now time.Time, days int) Window {
 	end := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, -searchDelayDays)
 	start := end.AddDate(0, 0, -(days - 1))
@@ -63,6 +63,14 @@ type SearchData struct {
 	Now, Before Totals
 	Actions     []SearchAction
 	Gains       []QueryGain
+	TopPages    []PageClicks
+}
+
+// PageClicks is one page's Google search traffic in the window.
+type PageClicks struct {
+	Page                string
+	Clicks, Impressions float64
+	Position            float64
 }
 
 // SiteData is what Google Analytics says; nil fields were not reported.

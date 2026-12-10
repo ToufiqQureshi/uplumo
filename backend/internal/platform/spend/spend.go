@@ -35,9 +35,9 @@ var (
 	// ErrRefreshRequired means the request asked for cached data only and the
 	// answer needed a paid call: the customer must ask to refresh.
 	ErrRefreshRequired = errors.New("saved data expired; refresh to buy it again")
-	// ErrNoRifzaCredits means the Rifza add-on is not running or its credits
-	// do not cover the work. Rifza then asks before using the plan's credits.
-	ErrNoRifzaCredits = errors.New("not enough Rifza credits for this request")
+	// ErrNoRifzaCredits means the GrowMy add-on is not running or its credits
+	// do not cover the work. GrowMy then asks before using the plan's credits.
+	ErrNoRifzaCredits = errors.New("not enough GrowMy credits for this request")
 )
 
 type cachedOnlyContextKey struct{}
@@ -73,8 +73,8 @@ func Sponsored(ctx context.Context) bool {
 
 type rifzaContextKey struct{}
 
-// WithRifzaCredits marks work Rifza does for the customer: the guard spends
-// the workspace's Rifza add-on credits for it instead of the workspace's
+// WithRifzaCredits marks work GrowMy does for the customer: the guard spends
+// the workspace's GrowMy add-on credits for it instead of the workspace's
 // credits, and refuses with ErrNoRifzaCredits when they are not enough. The
 // provider cost is still recorded for the daily limits.
 func WithRifzaCredits(ctx context.Context) context.Context {
@@ -232,21 +232,21 @@ func CreditsCharged(ctx context.Context) int64 {
 
 type rifzaMeterContextKey struct{}
 
-// WithRifzaMeter makes ctx count the Rifza credits settled for it, so Rifza
+// WithRifzaMeter makes ctx count the GrowMy credits settled for it, so GrowMy
 // can tell the customer what an answer cost.
 func WithRifzaMeter(ctx context.Context) context.Context {
 	return context.WithValue(ctx, rifzaMeterContextKey{}, new(atomic.Int64))
 }
 
-// RecordRifzaCredits adds Rifza credits charged for ctx's action. It does
-// nothing when ctx has no Rifza meter.
+// RecordRifzaCredits adds GrowMy credits charged for ctx's action. It does
+// nothing when ctx has no GrowMy meter.
 func RecordRifzaCredits(ctx context.Context, credits int64) {
 	if meter, ok := ctx.Value(rifzaMeterContextKey{}).(*atomic.Int64); ok && credits > 0 {
 		meter.Add(credits)
 	}
 }
 
-// RifzaCreditsCharged is the Rifza credits charged so far for ctx's action.
+// RifzaCreditsCharged is the GrowMy credits charged so far for ctx's action.
 func RifzaCreditsCharged(ctx context.Context) int64 {
 	if meter, ok := ctx.Value(rifzaMeterContextKey{}).(*atomic.Int64); ok {
 		return meter.Load()
@@ -308,7 +308,7 @@ const (
 	planLimitsMessage = "Your workspace is over its current plan limits. Your data is safe; archive sites or remove team members or tracked keywords, then try again."
 	duplicateMessage  = "This request was already submitted. Refresh the page before trying again."
 	refreshMessage    = "The saved report has expired. Refresh it to load fresh data; that uses credits."
-	rifzaMessage      = "Rifza has used this period's Rifza credits. Renew Rifza, or let Rifza use your plan's credits for this."
+	rifzaMessage      = "GrowMy has used this period's GrowMy credits. Renew GrowMy, or let GrowMy use your plan's credits for this."
 )
 
 // Message is what to tell the customer about a refusal, or "" when err is

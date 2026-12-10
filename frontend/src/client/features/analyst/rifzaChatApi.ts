@@ -16,7 +16,7 @@ export type RifzaTurn = z.infer<typeof turnSchema>;
 
 const turnsSchema = z.object({
   turns: z.array(turnSchema),
-  // False until the server has a model for Rifza's chat.
+  // False until the server has a model for GrowMy's chat.
   available: z.boolean(),
 });
 
@@ -27,13 +27,13 @@ function path(projectId: string, action: string) {
 export const rifzaTurnsKey = (projectId: string) =>
   ["analyst", projectId, "chat"] as const;
 
-/** The website's conversation with Rifza. Reads rows only. */
+/** The website's conversation with GrowMy. Reads rows only. */
 export function getTurns(projectId: string) {
   return apiRequest(path(projectId, "turns"), turnsSchema, "POST", {});
 }
 
 /**
- * Asks Rifza one question. Spends Rifza credits (or, with
+ * Asks GrowMy one question. Spends GrowMy credits (or, with
  * useWorkspaceCredits, the plan's after the customer said yes). The same
  * idempotency key returns the stored answer instead of paying again.
  */
@@ -58,7 +58,7 @@ export function clearTurns(projectId: string) {
   );
 }
 
-/** Plain names for the tools Rifza used, for the line under an answer. */
+/** Plain names for the tools GrowMy used, for the line under an answer. */
 const TOOL_NAMES: Record<string, string> = {
   search_console: "Search Console",
   analytics: "Google Analytics",

@@ -7,7 +7,7 @@
 - **Preview reuse.** A preview made in the last hour is shown again, so
   repeated clicks do not use up the website's Google API quota.
 - **A paid add-on, not part of any plan** (owner, 9 Dec 2026). Preview and
-  the email need a running Rifza add-on (`billing.RifzaGate`). An add-on
+  the email need a running GrowMy add-on (`billing.RifzaGate`). An add-on
   that ends stops the next email (`skipped`). Staff workspaces always have
   it.
 - **The add-on is bought 30 days at a time.** ₹5,499 or $69 + tax, one
@@ -15,13 +15,13 @@
   subscription, which the billing model does not support). Every paid plan
   can buy it; the free plan cannot.
 - **Renewing early loses nothing.** The days add to the end of the time
-  already bought, and unused Rifza credits of a running period stay. An
+  already bought, and unused GrowMy credits of a running period stay. An
   ended period's credits do not come back.
-- **Rifza's credits are its own.** Each purchase grants 15,000 Rifza
-  credits in `go_rifza_access`, never workspace credits, so Rifza cannot
+- **GrowMy's credits are its own.** Each purchase grants 15,000 GrowMy
+  credits in `go_rifza_access`, never workspace credits, so GrowMy cannot
   spend the plan's credits by itself. At most about $11.70 of provider cost
   per purchase against ₹5,499 / $69.
-- **Rifza spends only Rifza credits by itself.** Every chat model step and
+- **GrowMy spends only GrowMy credits by itself.** Every chat model step and
   DataForSEO lookup is held against the add-on's credits and settled at the
   real cost; unused credits of a hold go back. The plan's credits are used
   only after the customer clicks "Use plan credits" for that question.
@@ -30,7 +30,7 @@
   question; a double click or retry gets the stored answer.
 - **An answer's cost is bounded.** At most 6 model steps and 3 fixed-size
   lookups; the model cannot ask for more rows than the request allows.
-- **No invented numbers.** Rifza is told to call a tool before stating a
+- **No invented numbers.** GrowMy is told to call a tool before stating a
   number and to say when a source is not connected. It cannot change the
   website, publish or email from the chat.
 - **Customer data stays private.** OpenRouter providers that collect data

@@ -36,7 +36,7 @@ const (
 	defaultWeekday = 1 // Monday
 )
 
-// PaidPlans says whether a workspace's plan includes Rifza.
+// PaidPlans says whether a workspace's plan includes GrowMy.
 type PaidPlans interface {
 	HasPaidPlan(ctx context.Context, organizationID string) (bool, error)
 }
@@ -50,9 +50,9 @@ type Mailer interface {
 type Service struct {
 	DB     *pgxpool.Pool
 	Reader Reader
-	// Plans is nil when billing is not configured: Rifza is then open.
+	// Plans is nil when billing is not configured: GrowMy is then open.
 	Plans PaidPlans
-	// AddOnStatus reads the workspace's Rifza add-on for the screen; nil
+	// AddOnStatus reads the workspace's GrowMy add-on for the screen; nil
 	// when billing is not configured.
 	AddOnStatus func(ctx context.Context, org string) (AddOn, error)
 	// Mailer and TemplateID are empty until the email is set up; the screen
@@ -62,7 +62,7 @@ type Service struct {
 	// RenewTemplateID is the Loops email reminding owners to renew the
 	// add-on; empty means no reminders are sent.
 	RenewTemplateID string
-	// Chat is Rifza's chat; without a model it answers ErrChatUnavailable.
+	// Chat is GrowMy's chat; without a model it answers ErrChatUnavailable.
 	Chat      Chat
 	PublicURL string
 	Logger    *slog.Logger
@@ -257,7 +257,7 @@ func normalizeRecipients(raw []string) ([]string, error) {
 	return out, nil
 }
 
-// Save stores the schedule. Turning it on needs a plan with Rifza, an email
+// Save stores the schedule. Turning it on needs a plan with GrowMy, an email
 // set up on this server and at least one address. Turning it on never sends
 // at once: active_since moves to now, so a day already passed this week waits
 // for next week.
