@@ -38,6 +38,8 @@ import {
   type Brief,
   type BriefItem,
 } from "./analystApi";
+import { daysLeft, RifzaAddOnCard } from "./RifzaAddOnCard";
+import { useCanManageBilling } from "@/client/features/team/organizationQueries";
 
 // Passed to Select as items so the closed trigger shows "Monday", not "1".
 const WEEKDAY_ITEMS = WEEKDAYS.map((label, index) => ({
@@ -82,6 +84,7 @@ export function WeekdaySelect({
  *  credits: the brief is built from free reads and stored data. */
 export function RifzaPage({ projectId }: { projectId: string }) {
   const client = useQueryClient();
+  const canManageBilling = useCanManageBilling();
   const overview = useQuery({
     queryKey: analystKey(projectId),
     queryFn: () => getOverview(projectId),
@@ -108,7 +111,7 @@ export function RifzaPage({ projectId }: { projectId: string }) {
             onClick={() => preview.mutate()}
           >
             {preview.isPending
-              ? "Reading your dataâ€¦"
+              ? "Reading your data…"
               : "Preview this week's brief"}
           </Button>
         }
@@ -119,10 +122,20 @@ export function RifzaPage({ projectId }: { projectId: string }) {
         </p>
       ) : null}
       {data && !data.allowed ? (
+        <RifzaAddOnCard canManageBilling={canManageBilling} />
+      ) : null}
+      {data?.addOn?.active &&
+      !data.addOn.unlimited &&
+      data.addOn.activeUntil ? (
         <p role="status" className="text-sm text-muted-foreground">
-          Rifza needs a paid plan.{" "}
-          <Link to="/billing/plan" className="underline underline-offset-4">
-            See plans
+          Rifza add-on: {daysLeft(data.addOn.activeUntil)} days and{" "}
+          {data.addOn.creditsLeft.toLocaleString("en-US")} Rifza credits left.{" "}
+          <Link
+            to="/billing"
+            hash="rifza"
+            className="underline underline-offset-4"
+          >
+            Renew
           </Link>
         </p>
       ) : null}
@@ -136,7 +149,7 @@ export function RifzaPage({ projectId }: { projectId: string }) {
       ) : data?.allowed ? (
         <Card>
           <CardContent className="py-8 text-sm text-muted-foreground">
-            No brief yet. Click â€œPreview this week's briefâ€ to see what Rifza
+            No brief yet. Click “Preview this week's brief” to see what Rifza
             finds.
           </CardContent>
         </Card>
@@ -350,7 +363,7 @@ function History({ state }: { state: AnalystOverview }) {
                 <span>{r.brief?.headline ?? r.week}</span>
                 <span className="shrink-0 text-muted-foreground">
                   {STATUS[r.status] ?? r.status}
-                  {r.error ? ` Â· ${r.error}` : ""}
+                  {r.error ? ` · ${r.error}` : ""}
                 </span>
               </li>
             ))}

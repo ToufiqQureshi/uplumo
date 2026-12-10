@@ -461,7 +461,7 @@ func run(logger *slog.Logger) (err error) {
 	} else {
 		logger.Warn("monthly client reports not configured; they stay off until LOOPS_TRANSACTIONAL_MONTHLY_REPORT_ID and LOOPS_API_KEY are set")
 	}
-	analystSvc := buildAnalyst(ctx, cfg, logger, db, gscService, ga4Svc, rankTrackingService, gateSvc, planCatalog.GoogleData)
+	analystSvc := buildAnalyst(ctx, cfg, logger, db, gscService, ga4Svc, rankTrackingService, gateSvc)
 	// The free audit reads Chrome field data only when a CrUX key is set;
 	// without one its Core Web Vitals check reports "not measured".
 	freeChecker := audit.NewPageChecker(audit.NewGuard())
@@ -755,16 +755,29 @@ func buildOpportunities(ctx context.Context, logger *slog.Logger, db *pgxpool.Po
 // buildAnalyst wires Rifza, the weekly SEO analyst. Briefs are written from
 // free reads only. Without the Loops template Rifza still previews briefs on
 // screen and sends nothing.
-func buildAnalyst(ctx context.Context, cfg config.Config, logger *slog.Logger, db *pgxpool.Pool, gscSvc *gsc.Service, ga4Svc *ga4.Service, ranks *ranktracking.Service, gate *billing.Service, feature planCatalog.Feature) *analyst.Service {
+func buildAnalyst(ctx context.Context, cfg config.Config, logger *slog.Logger, db *pgxpool.Pool, gscSvc *gsc.Service, ga4Svc *ga4.Service, ranks *ranktracking.Service, gate *billing.Service) *analyst.Service {
 	svc := &analyst.Service{
 		DB: db, Logger: logger, PublicURL: cfg.PublicURL.String(),
 		Reader: analyst.Services{GSC: gscSvc, GA4: ga4Svc, Ranks: ranks, Opps: &opportunities.Store{DB: db}, Audits: audit.NewRepository(db)},
 	}
 	if gate != nil {
-		svc.Plans = gate.Gate(feature)
+		// Rifza is a paid add-on (owner, 9 Dec 2026), not part of any plan.
+		svc.Plans = gate.RifzaGate()
+		pack, _ := planCatalog.GetPack(planCatalog.RifzaPackID)
+		svc.AddOnStatus = func(ctx context.Context, org string) (analyst.AddOn, error) {
+			access, err := gate.RifzaStatus(ctx, org)
+			return analyst.AddOn{
+				Active: access.Active, ActiveUntil: access.ActiveUntil, CreditsLeft: access.CreditsLeft, Unlimited: access.Unlimited,
+				Pack: analyst.AddOnPack{ID: pack.ID, PriceINR: int(pack.PriceINR), PriceUSD: int(pack.PriceUSD), Days: pack.RifzaDays, Credits: pack.RifzaCredits},
+			}, err
+		}
 	}
 	if cfg.LoopsAPIKey != "" && cfg.LoopsAnalystTemplateID != "" {
 		svc.Mailer, svc.TemplateID = email.LoopsClient{APIKey: cfg.LoopsAPIKey}, cfg.LoopsAnalystTemplateID
+		svc.RenewTemplateID = cfg.LoopsRifzaRenewTemplateID
+		if svc.RenewTemplateID == "" {
+			logger.Warn("Rifza renewal reminders not configured; set LOOPS_TRANSACTIONAL_RIFZA_RENEW_ID")
+		}
 		go svc.Run(ctx)
 	} else {
 		logger.Warn("Rifza weekly emails not configured; they stay off until LOOPS_TRANSACTIONAL_ANALYST_WEEKLY_ID and LOOPS_API_KEY are set")

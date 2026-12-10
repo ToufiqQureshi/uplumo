@@ -1,6 +1,9 @@
 # How Rifza works for a user
 
-1. Open a website and choose **Rifza** in the menu.
+1. Open a website and choose **Rifza** in the menu. Rifza is an add-on on
+   any paid plan: an owner or admin clicks **Get Rifza** (₹5,499 in India,
+   $69 + tax elsewhere) for 30 days and 15,000 Rifza credits. It is one
+   payment, not a subscription.
 2. Click **Preview this week's brief**. Rifza reads your connected Google
    Search Console and Analytics, your tracked keywords, this week's
    opportunities and your last site audit, and shows:
@@ -15,3 +18,8 @@
 5. A week with nothing to report sends no email.
 6. Rifza never starts a paid check. Rankings and opportunities come from the
    checks you already run; to see more, run those.
+7. Three days before the add-on ends, and again on the last day, owners and
+   admins get an email with a link to **Renew** (Usage & credits page).
+   Renewing early adds 30 days to the time left and keeps unused Rifza
+   credits. When it ends, the brief and the email stop until it is renewed;
+   past briefs stay.
