@@ -1,3 +1,12 @@
+## 10 Dec 2026 (night) — All open PRs merged, QA skill
+
+- Owner: "sab PR achhe se dekh, merge kar, docs bana jo har session khulte hi padhe taaki QA ho, bugs abhi pakad". Then: work non-stop overnight, make users love Uplumo.
+- Merged after review and green CI on latest main: #417 (USD FAQ says Paddle), #408 (launch skill), #403 (GrowMy queues every schedule), #405 (fix-it: only the connected Webflow site; `fixes: []`; Shopify token retry), #376 (agency blog, now linked to the white-label report guide), #385 (brand filter + search-to-results card), #386 (site audit root causes, backlinks card).
+- Bug caught before deploy: #386 shipped migration `00076_audit_pages_used.sql` while main already had `00076_seo_analyst.sql`; two goose files with one number stop the server. Renamed to `00081`. Migration gives free workspaces back audit allowance that older audits over-counted (owner to confirm that is wanted; it was in the PR as an open question).
+- New `qa` skill (`.agents/skills/qa/`, free live smoke script); CLAUDE.md now asks every session to run its section 1 first.
+- Fixed: daily-limit message said "5:30 AM IST"; now "midnight UTC" (same moment, global wording).
+- Flags still open: homepage sample data is India-only (`landing.html`: acme-dental.in, "price and EMI", Pune); homepage says Shopify is coming soon; CLAUDE.md says "no per-workspace daily credit cap" but `billing/spendguard.go:169` `checkWorkspaceDaily` still enforces one when `WorkspaceDailyLimitUSD` returns > 0 (owner: keep or remove?).
+
 ## 10 Dec 2026 — GrowMy asks and remembers (PR c)
 
 - Owner said haan to: a "What GrowMy knows" list per website (30 facts, 300 characters each), five questions asked one at a time on the screen (free, no model call), GrowMy asks at most one question per chat answer, a free `remember` tool (3 per answer), owner can edit or delete anything. Not in this PR: blog writing (PR d), automatic chat summaries (would be paid).

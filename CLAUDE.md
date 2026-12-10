@@ -2,6 +2,8 @@
 
 Every coding agent follows this file. Read it, then `imp_sessions_talked.md`
 (what the owner said and still waits on). Deploys: `docs/DEPLOY.md`.
+Then run the `qa` skill's section 1 (`.agents/skills/qa/SKILL.md`): a free
+live smoke test, so a broken deploy is caught first.
 
 ## 1. Where Uplumo is
 
