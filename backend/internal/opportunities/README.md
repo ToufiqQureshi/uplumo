@@ -5,7 +5,9 @@ on one website from its own Search Console data, buys DataForSEO detail for
 only those N, writes one to three steps per card by rules (no model call) and
 shows them on the **Opportunities** tab of the Google Search page. N comes from
 the plan (`plans.Definition.WeeklyOpportunities`: Free 0, Basic 2, Pro 5,
-Business 10) and is the hard upper bound of what is enriched and billed.
+Business 10) and is the hard upper bound of what is enriched and billed. Free
+cards (a warning about other subdomains, pages that dropped out of Google) are
+never enriched and take none of those places.
 
 ## Code map
 
@@ -13,14 +15,14 @@ Business 10) and is the hard upper bound of what is enriched and billed.
 | --- | --- |
 | Kinds, run and card types | `types.go` |
 | Question, buying and brand words per language (RE2), long searches, site key | `languages.go` |
-| Finding and ranking opportunities from Search Console data (own CTR curve) | `candidates.go` |
+| Finding and ranking opportunities from Search Console data (own CTR curve, the site-scaled impressions floor, grouping by page, own-host filter) | `candidates.go` |
 | Steps text from data | `steps.go` |
 | DataForSEO purchase: keyword overview, queued SERPs, competitor pages | `enrich.go` |
 | Tables and every SQL query (all scoped by organization and project) | `store.go` |
 | Schedule, runs, free run, cache, done/ignore, proof | `service.go` |
 | Weekly ticker (every instance ticks; one run per website per ISO week) | `scheduler.go` |
 | Routes | `handler.go` |
-| Free Search Console side | `backend/internal/gsc/opportunity_inputs.go` (on top of `insights.go`, `insights_analysis.go`) |
+| Free Search Console side | `backend/internal/gsc/opportunity_inputs.go` (on top of `insights.go`, `insights_analysis.go`); the "almost on page one" positions are `gsc.StrikingMinPosition` and `StrikingMaxPosition`, shared with the Google Search screens |
 | Spend maximums and the Billing line | `backend/internal/billing/costs.go` (`OpportunityRunCeilings`, `OpportunityRunMaxCredits`) |
 | Price of a keyword overview | `backend/internal/platform/dataforseo/pricing.go` (`KeywordOverviewCostUSD`) |
 | Plan numbers and card line | `backend/internal/plans/catalog.go` (`WeeklyOpportunities`) |

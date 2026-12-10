@@ -72,7 +72,7 @@ func TestOnlyVerifiedStaffSeeCustomersWithOnboardingAndSites(t *testing.T) {
 	for _, q := range []string{
 		`INSERT INTO projects(id,organization_id,name) VALUES('default-'||$1,$1,'Default')`,
 		`INSERT INTO projects(id,organization_id,name,domain) VALUES('site-'||$1,$1,'Shop','shop.com')`,
-		`INSERT INTO go_billing_subscriptions(organization_id,razorpay_subscription_id,plan,status,event_at) VALUES($1,'sub-'||$1,'pro','active',now())`,
+		`INSERT INTO go_billing_subscriptions(organization_id,provider_subscription_id,plan,status,event_at) VALUES($1,'sub-'||$1,'pro','active',now())`,
 	} {
 		if _, err := db.Exec(ctx, q, customer.OrganizationID); err != nil {
 			t.Fatal(err)

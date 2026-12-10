@@ -223,6 +223,11 @@ func TestFindDecay(t *testing.T) {
 	if got[0].LostClicks != 60 || got[0].Clicks != [3]float64{100, 70, 40} || got[1].LostClicks != 50 {
 		t.Fatalf("got = %+v", got)
 	}
+	// A page still shown keeps its impressions; one missing from the newest
+	// window shows 0, so it can be told apart from a page that only lost clicks.
+	if got[0].Impressions != 800 || got[1].Impressions != 0 {
+		t.Fatalf("impressions = %v and %v, want 800 and 0 for a page gone from Google", got[0].Impressions, got[1].Impressions)
+	}
 	if len(findDecay(nil, nil, nil, rules)) != 0 {
 		t.Fatal("no rows, no decay")
 	}

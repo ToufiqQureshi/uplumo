@@ -327,3 +327,14 @@ func TestBriefCacheDoesNotPersistFailedBuild(t *testing.T) {
 		t.Fatalf("failed cache rows=%d err=%v", count, err)
 	}
 }
+
+func TestFirstTaskResultKeepsPartialSERPResults(t *testing.T) {
+	// 40106: some pages could not be fetched; the returned pages are billed and usable.
+	got, err := firstTaskResult([]byte(`{"status_code":20000,"tasks":[{"status_code":40106,"result":[{"items":[]}]}]}`))
+	if err != nil || string(got) != `{"items":[]}` {
+		t.Fatalf("firstTaskResult() = %s, %v; want the partial result", got, err)
+	}
+	if _, err := firstTaskResult([]byte(`{"status_code":20000,"tasks":[{"status_code":40501,"result":[{"items":[]}]}]}`)); err == nil {
+		t.Fatal("a failed task was accepted")
+	}
+}

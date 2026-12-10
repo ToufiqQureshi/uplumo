@@ -15,6 +15,21 @@ Every coding agent follows this file. Read it, then `imp_sessions_talked.md`
 - Razorpay, DataForSEO and OpenRouter run **live**: every bug can take or
   lose real money. `PROVIDER_DAILY_LIMIT_USD` is a global emergency brake;
   only the owner removes it.
+- **GrowMy** (code name Rifza; owner renamed it 10 Dec 2026) is Uplumo's AI
+  SEO analyst (`backend/internal/analyst`, screen `/p/$projectId/growmy`;
+  `/rifza` redirects), a paid **add-on** on any paid plan, not part of a
+  plan: ₹5,499 / $69 for 30 days and 15,000 GrowMy credits of its own
+  (`plans.RifzaPackID`, `go_rifza_access`), never workspace credits. The
+  weekly brief and email use free reads only. GrowMy's paid work (DataForSEO,
+  OpenRouter DeepSeek) spends GrowMy credits first and asks before using the
+  plan's credits.
+- **Fix-it** (`backend/internal/sitefix`, screen `/p/$projectId/fix-it`)
+  changes page titles and descriptions on the customer's Webflow, Wix or
+  Shopify site through the platform's API (Webflow token; Wix and Shopify
+  connect by installing Uplumo's app). No
+  plugin; never ask customers to remove Yoast or Rank Math; WordPress comes
+  last. Every change keeps the old value; undo never overwrites a later
+  edit; publishing is always the customer's explicit click.
 - One person (Toufiq) runs the company. You are the engineering team, QA,
   security and the person who thinks about money.
 
@@ -139,6 +154,7 @@ with the code, the code wins: fix the doc in the same PR. Do not create
 docs for features you did not touch.
 
 Content files that code reads are not docs and stay: `.agents/skills/**`,
+`.agents/product-marketing.md` (context the marketing skills read),
 `frontend/src/client/features/ai-mcp/agentSetupPrompt.md`,
 `backend/internal/site/blog/*.md` (the folder must hold a file for
 `//go:embed`), and the licence notice

@@ -94,13 +94,21 @@ func TestBrandTermsAndSiteKey(t *testing.T) {
 	}
 }
 
+// legacyRules is the original fixed floor of 20 impressions, for the tests
+// that were written for it: no percentile, a floor of 20.
+func legacyRules() Rules {
+	r := DefaultRules()
+	r.FloorPercentile, r.FloorMin = 0, 20
+	return r
+}
+
 func queryRow(q string, impressions, clicks, position float64, page string) gsc.OpportunityQuery {
 	return gsc.OpportunityQuery{Query: q, Impressions: impressions, Clicks: clicks, Position: position,
 		Pages: []gsc.OpportunityPage{{Page: page, Impressions: impressions, Clicks: clicks, Position: position}}}
 }
 
 func inputsWith(queries ...gsc.OpportunityQuery) *gsc.OpportunityInputs {
-	return &gsc.OpportunityInputs{Connected: true, WindowDays: 91, MinImpressions: 20, DecayAvailable: true,
+	return &gsc.OpportunityInputs{Connected: true, WindowDays: 91, DecayAvailable: true,
 		CTRCurve: map[int]float64{5: 0.10, 3: 0.2}, Queries: queries}
 }
 
@@ -114,10 +122,12 @@ func TestSelectCandidatesFindsEachKindAndRanksByImpact(t *testing.T) {
 	in.CTRGaps = []gsc.CTRGap{{Query: "blue shoes", Page: "/blue", Impressions: 1000, Clicks: 11, CTR: 0.011, Position: 3, ExpectedCTR: 0.2, PossibleClicks: 189}}
 	in.Cannibalization = []gsc.Cannibalized{{Query: "shoe care", Leader: "/care", Impressions: 400, Clicks: 8,
 		Pages: []gsc.CompetingPage{{Page: "/care", Position: 6}, {Page: "/guide", Position: 9}}}}
-	in.Decaying = []gsc.Decay{{Page: "/care", Clicks: [3]float64{300, 200, 100}, LostClicks: 200}}
-	in.Queries = append(in.Queries, queryRow("shoe care", 400, 8, 7, "/care"))
+	in.Decaying = []gsc.Decay{{Page: "/care", Clicks: [3]float64{300, 200, 100}, LostClicks: 200, Impressions: 500}}
+	in.Queries = append(in.Queries, queryRow("shoe care", 400, 8, 7, "/care"),
+		// No page of the site shows for it at all: the only case for a new article.
+		gsc.OpportunityQuery{Query: "how can i repair suede boots at home", Impressions: 300, Position: 40})
 
-	got := SelectCandidates(in, SelectOptions{Limit: 10, Languages: []string{"en"}})
+	got := SelectCandidates(in, SelectOptions{Limit: 10, Languages: []string{"en"}, Rules: legacyRules()})
 	kinds := map[Kind]Candidate{}
 	for _, c := range got {
 		kinds[c.Kind] = c
@@ -125,7 +135,7 @@ func TestSelectCandidatesFindsEachKindAndRanksByImpact(t *testing.T) {
 			t.Errorf("%+v needs a positive monthly impact and its window", c)
 		}
 	}
-	for _, k := range []Kind{KindStriking, KindCTRGap, KindContentGap, KindDecay} {
+	for _, k := range []Kind{KindStriking, KindCTRGap, KindContentGap, KindWeakPage, KindDecay} {
 		if _, ok := kinds[k]; !ok {
 			t.Errorf("no %s card in %+v", k, got)
 		}
@@ -149,14 +159,17 @@ func TestSelectCandidatesFindsEachKindAndRanksByImpact(t *testing.T) {
 	if kinds[KindStriking].Metrics.FallbackCurve {
 		t.Error("the site has its own curve at position 5: no fallback")
 	}
-	if !kinds[KindContentGap].Metrics.FallbackCurve || !kinds[KindContentGap].Metrics.Question || !kinds[KindContentGap].Metrics.LongQuery {
-		t.Errorf("content gap = %+v: position 8 has no own curve, so typical rates apply", kinds[KindContentGap].Metrics)
+	if m := kinds[KindWeakPage].Metrics; !m.FallbackCurve || !m.Question || !m.LongQuery {
+		t.Errorf("weak page = %+v: position 8 has no own curve, so typical rates apply", m)
 	}
 	if kinds[KindDecay].Query != "shoe care" || kinds[KindDecay].Page != "/care" {
 		t.Errorf("a decaying page is searched by the search that brings it most clicks: %+v", kinds[KindDecay])
 	}
-	if kinds[KindContentGap].Action() != ActionNewArticle || kinds[KindStriking].Action() != ActionEditPage {
-		t.Error("a new article for gaps, the live page for the rest")
+	// A page of the site already ranks for the question (far down): improve that
+	// page. Only a search no page shows for is a new article.
+	if kinds[KindContentGap].Action() != ActionNewArticle || kinds[KindWeakPage].Action() != ActionEditPage ||
+		kinds[KindWeakPage].Page != "/old" || kinds[KindStriking].Action() != ActionEditPage {
+		t.Errorf("content gap %v, weak page %v: a new article only when no page ranks", kinds[KindContentGap].Action(), kinds[KindWeakPage].Action())
 	}
 }
 
@@ -169,7 +182,7 @@ func TestSelectCandidatesLimitsDedupesAndRespectsSettled(t *testing.T) {
 	// The same search as a CTR gap too: still one card.
 	in.CTRGaps = []gsc.CTRGap{{Query: "keyword 0", Page: "/p0", PossibleClicks: 5, Impressions: 2000}}
 	for _, limit := range []int{2, 5, 10} {
-		got := SelectCandidates(in, SelectOptions{Limit: limit})
+		got := SelectCandidates(in, SelectOptions{Limit: limit, Rules: legacyRules()})
 		if len(got) != limit {
 			t.Errorf("limit %d gave %d cards: the plan number is a hard upper bound", limit, len(got))
 		}
@@ -184,8 +197,8 @@ func TestSelectCandidatesLimitsDedupesAndRespectsSettled(t *testing.T) {
 	if got := SelectCandidates(in, SelectOptions{Limit: 0}); got != nil {
 		t.Errorf("limit 0 (the Free plan) gave %d cards", len(got))
 	}
-	first := SelectCandidates(in, SelectOptions{Limit: 2})
-	got := SelectCandidates(in, SelectOptions{Limit: 2, Settled: map[string]bool{first[0].DedupeKey: true}})
+	first := SelectCandidates(in, SelectOptions{Limit: 2, Rules: legacyRules()})
+	got := SelectCandidates(in, SelectOptions{Limit: 2, Rules: legacyRules(), Settled: map[string]bool{first[0].DedupeKey: true}})
 	if got[0].DedupeKey == first[0].DedupeKey || got[1].DedupeKey != first[1].DedupeKey && got[0].DedupeKey != first[1].DedupeKey {
 		t.Errorf("a done or ignored search came back: %v then %v", first, got)
 	}
@@ -196,7 +209,7 @@ func TestSelectCandidatesLimitsDedupesAndRespectsSettled(t *testing.T) {
 
 func TestCommercialSearchesRankHigher(t *testing.T) {
 	in := inputsWith(queryRow("crm pricing", 1000, 5, 12, "/a"), queryRow("crm history", 1050, 5, 12, "/b"))
-	got := SelectCandidates(in, SelectOptions{Limit: 2, Languages: []string{"en"}})
+	got := SelectCandidates(in, SelectOptions{Limit: 2, Languages: []string{"en"}, Rules: legacyRules()})
 	if got[0].Query != "crm pricing" || !got[0].Metrics.Commercial {
 		t.Errorf("order = %v: a buying word lifts the score, but only the score", got)
 	}
@@ -289,6 +302,9 @@ func TestParseSerpAndHeadings(t *testing.T) {
 	}
 	if a := parseSerp([]byte(`{"status_code":20000,"tasks":[{"status_code":40102}]}`)); a.status != serpReady || len(a.results) != 0 {
 		t.Error("No Search Results is an empty SERP, not a failure")
+	}
+	if a := parseSerp([]byte(`{"status_code":20000,"tasks":[{"status_code":40106,"result":[{"items":[{"type":"organic","rank_group":1,"domain":"a.com","url":"https://a.com/"}]}]}]}`)); a.status != serpReady || len(a.results) != 1 {
+		t.Errorf("partial results are a ready SERP: %+v", a)
 	}
 	if parseSerp([]byte(`{"status_code":20000,"tasks":[{"status_code":40501}]}`)).status != serpFailed || parseSerp([]byte(`nope`)).status != serpFailed {
 		t.Error("a failed task or bad body fails")

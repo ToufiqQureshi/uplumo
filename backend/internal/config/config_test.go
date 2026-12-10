@@ -189,7 +189,7 @@ func TestLoadRazorpay(t *testing.T) {
 	}
 
 	cfg, err = load(full)
-	want := Razorpay{KeyID: "rzp_test_key", KeySecret: "key-secret", WebhookSecret: "webhook-secret", PlanIDs: map[string]string{"pro": "plan_pro"}, USDPlanIDs: map[string]string{}}
+	want := Razorpay{KeyID: "rzp_test_key", KeySecret: "key-secret", WebhookSecret: "webhook-secret", PlanIDs: map[string]string{"pro": "plan_pro"}}
 	if err != nil || cfg.Razorpay == nil || !reflect.DeepEqual(*cfg.Razorpay, want) {
 		t.Fatalf("with every RAZORPAY_* Load() = %+v, %v; want %+v", cfg.Razorpay, err, want)
 	}
@@ -217,23 +217,82 @@ func TestLoadRazorpay(t *testing.T) {
 	if err != nil || cfg.Razorpay.PlanIDs["basic"] != "plan_basic" || cfg.Razorpay.PlanIDs["pro"] != "plan_pro_tier" || cfg.Razorpay.PlanIDs["business"] != "plan_business" || cfg.Razorpay.PlanIDs["agency"] != "" {
 		t.Fatalf("tier Razorpay config = %+v, %v", cfg.Razorpay, err)
 	}
-	if len(cfg.Razorpay.USDPlanIDs) != 0 {
-		t.Fatalf("without USD variables USD plans = %v, want none (rupees only)", cfg.Razorpay.USDPlanIDs)
+	// Dollars are sold by Paddle now; a leftover Razorpay dollar plan sells
+	// nothing.
+	leftover := maps.Clone(plans)
+	leftover["RAZORPAY_PLAN_ID_PRO_USD"] = "plan_pro_usd"
+	if cfg, err := load(leftover); err != nil || len(cfg.Razorpay.PlanIDs) != 3 || cfg.Paddle != nil {
+		t.Fatalf("leftover Razorpay dollar plan: Load() = %+v, %+v, %v", cfg.Razorpay, cfg.Paddle, err)
 	}
 
-	usd := maps.Clone(plans)
-	maps.Copy(usd, map[string]string{"RAZORPAY_PLAN_ID_BASIC_USD": " plan_basic_usd ", "RAZORPAY_PLAN_ID_PRO_USD": "plan_pro_usd"})
-	cfg, err = load(usd)
-	if err != nil || cfg.Razorpay.USDPlanIDs["basic"] != "plan_basic_usd" || cfg.Razorpay.USDPlanIDs["pro"] != "plan_pro_usd" || cfg.Razorpay.USDPlanIDs["business"] != "" || cfg.Razorpay.PlanIDs["basic"] != "plan_basic" {
-		t.Fatalf("USD Razorpay config = %+v, %v", cfg.Razorpay, err)
+	// One Razorpay id for two plans would let a webhook grant the wrong one;
+	// refuse to start.
+	reused := maps.Clone(plans)
+	reused["RAZORPAY_PLAN_ID_BUSINESS"] = "plan_pro_tier"
+	if _, err := load(reused); err == nil || !strings.Contains(err.Error(), "RAZORPAY_PLAN_ID_") {
+		t.Fatalf("one id for two plans: Load() error = %v, want one naming it", err)
+	}
+}
+
+func TestLoadPaddle(t *testing.T) {
+	base := map[string]string{
+		"DATABASE_URL":       "postgres://localhost/uplumo",
+		"REDIS_URL":          "redis://localhost:6379/0",
+		"BETTER_AUTH_SECRET": secret,
+		"PUBLIC_URL":         "https://uplumo.com",
+	}
+	load := func(extra map[string]string) (Config, error) {
+		env := maps.Clone(base)
+		maps.Copy(env, extra)
+		return Load(func(key string) string { return env[key] })
+	}
+	keys := map[string]string{
+		"PADDLE_API_KEY":        "api-key",
+		"PADDLE_CLIENT_TOKEN":   "client-token",
+		"PADDLE_WEBHOOK_SECRET": "webhook-secret",
+	}
+	prices := map[string]string{
+		"PADDLE_PRICE_ID_BASIC":         "pri_basic",
+		"PADDLE_PRICE_ID_PRO":           " pri_pro ",
+		"PADDLE_PRICE_ID_BUSINESS":      "pri_business",
+		"PADDLE_PRICE_ID_CREDITS_5000":  "pri_c5",
+		"PADDLE_PRICE_ID_CREDITS_15000": "pri_c15",
+		"PADDLE_PRICE_ID_SITES_1":       "pri_site",
 	}
 
-	// One Razorpay id for two currencies would let a webhook grant the wrong
-	// one; refuse to start.
-	reused := maps.Clone(usd)
-	reused["RAZORPAY_PLAN_ID_PRO_USD"] = "plan_pro_tier"
-	if _, err := load(reused); err == nil || !strings.Contains(err.Error(), "RAZORPAY_PLAN_ID_PRO_USD") {
-		t.Fatalf("a USD id equal to a rupee id: Load() error = %v, want one naming it", err)
+	if cfg, err := load(nil); err != nil || cfg.Paddle != nil {
+		t.Fatalf("without PADDLE_* Load() = %+v, %v; want Paddle off", cfg.Paddle, err)
+	}
+
+	all := maps.Clone(keys)
+	maps.Copy(all, prices)
+	cfg, err := load(all)
+	want := Paddle{APIKey: "api-key", ClientToken: "client-token", WebhookSecret: "webhook-secret", PriceIDs: map[string]string{
+		"basic": "pri_basic", "pro": "pri_pro", "business": "pri_business",
+		"credits_5000": "pri_c5", "credits_15000": "pri_c15", "sites_1": "pri_site",
+	}}
+	if err != nil || cfg.Paddle == nil || !reflect.DeepEqual(*cfg.Paddle, want) {
+		t.Fatalf("every PADDLE_* Load() = %+v, %v; want %+v", cfg.Paddle, err, want)
+	}
+
+	// Prices without credentials, or credentials without one of them, would
+	// take payments whose webhooks nobody can read.
+	for _, key := range slices.Sorted(maps.Keys(keys)) {
+		partial := maps.Clone(all)
+		delete(partial, key)
+		if _, err := load(partial); err == nil || !strings.Contains(err.Error(), key) {
+			t.Errorf("without %s Load() error = %v, want one naming it", key, err)
+		}
+	}
+	if _, err := load(prices); err == nil {
+		t.Error("prices without credentials: Load() succeeded, want an error")
+	}
+
+	// One price for two items would let a webhook grant the wrong one.
+	reused := maps.Clone(all)
+	reused["PADDLE_PRICE_ID_CREDITS_15000"] = "pri_c5"
+	if _, err := load(reused); err == nil || !strings.Contains(err.Error(), "PADDLE_PRICE_ID_C") {
+		t.Fatalf("one price for two packs: Load() error = %v, want one naming it", err)
 	}
 }
 

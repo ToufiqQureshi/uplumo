@@ -15,6 +15,7 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/activation"
 	"github.com/toufiqqureshi/uplumo/backend/internal/ahrefs"
 	"github.com/toufiqqureshi/uplumo/backend/internal/aisearch"
+	"github.com/toufiqqureshi/uplumo/backend/internal/analyst"
 	"github.com/toufiqqureshi/uplumo/backend/internal/analytics"
 	"github.com/toufiqqureshi/uplumo/backend/internal/apikeys"
 	"github.com/toufiqqureshi/uplumo/backend/internal/audit"
@@ -49,6 +50,7 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/ranktracking"
 	"github.com/toufiqqureshi/uplumo/backend/internal/reports"
 	"github.com/toufiqqureshi/uplumo/backend/internal/site"
+	"github.com/toufiqqureshi/uplumo/backend/internal/sitefix"
 	"github.com/toufiqqureshi/uplumo/backend/internal/sitepublish"
 	"github.com/toufiqqureshi/uplumo/backend/internal/sitereport"
 	"github.com/toufiqqureshi/uplumo/backend/internal/staff"
@@ -141,12 +143,15 @@ type Deps struct {
 	ContentWriter contenteditor.WriterService
 	ContentBriefs contenteditor.BriefGetter
 	// Opportunities serves the weekly SEO opportunities; nil answers 503.
-	Opportunities       *opportunities.Service
+	Opportunities *opportunities.Service
+	// Analyst serves GrowMy, the weekly SEO analyst; nil answers 503.
+	Analyst             *analyst.Service
 	ProjectsRepo        contenteditor.ProjectMarket
 	ContentImages       contenteditor.ImageStore
 	ContentImageLimiter contenteditor.ImageUploadLimiter
 	// SitePublish connects a project's website and publishes drafts to it.
 	SitePublish *sitepublish.Service
+	SiteFix     *sitefix.Service
 	// IndexNow submits a project's new and changed pages to IndexNow
 	// engines; nil answers 503 and publishing does not submit.
 	IndexNow *indexnow.Service
@@ -212,7 +217,8 @@ const (
 // instance that has lost one without restarting it.
 //
 // /t.js and /collect are the public analytics tracker and its ingest, and
-// /webhooks/razorpay is authenticated by its signature, not a session.
+// /webhooks/razorpay and /webhooks/paddle are authenticated by their
+// signatures, not a session.
 //
 // GET /pricing and the landing page are public marketing pages. The landing
 // page lives at GET /, where signed-in users get the app instead.
@@ -431,6 +437,10 @@ func NewHandler(d Deps) http.Handler {
 	if d.IndexNow != nil {
 		pageSubmitter = d.IndexNow
 	}
+	sitefix.Mount(mux, sitefix.Deps{
+		Logger: d.Logger, Service: d.SiteFix, WithSession: withSession, AuthorizeProject: d.Auth.AuthorizeProject,
+		WithProjectAccess: func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) },
+	})
 	sitepublish.Mount(mux, sitepublish.Deps{
 		Logger: d.Logger, Service: d.SitePublish, Plans: publishPlans, IndexNow: pageSubmitter, WithSession: withSession,
 		WithProjectAccess: func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) },
@@ -469,6 +479,10 @@ func NewHandler(d Deps) http.Handler {
 	})
 	opportunities.Mount(mux, opportunities.Deps{
 		Logger: d.Logger, Service: d.Opportunities, WithSession: withSession,
+		WithProjectAccess: func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) },
+	})
+	analyst.Mount(mux, analyst.Deps{
+		Logger: d.Logger, Service: d.Analyst, WithSession: withSession,
 		WithProjectAccess: func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) },
 	})
 	gsc.MountPerformance(mux, gsc.PerformanceDeps{

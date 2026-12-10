@@ -1,5 +1,9 @@
 # Keyword Research (customer side)
 
+A tab of the Content Editor row in the sidebar ("Find keywords"; Saved keywords
+is the third tab). "Write about this" opens the editor with a new draft for the
+keyword (`/content-editor?keyword=`).
+
 `/p/$projectId/keywords` (`routes/_app/p/$projectId/keywords.tsx`) renders
 `research/KeywordResearchPage.tsx`: type a keyword, pick a country (default:
 the project's market), press **Search**.

@@ -1,9 +1,12 @@
+import { useQuery } from "@tanstack/react-query";
 import { ConfirmDialog } from "@/client/components/ConfirmDialog";
 import { PageHeader } from "@/client/components/PageHeader";
 import { AuditHistorySection } from "@/client/features/audit/launch/AuditHistorySection";
 import { LaunchFormCard } from "@/client/features/audit/launch/LaunchFormCard";
 import { useLaunchController } from "@/client/features/audit/launch/useLaunchController";
 import { useHostedPlanGate } from "@/client/features/billing/HostedPlanGate";
+import { projectsQueryOptions } from "@/client/features/projects/projectQueries";
+import { siteAddressFor } from "@/client/features/audit/launch/types";
 
 type LaunchViewProps = {
   projectId: string;
@@ -11,7 +14,23 @@ type LaunchViewProps = {
   onAuditStarted: (auditId: string) => void;
 };
 
-export function LaunchView({
+/** The start box begins with the project's own website (nothing is started by
+ *  that: the customer still presses Start Audit). The form takes its first
+ *  value when it mounts, so it waits for the project list, which the app has
+ *  almost always loaded already. */
+export function LaunchView(props: LaunchViewProps) {
+  const projects = useQuery(projectsQueryOptions());
+  if (projects.isPending) return null;
+  const domain = projects.data?.find((p) => p.id === props.projectId)?.domain;
+  return (
+    <LaunchViewContent
+      {...props}
+      initialUrl={props.initialUrl || siteAddressFor(domain)}
+    />
+  );
+}
+
+function LaunchViewContent({
   projectId,
   initialUrl,
   onAuditStarted,

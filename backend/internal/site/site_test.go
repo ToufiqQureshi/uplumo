@@ -636,16 +636,20 @@ func TestPricesFollowTheVisitorsCountry(t *testing.T) {
 	}
 	usd := []string{
 		"<th scope=\"row\">Monthly price</th><td>Free</td><td>$15</td><td>$39</td><td>$69</td>",
-		"<th scope=\"row\">5,000 credits</th><td>$19</td>",
-		"<th scope=\"row\">15,000 credits</th><td>$59</td>",
-		"<th scope=\"row\">1 more website</th><td>$12</td>",
+		"<th scope=\"row\">5,000 credits</th><td>$19 &#43; tax</td>",
+		"<th scope=\"row\">15,000 credits</th><td>$59 &#43; tax</td>",
+		"<th scope=\"row\">1 more website</th><td>$12 &#43; tax</td>",
 		"Add more websites for $12 a month each",
-		"in US dollars. In India, plans are priced and billed in Indian rupees",
+		"Add GrowMy, your AI SEO analyst, for $69 &#43; tax per 30 days",
+		"<th scope=\"row\">GrowMy, AI SEO analyst (30 days)</th><td>$69 &#43; tax</td>",
+		"in US dollars, plus the sales tax or VAT of your country, which our reseller Paddle adds at checkout. In India, plans are priced and billed in Indian rupees",
+		"/month &#43; tax",
 		`"priceCurrency":"USD"`,
 	}
 	inr := []string{
 		"<th scope=\"row\">Monthly price</th><td>Free</td><td>₹999</td><td>₹2,499</td><td>₹4,999</td>",
 		"Add more websites for ₹999 a month each",
+		"Add GrowMy, your AI SEO analyst, for ₹5,499 per 30 days",
 		"in Indian rupees. Outside India, plans are priced and billed in US dollars",
 		`"priceCurrency":"INR"`,
 	}
@@ -695,6 +699,37 @@ func TestPricesFollowTheVisitorsCountry(t *testing.T) {
 			if got := landing.Header().Get("Cache-Control"); got != "private, no-cache, no-transform" {
 				t.Errorf("landing Cache-Control = %q, want private", got)
 			}
+		})
+	}
+}
+
+func TestPricingPaymentFAQMatchesCurrency(t *testing.T) {
+	s := newSite(t, &url.URL{Scheme: "https", Host: "uplumo.com"})
+	for _, tc := range []struct {
+		country string
+		answer  string
+	}{
+		{"US", "Outside India, you pay in US dollars through Paddle. Paddle adds any applicable sales tax or VAT at checkout."},
+		{"IN", "Through Razorpay with UPI, cards or netbanking. Prices are in Indian rupees. Customers outside India pay in US dollars."},
+	} {
+		t.Run(tc.country, func(t *testing.T) {
+			s.ShowUSD(func(*http.Request) string { return tc.country })
+			body := get(s.ServePricing, "/pricing", nil).Body.String()
+			// Remove the JSON-LD before checking what customers see on the page.
+			visible := jsonLDBlock.ReplaceAllString(body, "")
+			if !strings.Contains(visible, tc.answer) {
+				t.Errorf("visible pricing FAQ lacks %q", tc.answer)
+			}
+			faq := parseJSONLD(t, body).node(t, "FAQPage")
+			for _, entry := range faq.MainEntity {
+				if entry.Name == "How do I pay?" {
+					if got := entry.AcceptedAnswer.Text; got != tc.answer {
+						t.Errorf("structured payment answer = %q, want %q", got, tc.answer)
+					}
+					return
+				}
+			}
+			t.Error("structured FAQ lacks the payment question")
 		})
 	}
 }
@@ -850,4 +885,19 @@ func TestPricingPageDoesNotSellTheRemovedAssistant(t *testing.T) {
 	if strings.Contains(rec.Body.String(), "SAM") {
 		t.Fatal("the pricing page still lists the SAM assistant, which no longer exists")
 	}
+}
+
+// The GrowMy add-on is not a credit pack: the pricing page must not promise
+// it works like one.
+func TestPricingDescribesTheRifzaAddOn(t *testing.T) {
+	for _, offer := range packOffers(planCatalog.INR) {
+		if offer.Name != "GrowMy, AI SEO analyst (30 days)" {
+			continue
+		}
+		if !strings.Contains(offer.Detail, "for 30 days from payment, with 15,000 GrowMy credits of its own") || strings.Contains(offer.Detail, "monthly credits") {
+			t.Fatalf("rifza pack detail = %q", offer.Detail)
+		}
+		return
+	}
+	t.Fatal("the pricing page lists no GrowMy add-on")
 }

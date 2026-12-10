@@ -34,11 +34,12 @@ type OpportunityInputs struct {
 	// Truncated is true when Google's row cap hid some searches.
 	Truncated      bool
 	DecayAvailable bool
-	// MinImpressions is how many impressions a search needs to be judged.
-	MinImpressions float64
 	// CTRCurve is the site's own median click-through rate at each position
 	// 1-10, present only where the site has enough searches to trust it.
-	CTRCurve        map[int]float64
+	CTRCurve map[int]float64
+	// Queries are every non-brand search with its pages. The opportunity rules
+	// choose their own impressions floor from these (see opportunities.Rules),
+	// because a small site never reaches the free analysis floor.
 	Queries         []OpportunityQuery
 	CTRGaps         []CTRGap
 	Cannibalization []Cannibalized
@@ -74,8 +75,8 @@ func buildOpportunityInputs(stats []queryStat, terms []string, rules InsightRule
 	out := &OpportunityInputs{
 		Connected: true, StartDate: window.StartDate, EndDate: window.EndDate, WindowDays: days,
 		Truncated: coverage.Truncated, DecayAvailable: coverage.DecayAvailable,
-		MinImpressions: minImpressions(stats, rules), CTRCurve: curve,
-		CTRGaps: gaps, Cannibalization: cannibal, Decaying: decaying,
+		CTRCurve: curve,
+		CTRGaps:  gaps, Cannibalization: cannibal, Decaying: decaying,
 	}
 	for _, q := range stats {
 		if isBranded(q.query, terms) {

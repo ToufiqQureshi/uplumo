@@ -124,6 +124,42 @@ func TestGenericAnchorsWarnWhenMostInternalLinksSayNothing(t *testing.T) {
 	}
 }
 
+func TestSEOScoreUsesPageContentForReadabilityAndLinkAdvice(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		sentence string
+		want     string
+	}{
+		{"decimal", "The limit is 3.5 units for each person who signs up for this plan and uses it throughout the next billing period. ", "About 22 words per sentence."},
+		{"dotted abbreviation", "Your tools e.g. these reports help you compare results for each page and decide where to focus your next round of edits. ", "About 22 words per sentence."},
+		{"ideographic stop", "这是一个示例 这也是一个示例 我们用它验证句子的计数方式。 ", "About 3 words per sentence."},
+		{"fullwidth question and exclamation", "これは質問 ですか？ これは 答えです！ ", "About 2 words per sentence."},
+		{"danda", "यह एक उदाहरण है। ", "About 4 words per sentence."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const pageURL = "https://example.com/"
+			report := ScoreSEO(PageSnapshot{
+				URL: pageURL, Reachable: true, StatusCode: 200,
+				Page: CrawledPageResult{URL: pageURL, IsHTML: true, Links: []PageLink{
+					{TargetURL: pageURL + "pricing", Anchor: "Read more", IsInternal: true},
+				}},
+				Analysis: PageAnalysis{BodyText: strings.Repeat(tc.sentence, 50)},
+			})
+			checks := make(map[string]PageCheck)
+			for _, check := range report.Checks {
+				checks[check.ID] = check
+			}
+			if got := checks["readability"].Found; got != tc.want {
+				t.Errorf("readability = %q, want %q", got, tc.want)
+			}
+			anchor := checks["generic-anchors"]
+			if anchor.Status != CheckWarn || anchor.Fix != "Use link text that describes what readers will find on the linked page." {
+				t.Errorf("generic anchor status = %q, advice = %q", anchor.Status, anchor.Fix)
+			}
+		})
+	}
+}
+
 // headScripts returns a page with n blocking scripts in the head and the
 // given attribute on each.
 func headScripts(n int, attrs string) string {

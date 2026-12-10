@@ -84,10 +84,12 @@ func scanReceipt(row pgx.Row) (PaymentReceipt, error) {
 	return p, nil
 }
 
-// Payments lists the workspace's payments, newest first.
+// Payments lists the workspace's payments with an Uplumo receipt, newest
+// first. Paddle sells dollar plans as the merchant of record and emails its
+// own invoice, so its payments have no Uplumo receipt.
 func (s *Service) Payments(ctx context.Context, orgID string) ([]PaymentReceipt, error) {
 	rows, err := s.repo.db.Query(ctx, `SELECT `+receiptColumns+` FROM go_billing_payments
-		WHERE organization_id=$1 ORDER BY paid_at DESC, receipt_no DESC LIMIT $2`, orgID, maxReceipts)
+		WHERE organization_id=$1 AND source <> 'paddle' ORDER BY paid_at DESC, receipt_no DESC LIMIT $2`, orgID, maxReceipts)
 	if err != nil {
 		return nil, fmt.Errorf("list payments of %s: %w", orgID, err)
 	}
@@ -102,7 +104,7 @@ func (s *Service) Payments(ctx context.Context, orgID string) ([]PaymentReceipt,
 // A payment of another workspace is not found.
 func (s *Service) Receipt(ctx context.Context, orgID, paymentID string) (Receipt, error) {
 	p, err := scanReceipt(s.repo.db.QueryRow(ctx, `SELECT `+receiptColumns+` FROM go_billing_payments
-		WHERE organization_id=$1 AND payment_id=$2`, orgID, paymentID))
+		WHERE organization_id=$1 AND payment_id=$2 AND source <> 'paddle'`, orgID, paymentID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Receipt{}, errReceiptNotFound
 	}

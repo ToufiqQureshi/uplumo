@@ -13,6 +13,7 @@ export function EditPageButton({
   projectId,
   url,
   keyword,
+  resolveKeyword,
   size = "sm",
   variant = "outline",
   label = "Edit in Content Editor",
@@ -22,6 +23,9 @@ export function EditPageButton({
   url: string;
   /** The target keyword the editor's research starts from. */
   keyword?: string;
+  /** Finds the keyword when the click needs it (a free read). A failure just
+   *  opens the page without one. Used only when `keyword` is not given. */
+  resolveKeyword?: () => Promise<string | undefined>;
   size?: "sm" | "default";
   variant?: "outline" | "ghost" | "default";
   label?: string;
@@ -30,14 +34,24 @@ export function EditPageButton({
 }) {
   const navigate = useNavigate();
   const open = useMutation({
-    mutationFn: () => importPageDraft(projectId, url),
-    onSuccess: (draft) =>
+    mutationFn: async () => {
+      // The page is copied and its top search looked up together, so the
+      // lookup adds no waiting; a failed lookup never blocks the editor.
+      const [draft, found] = await Promise.all([
+        importPageDraft(projectId, url),
+        keyword || !resolveKeyword
+          ? undefined
+          : resolveKeyword().catch(() => undefined),
+      ]);
+      return { draft, keyword: keyword || found };
+    },
+    onSuccess: ({ draft, keyword: target }) =>
       navigate({
         to: "/p/$projectId/content-editor",
         params: { projectId },
         search: {
           draft: draft.id,
-          ...(keyword ? { keyword } : {}),
+          ...(target ? { keyword: target } : {}),
         },
       }),
   });

@@ -4,7 +4,7 @@ description: "Manage client SEO, Search Console, Analytics and AI visibility in 
 date: 2026-12-04
 author: James
 image: /site/blog/seo-aeo-tool-for-agencies-freelancers-cover.webp
-related: best-aeo-tools, best-seo-tools-for-small-businesses, how-to-track-competitors-in-ai-search
+related: how-to-create-white-label-seo-report, best-aeo-tools, how-to-track-competitors-in-ai-search
 ---
 
 ![SEO and AEO tool for agencies showing client projects, Google data, AI evidence and shared reports](/site/blog/seo-aeo-tool-for-agencies-freelancers-cover.webp)

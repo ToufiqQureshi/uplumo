@@ -1,15 +1,11 @@
-import { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
-import { ApiError, apiRequest } from "@/client/lib/uplumoApi";
+import { apiRequest } from "@/client/lib/uplumoApi";
 import { Button } from "@/client/components/ui/button";
-import {
-  billingStatusQueryOptions,
-  formatPrice,
-  priceIn,
-} from "../plan/planApi";
+import { formatPrice, priceIn, taxNote } from "../plan/planApi";
 import { ErrorState } from "@/client/components/ErrorState";
-import { openTopUpCheckout, paymentFailedMessage } from "../plan/razorpay";
+import { paymentFailedMessage } from "../plan/razorpay";
+import { usePackCheckout } from "./usePackCheckout";
 
 const packsSchema = z.array(
   z.object({
@@ -21,17 +17,13 @@ const packsSchema = z.array(
     sites: z.number(),
   }),
 );
-const checkoutSchema = z.object({
-  id: z.string(),
-  packId: z.string(),
-  orderId: z.string(),
-  keyId: z.string(),
-  amount: z.number(),
-  currency: z.string(),
-  credits: z.number(),
-  sites: z.number(),
-  status: z.string(),
-});
+
+// What a granted pack changes on the page.
+const PACK_GRANTED = [
+  ["billing", "usage"],
+  ["billing", "credits"],
+  ["goBillingStatus"],
+] as const;
 
 type Pack = z.infer<typeof packsSchema>[number];
 
@@ -65,64 +57,14 @@ export function TopUpsCard({
   canManageBilling: boolean;
   enabled: boolean;
 }) {
-  const queryClient = useQueryClient();
-  // The purchase whose payment Razorpay reported as completed, waiting for
-  // the signed webhook to grant it.
-  const [paid, setPaid] = useState<string | null>(null);
-  // Packs are charged in the currency a checkout from here is billed in.
-  const billing = useQuery({ ...billingStatusQueryOptions, enabled });
-  const currency = billing.data?.checkoutCurrency;
+  const { currency, checkout, paid, granted, waiting, status, reset, failed } =
+    usePackCheckout({ enabled, granted: PACK_GRANTED });
   const packs = useQuery({
     queryKey: ["billing", "topups"],
     queryFn: () => apiRequest("/api/v1/billing/topups", packsSchema),
     enabled,
     staleTime: 60000,
   });
-  const checkout = useMutation({
-    mutationFn: async (packId: string) => {
-      const order = await apiRequest(
-        "/api/v1/billing/topups/checkout",
-        checkoutSchema,
-        "POST",
-        { packId, currency },
-      );
-      const pack = packs.data?.find((p) => p.id === packId);
-      // A closed window leaves the order unpaid; the next click reuses it.
-      const outcome = await openTopUpCheckout(order, pack?.name ?? "Uplumo");
-      if (outcome.status === "paid") setPaid(order.id);
-      return { ...outcome, packId, packName: pack?.name ?? "Your purchase" };
-    },
-    retry: false,
-    onError: (error) => {
-      // The location changed since the price was shown: show the new one.
-      if (error instanceof ApiError && error.code === "currency_changed") {
-        void queryClient.invalidateQueries({
-          queryKey: billingStatusQueryOptions.queryKey,
-        });
-      }
-    },
-  });
-  const status = useQuery({
-    queryKey: ["billing", "topup", paid],
-    queryFn: () =>
-      apiRequest(
-        `/api/v1/billing/topups/${encodeURIComponent(paid!)}`,
-        z.object({ status: z.string() }),
-      ),
-    enabled: Boolean(paid),
-    refetchInterval: (q) =>
-      q.state.data?.status === "paid" || q.state.dataUpdateCount >= 40
-        ? false
-        : 3000,
-  });
-  const granted = status.data?.status === "paid";
-  useEffect(() => {
-    if (granted) {
-      void queryClient.invalidateQueries({ queryKey: ["billing", "usage"] });
-      void queryClient.invalidateQueries({ queryKey: ["billing", "credits"] });
-      void queryClient.invalidateQueries({ queryKey: ["goBillingStatus"] });
-    }
-  }, [granted, queryClient]);
   if (!enabled) return null;
   if (packs.isError)
     return (
@@ -134,8 +76,6 @@ export function TopUpsCard({
       </p>
     );
   if (!packs.data?.length || !currency) return null;
-  const waiting = Boolean(paid) && !granted;
-  const failed = checkout.data?.status === "failed" ? checkout.data : null;
   return (
     <section className="space-y-3 rounded-xl border border-border p-5">
       <h2 className="text-lg font-semibold">{packsHeading(packs.data)}</h2>
@@ -153,11 +93,14 @@ export function TopUpsCard({
             className="max-w-xs space-y-2 rounded-lg border border-border p-4"
           >
             <p className="font-medium">{p.name}</p>
-            <p>{formatPrice(priceIn(p, currency), currency)}</p>
+            <p>
+              {formatPrice(priceIn(p, currency), currency)}
+              {taxNote(currency)}
+            </p>
             <p className="text-xs text-muted-foreground">{lifetime(p)}</p>
             <Button
               disabled={!canManageBilling || checkout.isPending || waiting}
-              onClick={() => checkout.mutate(p.id)}
+              onClick={() => checkout.mutate(p)}
             >
               {p.sites > 0 ? "Add a website" : "Buy credits"}
             </Button>
@@ -171,7 +114,9 @@ export function TopUpsCard({
         <ErrorState
           title="Payment didn't go through"
           message={paymentFailedMessage(failed.reason, failed.packName)}
-          onRetry={() => checkout.mutate(failed.packId)}
+          onRetry={() =>
+            checkout.mutate({ id: failed.packId, name: failed.packName })
+          }
         />
       ) : null}
       {checkout.error ? (
@@ -184,10 +129,10 @@ export function TopUpsCard({
           <p>
             {granted
               ? "Payment verified. Your pack is active."
-              : "Payment received. Waiting for Razorpay to confirm it; this usually takes under a minute. Do not pay again."}
+              : "Payment received. Waiting for the payment provider to confirm it; this usually takes under a minute. Do not pay again."}
           </p>
           {granted ? (
-            <Button variant="ghost" onClick={() => setPaid(null)}>
+            <Button variant="ghost" onClick={reset}>
               Buy another pack
             </Button>
           ) : (

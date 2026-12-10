@@ -60,7 +60,7 @@ Look at the actual results for the important queries. Compare your title, the di
 
 **Fix:** If the page matches the search but the title is vague, make it specific. A title such as “Family Rooms in [Town] | [Hotel Name]” is clearer than “Rooms,” provided it describes the page accurately. Google may choose its own title or snippet. If a pricing query leads to a general article, fix the page mismatch before polishing the description.
 
-**Where Uplumo helps:** Connect Search Console to **Google Search** in Uplumo to see which keywords and pages gained or lost clicks, why a drop happened (lower position, fewer searches or fewer clicks on your result), and which searches sit on positions 5 to 20. Use Rank Tracking for consistent keyword checks. The next action depends on whether the issue is low visibility, weak relevance or an unhelpful search listing.
+**Where Uplumo helps:** Connect Search Console to **Google Search** in Uplumo to see which keywords and pages gained or lost clicks, why a drop happened (lower position, fewer searches or fewer clicks on your result), and which searches sit on positions 8 to 20. Use Rank Tracking for consistent keyword checks. The next action depends on whether the issue is low visibility, weak relevance or an unhelpful search listing.
 
 ### Problem: clicks but no leads — can the right visitor take the next step?
 

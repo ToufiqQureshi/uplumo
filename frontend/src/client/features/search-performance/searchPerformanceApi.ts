@@ -68,6 +68,9 @@ const reportSchema = z.discriminatedUnion("connected", [
         position: z.number(),
       }),
     ),
+    // The positions "almost on page one" means, from the server so every
+    // screen agrees. Optional so an older server during a deploy still renders.
+    strikingRange: z.object({ min: z.number(), max: z.number() }).optional(),
     countries: z.array(dimensionRowSchema),
     // Pages that lost the most clicks against the previous period, with why.
     pageChanges: z.array(lossSchema.extend({ page: z.string() })).default([]),

@@ -10,13 +10,16 @@ import {
   billingStatusQueryOptions,
   createCheckout,
   formatPrice,
+  taxNote,
   waitForPaidPlan,
   type Currency,
 } from "./planApi";
+import { openPaddleCheckout } from "./paddle";
 import { openRazorpayCheckout, paymentFailedMessage } from "./razorpay";
 
 /**
- * Pays for a plan through Razorpay at the price shown, in the currency shown.
+ * Pays for a plan at the price shown, in the currency shown: rupees through
+ * Razorpay, US dollars (plus tax) through Paddle.
  */
 export function UpgradeButton({
   plan,
@@ -33,10 +36,11 @@ export function UpgradeButton({
   const [activating, setActivating] = useState(false);
   const upgrade = useMutation({
     mutationFn: async () => {
-      const outcome = await openRazorpayCheckout(
-        await createCheckout(plan, currency),
-        name,
-      );
+      const session = await createCheckout(plan, currency);
+      const outcome =
+        session.provider === "paddle"
+          ? await openPaddleCheckout(session)
+          : await openRazorpayCheckout(session, name);
       if (outcome.status !== "paid") return outcome;
       setActivating(true);
       try {
@@ -94,7 +98,7 @@ export function UpgradeButton({
           ? "Activating your plan…"
           : upgrade.isPending
             ? "Opening checkout…"
-            : `Choose ${name} · ${formatPrice(price, currency)}/month`}
+            : `Choose ${name} · ${formatPrice(price, currency)}/month${taxNote(currency)}`}
       </Button>
       {upgrade.data?.status === "failed" ? (
         <ErrorState

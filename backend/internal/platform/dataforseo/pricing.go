@@ -19,6 +19,9 @@ const (
 	serpQueuedPageUSD   = 0.0006
 	serpQueuedExtraUSD  = 0.0006
 	serpQueuedAIOUSD    = 0.0006
+	// serpLiveAIOUSD is load_async_ai_overview on a live task; DataForSEO
+	// refunds it when the overview was not asynchronous.
+	serpLiveAIOUSD = 0.002
 	// One Google AI Mode answer in the standard queue.
 	aiModeQueuedUSD    = 0.0012
 	aiModeLiveUSD      = 0.004
@@ -27,9 +30,14 @@ const (
 	serpPriorityFactor = 2
 	serpOperatorFactor = 5
 	// DataForSEO Labs and Backlinks rates reflect their July 1, 2026 updates.
-	labsTaskUSD          = 0.012
-	labsRowUSD           = 0.00012
-	labsDefaultRows      = 1000
+	labsTaskUSD     = 0.012
+	labsRowUSD      = 0.00012
+	labsDefaultRows = 1000
+	// Historical Labs endpoints bill ten times the ordinary Labs rates.
+	labsHistoricalFactor = 10
+	// historyMonthsCeiling bounds a historical rank overview's rows: the
+	// callers ask for at most a year plus the current month.
+	historyMonthsCeiling = 13
 	backlinksTaskUSD     = 0.024
 	backlinksRowUSD      = 0.000036
 	backlinksDefaultRows = 1000
@@ -58,8 +66,9 @@ const (
 )
 
 // serpOperator matches advanced search operators, which Google SERP endpoints
-// bill at five times the price.
-var serpOperator = regexp.MustCompile(`(?i)(allinanchor|allintext|allintitle|allinurl|cache|define|definition|filetype|id|inanchor|info|intext|intitle|inurl|link|site):`)
+// bill at five times the price. An operator starts a word: "android:" is not
+// "id:".
+var serpOperator = regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}_])(allinanchor|allintext|allintitle|allinurl|cache|define|definition|filetype|id|inanchor|info|intext|intitle|inurl|link|site):`)
 
 // freePaths are lookups DataForSEO does not charge for.
 var freePaths = []string{"/v3/appendix/", "/v3/serp/google/locations", "/v3/on_page/raw_html"}
@@ -107,6 +116,16 @@ func SerpCostUSD(depth int, queued bool) float64 {
 		path = "/v3/serp/google/organic/task_post"
 	}
 	return serpCeiling(path, map[string]any{"depth": float64(depth)})
+}
+
+// RankSerpCostUSD is SerpCostUSD for a rank check, which also loads Google's
+// asynchronous AI Overview so its citations can be read.
+func RankSerpCostUSD(depth int, queued bool) float64 {
+	path := "/v3/serp/google/organic/live/advanced"
+	if queued {
+		path = "/v3/serp/google/organic/task_post"
+	}
+	return serpCeiling(path, map[string]any{"depth": float64(depth), "load_async_ai_overview": true})
 }
 
 // ContentParsingCostUSD returns the published cost of parsing the requested
@@ -171,10 +190,17 @@ func taskCeiling(path string, task map[string]any) float64 {
 			price *= 2
 		}
 		return price
+	case strings.HasPrefix(path, "/v3/dataforseo_labs/google/historical_rank_overview/"):
+		// One row per month: without a limit, hold a year plus the current
+		// month, not the 1,000-row default.
+		return (labsTaskUSD + labsRowUSD*rows(task, historyMonthsCeiling)) * labsHistoricalFactor
 	case strings.HasPrefix(path, "/v3/dataforseo_labs/"):
 		price := labsTaskUSD + labsRowUSD*rows(task, labsDefaultRows)
 		if clickstream, _ := task["include_clickstream_data"].(bool); clickstream {
 			price *= 2
+		}
+		if strings.Contains(path, "/historical_") {
+			price *= labsHistoricalFactor
 		}
 		return price
 	case strings.HasPrefix(path, "/v3/backlinks/"):
@@ -210,6 +236,11 @@ func serpCeiling(path string, task map[string]any) float64 {
 		return price
 	}
 	pages := math.Max(1, math.Ceil(number(task, "depth", defaultSerpDepth)/10))
+	// resolve_poisoned_results (Nov 2026) adds one page at the task's mode and
+	// priority, whether or not anything was replaced.
+	if poisoned, _ := task["resolve_poisoned_results"].(bool); poisoned {
+		pages++
+	}
 	price := serpLivePageUSD + (pages-1)*serpLiveExtraUSD
 	if strings.Contains(path, "/task_post") {
 		price = serpQueuedPageUSD + (pages-1)*serpQueuedExtraUSD
@@ -219,6 +250,8 @@ func serpCeiling(path string, task map[string]any) float64 {
 		if async, _ := task["load_async_ai_overview"].(bool); async {
 			price += serpQueuedAIOUSD
 		}
+	} else if async, _ := task["load_async_ai_overview"].(bool); async {
+		price += serpLiveAIOUSD
 	}
 	if keyword, _ := task["keyword"].(string); serpOperator.MatchString(keyword) {
 		price *= serpOperatorFactor

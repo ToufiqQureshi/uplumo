@@ -1,3 +1,4 @@
+import { ApiError } from "@/client/lib/uplumoApi";
 import type { BacklinksTab } from "@/types/schemas/backlinks";
 import type { BacklinksOverviewData } from "./backlinksPageTypes";
 
@@ -126,4 +127,12 @@ export function truncateMiddle(value: string, maxLength: number) {
     return `${value.slice(0, maxLength - ELLIPSIS.length)}${ELLIPSIS}`;
   }
   return `${value.slice(0, sideLength)}${ELLIPSIS}${value.slice(-sideLength)}`;
+}
+
+/**
+ * isRefreshRequired is the server's answer to a cached-only request whose saved
+ * report expired: nothing failed and nothing was charged; a Refresh buys it.
+ */
+export function isRefreshRequired(error: unknown): boolean {
+  return error instanceof ApiError && error.code === "refresh_required";
 }

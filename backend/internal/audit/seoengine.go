@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -311,7 +312,7 @@ func internalLinksCheck(links []PageLink) PageCheck {
 func genericAnchorsCheck(links []PageLink) PageCheck {
 	c := newCheck("generic-anchors", seoOnPage, sevMedium, "Descriptive link text",
 		"Link text such as \"click here\" tells search engines nothing about the page it points to.")
-	const fix = "Write each internal link's text as the target's topic, for example \"our wedding cake prices\" instead of \"read more\"."
+	const fix = "Use link text that describes what readers will find on the linked page."
 	internal, generic := 0, 0
 	for _, link := range links {
 		if !link.IsInternal {
@@ -699,17 +700,15 @@ func readabilityCheck(body string) PageCheck {
 	c := newCheck("readability", seoContent, sevMedium, "Sentence length",
 		"Long sentences are hard to read on a phone and hard for search and AI to lift as one clear answer.")
 	const fix = "Split long sentences. Aim for about 20 words or fewer per sentence."
-	words := len(strings.Fields(body))
+	words := 0
+	for range strings.FieldsSeq(body) {
+		words++
+	}
 	if words < freeReadabilityMin {
 		c.set(CheckInfo, "Too little text to measure sentence length.", "")
 		return c
 	}
-	sentences := 0
-	for part := range strings.FieldsFuncSeq(body, func(r rune) bool { return r == '.' || r == '!' || r == '?' || r == '।' }) {
-		if strings.TrimSpace(part) != "" {
-			sentences++
-		}
-	}
+	sentences := countReadabilitySentences(body)
 	average := float64(words)
 	if sentences > 0 {
 		average = float64(words) / float64(sentences)
@@ -724,6 +723,44 @@ func readabilityCheck(body string) PageCheck {
 		c.set(CheckFail, found, fix)
 	}
 	return c
+}
+
+// countReadabilitySentences estimates boundaries from Unicode sentence punctuation.
+func countReadabilitySentences(body string) int {
+	sentences := 0
+	hasText := false
+	var previous rune
+	previousOffset, innerPeriod := 0, -2
+	for offset, r := range body {
+		terminal := r == '.' || r == '!' || r == '?' || r >= utf8.RuneSelf && unicode.Is(unicode.Sentence_Terminal, r)
+		if r == '.' && (unicode.IsLetter(previous) || unicode.IsDigit(previous)) {
+			after := body[offset+1:]
+			next, _ := utf8.DecodeRuneInString(after)
+			if unicode.IsDigit(previous) && unicode.IsDigit(next) ||
+				unicode.IsLetter(previous) && unicode.IsLower(next) ||
+				unicode.IsUpper(previous) && unicode.IsUpper(next) {
+				innerPeriod = offset
+				terminal = false
+			} else if innerPeriod == previousOffset-1 {
+				// A dotted abbreviation like e.g. can continue into a lowercase word.
+				next, _ = utf8.DecodeRuneInString(strings.TrimLeftFunc(after, unicode.IsSpace))
+				terminal = !unicode.IsLower(next)
+			}
+		}
+		if terminal {
+			if hasText {
+				sentences++
+				hasText = false
+			}
+		} else if !hasText {
+			hasText = unicode.IsLetter(r) || unicode.IsNumber(r)
+		}
+		previous, previousOffset = r, offset
+	}
+	if hasText {
+		sentences++
+	}
+	return sentences
 }
 
 // structuredDataValidCheck counts JSON-LD blocks that do not parse. A parse

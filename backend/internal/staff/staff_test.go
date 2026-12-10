@@ -120,7 +120,7 @@ func TestDeleteRefusesPaidPlanAndWrongConfirmThenErasesKeepingPayments(t *testin
 	db := pool(t)
 	staff, user := seed(t, db), seed(t, db)
 	a := Actions{DB: db, StaffEmails: []string{staff.Email}}
-	exec(t, db, `INSERT INTO go_billing_subscriptions(organization_id,razorpay_subscription_id,plan,status,event_at) VALUES($1,'sub-'||$1,'pro','active',now())`, user.OrganizationID)
+	exec(t, db, `INSERT INTO go_billing_subscriptions(organization_id,provider_subscription_id,plan,status,event_at) VALUES($1,'sub-'||$1,'pro','active',now())`, user.OrganizationID)
 	exec(t, db, `INSERT INTO go_billing_payments(payment_id,organization_id,kind,item,amount,currency,paid_at,source) VALUES('pay-'||$1,$1,'subscription','pro',249900,'INR',now(),'webhook')`, user.OrganizationID)
 
 	if err := a.Delete(t.Context(), staff.ID, user.ID, user.Email); !errors.Is(err, ErrLiveSubscription) {
@@ -152,7 +152,7 @@ func TestOverviewCountsRealRevenueAndMRR(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	exec(t, db, `INSERT INTO go_billing_subscriptions(organization_id,razorpay_subscription_id,plan,status,event_at) VALUES($1,'sub-'||$1,'pro','active',now())`, user.OrganizationID)
+	exec(t, db, `INSERT INTO go_billing_subscriptions(organization_id,provider_subscription_id,plan,status,event_at) VALUES($1,'sub-'||$1,'pro','active',now())`, user.OrganizationID)
 	exec(t, db, `INSERT INTO go_billing_payments(payment_id,organization_id,kind,item,amount,amount_refunded,currency,paid_at,source) VALUES('pay-'||$1,$1,'subscription','pro',249900,49900,'INR',now(),'webhook')`, user.OrganizationID)
 	after, err := s.Overview(t.Context())
 	if err != nil {

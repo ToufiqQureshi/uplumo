@@ -134,13 +134,13 @@ func TestSPAServesClientRoutesAndAssets(t *testing.T) {
 		wantStatus           int
 		wantBody, wantCache  string
 	}{
-		{name: "client route gets the index", method: http.MethodGet, target: "/dashboard", wantStatus: 200, wantBody: appShell, wantCache: "no-cache"},
+		{name: "client route gets the index", method: http.MethodGet, target: "/billing", wantStatus: 200, wantBody: appShell, wantCache: "no-cache"},
 		{name: "nested client route", method: http.MethodGet, target: "/p/abc/keywords", wantStatus: 200, wantBody: appShell, wantCache: "no-cache"},
 		{name: "hashed asset is immutable", method: http.MethodGet, target: "/assets/app-abc123.js", wantStatus: 200, wantBody: "console.log(1)", wantCache: "public, max-age=31536000, immutable"},
 		{name: "missing asset stays 404", method: http.MethodGet, target: "/assets/gone-1.js", wantStatus: 404},
 		{name: "traversal is redirected to the clean path", method: http.MethodGet, target: "/../../etc/passwd", wantStatus: 307},
 		{name: "unknown api path is JSON 404", method: http.MethodGet, target: "/api/v1beta/x", wantStatus: 404},
-		{name: "POST is refused", method: http.MethodPost, target: "/dashboard", wantStatus: 405},
+		{name: "POST is refused", method: http.MethodPost, target: "/billing", wantStatus: 405},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -161,7 +161,7 @@ func TestSPAServesClientRoutesAndAssets(t *testing.T) {
 
 func TestSPAIndexCannotBeFramedByOtherSites(t *testing.T) {
 	rec := httptest.NewRecorder()
-	newTestHandler(t, nil, healthy, healthy).ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/dashboard", nil))
+	newTestHandler(t, nil, healthy, healthy).ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/billing", nil))
 	if got := rec.Header().Get("Content-Security-Policy"); got != "frame-ancestors 'self'" {
 		t.Errorf("Content-Security-Policy = %q", got)
 	}
@@ -185,7 +185,7 @@ func TestLLMsTxtIsServed(t *testing.T) {
 
 func TestSPAShellIsNotIndexed(t *testing.T) {
 	handler := newTestHandler(t, nil, healthy, healthy)
-	for _, target := range []string{"/dashboard", "/p/abc/keywords", "/no-such-page"} {
+	for _, target := range []string{"/billing", "/p/abc/keywords", "/no-such-page"} {
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodGet, target, nil))
 		if got := rec.Header().Get("X-Robots-Tag"); got != "noindex" {
@@ -205,7 +205,7 @@ func TestSPAShellIsNotIndexed(t *testing.T) {
 // loads must not be indexed or leak the URL through a Referer header.
 func TestSharedAuditReportShellKeepsTheTokenPrivate(t *testing.T) {
 	handler := newTestHandler(t, nil, healthy, healthy)
-	for target, want := range map[string]string{"/r/audit/abc123": "no-referrer", "/dashboard": ""} {
+	for target, want := range map[string]string{"/r/audit/abc123": "no-referrer", "/billing": ""} {
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodGet, target, nil))
 		if rec.Code != http.StatusOK {
@@ -227,7 +227,7 @@ func TestSPAWithoutABuildAnswers503(t *testing.T) {
 	}
 	handler := NewHandler(Deps{Logger: discardLogger, DB: healthy, Redis: healthy, Auth: auth.NewService(nil, testSecret), Site: pages, StaticDir: t.TempDir()})
 	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/dashboard", nil))
+	handler.ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/billing", nil))
 	assertError(t, rec, http.StatusServiceUnavailable, "frontend_unavailable")
 }
 

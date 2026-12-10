@@ -190,7 +190,7 @@ func collect(ctx context.Context, c Client, endpoint, id string) (json.RawMessag
 		return nil, errNotReady
 	case t.StatusCode == 40102:
 		return nil, errNoResult
-	case t.StatusCode != 20000:
+	case !dataforseo.Delivered(t.StatusCode):
 		return nil, taskFailure{fmt.Errorf("DataForSEO %s task failed: %d %s", endpoint, t.StatusCode, t.StatusMessage)}
 	case len(t.Result) == 0 || string(t.Result[0]) == "null":
 		return nil, errNoResult
@@ -218,7 +218,7 @@ func findBusinesses(ctx context.Context, c Client, org, query string, locationCo
 	if env.Tasks[0].StatusCode == 40102 || len(env.Tasks[0].Result) == 0 {
 		return []Place{}, nil
 	}
-	if env.Tasks[0].StatusCode != 20000 {
+	if !dataforseo.Delivered(env.Tasks[0].StatusCode) {
 		return nil, fmt.Errorf("DataForSEO Maps search failed: %s", env.Tasks[0].StatusMessage)
 	}
 	return parseMaps(env.Tasks[0].Result[0])

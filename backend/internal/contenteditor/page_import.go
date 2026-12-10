@@ -2,11 +2,13 @@ package contenteditor
 
 import (
 	"context"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"mime"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -35,6 +37,61 @@ var (
 	// ErrImportUnreadable means the page could not be fetched or had no text.
 	ErrImportUnreadable = errors.New("page could not be read")
 )
+
+// unreadableError is ErrImportUnreadable with the reason the customer is
+// shown ("the page was not found (HTTP 404)"), so the button never fails
+// without saying why.
+type unreadableError struct{ reason string }
+
+func (e unreadableError) Error() string        { return "page could not be read: " + e.reason }
+func (e unreadableError) Is(target error) bool { return target == ErrImportUnreadable }
+
+// importFailure is a fetch problem with its reason already in words.
+type importFailure struct{ reason string }
+
+func (e importFailure) Error() string { return e.reason }
+
+// failureReason says in plain words why a page could not be fetched.
+func failureReason(err error) string {
+	var failure importFailure
+	var dns *net.DNSError
+	var certificate x509.UnknownAuthorityError
+	var invalid x509.CertificateInvalidError
+	var hostname x509.HostnameError
+	switch {
+	case errors.As(err, &failure):
+		return failure.reason
+	case errors.As(err, &dns) && dns.IsNotFound:
+		return "its address does not exist (the domain name leads nowhere)"
+	case errors.Is(err, context.DeadlineExceeded) || isTimeout(err):
+		return fmt.Sprintf("it did not answer within %d seconds", int(pageImportTimeout/time.Second))
+	case errors.As(err, &certificate) || errors.As(err, &invalid) || errors.As(err, &hostname):
+		return "its security certificate is not valid"
+	default:
+		return "it could not be reached"
+	}
+}
+
+func isTimeout(err error) bool {
+	var netErr net.Error
+	return errors.As(err, &netErr) && netErr.Timeout()
+}
+
+// statusReason words an HTTP answer other than 200.
+func statusReason(code int) string {
+	switch {
+	case code == http.StatusNotFound || code == http.StatusGone:
+		return fmt.Sprintf("the page was not found (HTTP %d)", code)
+	case code == http.StatusUnauthorized || code == http.StatusForbidden:
+		return fmt.Sprintf("the site refused our request (HTTP %d); it may block automated visits or need a login", code)
+	case code == http.StatusTooManyRequests:
+		return "the site asked us to slow down (HTTP 429); try again in a few minutes"
+	case code >= 500:
+		return fmt.Sprintf("the site returned an error (HTTP %d)", code)
+	default:
+		return fmt.Sprintf("the site answered HTTP %d", code)
+	}
+}
 
 // PageImporter turns a page of the project's own website into a draft. It
 // spends nothing: the server fetches the page itself through Client, which
@@ -128,11 +185,11 @@ func (p *PageImporter) create(ctx context.Context, projectID, page, domain strin
 		if p.Logger != nil {
 			p.Logger.InfoContext(ctx, "page import fetch failed", "url", page, "err", err)
 		}
-		return Draft{}, ErrImportUnreadable
+		return Draft{}, unreadableError{reason: failureReason(err)}
 	}
 	content := pageToMarkdown(document, finalURL)
 	if content.Markdown == "" {
-		return Draft{}, ErrImportUnreadable
+		return Draft{}, unreadableError{reason: "it has no readable text (it may be built with JavaScript)"}
 	}
 	slug := ""
 	if u, err := url.Parse(finalURL); err == nil {
@@ -183,21 +240,22 @@ func (p *PageImporter) fetch(ctx context.Context, page, domain string) (string, 
 			_ = resp.Body.Close()
 			next, err := url.Parse(location)
 			if err != nil || location == "" {
-				return "", "", fmt.Errorf("bad redirect %q", location)
+				return "", "", importFailure{reason: "it redirects to an address we cannot follow"}
 			}
 			base, _ := url.Parse(current)
-			current, err = siteURL(base.ResolveReference(next).String(), domain)
+			target := base.ResolveReference(next)
+			current, err = siteURL(target.String(), domain)
 			if err != nil {
-				return "", "", fmt.Errorf("redirect leaves the site: %w", err)
+				return "", "", importFailure{reason: fmt.Sprintf("it redirects to another website (%s)", target.Hostname())}
 			}
 			continue
 		}
 		defer func() { _ = resp.Body.Close() }()
 		if resp.StatusCode != http.StatusOK {
-			return "", "", fmt.Errorf("status %d", resp.StatusCode)
+			return "", "", importFailure{reason: statusReason(resp.StatusCode)}
 		}
 		if media, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type")); media != "text/html" && media != "application/xhtml+xml" {
-			return "", "", fmt.Errorf("not html: %q", media)
+			return "", "", importFailure{reason: "it is not a web page"}
 		}
 		body, err := io.ReadAll(io.LimitReader(resp.Body, pageImportMaxBytes))
 		if err != nil {
@@ -205,7 +263,7 @@ func (p *PageImporter) fetch(ctx context.Context, page, domain string) (string, 
 		}
 		return string(body), current, nil
 	}
-	return "", "", errors.New("too many redirects")
+	return "", "", importFailure{reason: "it redirects too many times"}
 }
 
 // truncateMarkdown keeps whole paragraphs within limit bytes.
@@ -247,7 +305,12 @@ func MountImport(mux *http.ServeMux, importer *PageImporter, withSession, withPr
 		case errors.Is(err, ErrImportOtherSite):
 			httpx.WriteError(w, http.StatusBadRequest, "other_site", "Only pages on this project's website can be opened in the editor.")
 		case errors.Is(err, ErrImportUnreadable):
-			httpx.WriteError(w, http.StatusUnprocessableEntity, "page_unreadable", "We could not read text from that page. Check that it loads and is public.")
+			message := "This page could not be read. Check that it loads and is public."
+			var unreadable unreadableError
+			if errors.As(err, &unreadable) {
+				message = "This page could not be read: " + unreadable.reason + "."
+			}
+			httpx.WriteError(w, http.StatusUnprocessableEntity, "page_unreadable", message)
 		case errors.Is(err, ErrDraftLimit):
 			httpx.WriteError(w, http.StatusConflict, "draft_limit", fmt.Sprintf("This project already has %d drafts. Delete one to open another page.", MaxDraftsPerProject))
 		case errors.Is(err, ErrNotFound):

@@ -5,6 +5,7 @@ import { getSearchPerformanceReport } from "./searchPerformanceApi";
 import {
   buildFilterInput,
   tableQueryOptions,
+  topQueryForPage,
 } from "./searchPerformanceQueries";
 
 afterEach(() => vi.restoreAllMocks());
@@ -93,5 +94,105 @@ describe("search performance report request", () => {
     const body = await sentBody({});
     expect(body).not.toHaveProperty("compareStartDate");
     expect(body).not.toHaveProperty("compareEndDate");
+  });
+});
+
+const tableRow = (key: string) => ({
+  key,
+  clicks: 3,
+  impressions: 30,
+  ctr: 0.1,
+  position: 4,
+});
+
+const tableAnswer = (rows: unknown[]) =>
+  Response.json({
+    connected: true,
+    dimension: "query",
+    page: 1,
+    pageSize: 25,
+    hasNextPage: false,
+    totalCount: rows.length,
+    rows,
+  });
+
+function bodyOf(init: RequestInit | undefined) {
+  const body = init?.body;
+  if (typeof body !== "string") throw new Error("no JSON body was sent");
+  return z.record(z.string(), z.unknown()).parse(JSON.parse(body));
+}
+
+describe("top search of one page", () => {
+  it("asks for that page's searches in the table's own period, one read, no comparison", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(
+        tableAnswer([tableRow("red shoes"), tableRow("shoes")]),
+      );
+    const found = await topQueryForPage("p1", "https://example.com/red", {
+      dateRange: "last_3_months",
+      compareStartDate: "2026-01-01",
+      compareEndDate: "2026-01-28",
+      country: "usa",
+    });
+    expect(found).toBe("red shoes");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [path, init] = fetchMock.mock.calls[0];
+    expect(path).toBe("/api/v1/projects/p1/gsc/search-performance/table");
+    const body = bodyOf(init);
+    expect(body).toMatchObject({
+      dimension: "query",
+      dateRange: "last_3_months",
+      country: "usa",
+      pageFilter: { operator: "equals", expression: "https://example.com/red" },
+    });
+    expect(body).not.toHaveProperty("compareStartDate");
+  });
+
+  it("gives nothing when the page has no searches or Search Console is not connected", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(tableAnswer([]));
+    expect(
+      await topQueryForPage("p1", "https://example.com/x", {}),
+    ).toBeUndefined();
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      Response.json({ connected: false }),
+    );
+    expect(
+      await topQueryForPage("p1", "https://example.com/x", {}),
+    ).toBeUndefined();
+  });
+});
+
+describe("report from an older server", () => {
+  const report = {
+    connected: true,
+    range: {
+      startDate: "2026-09-26",
+      endDate: "2026-10-24",
+      prevStartDate: "2026-08-28",
+      prevEndDate: "2026-09-25",
+      comparisonAvailable: true,
+    },
+    totals: { clicks: 1, impressions: 10, ctr: 0.1, position: 4 },
+    prevTotals: { clicks: 1, impressions: 10, ctr: 0.1, position: 4 },
+    daily: [],
+    strikingDistance: [],
+    countries: [],
+  };
+
+  it("renders without the striking range, and keeps it when the server sends it", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json(report));
+    const old = await getSearchPerformanceReport({ data: { projectId: "p1" } });
+    expect(old.connected && old.strikingRange).toBeUndefined();
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      Response.json({ ...report, strikingRange: { min: 8, max: 20 } }),
+    );
+    const current = await getSearchPerformanceReport({
+      data: { projectId: "p1" },
+    });
+    expect(current.connected && current.strikingRange).toEqual({
+      min: 8,
+      max: 20,
+    });
   });
 });

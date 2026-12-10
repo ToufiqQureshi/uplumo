@@ -1,8 +1,95 @@
+## 10 Dec 2026 — GrowMy asks and remembers (PR c)
+
+- Owner said haan to: a "What GrowMy knows" list per website (30 facts, 300 characters each), five questions asked one at a time on the screen (free, no model call), GrowMy asks at most one question per chat answer, a free `remember` tool (3 per answer), owner can edit or delete anything. Not in this PR: blog writing (PR d), automatic chat summaries (would be paid).
+- Cost agreed: typical answer +2–3 GrowMy credits, worst case about +20.
+- Owner: staff workspaces chat for free (sponsored), done in #414.
+
+## 10 Dec 2026 — Rifza is now GrowMy
+
+- Owner: the analyst's name is **GrowMy**, not Rifza. Done: every screen, URL `/p/$projectId/growmy` (`/rifza` redirects), pricing page, chat persona, Loops emails (sender `growmy@mail.uplumo.com`, name from `analystName`), Paddle product name. Code names (`rifza_30`, `go_rifza_*`, `PADDLE_PRICE_ID_RIFZA_30`) stay so payments and data keep working.
+- Live QA after #410–#412: chat answered from Search Console but could not list pages by clicks; GrowMy now reads the top 10 pages (free). "Quick replies are free" no longer shows without a brief. #410, #411, #412 live; Paddle $69 price `pri_01m9ffd9wqearbpccbp7qe4pbn`; Railway variables set.
+- Open: staff workspace chat spends plan credits (no add-on row for staff); owner to say if staff should be free.
+
+## 9–10 Dec 2026 — Rifza becomes a paid AI add-on
+
+- Owner: Rifza is **not part of any plan**; it is a separate add-on at **₹5,499 (Razorpay) and $69 + tax (Paddle)**. Rifza is AI: it calls **DataForSEO** and **OpenRouter DeepSeek V4 Pro**, knows the whole site (GSC, GA4, audit, competitors), chats with the user and asks questions, writes blogs from the user's images in the site's theme and **publishes only after approval**, runs technical audits. "Sabse best banana, kuch incomplete mat chodna."
+- Decided with the owner: (A) bought 30 days at a time, not a second recurring subscription (one subscription per workspace today); renew button, early renewal adds days, reminders 3 days and 1 day before. 15,000 Rifza credits per purchase (≈ $11.70 provider cost at most), spent before any workspace credits, and Rifza asks before using plan credits. UI: chat with Rifza (bubbles with charts and action buttons, question chips free, typed questions on credits), site health panel, blog flow inside the chat with "Approve & Publish".
+- Order of PRs: (a) add-on billing, lock, renew, reminders; (b) chat + DeepSeek + all data; (c) Rifza asks and remembers; (d) blog writing, approval, WordPress upload; (e) Webflow, Wix, Shopify blog upload.
+- PR (a) built. Open before it can deploy: Paddle one-time price $69 (tax external) in `PADDLE_PRICE_ID_RIFZA_30`, else all dollar selling switches off; Loops template for `LOOPS_TRANSACTIONAL_RIFZA_RENEW_ID`.
+- Done in Chrome (9 Dec): Loops "Rifza weekly brief" template, Shopify Partner org + app "Uplumo", Wix Studio + app "Uplumo", Railway variables. Found and fixed live: Wix 428 message (#404), sidebar links (#406), weekday label (#407), Rifza page broken characters from a wrong-encoding test edit (#409, with a repo test that catches it), and an opportunities test that failed from 10 Dec on every branch (fixture clock).
+- PR (b) built: Ask Rifza chat. DeepSeek V4 Pro GA (`deepseek/deepseek-v4-pro-0813`) on OpenRouter, five free tools and three paid DataForSEO lookups (keyword metrics, competitors, live Google top 10), at most 6 model steps and 3 lookups per answer, everything on Rifza credits through the spend guard (`spend.WithRifzaCredits`, `go_rifza_holds`), "Use plan credits" only after the customer's click. Quick replies from the brief are free. Typical answer ~15 Rifza credits, worst ~170.
+- Could not do from this session: create the $69 Paddle price (Paddle login needs the owner; reading the production Paddle key through Railway and reading the production database were refused by the session's permissions). The 9 Dec reservation log still needs a look at `go_billing_credit_reservations WHERE status = 'reserved'`.
+- Flag: `platform/spend/spend.go` daily-limit message says "resets at 5:30 AM IST": India-only wording in a global product.
+- Open (owner): published Wix site test for pages/save; Shopify app review before customer stores can install; Railway log "provider outcome unknown; reservation needs reconciliation" (9 Dec 06:50 UTC) not yet investigated.
+
+## 9 Dec 2026 — What customers miss, launch skill, marketing context
+
+- Owner asked whether Uplumo misses what people need. Agent's view: features are broad; the gap is users (none yet). Suggested next builds: AEO action loop (why a rival is cited, what to change), wider fix-it (schema, alt text, WordPress), ROI from GA4, instant alerts.
+- Owner asked for Claude skills from the web, then "Launch marketing skills ko yaha load kar": vendored `launch` from coreyhaines31/marketingskills (MIT) into `.agents/skills/launch`, marked internal (PR #408).
+- Owner OK'd ("Okay bana") `.agents/product-marketing.md`, the context the marketing skills read, written from `plans/catalog.go`, the homepage and the blog. Allowed in `docs-map.test.ts` and CLAUDE.md §7.
+- Open (owner): first segment (agency or small business) and market (India first or global); proof points, channels and launch date in `.agents/product-marketing.md` (lines marked "Owner to fill").
+- Flagged: homepage sample data is India-only (`acme-dental.in`, "price and EMI", "Dental services in Pune") on a global site; homepage says "Shopify is coming soon" while fix-it Shopify is built; `create-repo-skill` points at paths that no longer exist.
+
+## 8 Dec 2026 — Rifza (weekly SEO analyst) and fix-it for Webflow, Wix, Shopify
+
+- Owner: build **Rifza**, an AI SEO analyst that acts like an SEO executive: weekly report, informs, emails, has its own name and email. Use DataForSEO data plus GSC, GA4 and everything Uplumo has. Then fix-it for Webflow, Wix and Shopify. Three PRs, done overnight; owner tests live in Chrome next day. Owner adds the plan in Razorpay and Paddle himself.
+- Earlier the same day: no WordPress plugin (fix directly from Uplumo); easy platforms first, WordPress last; never ask customers to remove Yoast or Rank Math. Plan doc: https://claude.ai/artifact/LJUMLHb3b97SLR9xs3fUyM
+- PR1 (Rifza v1) built: rule-based weekly brief, 0 paid calls and 0 credits per brief (free Google reads + stored rank, opportunities and audit data), every paid plan (`GoogleData` gate), off until the owner of each website turns it on. Plan highlight added on paid plans.
+- Open (owner):
+  - Create the Loops transactional template (sender e.g. "Rifza from Uplumo", rifza@uplumo.com) with the variables in `backend/internal/analyst/job.go` `variables()`, then set `LOOPS_TRANSACTIONAL_ANALYST_WEEKLY_ID` in Railway. Without it Rifza only previews.
+  - Who writes a fix in fix-it: default built is the user writes it (0 credits). An AI-written fix or AI summary in Rifza needs a credit price and "haan".
+  - Rifza plan highlight on the pricing page is a public promise: confirm the wording in `plans/catalog.go` `AnalystHighlight`.
+- PR2 (fix-it core + Webflow) built: customer pastes a Webflow site token, picks the site, edits title/description per page, Uplumo saves to Webflow, history with undo; "Publish site" is a separate explicit button (Webflow publishes the whole site). Gated by the `Publishing` feature. 0 credits.
+- Fixed in PR2: `audit/pagereporters.go` counted title and description length in bytes, so Hindi and other non-ASCII titles were flagged as too long; fix-it uses the same ranges.
+- PR3 (fix-it Wix + Shopify) built: both connect by installing Uplumo's app (no token to paste). Wix edits static pages (Item SEO Tags, each save publishes that page). Shopify edits products (SEO fields) and pages (title/description metafields), live at once. 0 credits. Each platform turns on only when its app variables are set.
+- 9 Dec 2026, owner: "sab tu hi kar Chrome se, me login kar dunga". Done in Chrome (owner logged in):
+  - Loops: transactional "Rifza weekly brief" published (sender "Rifza from Uplumo", rifza@mail.uplumo.com, reply support@uplumo.com, MJML with every variable from `analyst/job.go`).
+  - Shopify: new Partner/Dev organization "uplumo" (owner's OK); app "Uplumo", legacy install flow, not embedded, the four scopes, redirect `https://uplumo.com/api/v1/site-fix/oauth/shopify/callback`, version uplumo-1 released.
+  - Wix: account switched to Wix Studio (owner's "haan"); self-managed app "Uplumo" with Manage SEO Settings, version 1.0 released, share install link created.
+  - Railway `uplumo`: `LOOPS_TRANSACTIONAL_ANALYST_WEEKLY_ID`, `SHOPIFY_CLIENT_ID`, `SHOPIFY_CLIENT_SECRET`, `WIX_APP_ID`, `WIX_APP_SECRET`, `WIX_SHARE_URL_ID` staged (secrets pasted from clipboard, never shown).
+  - Found: Wix no longer allows the code-exchange install for new apps. PR3 now uses the external install flow (`app-installer` + `postInstallationUrl`, verified `signedInstance`).
+- Open (owner) for PR3: Shopify needs app review before stores outside the Partner org can install; Wix needs an App Market listing (description, icon, features: public copy, owner's call) to be listed, but the share link works unlisted. Test both installs live in Chrome after deploy.
+
+## 7 Dec 2026 — DataForSEO status codes and Nov 2026 docs
+
+- Owner asked for a DataForSEO bug hunt against the latest docs (errors page updated 25 Nov 2026), then said "haan, ek PR me sab fix kar".
+- Fixed: 40106 partial results are used and charged for the pages returned (were an error, our loss); rate, concurrency and duplicate-task limits (40202/40205/40206/40209) and account refusals (40100/40104/40201/40207) release the hold instead of leaving it pending as "billing issue"; 40101/40107 are recorded at $0 (DataForSEO refunds them); 50001 and 40107 are outages; HTTP 401/402 are billing issues; "android:" no longer holds 5x as a search operator; resolve_poisoned_results and historical Labs endpoints are priced if ever sent.
+- Queued rank checks now send `resolve_goto_urls` (free per DataForSEO help page, 4 Dec 2026). Live checks do not (adds up to 40 s, our timeout is 60 s).
+- Open for the owner: `resolve_poisoned_results` (+1 SERP page per task, doubles a top-10 check) for rank tracking; Gemini answers on the Standard queue (Nov 19) instead of Live; page-level LLM Mentions (Nov 23). Each needs its own price and "haan".
+
+## 7 Dec 2026 — Opportunities quality fixes from live QA
+
+- Owner approved ("sab ek PR me complete kar") fixing everything the uplumo.com and theshalimarhotel.com QA found: Opportunities picked 3 worthless cards while 52 related searches on one page gave none (fixed floor of 20 impressions), spam subdomains and a dead page became "refresh" cards, and several smaller screens disagreed.
+- Opportunities now use a floor that scales with the site (median impressions per search, 3 to 20), group almost-page-one searches by page into one card, never show or buy a card worth under one click a month, and treat a page that already ranks as "improve this page". One free warning card names subdomains the project does not run; a page gone from Google becomes a free "dropped out" card. "Almost on page one" is positions 8 to 20 on every screen (the server sends it).
+- Paid calls per run are not higher: one keyword per card whatever its size, and a run with nothing worth a click, or only free cards, makes 0 calls and gives the free run back.
+- Also fixed: Content Editor import names why a page could not be read and drops breadcrumb/description/byline chrome; Pages tab Edit opens with the page's top search; Billing usage list uses the last 30 days for unlimited workspaces like the chart; Site Audit start box begins with the project's website; Google Search says Search Console data arrives about 2 days late.
+- Checked, nothing to change: no code or prompt in the repo seeds "India-based / INR" positioning for Project Context; that text is stored data written by an AI client.
+
+## 7 Dec 2026: Paddle for international customers
+
+- Owner: India pays via Razorpay (INR); everyone else via Paddle (USD). Remove Razorpay's USD path. No users yet, so no migration. Country comes from IP; a VPN user seeing USD is fine.
+- Tax: added on top of the USD price ("+ tax"); Paddle prices use tax mode exclusive.
+- Owner OK'd (7 Dec): Paddle lines on terms, refunds and privacy pages; agent sets everything up in Paddle and Railway.
+- Done in Paddle: account verified, uplumo.com approved, API key `uplumo-server` (expires 7 Dec 2027), client token `uplumo-web`, 6 products and prices, default payment link `https://uplumo.com/billing/plan`, webhook destination `https://uplumo.com/webhooks/paddle` (10 events).
+- Done in Railway: the six `PADDLE_PRICE_ID_*`.
+- Open (owner): `PADDLE_API_KEY` is not on the `uplumo` service; add it with `PADDLE_CLIENT_TOKEN` and `PADDLE_WEBHOOK_SECRET` before merging the Paddle PR (prices without the key stop the server). Add Adjustments Write to the API key. Remove `RAZORPAY_PLAN_ID_*_USD` after deploy.
+
+## 5 Dec 2026 — GSC-driven blog updates and new guides
+
+- Owner provided the Search Console performance export and asked for four new blogs, then asked to update existing high-impression posts in the same work.
+- New guides target white-label client reporting, Google keyword rankings, full website SEO audits and page-level AEO audits. Updated the existing ChatGPT traffic, AI citation and small-business SEO tool articles while preserving their published slugs and dates.
+- GSC export signals: white-label SEO reports query 813 impressions; google keyword rank tracker 300; free SEO audit 88; free AEO audit 6; existing ChatGPT GA4 blog 618 page impressions, AI citations blog 68, best SEO tools blog 65. These are site impressions, not total market keyword volumes. DataForSEO KD/volume was unavailable in this session.
+- Original blog-styled WebP visuals accompany each new guide. Blog assets require no paid calls or credits. This is a content PR, and merging to main publishes it.
+
 ## 4 Dec 2026 — Agency and freelancer SEO/AEO blog visuals
 
 - Owner asked for a ~2,000-word Uplumo blog on independently managing clients, Search Console, Analytics, AI visibility and direct report links, then asked for images built after reading the repository blog publishing/style docs.
 - Prepared a new article in the existing Markdown renderer and four original WebP visuals (cover plus three section diagrams) matching the blog visual style. No paid provider calls or credits are used by the blog.
 - Draft PR opened for owner review; live publication requires merge to main. Keyword volume and difficulty were not verified through DataForSEO in this session.
+
+## 4 Dec 2026 — Fix free SEO audit scoring
+
+- Owner asked to fix the bugs found while profiling Uplumo and open a PR. The free SEO audit estimates sentence length using Unicode punctuation and handles decimal points and common dotted abbreviations. Generic anchor advice describes the destination page. Both checks use the existing snapshot with zero paid calls and credits.
 
 ## 4 Dec 2026 — Weekly SEO opportunities, images in page import
 
@@ -75,6 +162,7 @@
 - Found live: "Last month" compared with 31 Aug–30 Sep, not September; title did not follow the period; small sites showed no earlier number; only headline cards compared.
 - Built (one PR): Compare with previous period / previous month / same period last year, This month preset; every table, chart and saved check compares with the same window; charts labelled with totals, legend, axes; builder split into title bar + period/compare bar + Style button; cover scorecard, page takeaways, Wins block, What happened grouped as Improved / Declined / Next steps. Default layout now has every source in full detail (25 rows); the client's copy leaves out widgets with no data. 0 paid calls.
 - Owner said scheduled monthly auto-email "sab okay"; not built yet: needs a Loops template and a decision on where the client's email is stored.
+
 ## 28–30 Nov 2026 — Content editor QA and stronger SEO / AI-answer scoring
 
 - Owner: "content editor me bhohat bugs ha ... seo and aeo scoring ha lekin not good ... isko or strong karna hai", asked for a full click-through QA, then "we should be best and us skill se sab lele" (the open-source claude-seo content and GEO skills, MIT). Also asked to install the jeffallan/claude-skills pack as global skills (done: 71 skills copied to `~/.claude/skills`, plugin hooks not installed).

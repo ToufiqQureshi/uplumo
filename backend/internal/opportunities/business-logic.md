@@ -35,6 +35,34 @@
 - **Everything is scoped by workspace and project.** Every query names both;
   another workspace gets "not found" for reads and writes, and cannot read or
   write the enrichment cache.
+- **The impressions floor scales with the site.** A search needs at least the
+  site's own median impressions per search, never below 3 and never above 20
+  (`Rules.FloorPercentile`, `FloorMin`, `FloorMax`). A fixed 20 hid every search
+  of a young site; a floor of 3 on a big site is kept from noise by the next
+  rule. This floor is the opportunities' own: the free "What changed" and
+  insights analysis keeps its own floor of 20, untouched.
+- **Nothing worth under a click is shown or bought.** A card must be worth at
+  least `Rules.MinImpactClicks` (1) extra click a month. Candidates are
+  filtered before enrichment, so a run never buys data for a card it will not
+  show. If none passes the run is skipped as "not enough data": no call, no
+  charge, the free run given back. A run that has only free cards also gives
+  the free run back, as it bought nothing.
+- **One page, one card.** Searches that rank almost on page one (positions
+  `gsc.StrikingMinPosition` to `StrikingMaxPosition`, 8 to 20, the same on every
+  screen) on the same page are one card; its keyword, and the only thing
+  bought, is the strongest of them. A search a page of the site already ranks
+  for is never "Write a new article": that card is only for a search no page
+  shows for. A question ranking beyond 20 on an existing page is "Page ranks
+  too low", an edit of that page.
+- **Only your own host is edited.** Pages on the project's domain (and its
+  www.) become normal cards. Pages on other hosts of the Search Console
+  property are excluded from every kind and never enriched; if they had clicks,
+  one free warning names them (the hosts come from the data). It has no
+  provider call and no plan place.
+- **A page Google no longer shows is checked, not refreshed.** When its
+  impressions in the newest window are 0, the card is "Page dropped out of
+  Google" (free, at most 3 a run, open the address and inspect it), never a
+  refresh and never bought for.
 - **Estimates come from the site's own numbers.** The extra clicks a month use
   the site's own median click rate per position (`gsc.ctrCurve`). Only when
   the site has fewer than 8 searches at a position are typical click rates

@@ -62,9 +62,15 @@ func TestPacksFollowThePlan(t *testing.T) {
 			if !slices.Equal(got, tc.want) {
 				t.Fatalf("offers = %v, want %v", got, tc.want)
 			}
+			// GrowMy has its own card, not a place in the packs list, but every
+			// paid plan can buy it.
+			buyable := slices.Clone(tc.want)
+			if tc.plan != PlanFree {
+				buyable = append(buyable, plans.RifzaPackID)
+			}
 			for _, pack := range plans.Packs() {
 				_, err := f.svc.CheckoutTopUp(ctx, f.org, pack.ID, plans.INR)
-				if slices.Contains(tc.want, pack.ID) {
+				if slices.Contains(buyable, pack.ID) {
 					if err != nil {
 						t.Errorf("checkout %s on %s: %v", pack.ID, tc.plan, err)
 					}

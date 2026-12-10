@@ -81,10 +81,13 @@ func (p DataForSEOSerp) PostTasks(ctx context.Context, organizationID string, re
 			"device":        t.Device,
 			"os":            map[string]string{"desktop": "windows", "mobile": "android"}[t.Device],
 			"depth":         req.Depth,
-			"stop_crawl_on_match": []map[string]string{
-				{"match_value": req.TargetDomain, "match_type": "with_subdomains"},
-			},
-			"find_targets_in": []string{"organic"},
+			// Without it an overview Google loads after the page has no
+			// sources; the extra is refunded when it was not asynchronous.
+			"load_async_ai_overview": true,
+			// Free on the standard queue (Aug 2026): google.com/goto results
+			// come back as the real page, so the page that ranks is known,
+			// not only its site from the breadcrumb.
+			"resolve_goto_urls": true,
 			// Echoed on the response entry: how a task id maps back to a keyword
 			// without relying on order.
 			"tag": tag,
@@ -162,7 +165,7 @@ func (p DataForSEOSerp) CollectTask(ctx context.Context, taskID, targetDomain st
 			return TaskOutcome{Pending: true}, nil
 		}
 	}
-	if task.StatusCode != 20000 {
+	if !dataforseo.Delivered(task.StatusCode) {
 		// "No Search Results" is a valid empty SERP for a new or obscure keyword.
 		if strings.Contains(strings.ToLower(task.StatusMessage), "no search results") {
 			return TaskOutcome{Result: CheckResult{SerpFeatures: []string{}}}, nil

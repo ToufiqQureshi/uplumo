@@ -14,7 +14,7 @@ func getRankedKeywordsTool() *tool {
 	return &tool{
 		Name: "get_ranked_keywords", Title: "Get ranked keywords",
 		Description:  "Returns market-specific keyword, URL, rank, search volume, and CPC rows for a domain or page. Use for strategy evidence; use get_domain_overview for an aggregate domain footprint. DataForSEO usage is charged.",
-		InputSchema:  json.RawMessage(`{"type":"object","properties":{"projectId":{"type":"string","minLength":1},"target":{"type":"string","minLength":1,"maxLength":2048},"scope":{"type":"string","enum":["exact_url","subfolder","domain","subdomains"]},"market":{"type":"object","properties":{"country":{"type":"string","enum":["US","USA","United States","United States of America"]}}},"locationCode":{"type":"integer","minimum":1},"languageCode":{"type":"string","minLength":2,"maxLength":8},"resultTypes":{"type":"array","items":{"type":"string","enum":["organic","paid","featured_snippet","local_pack","ai_overview_reference"]},"minItems":1,"maxItems":5},"includeSubdomains":{"type":"boolean"},"minSearchVolume":{"type":"integer","minimum":0},"maxRank":{"type":"integer","minimum":1,"maximum":100},"excludeBrandTerms":{"type":"array","items":{"type":"string","minLength":1,"maxLength":80},"minItems":1,"maxItems":10},"sortBy":{"type":"string","enum":["rank","search_volume","traffic_estimate","cpc"]},"limit":{"type":"integer","minimum":1,"maximum":100},"offset":{"type":"integer","minimum":0,"maximum":1000}},"required":["projectId","target"],"additionalProperties":false}`),
+		InputSchema:  json.RawMessage(`{"type":"object","properties":{"projectId":{"type":"string","minLength":1},"target":{"type":"string","minLength":1,"maxLength":2048},"scope":{"type":"string","enum":["exact_url","subfolder","domain","subdomains"]},"market":{"type":"object","properties":{"country":{"type":"string","minLength":2,"maxLength":64,"description":"Country name or two-letter code, such as India or IN"}}},"locationCode":{"type":"integer","minimum":1},"languageCode":{"type":"string","minLength":2,"maxLength":8},"resultTypes":{"type":"array","items":{"type":"string","enum":["organic","paid","featured_snippet","local_pack","ai_overview_reference"]},"minItems":1,"maxItems":5},"includeSubdomains":{"type":"boolean"},"minSearchVolume":{"type":"integer","minimum":0},"maxRank":{"type":"integer","minimum":1,"maximum":100},"excludeBrandTerms":{"type":"array","items":{"type":"string","minLength":1,"maxLength":80},"minItems":1,"maxItems":10},"sortBy":{"type":"string","enum":["rank","search_volume","traffic_estimate","cpc"]},"limit":{"type":"integer","minimum":1,"maximum":100},"offset":{"type":"integer","minimum":0,"maximum":1000}},"required":["projectId","target"],"additionalProperties":false}`),
 		OutputSchema: json.RawMessage(`{"type":"object","properties":{"keywords":{"type":"array","items":{"type":"object"}},"totalCount":{"type":["integer","null"]},"target":{"type":"string"},"scope":{"type":"string"}},"additionalProperties":true}`),
 		Annotations:  map[string]any{"readOnlyHint": false, "openWorldHint": true, "destructiveHint": false},
 		Handler:      handleRankedKeywords,
@@ -61,12 +61,13 @@ func handleRankedKeywords(ctx context.Context, raw json.RawMessage, env *callEnv
 	if args.LanguageCode != nil && (len(strings.TrimSpace(*args.LanguageCode)) < 2 || len(strings.TrimSpace(*args.LanguageCode)) > 8) {
 		return nil, newAppErrorf("VALIDATION_ERROR", "languageCode must be 2 to 8 characters")
 	}
+	var country *market.Location
 	if args.Market != nil && args.Market.Country != nil {
-		switch *args.Market.Country {
-		case "US", "USA", "United States", "United States of America":
-		default:
-			return nil, newAppErrorf("VALIDATION_ERROR", "Only the United States can be selected explicitly.")
+		location, ok := market.LookupCountry(*args.Market.Country)
+		if !ok {
+			return nil, newAppErrorf("VALIDATION_ERROR", fmt.Sprintf("Unknown country %q. Use a country name or two-letter code, such as India or IN.", *args.Market.Country))
 		}
+		country = &location
 	}
 	if env.deps.Domain == nil {
 		return nil, newAppErrorf("SERVICE_UNAVAILABLE", "Domain analysis is not configured on this server.")
@@ -99,9 +100,9 @@ func handleRankedKeywords(ctx context.Context, raw json.RawMessage, env *callEnv
 	if args.LanguageCode != nil {
 		requested.LanguageCode = strings.TrimSpace(*args.LanguageCode)
 	}
-	if args.LocationCode == nil && args.LanguageCode == nil && args.Market != nil && args.Market.Country != nil {
-		requested.LocationCode = 2840
-		requested.LanguageCode = "en"
+	if args.LocationCode == nil && args.LanguageCode == nil && country != nil {
+		requested.LocationCode = country.Code
+		requested.LanguageCode = country.LanguageCode
 	}
 	resolved := market.ResolveLabs(requested, market.Pair{LocationCode: access.Project.LocationCode, LanguageCode: access.Project.LanguageCode})
 	if !market.IsLabsLocationCode(resolved.LocationCode) {

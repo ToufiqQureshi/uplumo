@@ -459,7 +459,7 @@ func parseSerp(payload []byte) serpAnswer {
 		return serpAnswer{status: serpPending}
 	case 40102:
 		return serpAnswer{status: serpReady, results: []Result{}, questions: []string{}}
-	case 20000:
+	case 20000, 40106: // 40106: partial results, billed only for the pages returned
 	default:
 		return serpAnswer{status: serpFailed}
 	}

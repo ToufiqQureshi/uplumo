@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/http/httptrace"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -273,9 +274,13 @@ func (c *Client) doBudgeted(ctx context.Context, organizationID string, feature 
 		// before it settles.
 		inflight.Add(1)
 		defer inflight.Done()
-		mu.Unlock()
-		payload, cost, requestErr := c.do(workCtx, organizationID, true, method, path, body, retrySafe)
-		mu.Lock()
+		payload, cost, requestErr := func() (json.RawMessage, float64, error) {
+			mu.Unlock()
+			// Locked again even when the call panics, so the deferred
+			// unlock above stays valid and the panic stays recoverable.
+			defer mu.Lock()
+			return c.do(workCtx, organizationID, true, method, path, body, retrySafe)
+		}()
 		if errors.Is(requestErr, ErrOutcomeUnknown) {
 			uncertain = requestErr
 		}
@@ -360,13 +365,24 @@ func responseSuccessfulCost(payload []byte) float64 {
 }
 
 // billableTask reports whether a task's reported cost is charged to the
-// customer. Successful tasks, and 40102 ("No Search Results") which DataForSEO
-// still bills because the search was processed, are billable. Other task
-// errors — notably 40501 ("Invalid POST field", our own bad request) — refund
-// the customer and are absorbed by Uplumo.
-// Source: https://dataforseo.com/help-center/what-does-the-40102-error-mean
+// customer. Successful tasks, 40106 (partial results, billed only for the
+// pages returned) and 40102 ("No Search Results", billed because the search
+// was processed) are billable. Other task errors — notably 40501 ("Invalid
+// POST field", our own bad request) — refund the customer and are absorbed by
+// Uplumo.
+// Sources: https://dataforseo.com/help-center/what-does-the-40102-error-mean,
+// https://docs.dataforseo.com/v3/appendix/errors/
 func billableTask(status int) bool {
-	return status == 0 || status >= 20000 && status < 30000 || status == 40102
+	return status == 0 || status >= 20000 && status < 30000 || status == 40102 || status == statusPartial
+}
+
+// refundedTask reports whether DataForSEO returns a task's reported cost:
+// 40101 (the search engine kept failing after DataForSEO's retries) and 40107
+// (an AI model timed out). The response still shows the cost, so it is
+// recorded as zero rather than counted against Uplumo's spend.
+// Source: https://dataforseo.com/help-center/what-does-the-40101-error-mean
+func refundedTask(status int) bool {
+	return status == 40101 || status == 40107
 }
 
 // DoBudgetedRequest sends one request under its operation's existing hold.
@@ -441,8 +457,11 @@ func (c *Client) do(ctx context.Context, organizationID string, record bool, met
 		}
 		if response.StatusCode < 200 || response.StatusCode >= 300 {
 			err := error(&HTTPError{StatusCode: response.StatusCode, Body: truncate(string(payload), 1600)})
-			if response.StatusCode >= 500 {
+			switch {
+			case response.StatusCode >= 500:
 				err = errors.Join(ErrOutcomeUnknown, err)
+			case slices.Contains(billingStatuses, response.StatusCode):
+				err = errors.Join(ErrBillingIssue, err)
 			}
 			return nil, 0, err
 		}
@@ -512,7 +531,11 @@ func responseCosts(payload []byte) ([]Cost, error) {
 		if len(task.Path) == 0 || math.IsNaN(*task.Cost) || math.IsInf(*task.Cost, 0) || *task.Cost < 0 {
 			return nil, errors.New("DataForSEO returned invalid billing metadata")
 		}
-		costs = append(costs, Cost{Path: task.Path, USD: *task.Cost})
+		usd := *task.Cost
+		if refundedTask(task.StatusCode) {
+			usd = 0
+		}
+		costs = append(costs, Cost{Path: task.Path, USD: usd})
 	}
 	return costs, nil
 }
@@ -535,8 +558,9 @@ func truncate(value string, limit int) string {
 	return value
 }
 
-// These account refusals mean the provider did not accept a purchase, including
-// the owner's deliberate daily spending cap. Other failures may still be billed.
+// These refusals mean the provider did not accept a purchase: an account
+// issue, including the owner's daily cost cap, or a rate, concurrency or
+// duplicate-task limit. Other failures may still be billed.
 func accountRejected(status int) bool {
-	return status == 40200 || status == 40203 || status == 40210
+	return slices.Contains(billingStatuses, status) || slices.Contains(limitStatuses, status)
 }

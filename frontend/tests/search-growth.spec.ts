@@ -45,6 +45,7 @@ async function openPage(page: Page, search = "") {
             position: 8,
           },
         ],
+        strikingRange: { min: 8, max: 20 },
         countries: [
           { key: "ind", clicks: 150, ...row },
           { key: "bra", clicks: 50, ...row },

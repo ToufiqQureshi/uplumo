@@ -1,0 +1,325 @@
+package analyst
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/toufiqqureshi/uplumo/backend/internal/auth"
+	"github.com/toufiqqureshi/uplumo/backend/internal/platform/openrouter"
+	"github.com/toufiqqureshi/uplumo/backend/internal/platform/spend"
+)
+
+// scriptLLM answers each model step from steps, in order, and records the
+// requests it got.
+type scriptLLM struct {
+	mu    sync.Mutex
+	steps []openrouter.Result
+	reqs  []openrouter.Request
+}
+
+func (l *scriptLLM) Stream(_ context.Context, req openrouter.Request, _ openrouter.Handler) (openrouter.Result, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.reqs = append(l.reqs, req)
+	if len(l.steps) == 0 {
+		return openrouter.Result{Text: "Done.", Usage: openrouter.Usage{CostUSD: 0.001}}, nil
+	}
+	r := l.steps[0]
+	l.steps = l.steps[1:]
+	return r, nil
+}
+
+func (l *scriptLLM) calls() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return len(l.reqs)
+}
+
+func toolCall(name, args string) openrouter.ToolCall {
+	return openrouter.ToolCall{ID: "call_" + rand.Text(), Type: "function", Function: openrouter.FunctionCall{Name: name, Arguments: args}}
+}
+
+func askTools(calls ...openrouter.ToolCall) openrouter.Result {
+	return openrouter.Result{ToolCalls: calls, Usage: openrouter.Usage{CostUSD: 0.002}}
+}
+
+// fakeMeter records each hold: its ceiling, whether it was on GrowMy's
+// credits, and the cost it settled.
+type fakeMeter struct {
+	mu      sync.Mutex
+	holds   []meterHold
+	refuse  error
+	settled []float64
+}
+
+type meterHold struct {
+	ceiling   float64
+	rifza     bool
+	sponsored bool
+}
+
+func (m *fakeMeter) Hold(ctx context.Context, _ string, ceiling float64) (spend.Hold, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.refuse != nil && spend.RifzaCredits(ctx) {
+		return nil, m.refuse
+	}
+	m.holds = append(m.holds, meterHold{ceiling: ceiling, rifza: spend.RifzaCredits(ctx), sponsored: spend.Sponsored(ctx)})
+	return holdFunc(func(ctx context.Context, cost float64) error {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		m.settled = append(m.settled, cost)
+		spend.RecordRifzaCredits(ctx, int64(cost*1280+0.999))
+		return nil
+	}), nil
+}
+
+type holdFunc func(context.Context, float64) error
+
+func (f holdFunc) Settle(ctx context.Context, cost float64) error { return f(ctx, cost) }
+
+type fakeDFS struct {
+	mu     sync.Mutex
+	paths  []string
+	bodies []string
+	rifza  []bool
+}
+
+func (d *fakeDFS) Do(ctx context.Context, _ string, _ spend.Feature, _, path string, body []byte, _ bool) (json.RawMessage, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.paths = append(d.paths, path)
+	d.bodies = append(d.bodies, string(body))
+	d.rifza = append(d.rifza, spend.RifzaCredits(ctx))
+	return json.RawMessage(`{"tasks":[{"result":[{"items":[{"keyword":"mug","keyword_info":{"search_volume":900},"secret":"dropped"}]}]}]}`), nil
+}
+
+type chatEnv struct {
+	*env
+	llm   *scriptLLM
+	meter *fakeMeter
+	dfs   *fakeDFS
+}
+
+func newChatEnv(t *testing.T, steps ...openrouter.Result) *chatEnv {
+	t.Helper()
+	e := testEnv(t)
+	c := &chatEnv{env: e, llm: &scriptLLM{steps: steps}, meter: &fakeMeter{}, dfs: &fakeDFS{}}
+	e.svc.Chat = Chat{LLM: c.llm, Meter: c.meter, DFS: c.dfs}
+	return c
+}
+
+func (c *chatEnv) ask(t *testing.T, key, question string, workspace bool) (Turn, error) {
+	t.Helper()
+	return c.svc.Ask(t.Context(), c.org, c.project, c.user, AskInput{Question: question, IdempotencyKey: key, UseWorkspaceCredits: workspace})
+}
+
+func TestRifzaAnswersFromTheWebsitesDataOnRifzaCredits(t *testing.T) {
+	c := newChatEnv(t,
+		askTools(toolCall("search_console", `{"days":28}`)),
+		openrouter.Result{Text: "Clicks rose 20%. Fix the pricing page first.", Usage: openrouter.Usage{CostUSD: 0.003}},
+	)
+	turn, err := c.ask(t, "k1", "How is my site doing?", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if turn.Status != "done" || !strings.Contains(turn.Answer, "pricing page") || len(turn.Tools) != 1 || turn.Tools[0] != "search_console" || turn.FundedBy != FundedByRifza {
+		t.Fatalf("turn = %+v", turn)
+	}
+	if turn.Credits != 3+4 {
+		t.Fatalf("credits = %d, want the two steps' 3 + 4 GrowMy credits", turn.Credits)
+	}
+	if len(c.meter.holds) != 2 || !c.meter.holds[0].rifza || !c.meter.holds[1].rifza {
+		t.Fatalf("holds = %+v, want two model steps on GrowMy credits", c.meter.holds)
+	}
+	tool := c.llm.reqs[1].Messages[len(c.llm.reqs[1].Messages)-1]
+	if tool.Role != "tool" || !strings.Contains(tool.Content, "pricing") {
+		t.Fatalf("the model did not get the Search Console data: %+v", tool)
+	}
+	if !strings.Contains(c.llm.reqs[0].Messages[0].Content, "Acme") || c.llm.reqs[0].Model != DefaultChatModel || c.llm.reqs[0].Provider.DataCollection != "deny" {
+		t.Fatalf("first request = %+v", c.llm.reqs[0])
+	}
+	turns, err := c.svc.Turns(t.Context(), c.org, c.project)
+	if err != nil || len(turns) != 1 || turns[0].Answer != turn.Answer {
+		t.Fatalf("turns = %+v, %v", turns, err)
+	}
+	// Asked again with the same key: the stored answer, no new model call.
+	again, err := c.ask(t, "k1", "How is my site doing?", false)
+	if err != nil || again.ID != turn.ID || c.llm.calls() != 2 {
+		t.Fatalf("replay = %+v, %v with %d model calls", again, err, c.llm.calls())
+	}
+	// The next question carries the conversation.
+	if _, err := c.ask(t, "k2", "And last week?", false); err != nil {
+		t.Fatal(err)
+	}
+	last := c.llm.reqs[len(c.llm.reqs)-1].Messages
+	if len(last) != 4 || last[1].Content != "How is my site doing?" || last[2].Role != "assistant" {
+		t.Fatalf("history = %+v", last)
+	}
+}
+
+func TestAnAnswerBuysAtMostThreeLookupsWithBoundedRequests(t *testing.T) {
+	many := `{"keywords":["a","b","c","d","e","f","g","h","i","j","k","l","A"]}`
+	c := newChatEnv(t,
+		askTools(
+			toolCall("keyword_metrics", many),
+			toolCall("competitors", `{}`),
+			toolCall("google_results", `{"keyword":"best mugs"}`),
+			toolCall("google_results", `{"keyword":"cheap mugs"}`),
+		),
+		openrouter.Result{Text: "Here is what I found.", Usage: openrouter.Usage{CostUSD: 0.001}},
+	)
+	turn, err := c.ask(t, "k1", "Research my market", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.dfs.paths) != 3 {
+		t.Fatalf("lookups = %v, want 3", c.dfs.paths)
+	}
+	for i, rifza := range c.dfs.rifza {
+		if !rifza {
+			t.Errorf("lookup %d was not on GrowMy credits", i)
+		}
+	}
+	var kw []map[string]any
+	_ = json.Unmarshal([]byte(c.dfs.bodies[0]), &kw)
+	if keywords, _ := kw[0]["keywords"].([]any); len(keywords) != 10 {
+		t.Fatalf("keyword lookup sent %d keywords, want at most 10: %s", len(keywords), c.dfs.bodies[0])
+	}
+	if !strings.Contains(c.dfs.bodies[1], `"target":"acme.com"`) || !strings.Contains(c.dfs.bodies[1], `"limit":10`) {
+		t.Fatalf("competitors body = %s", c.dfs.bodies[1])
+	}
+	results := c.llm.reqs[1].Messages
+	if out := results[len(results)-1].Content; !strings.Contains(out, "Not bought") {
+		t.Fatalf("fourth lookup output = %q, want refused", out)
+	}
+	if strings.Contains(results[len(results)-4].Content, "secret") {
+		t.Fatal("unneeded provider fields reached the model")
+	}
+	if len(turn.Tools) != 3 {
+		t.Fatalf("tools = %v", turn.Tools)
+	}
+}
+
+func TestOutOfRifzaCreditsAsksBeforeUsingThePlans(t *testing.T) {
+	c := newChatEnv(t)
+	c.meter.refuse = spend.ErrNoRifzaCredits
+	if _, err := c.ask(t, "k1", "Anything new?", false); !errors.Is(err, spend.ErrNoRifzaCredits) {
+		t.Fatalf("err = %v, want ErrNoRifzaCredits", err)
+	}
+	if c.llm.calls() != 0 {
+		t.Fatal("the model was called without credits")
+	}
+	turns, _ := c.svc.Turns(t.Context(), c.org, c.project)
+	if len(turns) != 1 || turns[0].Status != "failed" || !strings.Contains(turns[0].Error, "GrowMy credits") {
+		t.Fatalf("failed turn = %+v", turns)
+	}
+	turn, err := c.ask(t, "k2", "Anything new?", true)
+	if err != nil || turn.FundedBy != FundedByWorkspace || c.meter.holds[0].rifza {
+		t.Fatalf("with the plan's credits = %+v, %v, holds %+v", turn, err, c.meter.holds)
+	}
+}
+
+func TestAskNeedsTheAddOnAndAValidQuestion(t *testing.T) {
+	c := newChatEnv(t)
+	c.plans.paid.Store(false)
+	if _, err := c.ask(t, "k1", "hi", false); !errors.Is(err, ErrPlanRequired) || c.llm.calls() != 0 {
+		t.Fatalf("without the add-on = %v", err)
+	}
+	c.plans.paid.Store(true)
+	for name, in := range map[string]AskInput{
+		"empty":    {Question: "  ", IdempotencyKey: "k"},
+		"too long": {Question: strings.Repeat("क", maxQuestionRunes+1), IdempotencyKey: "k"},
+		"no key":   {Question: "hi"},
+	} {
+		if _, err := c.svc.Ask(t.Context(), c.org, c.project, c.user, in); !matchesValidation(err) {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+	if _, err := c.svc.Ask(t.Context(), c.org, "another-project", c.user, AskInput{Question: "hi", IdempotencyKey: "k"}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("other project = %v", err)
+	}
+	c.svc.Chat = Chat{}
+	if _, err := c.ask(t, "k9", "hi", false); !errors.Is(err, ErrChatUnavailable) {
+		t.Fatalf("no model = %v", err)
+	}
+}
+
+func matchesValidation(err error) bool {
+	_, ok := errors.AsType[ValidationError](err)
+	return ok
+}
+
+// Staff questions are Uplumo's own testing: Uplumo pays, no credits are taken.
+func TestStaffQuestionsAreFree(t *testing.T) {
+	c := newChatEnv(t)
+	c.svc.AddOnStatus = func(context.Context, string) (AddOn, error) { return AddOn{Active: true, Unlimited: true}, nil }
+	turn, err := c.ask(t, "k1", "hi", false)
+	if err != nil || turn.FundedBy != FundedByWorkspace || c.meter.holds[0].rifza || !c.meter.holds[0].sponsored {
+		t.Fatalf("staff turn = %+v, %v", turn, err)
+	}
+	c.svc.AddOnStatus = func(context.Context, string) (AddOn, error) { return AddOn{Active: true}, nil }
+	if _, err := c.ask(t, "k2", "hi", true); err != nil || c.meter.holds[len(c.meter.holds)-1].sponsored {
+		t.Fatalf("a customer's question must never be sponsored: %v", err)
+	}
+}
+
+func TestTheLastStepMustAnswer(t *testing.T) {
+	steps := make([]openrouter.Result, maxSteps)
+	for i := range steps {
+		steps[i] = askTools(toolCall("rankings", `{}`))
+	}
+	steps[maxSteps-1] = openrouter.Result{Text: "Final answer.", Usage: openrouter.Usage{CostUSD: 0.001}}
+	c := newChatEnv(t, steps...)
+	turn, err := c.ask(t, "k1", "Keep digging", false)
+	if err != nil || turn.Answer != "Final answer." {
+		t.Fatalf("turn = %+v, %v", turn, err)
+	}
+	if c.llm.calls() != maxSteps || len(c.llm.reqs[maxSteps-1].Tools) != 0 || len(c.llm.reqs[0].Tools) == 0 {
+		t.Fatalf("steps = %d; the last step must have no tools", c.llm.calls())
+	}
+}
+
+func TestChatRoutes(t *testing.T) {
+	c := newChatEnv(t, openrouter.Result{Text: "Hello from GrowMy.", Usage: openrouter.Usage{CostUSD: 0.001}})
+	mux := http.NewServeMux()
+	withUser := func(h http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ctx := auth.WithUser(auth.WithProjectOrganization(r.Context(), c.org), auth.User{ID: c.user})
+			h.ServeHTTP(w, r.WithContext(ctx))
+		})
+	}
+	Mount(mux, Deps{Service: c.svc, WithSession: withUser, WithProjectAccess: func(h http.Handler) http.Handler { return h }, Logger: slog.New(slog.DiscardHandler)})
+	post := func(path, body string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/projects/"+c.project+"/analyst/"+path, bytes.NewBufferString(body)))
+		return rec
+	}
+	if rec := post("chat/ask", `{"question":"hi","idempotencyKey":"r1"}`); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Hello from GrowMy") {
+		t.Fatalf("ask = %d %s", rec.Code, rec.Body)
+	}
+	if rec := post("chat/turns", `{}`); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"available":true`) {
+		t.Fatalf("turns = %d %s", rec.Code, rec.Body)
+	}
+	c.meter.refuse = spend.ErrNoRifzaCredits
+	if rec := post("chat/ask", `{"question":"more","idempotencyKey":"r2"}`); rec.Code != http.StatusPaymentRequired || !strings.Contains(rec.Body.String(), "rifza_credits") {
+		t.Fatalf("out of GrowMy credits = %d %s", rec.Code, rec.Body)
+	}
+	if rec := post("chat/clear", `{}`); rec.Code != http.StatusOK {
+		t.Fatalf("clear = %d %s", rec.Code, rec.Body)
+	}
+	if turns, _ := c.svc.Turns(t.Context(), c.org, c.project); len(turns) != 0 {
+		t.Fatalf("turns after clear = %+v", turns)
+	}
+	_ = time.Second
+}

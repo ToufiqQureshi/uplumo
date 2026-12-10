@@ -24,10 +24,20 @@ import type {
   KeywordRow,
   SortOrder,
 } from "@/client/features/domain/types";
+import { Button } from "@/client/components/ui/button";
 import { RankWithChange } from "@/client/features/domain/components/RankWithChange";
 import { ResultTypeBadge } from "@/client/features/domain/components/ResultTypeBadge";
 
+/** An optional per-row "Track" action, used inside a tracked domain's page. */
+export type KeywordTracking = {
+  isTracked: (keyword: string) => boolean;
+  /** The keyword being added right now, so the buttons wait. */
+  pendingKeyword: string | null;
+  onTrack: (keyword: string) => void;
+};
+
 type Props = DataTableFrameProps & {
+  tracking?: KeywordTracking;
   domain: string;
   rows: KeywordRow[];
   selectedKeywords: Set<string>;
@@ -40,6 +50,30 @@ type Props = DataTableFrameProps & {
 
 const keywordColumnHelper = createColumnHelper<KeywordRow>();
 
+function trackColumn(tracking: KeywordTracking): ColumnDef<KeywordRow> {
+  return keywordColumnHelper.display({
+    id: "track",
+    header: () => "Track",
+    cell: ({ row }) => {
+      const keyword = row.original.keyword;
+      if (tracking.isTracked(keyword)) {
+        return <span className="text-muted-foreground">Tracked</span>;
+      }
+      return (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={tracking.pendingKeyword !== null}
+          onClick={() => tracking.onTrack(keyword)}
+        >
+          Track
+        </Button>
+      );
+    },
+    meta: { cellClassName: "whitespace-nowrap" },
+  });
+}
+
 export function DomainKeywordsTable({
   domain,
   rows,
@@ -49,6 +83,7 @@ export function DomainKeywordsTable({
   currentSortOrder,
   onSortClick,
   onToggleKeyword,
+  tracking,
   ...frame
 }: Props) {
   const selectAnchorRef = useSelectionAnchor();
@@ -171,8 +206,16 @@ export function DomainKeywordsTable({
         },
         meta: { cellClassName: "whitespace-nowrap" },
       }),
+      ...(tracking ? [trackColumn(tracking)] : []),
     ],
-    [currentSortOrder, domain, onSortClick, selectAnchorRef, sortMode],
+    [
+      currentSortOrder,
+      domain,
+      onSortClick,
+      selectAnchorRef,
+      sortMode,
+      tracking,
+    ],
   );
   const table = useDataTable({
     data: rows,

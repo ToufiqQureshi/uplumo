@@ -10,16 +10,25 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/toufiqqureshi/uplumo/backend/internal/paddle"
 	"github.com/toufiqqureshi/uplumo/backend/internal/plans"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/pgdb"
+	"github.com/toufiqqureshi/uplumo/backend/internal/razorpay"
 )
 
-// TopUpCheckout describes a server-priced Razorpay order for one pack.
+// TopUpCheckout describes a server-priced order for one pack: a Razorpay
+// order in rupees, a Paddle transaction in US dollars.
 type TopUpCheckout struct {
 	ID       string `json:"id"`
 	PackID   string `json:"packId"`
-	OrderID  string `json:"orderId"`
-	KeyID    string `json:"keyId"`
+	Provider string `json:"provider"`
+	// OrderID and KeyID open Razorpay Checkout.
+	OrderID string `json:"orderId,omitempty"`
+	KeyID   string `json:"keyId,omitempty"`
+	// TransactionID and ClientToken open Paddle Checkout.
+	TransactionID string `json:"transactionId,omitempty"`
+	ClientToken   string `json:"clientToken,omitempty"`
+	// Amount is before tax; Paddle adds tax on top.
 	Amount   int64  `json:"amount"`
 	Currency string `json:"currency"`
 	Credits  int64  `json:"credits"`
@@ -53,7 +62,9 @@ func (s *Service) TopUpOffers(ctx context.Context, orgID string) ([]plans.Pack, 
 		return nil, err
 	}
 	for _, pack := range plans.Packs() {
-		if definition.Allows(pack.Feature) {
+		// GrowMy has its own card (GET /api/v1/billing/rifza), with its days
+		// and credits left.
+		if definition.Allows(pack.Feature) && pack.RifzaDays == 0 {
 			offers = append(offers, pack)
 		}
 	}
@@ -78,11 +89,21 @@ func (s *Service) CheckoutTopUp(ctx context.Context, org, packID, currency strin
 	if !allowed {
 		return TopUpCheckout{}, errTopUpPlan
 	}
-	days := 0
-	if p.Sites > 0 {
-		days = plans.SiteAddOnDays
+	provider := providerRazorpay
+	if currency == plans.USD {
+		provider = providerPaddle
+		if err := s.verifyPaddlePack(ctx, p.ID); err != nil {
+			return TopUpCheckout{}, err
+		}
 	}
-	out := TopUpCheckout{ID: "tup_" + rand.Text(), PackID: p.ID, KeyID: s.razorpay.KeyID(), Amount: p.Price(currency) * 100, Currency: currency, Credits: p.Credits, Sites: p.Sites, Status: "creating"}
+	days := 0
+	switch {
+	case p.Sites > 0:
+		days = plans.SiteAddOnDays
+	case p.RifzaDays > 0:
+		days = p.RifzaDays
+	}
+	out := TopUpCheckout{ID: "tup_" + rand.Text(), PackID: p.ID, Provider: provider, Amount: p.Price(currency) * 100, Currency: currency, Credits: p.Credits, Sites: p.Sites, Status: "creating"}
 	fresh := false
 	err = pgdb.InTx(ctx, s.repo.db, func(tx pgx.Tx) error {
 		var orgID string
@@ -95,16 +116,15 @@ func (s *Service) CheckoutTopUp(ctx context.Context, org, packID, currency strin
 			return err
 		}
 		var existing TopUpCheckout
-		err := tx.QueryRow(ctx, `SELECT id,pack_id,COALESCE(order_id,''),amount_paise,currency,credits,sites,status FROM go_billing_topups WHERE organization_id=$1 AND status IN ('creating','ready')`, org).Scan(&existing.ID, &existing.PackID, &existing.OrderID, &existing.Amount, &existing.Currency, &existing.Credits, &existing.Sites, &existing.Status)
+		err := tx.QueryRow(ctx, `SELECT id,pack_id,provider,COALESCE(order_id,''),amount_paise,currency,credits,sites,status FROM go_billing_topups WHERE organization_id=$1 AND status IN ('creating','ready')`, org).Scan(&existing.ID, &existing.PackID, &existing.Provider, &existing.OrderID, &existing.Amount, &existing.Currency, &existing.Credits, &existing.Sites, &existing.Status)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
 		case err != nil:
 			return err
 		case existing.Status == "creating":
 			return errTopUpPending
-		case existing.PackID == packID && existing.Amount == out.Amount && existing.Currency == out.Currency:
-			existing.KeyID = out.KeyID
-			out = existing
+		case existing.PackID == packID && existing.Amount == out.Amount && existing.Currency == out.Currency && existing.Provider == out.Provider:
+			out = s.withCheckoutKeys(existing, existing.OrderID)
 			return nil
 		default:
 			// The customer closed the payment window and chose another pack.
@@ -114,32 +134,51 @@ func (s *Service) CheckoutTopUp(ctx context.Context, org, packID, currency strin
 				return err
 			}
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO go_billing_topups(id,organization_id,pack_id,amount_paise,currency,credits,sites,expires_after_days) VALUES($1,$2,$3,$4,$8,$5,$6,$7)`, out.ID, org, p.ID, out.Amount, out.Credits, out.Sites, days, out.Currency)
+		_, err = tx.Exec(ctx, `INSERT INTO go_billing_topups(id,organization_id,pack_id,amount_paise,currency,credits,sites,expires_after_days,provider) VALUES($1,$2,$3,$4,$8,$5,$6,$7,$9)`, out.ID, org, p.ID, out.Amount, out.Credits, out.Sites, days, out.Currency, out.Provider)
 		fresh = err == nil
 		return err
 	})
 	if err != nil || !fresh {
 		return out, err
 	}
-	order, err := s.razorpay.CreateOrder(ctx, out.ID, out.Amount, out.Currency)
+	var orderID string
+	if provider == providerPaddle {
+		var txn paddle.Transaction
+		txn, err = s.paddle.client.CreateTransaction(ctx, s.paddle.priceIDs[p.ID], plans.USD, map[string]string{orgNote: org, "topup_id": out.ID})
+		orderID = txn.ID
+	} else {
+		var order razorpay.Order
+		order, err = s.razorpay.CreateOrder(ctx, out.ID, out.Amount, out.Currency)
+		orderID = order.ID
+	}
 	// Persist even if the browser closed. A ready order is reused on the next
-	// checkout, and only the signed captured-payment webhook grants anything.
+	// checkout, and only the signed paid-payment webhook grants anything.
 	persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	if err != nil {
 		_, writeErr := s.repo.db.Exec(persist, `UPDATE go_billing_topups SET status='failed' WHERE id=$1 AND status='creating'`, out.ID)
 		return TopUpCheckout{}, errors.Join(ErrPaymentProvider, err, writeErr)
 	}
-	tag, err := s.repo.db.Exec(persist, `UPDATE go_billing_topups SET order_id=$2,status=CASE WHEN status='creating' THEN 'ready' ELSE status END WHERE id=$1`, out.ID, order.ID)
+	tag, err := s.repo.db.Exec(persist, `UPDATE go_billing_topups SET order_id=$2,status=CASE WHEN status='creating' THEN 'ready' ELSE status END WHERE id=$1`, out.ID, orderID)
 	if err != nil {
 		return TopUpCheckout{}, fmt.Errorf("save top-up order: %w", err)
 	}
 	if tag.RowsAffected() != 1 {
 		return TopUpCheckout{}, ErrPaymentProvider
 	}
-	out.OrderID = order.ID
 	out.Status = "ready"
-	return out, nil
+	return s.withCheckoutKeys(out, orderID), nil
+}
+
+// withCheckoutKeys adds what the browser needs to pay order orderID at the
+// pack's provider.
+func (s *Service) withCheckoutKeys(out TopUpCheckout, orderID string) TopUpCheckout {
+	if out.Provider == providerPaddle {
+		out.OrderID, out.TransactionID, out.ClientToken = "", orderID, s.paddle.clientToken
+		return out
+	}
+	out.OrderID, out.KeyID = orderID, s.razorpay.KeyID()
+	return out
 }
 
 // webhookPayment is the payment entity of a payment.* webhook.
@@ -212,19 +251,26 @@ func (s *Service) applyTopUpPayment(ctx context.Context, body []byte) (WebhookRe
 	if p.ID == "" || p.Status != "captured" || !p.Captured {
 		return "", ErrInvalidEvent
 	}
+	return s.grantTopUp(ctx, p.OrderID, p.ID, p.Currency, p.Amount, sourceWebhook)
+}
+
+// grantTopUp grants the pack bought on order orderID, once, when paymentID
+// paid exactly its stored amount in its currency (before tax). A payment on
+// an order that is not ours is ignored.
+func (s *Service) grantTopUp(ctx context.Context, orderID, paymentID, currency string, amountPaid int64, source string) (WebhookResult, error) {
 	result := WebhookIgnored
 	err := pgdb.InTx(ctx, s.repo.db, func(tx pgx.Tx) error {
-		var id, org, pack, status, currency string
+		var id, org, pack, status, storedCurrency string
 		var amount, credits int64
 		var sites, days int
-		err := tx.QueryRow(ctx, `SELECT id,organization_id,pack_id,status,amount_paise,currency,credits,sites,expires_after_days FROM go_billing_topups WHERE order_id=$1 FOR UPDATE`, p.OrderID).Scan(&id, &org, &pack, &status, &amount, &currency, &credits, &sites, &days)
+		err := tx.QueryRow(ctx, `SELECT id,organization_id,pack_id,status,amount_paise,currency,credits,sites,expires_after_days FROM go_billing_topups WHERE order_id=$1 FOR UPDATE`, orderID).Scan(&id, &org, &pack, &status, &amount, &storedCurrency, &credits, &sites, &days)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		if p.Currency != currency || p.Amount != amount {
+		if currency != storedCurrency || amountPaid != amount {
 			return ErrInvalidEvent
 		}
 		if status == "paid" {
@@ -239,7 +285,7 @@ func (s *Service) applyTopUpPayment(ctx context.Context, body []byte) (WebhookRe
 				// validity it was sold with.
 				expiry = now.AddDate(0, 0, days)
 			}
-			if err = grantCreditsExpiringTx(ctx, tx, org, credits, "topup:"+p.ID, &expiry); err != nil {
+			if err = grantCreditsExpiringTx(ctx, tx, org, credits, "topup:"+paymentID, &expiry); err != nil {
 				return err
 			}
 		}
@@ -248,11 +294,16 @@ func (s *Service) applyTopUpPayment(ctx context.Context, body []byte) (WebhookRe
 			until := now.AddDate(0, 0, days)
 			sitesUntil = &until
 		}
-		if _, err = tx.Exec(ctx, `UPDATE go_billing_topups SET status='paid',payment_id=$2,sites_until=$3 WHERE id=$1`, id, p.ID, sitesUntil); err != nil {
+		if p, ok := plans.GetPack(pack); ok && p.RifzaDays > 0 {
+			if err = grantRifzaTx(ctx, tx, org, days, p.RifzaCredits); err != nil {
+				return err
+			}
+		}
+		if _, err = tx.Exec(ctx, `UPDATE go_billing_topups SET status='paid',payment_id=$2,sites_until=$3 WHERE id=$1`, id, paymentID, sitesUntil); err != nil {
 			return err
 		}
 		result = WebhookProcessed
-		return s.repo.recordPayment(ctx, tx, p.ID, org, "topup", pack, amount, currency, now, sourceWebhook)
+		return s.repo.recordPayment(ctx, tx, paymentID, org, "topup", pack, amount, currency, now, source)
 	})
 	return result, err
 }

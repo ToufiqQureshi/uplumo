@@ -56,7 +56,7 @@ func (f *fakeGoogle) QuerySearchAnalytics(_ context.Context, _ string, r gsc.Sea
 	case slices.Equal(r.Dimensions, []string{"page"}):
 		return []gsc.SearchRow{{Keys: []string{"https://example.com/"}, Clicks: 15, Impressions: 150}}, nil
 	case slices.Equal(r.Dimensions, []string{"query", "page"}):
-		return []gsc.SearchRow{{Keys: []string{"near", "https://example.com/n"}, Impressions: 400, Position: 7}, {Keys: []string{"top", "https://example.com/"}, Impressions: 900, Position: 1.2}, {Keys: []string{"far", "https://example.com/f"}, Impressions: 50, Position: 45}}, nil
+		return []gsc.SearchRow{{Keys: []string{"near", "https://example.com/n"}, Impressions: 400, Position: 9}, {Keys: []string{"top", "https://example.com/"}, Impressions: 900, Position: 1.2}, {Keys: []string{"far", "https://example.com/f"}, Impressions: 50, Position: 45}}, nil
 	}
 	return nil, nil
 }

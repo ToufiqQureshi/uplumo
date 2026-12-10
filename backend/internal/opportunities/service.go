@@ -421,13 +421,21 @@ func (s *Service) execute(ctx context.Context, org string, p Project, run Run, l
 		fail(err, true)
 		return
 	}
-	candidates := SelectCandidates(inputs, SelectOptions{Limit: limit, Languages: LanguagesFor(p.LanguageCode, p.LocationCode), Settled: settled})
+	candidates := SelectCandidates(inputs, SelectOptions{Limit: limit, Languages: LanguagesFor(p.LanguageCode, p.LocationCode), Settled: settled, Domain: p.Domain})
 	if len(candidates) == 0 {
 		skip(SkipNotEnoughData)
 		return
 	}
+	// Only the cards that will be shown and are worth buying for are enriched;
+	// the free cards (a warning, a page that dropped out) never reach a provider.
+	var paid []Candidate
+	for _, c := range candidates {
+		if !c.Kind.Free() {
+			paid = append(paid, c)
+		}
+	}
 
-	enrichments, reason, err := s.enrich(ctx, org, p, run, candidates)
+	enrichments, reason, err := s.enrich(ctx, org, p, run, paid)
 	if err != nil {
 		fail(err, false)
 		return
@@ -436,9 +444,20 @@ func (s *Service) execute(ctx context.Context, org string, p Project, run Run, l
 		skip(reason)
 		return
 	}
+	if len(paid) == 0 && run.Free {
+		// Nothing was bought, so the website keeps its free run.
+		c, cancel := closeContext(ctx)
+		if err := s.Store.ReleaseFree(c, org, run.ID); err != nil {
+			s.Logger.ErrorContext(c, "release free opportunity run", "run", run.ID, "err", err)
+		}
+		cancel()
+	}
 	items := make([]NewOpportunity, len(candidates))
 	for i, c := range candidates {
-		e := enrichments[strings.ToLower(CleanKeyword(c.Query))]
+		var e *Enrichment
+		if !c.Kind.Free() {
+			e = enrichments[strings.ToLower(CleanKeyword(c.Query))]
+		}
 		if e != nil && c.Page != "" && s.Pages != nil {
 			if headings, err := s.Pages.Headings(ctx, c.Page, p.Domain); err == nil {
 				copied := *e
@@ -463,7 +482,7 @@ func (s *Service) execute(ctx context.Context, org string, p Project, run Run, l
 // nothing could be bought for lack of credits (so nothing was charged).
 func (s *Service) enrich(ctx context.Context, org string, p Project, run Run, candidates []Candidate) (map[string]*Enrichment, string, error) {
 	out := map[string]*Enrichment{}
-	if s.Enricher == nil || !SupportsSerp(p.LocationCode, p.LanguageCode) {
+	if len(candidates) == 0 || s.Enricher == nil || !SupportsSerp(p.LocationCode, p.LanguageCode) {
 		return out, "", nil
 	}
 	seen := map[string]bool{}

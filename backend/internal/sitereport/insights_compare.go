@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/toufiqqureshi/uplumo/backend/internal/gsc"
 )
 
 // Groups of takeaways in the "What happened" widget.
@@ -334,7 +336,7 @@ func nextSteps(s Snapshot) []Highlight {
 		if n := len(q.Opportunities); n > 0 {
 			top := slices.MaxFunc(q.Opportunities, func(a, b Opportunity) int { return cmp.Compare(a.Impressions, b.Impressions) })
 			out = append(out, Highlight{Tone: "flat", Anchor: "opportunities",
-				Title:  fmt.Sprintf("%d %s rank 5 to 20 with %s impressions: improve %s", n, plural(n, "search", "searches"), Number(sumImpressions(q.Opportunities)), shortURL(top.Page)),
+				Title:  fmt.Sprintf("%d %s rank %.0f to %.0f with %s impressions: improve %s", n, plural(n, "search", "searches"), gsc.StrikingMinPosition, gsc.StrikingMaxPosition, Number(sumImpressions(q.Opportunities)), shortURL(top.Page)),
 				Detail: fmt.Sprintf("%s is at position %s with %s impressions; moving up a few places brings the most new clicks.", quoted(top.Query), Position(top.Position), Number(top.Impressions))})
 		}
 		if len(q.PageLosses) > 0 {

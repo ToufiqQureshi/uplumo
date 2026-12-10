@@ -390,6 +390,74 @@ func TestExecuteCompletesRunAndIsIdempotent(t *testing.T) {
 	}
 }
 
+func TestExecuteStoresAIOverview(t *testing.T) {
+	f := newCheckFixture(t, "one")
+	f.serp.fn = func(_ int, req CheckRequest) (CheckResult, error) {
+		if req.Device == "mobile" {
+			return CheckResult{SerpFeatures: []string{"organic"}}, nil // no overview
+		}
+		return CheckResult{SerpFeatures: []string{"ai_overview", "organic"}, AIOverview: &AIOverview{
+			Cited: true, CitedURL: "https://example.com/guide",
+			Sources: []AIOverviewSource{{Domain: "example.com", URL: "https://example.com/guide", Title: "Guide — ünïcode"}},
+		}}, nil
+	}
+	if _, err := f.start(t, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := execute(t, f, f.sched.jobs[0]); err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.s.LatestResults(context.Background(), f.project, f.cfg.ID, "7d")
+	if err != nil || len(got.Rows) != 1 {
+		t.Fatalf("results = %+v, %v", got, err)
+	}
+	desktop, mobile := got.Rows[0].Desktop.AIOverview, got.Rows[0].Mobile.AIOverview
+	if desktop == nil || !desktop.Cited || desktop.CitedURL != "https://example.com/guide" || len(desktop.Sources) != 1 || desktop.Sources[0].Title != "Guide — ünïcode" {
+		t.Errorf("desktop AI Overview = %+v, want the stored citation", desktop)
+	}
+	if mobile != nil {
+		t.Errorf("mobile AI Overview = %+v, want nil for a SERP without one", mobile)
+	}
+	if f.serp.count() != 2 {
+		t.Errorf("provider calls = %d, want 2: keeping the overview adds none", f.serp.count())
+	}
+}
+
+func TestExecuteStoresMapPack(t *testing.T) {
+	f := newCheckFixture(t, "one")
+	two, stars, votes := 2, 4.1, 3100
+	f.serp.fn = func(_ int, req CheckRequest) (CheckResult, error) {
+		if req.Device == "mobile" {
+			return CheckResult{SerpFeatures: []string{"organic"}}, nil // no pack
+		}
+		return CheckResult{SerpFeatures: []string{"local_pack", "organic"}, MapPack: &MapPack{
+			Position: &two, Title: "Café ünïcode", Rating: &stars, Reviews: &votes,
+			Entries: []MapPackEntry{{Rank: 1, Title: "A", Domain: "a.com"}, {Rank: 2, Title: "Café ünïcode", Domain: "example.com", Rating: &stars, Reviews: &votes}},
+		}}, nil
+	}
+	if _, err := f.start(t, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := execute(t, f, f.sched.jobs[0]); err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.s.LatestResults(context.Background(), f.project, f.cfg.ID, "7d")
+	if err != nil || len(got.Rows) != 1 {
+		t.Fatalf("results = %+v, %v", got, err)
+	}
+	desktop, mobile := got.Rows[0].Desktop.MapPack, got.Rows[0].Mobile.MapPack
+	if desktop == nil || pos(desktop.Position) != 2 || desktop.Title != "Café ünïcode" || desktop.Rating == nil || *desktop.Rating != 4.1 ||
+		desktop.Reviews == nil || *desktop.Reviews != 3100 || len(desktop.Entries) != 2 || desktop.Entries[0].Domain != "a.com" {
+		t.Errorf("desktop Maps pack = %+v, want the stored pack", desktop)
+	}
+	if mobile != nil {
+		t.Errorf("mobile Maps pack = %+v, want nil for a SERP without one", mobile)
+	}
+	if f.serp.count() != 2 {
+		t.Errorf("provider calls = %d, want 2: keeping the pack adds none", f.serp.count())
+	}
+}
+
 func TestExecuteSkipsPairsAlreadyChecked(t *testing.T) {
 	f := newCheckFixture(t, "one", "two")
 	id, _ := f.start(t, nil)
@@ -681,9 +749,208 @@ func TestParseSerpKeepsCompetitors(t *testing.T) {
 	}
 }
 
+func TestParseSerpAIOverview(t *testing.T) {
+	ref := func(domain, url string) string {
+		return `{"type":"ai_overview_reference","domain":"` + domain + `","url":"` + url + `","title":"T ` + domain + `"}`
+	}
+	many := make([]string, 0, 12)
+	for i := range 12 {
+		many = append(many, ref(fmt.Sprintf("s%d.com", i), fmt.Sprintf("https://s%d.com/", i)))
+	}
+	related := `{"type":"related_searches","items":["seo tool","aeo tool"]}`
+	tests := []struct {
+		name        string
+		items       string
+		want        bool // an overview is present
+		cited       bool
+		citedURL    string
+		sources     int
+		firstDomain string
+	}{
+		{"no overview", `[{"type":"organic","rank_group":1,"domain":"a.com"}]`, false, false, "", 0, ""},
+		{"overview without references", `[{"type":"ai_overview","items":null}]`, true, false, "", 0, ""},
+		{"cited in an element, subdomain",
+			`[{"type":"ai_overview","items":[{"type":"ai_overview_element","references":[` + ref("a.com", "https://a.com/1") + `,` + ref("Blog.Example.com", "https://blog.example.com/p") + `]}]}]`,
+			true, true, "https://blog.example.com/p", 2, "a.com"},
+		{"cited only inside an expanded component",
+			`[{"type":"ai_overview","items":[{"type":"ai_overview_expanded_element","components":[{"type":"ai_overview_expanded_component","references":[` + ref("example.com", "https://example.com/deep") + `]}]}]}]`,
+			true, true, "https://example.com/deep", 1, "example.com"},
+		{"own references and duplicates", `[{"type":"ai_overview","references":[` + ref("a.com", "https://a.com/1") + `],"items":[{"references":[` + ref("a.com", "https://a.com/1") + `]}]}]`,
+			true, false, "", 1, "a.com"},
+		{"lookalike domain is not the target", `[{"type":"ai_overview","references":[` + ref("notexample.com", "https://notexample.com/") + `]}]`,
+			true, false, "", 1, "notexample.com"},
+		{"target past the sources cap still counts", `[{"type":"ai_overview","references":[` + strings.Join(many, ",") + `,` + ref("example.com", "https://example.com/") + `]}]`,
+			true, true, "https://example.com/", maxAIOverviewSources, "s0.com"},
+		{"only Google redirect and Maps-card sources: citation unknown",
+			`[{"type":"ai_overview","references":[` + ref("google.com", "https://google.com/goto?url=abc") + `,` + ref("www.google.com", "https://www.google.com/searchviewer/10?svid=x") + `]}]`,
+			false, false, "", 0, ""},
+		{"a readable other site next to a redirect: still unknown",
+			`[{"type":"ai_overview","references":[` + ref("google.com", "https://google.com/goto?url=abc") + `,` + ref("rival.com", "https://rival.com/") + `]}]`,
+			false, false, "", 0, ""},
+		{"the target readable next to a redirect: cited, redirect left out",
+			`[{"type":"ai_overview","references":[` + ref("google.com", "https://google.com/goto?url=abc") + `,` + ref("example.com", "https://example.com/") + `]}]`,
+			true, true, "https://example.com/", 1, "example.com"},
+		{"string items elsewhere do not break the check", `[` + related + `,{"type":"ai_overview","items":"unexpected"}]`, true, false, "", 0, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := parseSerp([]json.RawMessage{json.RawMessage(`{"items":` + tt.items + `}`)}, "example.com")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if (got.AIOverview != nil) != tt.want {
+				t.Fatalf("AIOverview = %+v, want present=%v", got.AIOverview, tt.want)
+			}
+			if got.AIOverview == nil {
+				return
+			}
+			o := got.AIOverview
+			if o.Cited != tt.cited || o.CitedURL != tt.citedURL || len(o.Sources) != tt.sources || o.Sources == nil {
+				t.Fatalf("AIOverview = %+v", o)
+			}
+			if tt.sources > 0 && (o.Sources[0].Domain != tt.firstDomain || o.Sources[0].Title == "") {
+				t.Errorf("first source = %+v, want %s with a title", o.Sources[0], tt.firstDomain)
+			}
+		})
+	}
+}
+
+func TestParseSerpGoogleRedirects(t *testing.T) {
+	// Mobile SERPs can carry google.com/goto links: the site is only in the breadcrumb.
+	raw := []json.RawMessage{json.RawMessage(`{"items":[
+		{"type":"organic","rank_group":1,"domain":"google.com","url":"https://google.com/goto?url=abc","breadcrumb":"https://www.rival.com","title":"R"},
+		{"type":"organic","rank_group":2,"domain":"google.com","url":"https://www.google.com/goto?url=def","breadcrumb":"https://Blog.Example.com › guides › seo","title":"Me"},
+		{"type":"organic","rank_group":3,"domain":"google.com","url":"https://google.com/goto?url=ghi","breadcrumb":"","title":"Unknown"},
+		{"type":"organic","rank_group":4,"domain":"google.com","url":"https://google.com/search/about","breadcrumb":"https://example.com","title":"Google page"},
+		{"type":"organic","rank_group":6,"domain":"google.com","url":"https://google.com/goto?url=insta","breadcrumb":"16.6K+ followers","title":"Insta"},
+		{"type":"organic","rank_group":5,"domain":"tést.example.org","url":"https://tést.example.org/","breadcrumb":"","title":"Ünïcode"}
+	]}`)}
+	got, err := parseSerp(raw, "example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pos(got.Position) != 2 || got.URL == nil || *got.URL != "https://Blog.Example.com" {
+		t.Fatalf("position = %v, url = %v; want 2 at the breadcrumb site", got.Position, got.URL)
+	}
+	want := []string{"www.rival.com", "blog.example.com", "google.com", "google.com", "google.com", "tést.example.org"}
+	for i, c := range got.Competitors {
+		if c.Domain != want[i] {
+			t.Errorf("competitor %d domain = %q, want %q", i, c.Domain, want[i])
+		}
+	}
+	if got.Competitors[0].URL != "https://www.rival.com" || got.Competitors[2].URL != "https://google.com/goto?url=ghi" {
+		t.Errorf("competitor urls = %q, %q", got.Competitors[0].URL, got.Competitors[2].URL)
+	}
+}
+
+func TestParseSerpAsyncAIOverviewIsUnknown(t *testing.T) {
+	tests := []struct {
+		name  string
+		item  string
+		known bool
+	}{
+		{"async without content", `{"type":"ai_overview","asynchronous_ai_overview":true}`, false},
+		{"async with loaded references", `{"type":"ai_overview","asynchronous_ai_overview":true,"references":[{"domain":"a.com","url":"https://a.com/"}]}`, true},
+		{"cached overview without references", `{"type":"ai_overview","asynchronous_ai_overview":false}`, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := parseSerp([]json.RawMessage{json.RawMessage(`{"items":[` + tt.item + `]}`)}, "example.com")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if (got.AIOverview != nil) != tt.known || len(got.SerpFeatures) != 1 || got.SerpFeatures[0] != "ai_overview" {
+				t.Errorf("AIOverview = %+v, features %v; want known=%v and the feature kept", got.AIOverview, got.SerpFeatures, tt.known)
+			}
+		})
+	}
+}
+
+func TestParseSerpAIOverviewCitesMapsListing(t *testing.T) {
+	// Shapes from a live Mumbai mobile SERP for "shalimar hotel" (8 Dec 2026).
+	pack := `{"type":"local_pack","rank_group":2,"title":"The Shalimar Hotel (August Kranti Marg)","domain":"www.theshalimarhotel.com","url":"http://www.theshalimarhotel.com/"}`
+	other := `{"type":"local_pack","rank_group":1,"title":"Shalimar Restaurant"}`
+	card := func(title string) string {
+		return `{"type":"ai_overview_reference","domain":"www.google.com","url":"https://www.google.com/searchviewer/10?svid=` + title[:3] + `","title":"` + title + `"}`
+	}
+	redirect := `{"type":"ai_overview_reference","domain":"google.com","url":"https://google.com/goto?url=abc","title":"The Shalimar Hotel"}`
+	rival := `{"type":"ai_overview_reference","domain":"www.booking.com","url":"https://www.booking.com/x","title":"Booking"}`
+	overview := func(refs ...string) string {
+		return `{"type":"ai_overview","references":[` + strings.Join(refs, ",") + `]}`
+	}
+	tests := []struct {
+		name    string
+		items   []string
+		known   bool
+		cited   bool
+		listing bool
+		sources int
+	}{
+		{"its Maps card is a listing citation", []string{other, pack, overview(card("The Shalimar Hotel (August Kranti Marg)"))}, true, true, true, 0},
+		{"the pack after the overview still matches", []string{overview(card("the shalimar hotel (august kranti marg) ")), pack}, true, true, true, 0},
+		{"listing cited even with an unresolved redirect", []string{pack, overview(redirect, card("The Shalimar Hotel (August Kranti Marg)"))}, true, true, true, 0},
+		{"another business's card: not cited, card left out", []string{other, pack, overview(card("Shalimar Restaurant"), rival)}, true, false, false, 1},
+		{"not in the Maps pack: a same-named card is not ours", []string{other, overview(card("The Shalimar Hotel (August Kranti Marg)"), rival)}, true, false, false, 1},
+		{"unresolved redirect and no listing match: unknown", []string{pack, overview(redirect, rival)}, false, false, false, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := parseSerp([]json.RawMessage{json.RawMessage(`{"items":[` + strings.Join(tt.items, ",") + `]}`)}, "theshalimarhotel.com")
+			if err != nil {
+				t.Fatal(err)
+			}
+			o := got.AIOverview
+			if (o != nil) != tt.known {
+				t.Fatalf("AIOverview = %+v, want known=%v", o, tt.known)
+			}
+			if o == nil {
+				return
+			}
+			if o.Cited != tt.cited || o.CitedListing != tt.listing || len(o.Sources) != tt.sources {
+				t.Errorf("AIOverview = %+v", o)
+			}
+		})
+	}
+}
+
+func TestRunErrorTextExplainsATimedOutLookup(t *testing.T) {
+	err := fmt.Errorf("DataForSEO %s: %w", serpLivePath, errors.Join(dataforseo.ErrBillingIssue, dataforseo.ErrOutcomeUnknown, context.DeadlineExceeded))
+	got := runErrorText(err)
+	if strings.Contains(got, "billing") || !strings.Contains(got, "did not arrive in time") {
+		t.Errorf("runErrorText() = %q, want the timeout explained without a billing scare", got)
+	}
+	if got := runErrorText(errors.New("plain")); got != "plain" {
+		t.Errorf("other errors keep their text, got %q", got)
+	}
+}
+
+func TestSerpTimeoutOutlastsDataForSEO(t *testing.T) {
+	// DataForSEO answers within 260 s even with redirects resolved; a client
+	// that gives up sooner leaves a paid call's outcome unknown.
+	if SerpTimeout <= 260*time.Second {
+		t.Fatalf("SerpTimeout = %s, want more than DataForSEO's 260 s", SerpTimeout)
+	}
+	if _, err := dataforseo.NewClient(dataforseo.Options{Guard: &spendtest.Guard{}, APIKey: base64.StdEncoding.EncodeToString([]byte("fixture-user:fixture-password")), Recorder: noopRecorder{}, Timeout: SerpTimeout}); err != nil {
+		t.Fatalf("the client refuses SerpTimeout: %v", err)
+	}
+}
+
 type noopRecorder struct{}
 
 func (noopRecorder) RecordDataForSEO(context.Context, string, dataforseo.Cost) error { return nil }
+
+func TestLooksLikeSite(t *testing.T) {
+	for in, want := range map[string]bool{
+		"https://www.example.com": true, "example.co.uk": true, "https://Blog.Example.com": true,
+		"https://tést.example.org": true, "https://example.xn--p1ai": true, "пример.рф": true,
+		"xn--": false, "a.xn--": false, "16.6K+ followers": false, "16.6K+": false, "": false,
+		"https://": false, "localhost": false, "1.2.3.4": false, "a..b.com": false,
+	} {
+		if got := looksLikeSite(in); got != want {
+			t.Errorf("looksLikeSite(%q) = %v, want %v", in, got, want)
+		}
+	}
+}
 
 func TestDataForSEOSerp(t *testing.T) {
 	var seen []map[string]any
@@ -713,7 +980,8 @@ func TestDataForSEOSerp(t *testing.T) {
 	}
 	task := seen[0]
 	if task["location_name"] != "Mumbai" || task["location_code"] != nil || task["device"] != "mobile" || task["os"] != "android" ||
-		task["depth"] != float64(20) || task["find_targets_in"] == nil || task["stop_crawl_on_match"] == nil {
+		task["depth"] != float64(20) || task["find_targets_in"] != nil || task["stop_crawl_on_match"] != nil ||
+		task["load_async_ai_overview"] != true || task["resolve_goto_urls"] != true {
 		t.Errorf("request = %v", task)
 	}
 	if _, err := p.CheckLive(ctx, "org", CheckRequest{Keyword: "seo", Device: "desktop", LocationCode: 2356, LanguageCode: "en", TargetDomain: "example.com", Depth: 10}); err != nil {

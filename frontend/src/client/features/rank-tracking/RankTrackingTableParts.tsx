@@ -3,7 +3,10 @@ import { Badge } from "@/client/components/ui/badge";
 import { exportRows } from "@/client/lib/exportRows";
 import { captureClientEvent } from "@/client/lib/posthog";
 import { formatLocationLabel } from "@/shared/keyword-locations";
+import { AI_OVERVIEW_UNREAD, aiOverviewTitle } from "./aiOverview";
+import { mapPackLabel, mapPackTitle } from "./mapPack";
 import type {
+  RankTrackingAIOverview,
   RankTrackingDeviceResult,
   RankTrackingRow,
 } from "@/types/schemas/rank-tracking";
@@ -33,23 +36,51 @@ const FEATURE_TOOLTIPS: Record<string, string> = {
   top_stories: "Top Stories — news articles carousel",
 };
 
-export function SerpFeatureTags({ features }: { features: string[] }) {
+export function SerpFeatureTags({
+  features,
+  aiOverview,
+}: {
+  features: string[];
+  aiOverview?: RankTrackingAIOverview | null;
+}) {
   const notable = features.filter((f) => f in FEATURE_SHORT_LABELS);
   if (notable.length === 0) return null;
   return (
     <div className="flex gap-1 flex-wrap">
-      {notable.map((f) => (
-        <Badge
-          key={f}
-          variant="secondary"
-          size="sm"
-          className="cursor-help"
-          title={FEATURE_TOOLTIPS[f] ?? f}
-        >
-          {f === "ai_overview" && <Sparkles />}
-          {FEATURE_SHORT_LABELS[f]}
-        </Badge>
-      ))}
+      {notable.map((f) =>
+        f === "ai_overview" && aiOverview ? (
+          <Badge
+            key={f}
+            variant={aiOverview.cited ? "success" : "warning"}
+            size="sm"
+            className="cursor-help"
+            title={aiOverviewTitle(aiOverview)}
+          >
+            <Sparkles />
+            {aiOverview.citedListing
+              ? "AI · Cited (Maps)"
+              : aiOverview.cited
+                ? "AI · Cited"
+                : "AI · Not cited"}
+          </Badge>
+        ) : (
+          <Badge
+            key={f}
+            variant="secondary"
+            size="sm"
+            className="cursor-help"
+            title={
+              f === "ai_overview"
+                ? `${FEATURE_TOOLTIPS[f]}
+${AI_OVERVIEW_UNREAD}`
+                : (FEATURE_TOOLTIPS[f] ?? f)
+            }
+          >
+            {f === "ai_overview" && <Sparkles />}
+            {FEATURE_SHORT_LABELS[f]}
+          </Badge>
+        ),
+      )}
     </div>
   );
 }
@@ -148,6 +179,23 @@ export function DeviceUrlCell({
     >
       {toPath(result.rankingUrl)}
     </a>
+  );
+}
+
+export function MapPackCell({ result }: { result: RankTrackingDeviceResult }) {
+  const label = mapPackLabel(result.mapPack);
+  if (!label) return null;
+  return (
+    <span
+      className={
+        result.mapPack?.position == null
+          ? "text-xs text-muted-foreground"
+          : "text-xs"
+      }
+      title={mapPackTitle(result.mapPack)}
+    >
+      {label}
+    </span>
   );
 }
 

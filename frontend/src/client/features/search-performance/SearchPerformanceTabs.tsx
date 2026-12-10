@@ -101,6 +101,7 @@ export function SearchPerformanceTabs({
           <SearchRowsTable
             projectId={projectId}
             dimension={tab === "pages" ? "page" : "query"}
+            filterInput={filterInput}
             tableQuery={tableQuery}
             page={page}
             pageSize={pageSize}

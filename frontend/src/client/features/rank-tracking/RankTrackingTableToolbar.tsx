@@ -5,6 +5,7 @@ import { Badge } from "@/client/components/ui/badge";
 import { Button } from "@/client/components/ui/button";
 import { Progress } from "@/client/components/ui/progress";
 import { Spinner } from "@/client/components/ui/spinner";
+import { Play } from "lucide-react";
 import { MoreMenu } from "./ToolbarMenus";
 
 export function RankTrackingTableToolbar({
@@ -118,11 +119,17 @@ export function RankTrackingTableToolbar({
       />
 
       {/* Both actions need a paid plan; free users get the page's upgrade
-          alert instead of a menu whose items fail. */}
+          alert instead of buttons that fail. The check is the page's main
+          action, so it is a button, not hidden in the menu; its cost is in
+          the header. */}
+      {!checkDisabled && trackedKeywordCount > 0 && (
+        <Button size="sm" onClick={onCheckNow} disabled={checkBusy}>
+          <Play />
+          {checkBusy ? "Checking..." : "Check rankings"}
+        </Button>
+      )}
       {!checkDisabled && (
         <MoreMenu
-          onCheckNow={onCheckNow}
-          checkBusy={checkBusy}
           onRefreshMetrics={onRefreshMetrics}
           metricsRefreshing={metricsRefreshing}
           trackedKeywordCount={trackedKeywordCount}
