@@ -157,9 +157,3 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   buttons. PR 2 next: GrowMy blog (topics from data, user images, site
   theme, approve, publish to WordPress, Webflow, Wix, Shopify); cost plan
   before coding.
-
-### 10 Dec 2026: GrowMy asks and remembers; Rifza renamed GrowMy
-
-- "What GrowMy knows" (30 facts), five questions one at a time (free), free
-  `remember` tool; typical answer +2–3 GrowMy credits, worst ~+20. Code
-  names `rifza_*` stay so payments and data keep working.
