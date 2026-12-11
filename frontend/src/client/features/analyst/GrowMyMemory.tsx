@@ -196,6 +196,10 @@ function FactRow(props: {
 }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(props.fact.fact);
+  const cancel = () => {
+    setValue(props.fact.fact);
+    setEditing(false);
+  };
   return (
     <li className="flex flex-wrap items-center gap-2 p-3 text-sm">
       <Badge variant="outline">{TOPIC_LABELS[props.fact.topic]}</Badge>
@@ -217,9 +221,15 @@ function FactRow(props: {
             value={value}
             maxLength={MAX_FACT}
             onChange={(event) => setValue(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") cancel();
+            }}
           />
           <Button type="submit" size="sm" disabled={!value.trim()}>
             Save
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={cancel}>
+            Cancel
           </Button>
         </form>
       ) : (
