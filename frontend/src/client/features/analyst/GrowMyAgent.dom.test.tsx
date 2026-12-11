@@ -205,6 +205,27 @@ it("runs proposed work only after approval", async () => {
   expect(host.textContent).toContain("Auditing your website.");
 });
 
+it("lets the owner clear work that could not start", async () => {
+  vi.mocked(getTasks).mockResolvedValue({
+    tasks: [
+      {
+        ...proposed,
+        status: "failed",
+        error: "Add the website's address in the project settings first.",
+      },
+    ],
+  });
+  vi.mocked(dismissTask).mockResolvedValue({
+    tasks: [{ ...proposed, status: "dismissed" }],
+  });
+  await render(<GrowMyWork projectId="p1" />);
+  expect(host.textContent).toContain("Add the website's address");
+  await act(async () => button("Dismiss").click());
+  await settle();
+  expect(dismissTask).toHaveBeenCalledWith("p1", "t1");
+  expect(host.textContent).toBe("");
+});
+
 it("shows nothing when GrowMy has no work", async () => {
   vi.mocked(getTasks).mockResolvedValue({
     tasks: [{ ...proposed, status: "dismissed" }],

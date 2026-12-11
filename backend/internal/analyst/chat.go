@@ -445,7 +445,7 @@ func (s *Service) runTool(ctx context.Context, org, userID string, p project, si
 			Reason string `json:"reason"`
 		}
 		_ = json.Unmarshal([]byte(call.Function.Arguments), &in)
-		return s.proposeAuditTool(ctx, org, p.ID, in.Reason)
+		return s.proposeAuditTool(ctx, org, p, in.Reason)
 	case "remember":
 		return s.remember(ctx, org, p.ID, userID, args.Topic, args.Fact, saved)
 	case "keyword_metrics", "competitors", "google_results":

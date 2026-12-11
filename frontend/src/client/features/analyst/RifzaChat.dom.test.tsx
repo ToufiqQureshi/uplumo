@@ -193,5 +193,7 @@ it("puts a question from the page in the box without sending it", async () => {
   expect(host.querySelector("textarea")?.value).toBe(
     "Tell me more about: pricing",
   );
+  // The box is focused, so the owner sees the question under a long chat.
+  expect(document.activeElement).toBe(host.querySelector("textarea"));
   expect(askRifza).not.toHaveBeenCalled();
 });

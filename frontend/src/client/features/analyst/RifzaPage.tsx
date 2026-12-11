@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -101,7 +101,6 @@ export function RifzaPage({ projectId }: { projectId: string }) {
   const [prefill, setPrefill] = useState<{ text: string; at: number } | null>(
     null,
   );
-  const chatRef = useRef<HTMLDivElement>(null);
   const data = overview.data;
   const findings = reportState.data?.latest?.report?.findings;
   const quick: QuickItems | null = findings
@@ -111,10 +110,7 @@ export function RifzaPage({ projectId }: { projectId: string }) {
         watch: findings.filter((f) => f.group === "watch"),
       }
     : (data?.latest?.brief ?? null);
-  const ask = (text: string) => {
-    setPrefill({ text, at: Date.now() });
-    chatRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
+  const ask = (text: string) => setPrefill({ text, at: Date.now() });
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-6">
@@ -152,13 +148,7 @@ export function RifzaPage({ projectId }: { projectId: string }) {
             <GrowMyWork projectId={projectId} />
           </div>
           <aside className="min-w-0 space-y-6">
-            <div ref={chatRef} className="scroll-mt-4">
-              <RifzaChat
-                projectId={projectId}
-                brief={quick}
-                prefill={prefill}
-              />
-            </div>
+            <RifzaChat projectId={projectId} brief={quick} prefill={prefill} />
             <GrowMyMemory projectId={projectId} />
           </aside>
         </div>

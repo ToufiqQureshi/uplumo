@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Bot, Send, Trash2 } from "lucide-react";
@@ -129,6 +129,14 @@ export function RifzaChat({
   };
   const list = turns.data?.turns ?? [];
   const available = turns.data?.available ?? false;
+  const box = useRef<HTMLTextAreaElement>(null);
+  // The box sits under a long chat: bring it into view so the owner sees
+  // the question waiting there.
+  useEffect(() => {
+    if (!prefill || !available) return;
+    box.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    box.current?.focus({ preventScroll: true });
+  }, [prefill, available]);
 
   return (
     <section
@@ -260,6 +268,7 @@ export function RifzaChat({
             Your question
           </label>
           <textarea
+            ref={box}
             id="rifza-question"
             rows={2}
             maxLength={MAX_QUESTION}
