@@ -36,6 +36,9 @@ describe("SourceTypes", () => {
               answers: 3,
               withoutYou: 2,
               profiles: ["Rival Inn"],
+              pages: [
+                { url: "https://dir.example/rival-inn", title: "Rival Inn" },
+              ],
             }),
             source({ site: "mine.example", kind: "listing", youListed: true }),
           ],
@@ -52,6 +55,7 @@ describe("SourceTypes", () => {
     expect(html).toContain("Listings and profiles");
     expect(html).toContain("No page about you was cited here");
     expect(html).toContain("Pages about Rival Inn");
+    expect(html).toContain('href="https://dir.example/rival-inn"');
     expect(html).toContain("2 without you");
     expect(html).toContain("AI read your page here");
     expect(html).toContain('href="https://news.example/a"');
@@ -60,12 +64,18 @@ describe("SourceTypes", () => {
 
   it("lists five sites per group and counts the rest", () => {
     const many = Array.from({ length: 7 }, (_, i) =>
-      source({ site: `s${i}.example`, kind: "business", name: `Biz ${i}` }),
+      source({
+        site: `s${i}.example`,
+        kind: "business",
+        name: `Biz ${i}`,
+        pages: [{ url: `https://s${i}.example/rooms`, title: "" }],
+      }),
     );
     const html = renderToStaticMarkup(
       <SourceTypes sources={{ business: many, listing: [], content: [] }} />,
     );
     expect(html).toContain("Biz 4");
+    expect(html).toContain('href="https://s0.example/rooms"');
     expect(html).not.toContain("Biz 5");
     expect(html).toContain("and 2 more");
   });
