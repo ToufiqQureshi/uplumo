@@ -198,3 +198,94 @@ describe("classifySources", () => {
     ]);
   });
 });
+
+describe("classifySources: a business cited only by an inner page", () => {
+  const service = {
+    url: "https://morphostays.example/services/rooms/",
+    title: "Lake rooms | Morpho Stays",
+  };
+
+  it("is a business when its page carries its name and the answers say it", () => {
+    const got = classifySources(
+      [
+        answer(false, [service], [], {
+          answer: "Try Morpho Stays by the lake.",
+        }),
+        answer(false, [service], [], { answer: "Morpho Stays is quiet." }),
+      ],
+      config,
+    );
+    expect(got.business.map((s) => s.site)).toEqual(["morphostays.example"]);
+    expect(got.content).toEqual([]);
+  });
+
+  it("stays an article when the title or most answers do not name the site", () => {
+    const article = {
+      url: "https://staysreport.example/news/best-lake-stays",
+      title: "Best lake stays: 9 to know",
+    };
+    const got = classifySources(
+      [
+        // named in the text, but its page title is not its own name
+        answer(false, [article], [], { answer: "Staysreport lists nine." }),
+        // own name in the title, but only one of three answers says it
+        answer(false, [service], [], { answer: "Morpho Stays is quiet." }),
+        answer(false, [service]),
+        answer(false, [service]),
+      ],
+      config,
+    );
+    expect(got.business).toEqual([]);
+    expect(got.content.map((s) => s.site)).toEqual(
+      expect.arrayContaining(["morphostays.example", "staysreport.example"]),
+    );
+    expect(got.content).toHaveLength(2);
+  });
+
+  it("stays a listing when the page is about another business", () => {
+    const profile = {
+      url: "https://reviewhub.example/hillcrest-inn",
+      title: "Hillcrest Inn reviews | ReviewHub",
+    };
+    const got = classifySources(
+      [answer(false, [profile], [], { answer: "See ReviewHub." })],
+      config,
+    );
+    expect(got.listing.map((s) => s.site)).toEqual(["reviewhub.example"]);
+  });
+});
+
+const directoryPage = (text: string) => ({
+  url: `https://bizdir.example/lake-stays.html#:~:text=${encodeURIComponent(text)}`,
+  title: "Lake stays - BizDir",
+});
+
+describe("classifySources: the words AI quoted from a page", () => {
+  it("makes a directory a listing when the quote names a business", () => {
+    const got = classifySources(
+      [
+        answer(false, [directoryPage("Hillcrest Inn. Lake Road")], [], {
+          answer: "BizDir lists many.",
+        }),
+        answer(true, [directoryPage("We, at Lakeview Stays, host")], [], {
+          answer: "BizDir again.",
+        }),
+      ],
+      config,
+    );
+    expect(got.business).toEqual([]);
+    expect(got.listing).toHaveLength(1);
+    expect(got.listing[0]).toMatchObject({
+      site: "bizdir.example",
+      youListed: true,
+      profiles: ["Hillcrest Inn"],
+    });
+    // One page: the quote is not part of the page's address.
+    expect(got.listing[0].pages).toEqual([
+      {
+        url: "https://bizdir.example/lake-stays.html",
+        title: "Lake stays - BizDir",
+      },
+    ]);
+  });
+});
