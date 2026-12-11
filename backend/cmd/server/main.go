@@ -466,7 +466,7 @@ func run(logger *slog.Logger) (err error) {
 	} else {
 		logger.Warn("monthly client reports not configured; they stay off until LOOPS_TRANSACTIONAL_MONTHLY_REPORT_ID and LOOPS_API_KEY are set")
 	}
-	analystSvc := buildAnalyst(ctx, cfg, logger, db, gscService, ga4Svc, rankTrackingService, gateSvc)
+	analystSvc := buildAnalyst(cfg, logger, db, gscService, ga4Svc, rankTrackingService, gateSvc)
 	if strings.TrimSpace(cfg.OpenRouterAPIKey) != "" {
 		// GrowMy's chat: DeepSeek on OpenRouter plus DataForSEO lookups, held
 		// and charged per step to the GrowMy add-on's credits.
@@ -773,7 +773,7 @@ func buildOpportunities(ctx context.Context, logger *slog.Logger, db *pgxpool.Po
 // buildAnalyst wires GrowMy, the weekly SEO analyst. Briefs are written from
 // free reads only. Without the Loops template GrowMy still previews briefs on
 // screen and sends nothing.
-func buildAnalyst(ctx context.Context, cfg config.Config, logger *slog.Logger, db *pgxpool.Pool, gscSvc *gsc.Service, ga4Svc *ga4.Service, ranks *ranktracking.Service, gate *billing.Service) *analyst.Service {
+func buildAnalyst(cfg config.Config, logger *slog.Logger, db *pgxpool.Pool, gscSvc *gsc.Service, ga4Svc *ga4.Service, ranks *ranktracking.Service, gate *billing.Service) *analyst.Service {
 	svc := &analyst.Service{
 		DB: db, Logger: logger, PublicURL: cfg.PublicURL.String(),
 		Reader: analyst.Services{GSC: gscSvc, GA4: ga4Svc, Ranks: ranks, Opps: &opportunities.Store{DB: db}, Audits: audit.NewRepository(db)},

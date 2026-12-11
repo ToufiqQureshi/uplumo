@@ -197,11 +197,11 @@ func (s *Service) RunReports(ctx context.Context) (int, error) {
 	}
 	done := 0
 	for _, d := range list {
-		if ctx.Err() != nil {
-			break
+		if err := ctx.Err(); err != nil {
+			return done, err
 		}
-		err := s.writeReport(ctx, d.org, d.p, ReportByJob, false)
-		switch {
+		// One website's failure is logged and must not stop the others.
+		switch err := s.writeReport(ctx, d.org, d.p, ReportByJob, false); {
 		case err == nil:
 			done++
 		case errors.Is(err, ErrReportRunning):
