@@ -99,11 +99,12 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   `.agents/product-marketing.md` ("Owner to fill").
 - Marketing suite (Instagram → Email → WhatsApp → Ads): order not
   confirmed; Meta and Google Ads approvals only he can start (18 Nov).
-- Smaller asks still open: report preview GA4 cache 5 → 30–60 min; Google
-  API circuit breaker per customer, not global (`google/api.go`); "Razorpay"
-  hard-coded on receipts; Billing shows credit packs to staff workspaces;
-  "External link checks are queued" counted as an audit issue; deleting a
-  GrowMy fact has no undo; failed-payment recovery email copy.
+- Smaller asks still open: deleting a GrowMy fact has no undo;
+  failed-payment recovery email copy. In PRs: audit "checks queued" as a
+  notice (#430), no packs for staff workspaces (#431). Checked 11 Dec and
+  already fine: GA4 report cache is 30 min, the Google breaker is per user,
+  and receipts say Razorpay because only Razorpay payments get Uplumo
+  receipts (Paddle sends its own invoice).
 
 ## Recent sessions
 
@@ -119,6 +120,10 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   cite", Brand Lookup "Sites ChatGPT checked"). #429 (GrowMy brief reads the
   AI check: named share ±5 points, top site citing others) is separate,
   on main. All of them add 0 paid calls.
+- Inner-page competitors fixed in #427: a site whose page title carries its
+  name, and which most answers name, is a competitor. Words AI quoted
+  (`#:~:text=`) mark directories (IndiaMART, Grotal) as listings. Checked on
+  the latest production run.
 - Not built: Search Console's AI performance (a `generativeAi` scope,
   reported 9 Dec). Google's docs were unreachable from the cloud session, so
   test it locally first.
