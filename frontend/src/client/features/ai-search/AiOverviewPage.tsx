@@ -10,6 +10,8 @@ import {
   checkFreshness,
   citedSources,
   engineBreakdown,
+  ownCitedPaths,
+  pagePath,
   shareOfVoice,
   visibilityVerdict,
 } from "./aiVisibilityMetrics";
@@ -17,6 +19,11 @@ import { EngineName } from "./EngineName";
 import { QuestionCard } from "./components/QuestionCard";
 import { engineLabel } from "./platformLabels";
 import { questionInsights } from "./questionInsights";
+import {
+  analyticsSummaryQueryOptions,
+  rangeForDays,
+} from "@/client/features/analytics/analyticsApi";
+import { AiVisitorsCard } from "@/client/features/analytics/AnalyticsOverview";
 
 const pct = (n: number, d: number) => (d ? Math.round((100 * n) / d) : 0);
 
@@ -32,6 +39,10 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
     queryFn: () => trackingApi.state(projectId),
     staleTime: 60_000,
   });
+  // Visits AI assistants sent, from Uplumo's own analytics: a free read.
+  const traffic = useQuery(
+    analyticsSummaryQueryOptions(projectId, rangeForDays(30, new Date())),
+  );
 
   if (ai.isPending) {
     return (
@@ -55,6 +66,7 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
   const shares = shareOfVoice(ai.answers);
   const engines = engineBreakdown(ai.answers);
   const sources = citedSources(ai.answers, ai.configuration.domain).slice(0, 6);
+  const cited = ownCitedPaths(ai.answers, ai.configuration.domain);
   const answered = engines.reduce((s, e) => s + e.answered, 0);
   const latest = ai.run;
   const freshness = checkFreshness(
@@ -184,6 +196,14 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
           ))}
         </ol>
       </section>
+
+      {traffic.data ? (
+        <AiVisitorsCard
+          summary={traffic.data}
+          period="in the last 30 days"
+          citedAnswers={(path) => cited.get(pagePath(path)) ?? 0}
+        />
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
         {shares.length > 1 ? (

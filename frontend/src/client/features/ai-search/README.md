@@ -7,13 +7,13 @@ the saved answer behind it.
 
 ## Tabs (each is its own route)
 
-| Tab      | Route                    | Component                                                           | Reads                                |
-| -------- | ------------------------ | ------------------------------------------------------------------- | ------------------------------------ |
-| Overview | `ai-visibility/`         | `AiOverviewPage.tsx`, `components/QuestionCard`, `QuestionEvidence` | latest tracker run (free)            |
-| Answers  | `ai-visibility/prompts`  | `AiPromptsPage.tsx`, `insights/AiSentimentSection.tsx`              | latest run (free); sentiment is paid |
-| Research | `ai-visibility/test`     | `PromptExplorerPage.tsx` under `ResearchSwitch`                     | paid, on submit only                 |
-| Research | `ai-visibility/research` | `BrandLookupPage.tsx` under `ResearchSwitch`                        | paid, on submit only                 |
-| Setup    | `ai-visibility/setup`    | `PromptTrackingPage.tsx`, `TrackingForm`                            | tracker config, runs, answers        |
+| Tab      | Route                    | Component                                                           | Reads                                        |
+| -------- | ------------------------ | ------------------------------------------------------------------- | -------------------------------------------- |
+| Overview | `ai-visibility/`         | `AiOverviewPage.tsx`, `components/QuestionCard`, `QuestionEvidence` | latest tracker run, analytics summary (free) |
+| Answers  | `ai-visibility/prompts`  | `AiPromptsPage.tsx`, `insights/AiSentimentSection.tsx`              | latest run (free); sentiment is paid         |
+| Research | `ai-visibility/test`     | `PromptExplorerPage.tsx` under `ResearchSwitch`                     | paid, on submit only                         |
+| Research | `ai-visibility/research` | `BrandLookupPage.tsx` under `ResearchSwitch`                        | paid, on submit only                         |
+| Setup    | `ai-visibility/setup`    | `PromptTrackingPage.tsx`, `TrackingForm`                            | tracker config, runs, answers                |
 
 The layout route `routes/_app/p/$projectId/ai-visibility.tsx` renders the
 header and `AiVisibilityTabs.tsx`. The old addresses (`prompt-tracking`,

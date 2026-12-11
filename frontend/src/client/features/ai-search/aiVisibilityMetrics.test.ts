@@ -4,6 +4,7 @@ import {
   checkFreshness,
   citedSources,
   engineBreakdown,
+  ownCitedPaths,
   promptMatrix,
   shareOfVoice,
   visibilityVerdict,
@@ -198,6 +199,49 @@ const cite = (url: string, domain: string | null = null) => ({
   domain,
   title: null,
   matchedBrand: false,
+});
+
+describe("ownCitedPaths", () => {
+  it("counts own pages once per answer, ignoring other sites and bad URLs", () => {
+    const paths = ownCitedPaths(
+      [
+        answer("q1", "chat_gpt", [true], {
+          citations: [
+            cite("https://www.ownco.example/guide/"),
+            cite("https://ownco.example/guide?utm_source=chatgpt.com"),
+            cite("https://blog.ownco.example/"),
+            cite("https://rival.example/guide"),
+            cite("not a url"),
+          ],
+        }),
+        answer("q2", "gemini", [true], {
+          citations: [cite("https://ownco.example/guide")],
+        }),
+        answer("q3", "claude", [true], {
+          status: "failed",
+          citations: [cite("https://ownco.example/guide")],
+        }),
+      ],
+      "www.ownco.example",
+    );
+    expect([...paths.entries()]).toEqual([
+      ["/guide", 2],
+      ["/", 1],
+    ]);
+  });
+
+  it("is empty without a domain", () => {
+    expect(
+      ownCitedPaths(
+        [
+          answer("q1", "chat_gpt", [true], {
+            citations: [cite("https://ownco.example/guide")],
+          }),
+        ],
+        "",
+      ).size,
+    ).toBe(0);
+  });
 });
 
 describe("citedSources", () => {
