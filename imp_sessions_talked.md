@@ -1,3 +1,12 @@
+## 11 Dec 2026 — Live QA of everything merged since 10 Dec
+
+- Owner: "har ek button har ek tab ... pura software acche se test kar". Tested live on uplumo.com: GrowMy (report, Open, Ask, quick replies, approve, memory add/edit/delete/Later, weekly email validation), Site Audit (start, validation, results, fix-first plan, Show pages, Edit), Google Search (brand filter, Brand tab, What changed), Fix it (tabs, Shopify address check), pricing, Dashboard, Analytics, AI visibility, Local Visibility, Rank Tracking, Reports, Billing.
+- Fixed and merged: #422 (GrowMy Open went to an empty Next Actions; Ask did not show the box; audit proposed for a website without an address; failed work stuck; memory edit could not be cancelled), #423 (Edit on site-wide audit issues made a useless draft; empty SEO change guard card; ActionPlan file renamed for Windows), #424 (GrowMy Open opens the exact page or search).
+- Open (owner): uplumo.com robots.txt has Cloudflare's managed block that disallows ChatGPT-User, Perplexity-User, Claude-User, GPTBot, ClaudeBot and more, while the app's own block allows them. An AI-visibility product should not block AI assistants: turn off Cloudflare's managed robots.txt / AI crawl block, or keep it for training bots only. Also no HSTS header (Cloudflare setting).
+- Open (owner): production was slow from about 11:30 to 11:37 UTC (requests reached the server up to a minute late through Cloudflare BOM to Railway sin1); the server itself answered in milliseconds and logged no errors. Watch Railway metrics.
+- Not tested: Webflow token check (typing a token on production is off-limits for the agent); Wix/Shopify installs.
+- Flags: "External link checks are queued" is listed and counted as an issue though it is a status; deleting a GrowMy fact has no undo; Billing shows credit packs to staff workspaces that are never charged.
+
 ## 11 Dec 2026 — GrowMy is an agent, not a chatbot (PR 1 of 2)
 
 - Owner: "GROWMY EK AI AGENT HA NOT CHATBOT ... VO SAMNE SE SAB BATAYEGA SAMJAYEGA"; finish the work in 2 PRs. Owner said haan to: the weekly report may run without a click (one model call per website per week, GrowMy credits only, never plan credits); Shopify and Wix apps may get blog-write permissions (PR 2).
