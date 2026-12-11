@@ -3,7 +3,7 @@
 - Owner: "GROWMY EK AI AGENT HA NOT CHATBOT ... VO SAMNE SE SAB BATAYEGA SAMJAYEGA"; finish the work in 2 PRs. Owner said haan to: the weekly report may run without a click (one model call per website per week, GrowMy credits only, never plan credits); Shopify and Wix apps may get blog-write permissions (PR 2).
 - PR 1 built: GrowMy's weekly report (what changed, why it matters, next step, Open/Ask buttons), Website health charts (Google clicks per day, last audit issues), "GrowMy's work" (proposes a site audit, runs only after Approve, no credits), chat answers with screen buttons and small charts, new agent layout, daily-limit message now says midnight UTC instead of IST.
 - PR 2 next: GrowMy blog (topics from data, user images, site theme, preview, approve, publish to WordPress, Webflow, Wix, Shopify). Cost plan to be shown before coding.
-- Flag: on Windows, `audit/results/ActionPlan.tsx` and `actionPlan.ts` differ only in case, so `tsc`, oxlint, knip and 4 audit test files fail locally (CI on Linux is fine). Rename one of them.
+- Fixed (audit QA PR): `audit/results/ActionPlan.tsx` renamed `ActionPlanCard.tsx`; it clashed with `actionPlan.ts` on Windows.
 
 ## 10 Dec 2026 — GrowMy asks and remembers (PR c)
 

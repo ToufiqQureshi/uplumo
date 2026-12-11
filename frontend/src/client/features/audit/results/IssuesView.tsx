@@ -19,7 +19,7 @@ import {
   ToggleGroupItem,
 } from "@/client/components/ui/toggle-group";
 import { AffectedUrlList } from "./AffectedUrlList";
-import { ActionPlan } from "./ActionPlan";
+import { ActionPlan } from "./ActionPlanCard";
 import { issueScope, scopeLabel } from "./actionPlan";
 import { OrphanPageRescue } from "./OrphanPageRescue";
 

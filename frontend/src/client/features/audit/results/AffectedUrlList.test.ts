@@ -3,6 +3,7 @@ import {
   formatIssueDetail,
   formatIssueDetails,
   canBeEdited,
+  fixedByEditingPage,
 } from "./AffectedUrlList";
 import type { AuditResultsData } from "./types";
 import { auditPageSchema } from "@/client/features/audit/auditApi";
@@ -172,5 +173,18 @@ describe("formatIssueDetails", () => {
       "Missing on 1 page",
       "Listed in the sitemap",
     ]);
+  });
+});
+
+describe("fixedByEditingPage", () => {
+  it("offers the editor for page issues, not for site-wide settings", () => {
+    expect(fixedByEditingPage({ detailsJson: null })).toBe(true);
+    expect(fixedByEditingPage({ detailsJson: '{"length":72}' })).toBe(true);
+    expect(fixedByEditingPage({ detailsJson: '{"siteWide":true}' })).toBe(
+      false,
+    );
+    expect(fixedByEditingPage({ detailsJson: '{"siteWide":false}' })).toBe(
+      true,
+    );
   });
 });

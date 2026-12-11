@@ -29,6 +29,15 @@ export function canBeEdited(page: AuditResultsData["pages"][number]): boolean {
 }
 
 /**
+ * Whether an issue row is fixed by editing its page's text. A site-wide
+ * issue (a server header, robots.txt) is one setting, not a page edit, so
+ * opening the page in the editor would only make an unused draft.
+ */
+export function fixedByEditingPage(issue: { detailsJson: string | null }) {
+  return parseIssueDetails(issue.detailsJson).siteWide !== true;
+}
+
+/**
  * The pages an issue was found on, each with its details and, when the page
  * loaded, a button that opens its text in the Content Editor.
  */
@@ -75,7 +84,10 @@ export function AffectedUrlList({
         >
           {issue.pageUrl}
         </a>
-        {!isIgnored && projectId && editable.has(issue.pageUrl) ? (
+        {!isIgnored &&
+        projectId &&
+        editable.has(issue.pageUrl) &&
+        fixedByEditingPage(issue) ? (
           <EditPageButton
             projectId={projectId}
             url={issue.pageUrl}
