@@ -44,12 +44,14 @@ func (r *Repository) LatestIssueSummary(ctx context.Context, projectID string) (
 	s.CompletedAt = completed.UTC()
 	rows, err := r.pool.Query(ctx, `SELECT i.issue_type, i.severity, count(DISTINCT i.page_url)
 		FROM go_audit_issues i
-		WHERE i.audit_id = $1 AND NOT EXISTS (
+		WHERE i.audit_id = $1 AND i.issue_type <> $3 AND NOT EXISTS (
 			SELECT 1 FROM go_audit_issues_ignored g
 			WHERE g.project_id = $2 AND g.issue_type = i.issue_type AND g.page_url = i.page_url)
 		GROUP BY i.issue_type, i.severity
 		ORDER BY CASE i.severity WHEN 'critical' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END, count(DISTINCT i.page_url) DESC, i.issue_type`,
-		s.AuditID, projectID)
+		// "External link checks are queued" says the audit is still
+		// working, not that the site has a problem.
+		s.AuditID, projectID, string(IssueExternalChecksPending))
 	if err != nil {
 		return IssueSummary{}, false, fmt.Errorf("count audit issues: %w", err)
 	}

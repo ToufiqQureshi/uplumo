@@ -21,6 +21,10 @@
   critical issue, not dozens of duplicate titles; missing HSTS and missing
   canonical are one site-wide issue each; a broken URL is reported once with
   the pages that link to it.
+- **A status is not an issue.** "External link checks are queued" means the
+  audit is still working: the results screen shows it as a notice, and it
+  is left out of every issue count, the GrowMy brief and reports
+  (`LatestIssueSummary`).
 - **Show only what the data supports.** No generic advice cards: the action
   plan, owner counts and off-page stats are built from this audit's own rows,
   and fields the provider did not return are hidden.
