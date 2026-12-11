@@ -332,3 +332,34 @@ func TestHandlerRoutes(t *testing.T) {
 		t.Fatalf("rate limit = %d %s", rec.Code, rec.Body)
 	}
 }
+
+// Codex review on #400: a token that reaches several Webflow sites must not
+// let a project change a page of a site it did not connect.
+func TestApplyRefusesAPageOfAnotherSite(t *testing.T) {
+	e := testEnv(t)
+	e.connect(t)
+	e.fake.mu.Lock()
+	e.fake.pages["foreign"] = &webflowPage{ID: "foreign", SiteID: "other-site", Title: "Theirs", Slug: "theirs"}
+	e.fake.mu.Unlock()
+	if _, err := e.svc.Apply(t.Context(), e.org, e.proj, e.user, ApplyInput{PageID: "foreign", Title: ptr("Not yours")}); !errors.Is(err, ErrPageGone) {
+		t.Fatalf("err = %v", err)
+	}
+	if e.fake.writes() != 0 || e.fake.page("foreign").SEO.Title != "" {
+		t.Fatal("a page of an unconnected site was changed")
+	}
+}
+
+// Codex review on #400: a save that changes nothing answers "fixes": [],
+// never null, which the screen's schema would reject.
+func TestApplyThatChangesNothingAnswersAnEmptyList(t *testing.T) {
+	e := testEnv(t)
+	e.connect(t)
+	res, err := e.svc.Apply(t.Context(), e.org, e.proj, e.user, ApplyInput{PageID: "page000", Title: ptr("Home")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(res)
+	if !strings.Contains(string(raw), `"fixes":[]`) {
+		t.Fatalf("answer = %s", raw)
+	}
+}

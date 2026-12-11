@@ -154,6 +154,7 @@ with the code, the code wins: fix the doc in the same PR. Do not create
 docs for features you did not touch.
 
 Content files that code reads are not docs and stay: `.agents/skills/**`,
+`.agents/product-marketing.md` (context the marketing skills read),
 `frontend/src/client/features/ai-mcp/agentSetupPrompt.md`,
 `backend/internal/site/blog/*.md` (the folder must hold a file for
 `//go:embed`), and the licence notice

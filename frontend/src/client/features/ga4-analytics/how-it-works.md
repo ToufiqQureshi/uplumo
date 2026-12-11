@@ -23,6 +23,14 @@
    shares. **Pages that need attention** lists landing pages with real traffic
    where visitors leave much faster than on the rest of the site. GA4's
    "(not set)" row is never listed: nobody can fix it.
+   **From Google search to results** (when Search Console is connected too)
+   lists your pages with the most Google search clicks, the top searches for
+   each, and what those organic visitors did: visits, how many engaged, key
+   events. It names pages that get clicks but no key events, pages that
+   convert at twice the site's rate or more, pages whose visitors leave fast,
+   and pages Analytics never saw (usually a missing tag). Analytics does not
+   say which search a visitor typed, so results are per page, not per
+   keyword.
 7. **Explore your data**: choose a ready report (sources, landing pages, all
    pages, countries, cities, devices, browsers, new vs returning, events,
    campaigns, products, site search, day by day), or add any dimension and

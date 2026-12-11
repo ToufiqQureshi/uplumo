@@ -19,6 +19,14 @@ func TestPassedNeverClaimsChecksThatDidNotRun(t *testing.T) {
 	viewportTitle := issueRegistry[IssueMissingViewport].Title
 	altTitle := issueRegistry[IssueImagesMissingAlt].Title
 	h1Title := issueRegistry[IssueMissingH1].Title
+	brokenLinkTitle := issueRegistry[IssueBrokenInternalLink].Title
+	orphanTitle := issueRegistry[IssueOrphanPage].Title
+	hostTitle := issueRegistry[IssueHostNotRedirected].Title
+	completeCrawl := func(complete bool) ResultAudit {
+		audit := completedAudit(5)
+		audit.CrawlComplete = &complete
+		return audit
+	}
 
 	withPages := []PageRecord{{URL: "https://example.com/", ImagesTotal: 3, HreflangTags: []string{"en"}, InSitemap: true}}
 	tests := []struct {
@@ -33,6 +41,21 @@ func TestPassedNeverClaimsChecksThatDidNotRun(t *testing.T) {
 			name:    "complete audit lists what ran",
 			results: ResultsPayload{Audit: completedAudit(5), Pages: withPages},
 			role:    RoleSEO, present: []string{externalTitle, schemaTitle, hreflangTitle, sitemapTitle},
+		},
+		{
+			name:    "whole-site crawl lists the link and host checks",
+			results: ResultsPayload{Audit: completeCrawl(true), Pages: withPages},
+			role:    RoleSEO, present: []string{brokenLinkTitle, orphanTitle}, absent: []string{hostTitle},
+		},
+		{
+			name:    "crawl stopped by the page limit cannot clear orphan pages",
+			results: ResultsPayload{Audit: completeCrawl(false), Pages: withPages},
+			role:    RoleSEO, present: []string{brokenLinkTitle}, absent: []string{orphanTitle, hostTitle},
+		},
+		{
+			name:    "audit saved before the link and host checks existed",
+			results: ResultsPayload{Audit: completedAudit(5), Pages: withPages},
+			role:    RoleSEO, absent: []string{brokenLinkTitle, orphanTitle, hostTitle},
 		},
 		{
 			name:     "audit still running",

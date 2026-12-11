@@ -79,3 +79,9 @@ gives the counter back. The MCP `inspect_urls` tool calls the same `InspectIndex
 Tests: `TestSubmitSitemap*`, `TestThereIsNoSitemapDeleteRoute`.
 
 Paid calls per user action: 0. Everything above is free Search Console use.
+
+Brand filter: the filter bar's "All / Brand / Non-brand searches" adds
+`brand` to the same `report`, `table` and `export` calls. It adds no read:
+each read gets one more filter. For properties Google gives no brand split
+(non-domain properties, low volume, before 21 Feb 2026) every read comes back
+empty, and the page says so once instead of showing zeros.

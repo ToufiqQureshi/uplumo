@@ -325,6 +325,7 @@ type StatusResult struct {
 	ErrorCode           *string `json:"errorCode"`
 	StartedAt           string  `json:"startedAt"`
 	CompletedAt         *string `json:"completedAt"`
+	CrawlComplete       *bool   `json:"crawlComplete"`
 }
 
 // GetStatus returns an audit's status, self-healing a stale "running" row.
@@ -344,6 +345,7 @@ func statusFromRecord(audit Record) StatusResult {
 		LighthouseCompleted: audit.LighthouseCompleted, LighthouseFailed: audit.LighthouseFailed,
 		CurrentPhase: audit.CurrentPhase, ErrorCode: audit.ErrorCode,
 		StartedAt: formatISO(audit.StartedAt), CompletedAt: formatISOMillisOpt(audit.CompletedAt),
+		CrawlComplete: audit.CrawlComplete,
 	}
 }
 
@@ -386,6 +388,9 @@ type ResultAudit struct {
 	StartedAt    string  `json:"startedAt"`
 	CompletedAt  *string `json:"completedAt"`
 	Config       Config  `json:"config"`
+	// CrawlComplete says whether every page the crawl found was checked
+	// (true), or the page limit stopped it first (false); nil for old audits.
+	CrawlComplete *bool `json:"crawlComplete"`
 }
 
 // ResultsPayload is the audit results payload.
@@ -421,7 +426,7 @@ func (s *Service) GetResults(ctx context.Context, auditID, projectID string) (Re
 			ID: results.Audit.ID, StartURL: results.Audit.StartURL, Status: results.Audit.Status,
 			PagesCrawled: results.Audit.PagesCrawled, PagesTotal: results.Audit.PagesTotal,
 			StartedAt: formatISO(results.Audit.StartedAt), CompletedAt: formatISOMillisOpt(results.Audit.CompletedAt),
-			Config: config,
+			Config: config, CrawlComplete: results.Audit.CrawlComplete,
 		},
 		Pages: results.Pages, Lighthouse: results.Lighthouse, Issues: results.Issues, ChecksNeedRescan: needsRescan,
 	}, nil

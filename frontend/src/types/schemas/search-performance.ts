@@ -31,6 +31,10 @@ export const GSC_SEARCH_TYPES = [
   "webMultimodal",
 ] as const;
 
+/** Google's own brand classification of a search. */
+export const GSC_BRANDS = ["BRANDED", "NON_BRANDED"] as const;
+export type GscBrand = (typeof GSC_BRANDS)[number];
+
 /** Device values exactly as the GSC `device` dimension returns/accepts them. */
 export const GSC_DEVICES = ["DESKTOP", "MOBILE", "TABLET"] as const;
 
@@ -84,6 +88,8 @@ const searchPerformanceFilterShape = {
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional(),
   device: z.enum(GSC_DEVICES).optional(),
+  // Google refuses it together with a keyword filter.
+  brand: z.enum(GSC_BRANDS).optional(),
   // ISO-3166-1 alpha-3, the code GSC returns in `country` dimension keys.
   country: z
     .string()
@@ -188,6 +194,7 @@ export const searchPerformanceSearchSchema = z.object({
   gaCompareStart: isoDateParam,
   gaCompareEnd: isoDateParam,
   device: z.enum(GSC_DEVICES).optional().catch(undefined),
+  brand: z.enum(GSC_BRANDS).optional().catch(undefined),
   country: z.string().length(3).optional().catch(undefined),
   pageText: searchTextParam,
   pageMatch: textMatchParam,

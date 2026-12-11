@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { formatIssueDetail, canBeEdited } from "./AffectedUrlList";
+import {
+  formatIssueDetail,
+  formatIssueDetails,
+  canBeEdited,
+} from "./AffectedUrlList";
 import type { AuditResultsData } from "./types";
 import { auditPageSchema } from "@/client/features/audit/auditApi";
 
@@ -123,5 +127,50 @@ describe("canBeEdited", () => {
   it("returns false for non-indexable pages regardless of word count", () => {
     const page = createPage({ isIndexable: false, wordCount: 0 });
     expect(canBeEdited(page)).toBe(false);
+  });
+});
+
+describe("formatIssueDetails", () => {
+  it("words the evidence of the site-wide checks", () => {
+    expect(
+      formatIssueDetails({
+        siteWide: true,
+        url: "https://www.shop.example/",
+        statusCode: 200,
+        shouldRedirectTo: "https://shop.example/",
+      }),
+    ).toEqual([
+      "Opens at: https://www.shop.example/",
+      "HTTP 200",
+      "Should redirect to: https://shop.example/",
+    ]);
+  });
+
+  it("words duplicates, heading jumps and missing alt text", () => {
+    expect(
+      formatIssueDetails({
+        groupSize: 3,
+        otherUrls: ["https://shop.example/b", "https://shop.example/c"],
+        shared: "Rooms – Shalimar",
+        jump: "H2 → H4",
+        images: ["/a.jpg"],
+        examples: [],
+        title: "Héllo wörld",
+      }),
+    ).toEqual([
+      "3 pages share it",
+      "Same as: https://shop.example/b, https://shop.example/c",
+      "Shared text: “Rooms – Shalimar”",
+      "Heading jump: H2 → H4",
+      "Images: /a.jpg",
+      "Title: “Héllo wörld”",
+    ]);
+  });
+
+  it("counts missing pages without a checked total", () => {
+    expect(formatIssueDetails({ pagesWithout: 1, inSitemap: true })).toEqual([
+      "Missing on 1 page",
+      "Listed in the sitemap",
+    ]);
   });
 });

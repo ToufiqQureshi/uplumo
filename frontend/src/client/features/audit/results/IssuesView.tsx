@@ -9,8 +9,25 @@ import {
 import type { AuditResultsData } from "@/client/features/audit/results/types";
 import { SeverityBadge } from "@/client/features/audit/shared";
 import { EmptyState } from "@/client/components/EmptyState";
+import {
+  AUDIT_ISSUE_OWNERS,
+  AUDIT_OWNER_LABELS,
+  type AuditIssueOwner,
+} from "@/shared/audit-issue-owners";
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@/client/components/ui/toggle-group";
 import { AffectedUrlList } from "./AffectedUrlList";
+import { ActionPlan } from "./ActionPlan";
+import { issueScope, scopeLabel } from "./actionPlan";
 import { OrphanPageRescue } from "./OrphanPageRescue";
+
+type OwnerFilter = "all" | AuditIssueOwner;
+const OWNER_FILTERS = ["all", "developer", "seo", "content"] as const;
+
+const ownedBy = (issueType: string, owner: OwnerFilter) =>
+  owner === "all" || (AUDIT_ISSUE_OWNERS[issueType] ?? []).includes(owner);
 
 type AuditIssueRow = AuditResultsData["issues"][number];
 
@@ -85,7 +102,32 @@ export function IssuesView({
   pages: AuditResultsData["pages"];
   tabs: ReactNode;
 }) {
-  const groups = useMemo(() => groupIssues(issues), [issues]);
+  const [owner, setOwner] = useState<OwnerFilter>("all");
+  // "Show pages" in the action plan opens that issue's row: the counter makes
+  // the row mount again open, even when the same issue is asked for twice.
+  const [openRequest, setOpenRequest] = useState<{
+    issueType: string;
+    count: number;
+  } | null>(null);
+  const allGroups = useMemo(() => groupIssues(issues), [issues]);
+  const groups = useMemo(
+    () => allGroups.filter((group) => ownedBy(group.issueType, owner)),
+    [allGroups, owner],
+  );
+  const ownerCount = (filter: OwnerFilter) =>
+    allGroups.filter((group) => ownedBy(group.issueType, filter)).length;
+  const showPages = (issueType: string) => {
+    setOwner("all");
+    setOpenRequest((previous) => ({
+      issueType,
+      count: (previous?.count ?? 0) + 1,
+    }));
+    requestAnimationFrame(() =>
+      document
+        .getElementById(`issue-${issueType}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
+  };
   const ignoredByType = useMemo(() => {
     const byType = new Map<string, AuditIssueRow[]>();
     for (const issue of ignoredIssues) {
@@ -98,11 +140,14 @@ export function IssuesView({
   }, [ignoredIssues]);
   // Issue types whose every page was ignored leave the main list.
   const fullyIgnoredGroups = useMemo(() => {
-    const active = new Set(groups.map((group) => group.issueType));
+    const active = new Set(allGroups.map((group) => group.issueType));
     return groupIssues(
-      ignoredIssues.filter((issue) => !active.has(issue.issueType)),
+      ignoredIssues.filter(
+        (issue) =>
+          !active.has(issue.issueType) && ownedBy(issue.issueType, owner),
+      ),
     );
-  }, [groups, ignoredIssues]);
+  }, [allGroups, ignoredIssues, owner]);
 
   const sections = useMemo(
     () =>
@@ -126,6 +171,35 @@ export function IssuesView({
         />
       ) : (
         <div>
+          <ActionPlan
+            issues={issues}
+            pagesCrawled={pages.length}
+            onShowPages={showPages}
+          />
+          <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
+            <span className="text-xs text-muted-foreground">Who fixes it</span>
+            <ToggleGroup
+              value={[owner]}
+              onValueChange={(value) => {
+                const next = OWNER_FILTERS.find(
+                  (filter) => filter === value[0],
+                );
+                if (next) setOwner(next);
+              }}
+              variant="outline"
+              size="sm"
+              aria-label="Show issues for"
+            >
+              {OWNER_FILTERS.map((filter) => (
+                <ToggleGroupItem key={filter} value={filter}>
+                  {filter === "all" ? "All" : AUDIT_OWNER_LABELS[filter]}
+                  <span className="tabular-nums text-muted-foreground">
+                    {ownerCount(filter)}
+                  </span>
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </div>
           {sections.map((section) => (
             <IssueSection
               key={section.severity}
@@ -133,6 +207,7 @@ export function IssuesView({
               pages={pages}
               allIssues={issues}
               ignoredByType={ignoredByType}
+              openRequest={openRequest}
             />
           ))}
           {fullyIgnoredGroups.length > 0 && (
@@ -193,11 +268,13 @@ function IssueSection({
   pages,
   allIssues,
   ignoredByType,
+  openRequest,
 }: {
   section: { severity: IssueSeverity; groups: IssueGroup[] };
   pages: AuditResultsData["pages"];
   allIssues: AuditIssueRow[];
   ignoredByType: Map<string, AuditIssueRow[]>;
+  openRequest: { issueType: string; count: number } | null;
 }) {
   const issueCount = section.groups.reduce(
     (sum, group) => sum + group.issues.length,
@@ -213,15 +290,19 @@ function IssueSection({
         </SeverityBadge>
       </div>
       <div className="divide-y divide-border">
-        {section.groups.map((group) => (
-          <IssueRow
-            key={group.issueType}
-            group={group}
-            ignoredIssues={ignoredByType.get(group.issueType) ?? []}
-            pages={pages}
-            allIssues={allIssues}
-          />
-        ))}
+        {section.groups.map((group) => {
+          const requested = openRequest?.issueType === group.issueType;
+          return (
+            <IssueRow
+              key={`${group.issueType}:${requested ? openRequest.count : 0}`}
+              defaultOpen={requested}
+              group={group}
+              ignoredIssues={ignoredByType.get(group.issueType) ?? []}
+              pages={pages}
+              allIssues={allIssues}
+            />
+          );
+        })}
       </div>
     </div>
   );
@@ -232,16 +313,19 @@ function IssueRow({
   ignoredIssues,
   pages,
   allIssues,
+  defaultOpen = false,
 }: {
+  defaultOpen?: boolean;
   group: IssueGroup;
   ignoredIssues: AuditIssueRow[];
   pages: AuditResultsData["pages"];
   allIssues: AuditIssueRow[];
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
 
   return (
     <div
+      id={`issue-${group.issueType}`}
       className={
         open
           ? `border-l-2 ${SEVERITY_RULE[group.severity]} bg-muted/30`
@@ -260,7 +344,9 @@ function IssueRow({
         <span className="text-xs tabular-nums text-muted-foreground shrink-0">
           {group.issues.length === 0
             ? `${ignoredIssues.length} ignored`
-            : `${group.issues.length} ${group.issues.length === 1 ? "page" : "pages"}`}
+            : scopeLabel(issueScope(group.issues, pages.length), {
+                seenOn: false,
+              })}
         </span>
         <ChevronRight
           className={`size-4 shrink-0 text-muted-foreground transition-transform ${

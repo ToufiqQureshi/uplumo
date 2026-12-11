@@ -22,6 +22,14 @@
 - Flag: `platform/spend/spend.go` daily-limit message says "resets at 5:30 AM IST": India-only wording in a global product.
 - Open (owner): published Wix site test for pages/save; Shopify app review before customer stores can install; Railway log "provider outcome unknown; reservation needs reconciliation" (9 Dec 06:50 UTC) not yet investigated.
 
+## 9 Dec 2026 — What customers miss, launch skill, marketing context
+
+- Owner asked whether Uplumo misses what people need. Agent's view: features are broad; the gap is users (none yet). Suggested next builds: AEO action loop (why a rival is cited, what to change), wider fix-it (schema, alt text, WordPress), ROI from GA4, instant alerts.
+- Owner asked for Claude skills from the web, then "Launch marketing skills ko yaha load kar": vendored `launch` from coreyhaines31/marketingskills (MIT) into `.agents/skills/launch`, marked internal (PR #408).
+- Owner OK'd ("Okay bana") `.agents/product-marketing.md`, the context the marketing skills read, written from `plans/catalog.go`, the homepage and the blog. Allowed in `docs-map.test.ts` and CLAUDE.md §7.
+- Open (owner): first segment (agency or small business) and market (India first or global); proof points, channels and launch date in `.agents/product-marketing.md` (lines marked "Owner to fill").
+- Flagged: homepage sample data is India-only (`acme-dental.in`, "price and EMI", "Dental services in Pune") on a global site; homepage says "Shopify is coming soon" while fix-it Shopify is built; `create-repo-skill` points at paths that no longer exist.
+
 ## 8 Dec 2026 — Rifza (weekly SEO analyst) and fix-it for Webflow, Wix, Shopify
 
 - Owner: build **Rifza**, an AI SEO analyst that acts like an SEO executive: weekly report, informs, emails, has its own name and email. Use DataForSEO data plus GSC, GA4 and everything Uplumo has. Then fix-it for Webflow, Wix and Shopify. Three PRs, done overnight; owner tests live in Chrome next day. Owner adds the plan in Razorpay and Paddle himself.
@@ -41,6 +49,19 @@
   - Railway `uplumo`: `LOOPS_TRANSACTIONAL_ANALYST_WEEKLY_ID`, `SHOPIFY_CLIENT_ID`, `SHOPIFY_CLIENT_SECRET`, `WIX_APP_ID`, `WIX_APP_SECRET`, `WIX_SHARE_URL_ID` staged (secrets pasted from clipboard, never shown).
   - Found: Wix no longer allows the code-exchange install for new apps. PR3 now uses the external install flow (`app-installer` + `postInstallationUrl`, verified `signedInstance`).
 - Open (owner) for PR3: Shopify needs app review before stores outside the Partner org can install; Wix needs an App Market listing (description, icon, features: public copy, owner's call) to be listed, but the share link works unlisted. Test both installs live in Chrome after deploy.
+
+## 7 Dec 2026 — Brand filter and "From Google search to results"
+
+- Owner asked what is left in Search Console and to research new Google launches, then said "haan shuru kar lekin dono ek hi pr me" (brand filter + Search Console x Analytics join in one PR, overriding one-feature-per-PR for this pair).
+- Built: an All / Brand / Non-brand searches filter on the Google Search page (Google's own `brandedClassification`, Search Analytics API update of 16 Nov 2026), and a "From Google search to results" card on the Analytics (GA4) tab: top 50 search pages, their top searches, organic visits, engagement and key events, with plain notes. All free Google reads; 0 paid calls.
+- Correction given to the owner: the Brand tab, Discover/News and Google Lens (`webMultimodal`) already shipped in #344; only the filter was missing.
+- Research for the owner's choice (not built): `filterLists` lets one read cover several countries or devices (regions like EMEA); hourly data (`hour` + `dataState: hourly_all`); Search Console's new AI Overview / AI Mode clicks, query groups and property groups (1 Dec 2026) are in the Search Console screen only, not in the API yet; GA4 Data API added data-truncation reasons (Sep 2026).
+
+## 7 Dec 2026 — Site audit upgrade (technical, on-page, content, off-page)
+
+- Owner: the audit is "basic", reports sent to developer / SEO / content confuse the team; asked for one PR that makes it an advanced audit and fixes "10-page site shows 50 pages used". Said "cost tu apne hisab se laga de", "sab kuch ek PR me", "dhyan se code karna".
+- Done: pages used = pages crawled (migration 00081 gives back old over-counts); root causes reported once (www/non-www, HTTP→HTTPS, site-wide HSTS/canonical, links to the other host); broken links name the linking pages + anchor; orphan pages only on a complete crawl; evidence on every issue; "Fix these first" plan with owner; owner filter; off-page backlink card (free from cache, "Check backlinks" = 2 DataForSEO calls ≈63 credits, max 154).
+- Open for owner: GSC clicks per page in the plan's priority (not built); whether the off-page check should be part of the audit price instead of a separate click.
 
 ## 7 Dec 2026 — DataForSEO status codes and Nov 2026 docs
 
@@ -72,6 +93,12 @@
 - New guides target white-label client reporting, Google keyword rankings, full website SEO audits and page-level AEO audits. Updated the existing ChatGPT traffic, AI citation and small-business SEO tool articles while preserving their published slugs and dates.
 - GSC export signals: white-label SEO reports query 813 impressions; google keyword rank tracker 300; free SEO audit 88; free AEO audit 6; existing ChatGPT GA4 blog 618 page impressions, AI citations blog 68, best SEO tools blog 65. These are site impressions, not total market keyword volumes. DataForSEO KD/volume was unavailable in this session.
 - Original blog-styled WebP visuals accompany each new guide. Blog assets require no paid calls or credits. This is a content PR, and merging to main publishes it.
+
+## 4 Dec 2026 — Agency and freelancer SEO/AEO blog visuals
+
+- Owner asked for a ~2,000-word Uplumo blog on independently managing clients, Search Console, Analytics, AI visibility and direct report links, then asked for images built after reading the repository blog publishing/style docs.
+- Prepared a new article in the existing Markdown renderer and four original WebP visuals (cover plus three section diagrams) matching the blog visual style. No paid provider calls or credits are used by the blog.
+- Draft PR opened for owner review; live publication requires merge to main. Keyword volume and difficulty were not verified through DataForSEO in this session.
 
 ## 4 Dec 2026 — Fix free SEO audit scoring
 

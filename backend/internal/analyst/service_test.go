@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -417,5 +418,44 @@ func TestHandlerRoutes(t *testing.T) {
 	nilMux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/projects/x/analyst/overview", bytes.NewBufferString(`{}`)))
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("nil service = %d", rec.Code)
+	}
+}
+
+// Codex review on #400: with more enabled schedules than one read holds,
+// every due schedule is still queued, not only the first page.
+func TestEveryDueScheduleIsQueuedPastOnePage(t *testing.T) {
+	e := testEnv(t)
+	e.enable(t, 1, "a@example.test")
+	projects := []string{e.project}
+	for i := range 3 {
+		id := fmt.Sprintf("%s-extra-%d", e.project, i)
+		if _, err := e.db.Exec(t.Context(), `INSERT INTO projects(id,organization_id,name,domain) VALUES($1,$2,'Extra','extra.com')`, id, e.org); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.svc.Save(t.Context(), e.org, id, e.user, "owner@example.test", ScheduleInput{Enabled: true, Weekday: 1, Recipients: []string{"a@example.test"}}); err != nil {
+			t.Fatal(err)
+		}
+		projects = append(projects, id)
+	}
+	// One schedule is not due on Monday: a page that queues nothing must not
+	// stop or repeat the scan.
+	friday := e.project + "-extra-friday"
+	if _, err := e.db.Exec(t.Context(), `INSERT INTO projects(id,organization_id,name,domain) VALUES($1,$2,'Friday','friday.com')`, friday, e.org); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Save(t.Context(), e.org, friday, e.user, "owner@example.test", ScheduleInput{Enabled: true, Weekday: 5, Recipients: []string{"a@example.test"}}); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 7, 8, 0, 0, 0, time.UTC)
+	if err := e.svc.queuePages(t.Context(), now, 1); err != nil {
+		t.Fatal(err)
+	}
+	var queued int
+	if err := e.db.QueryRow(t.Context(), `SELECT count(*) FROM go_analyst_briefs WHERE project_id = ANY($1) AND week = $2 AND trigger = 'schedule'`,
+		projects, Week(now)).Scan(&queued); err != nil {
+		t.Fatal(err)
+	}
+	if queued != len(projects) {
+		t.Fatalf("queued %d of %d due schedules", queued, len(projects))
 	}
 }

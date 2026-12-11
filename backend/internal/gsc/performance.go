@@ -52,6 +52,9 @@ type PerformanceInput struct {
 	Country          string      `json:"country,omitempty"`
 	PageFilter       *TextFilter `json:"pageFilter,omitempty"`
 	QueryFilter      *TextFilter `json:"queryFilter,omitempty"`
+	// Brand keeps only BRANDED or NON_BRANDED searches, as Google
+	// classifies them. Google refuses it together with a keyword filter.
+	Brand string `json:"brand,omitempty"`
 }
 
 // TextFilter restricts query or page dimension rows.
@@ -242,6 +245,9 @@ func BuildSearchAnalyticsRequest(input PerformanceInput, dimensions []string, ro
 	}
 	if input.Country != "" {
 		filters = append(filters, DimensionFilter{Dimension: "country", Operator: "equals", Expression: input.Country})
+	}
+	if input.Brand != "" {
+		filters = append(filters, DimensionFilter{Dimension: BrandedClassification, Operator: "equals", Expression: input.Brand})
 	}
 	if len(filters) > 0 {
 		request.DimensionFilterGroups = []FilterGroup{{GroupType: "and", Filters: filters}}

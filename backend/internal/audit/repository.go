@@ -40,6 +40,10 @@ type Record struct {
 	FailedPhase         *string    `json:"-"`
 	StartedAt           time.Time  `json:"startedAt"`
 	CompletedAt         *time.Time `json:"completedAt"`
+	// CrawlComplete is true when the crawl ran out of pages to visit before
+	// the page limit, false when the limit or the clock stopped it, and nil
+	// for audits finished before it was recorded.
+	CrawlComplete *bool `json:"crawlComplete"`
 }
 
 // PageRecord is one crawled page row, shaped as the UI consumes it.
@@ -170,13 +174,16 @@ func (r *Repository) UpdateAuditProgress(ctx context.Context, auditID, workflowI
 	return nil
 }
 
-// CompleteAudit marks an audit completed with its final counts.
-func (r *Repository) CompleteAudit(ctx context.Context, auditID, workflowInstanceID string, pagesCrawled, pagesTotal int) error {
+// CompleteAudit marks an audit completed with its final counts. The pages and
+// page speed checks reserved at the start become the ones actually used, so a
+// 10-page site uses 10 pages of the plan's audit allowance, not the limit.
+func (r *Repository) CompleteAudit(ctx context.Context, auditID, workflowInstanceID string, pagesCrawled int, crawlComplete bool) error {
 	tag, err := r.pool.Exec(ctx, `
 		UPDATE go_audits SET status = 'completed', completed_at = now(), current_phase = 'completed',
-			pages_crawled = $3, pages_total = $4
+			pages_crawled = $3, pages_total = $3, crawl_complete = $4,
+			lighthouse_total = lighthouse_completed + lighthouse_failed
 		WHERE id = $1 AND workflow_instance_id = $2`,
-		auditID, workflowInstanceID, pagesCrawled, pagesTotal)
+		auditID, workflowInstanceID, pagesCrawled, crawlComplete)
 	if err != nil {
 		return fmt.Errorf("complete audit: %w", err)
 	}
@@ -196,7 +203,8 @@ func (r *Repository) FailAudit(ctx context.Context, auditID, workflowInstanceID 
 	}
 	tag, err := r.pool.Exec(ctx, `
 		UPDATE go_audits SET status = 'failed', completed_at = now(), current_phase = 'failed',
-			error_code = $3, error_detail = $4, failed_phase = $5
+			error_code = $3, error_detail = $4, failed_phase = $5,
+			pages_total = pages_crawled, lighthouse_total = lighthouse_completed + lighthouse_failed
 		WHERE id = $1 AND workflow_instance_id = $2 AND status = 'running'`,
 		auditID, workflowInstanceID, string(info.ErrorCode), info.ErrorDetail, phase)
 	if err != nil {
@@ -210,7 +218,7 @@ func (r *Repository) FailAudit(ctx context.Context, auditID, workflowInstanceID 
 
 const auditColumns = `id, project_id, started_by_user_id, start_url, status, workflow_instance_id, config,
 	pages_crawled, pages_total, lighthouse_total, lighthouse_completed, lighthouse_failed, current_phase,
-	error_code, error_detail, failed_phase, started_at, completed_at`
+	error_code, error_detail, failed_phase, started_at, completed_at, crawl_complete`
 
 // scanAudit reads one audit row.
 func scanAudit(row pgx.Row) (Record, error) {
@@ -218,7 +226,7 @@ func scanAudit(row pgx.Row) (Record, error) {
 	err := row.Scan(&record.ID, &record.ProjectID, &record.StartedByUserID, &record.StartURL, &record.Status,
 		&record.WorkflowInstanceID, &record.Config, &record.PagesCrawled, &record.PagesTotal, &record.LighthouseTotal,
 		&record.LighthouseCompleted, &record.LighthouseFailed, &record.CurrentPhase, &record.ErrorCode,
-		&record.ErrorDetail, &record.FailedPhase, &record.StartedAt, &record.CompletedAt)
+		&record.ErrorDetail, &record.FailedPhase, &record.StartedAt, &record.CompletedAt, &record.CrawlComplete)
 	if err != nil {
 		return Record{}, err
 	}
