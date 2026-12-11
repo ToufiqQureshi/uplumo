@@ -18,7 +18,7 @@ rules that protect money and trust.
 | Issue titles, fixes, owners, snippets                                                                                                                  | `issuetypes.go`, `roles.go`, `snippets.go`                        |
 | Pages used by a finished audit                                                                                                                         | `repository.go` (`CompleteAudit`, `FailAudit`), migration `00081` |
 
-Frontend: `frontend/src/client/features/audit/results/` (`ActionPlan.tsx` +
+Frontend: `frontend/src/client/features/audit/results/` (`ActionPlanCard.tsx` +
 `actionPlan.ts` for "Fix these first", `IssuesView.tsx` for the owner filter,
 `AffectedUrlList.tsx` for the evidence wording, `OffPageCard.tsx` for the
 backlink summary). Issue owners for the screen live in
