@@ -26,6 +26,13 @@ export function BrandLookupInsights({ result, projectId }: Props) {
   const sites = result.sourceSites
     .filter((site) => !isOwnSite(site.domain, ownHost))
     .slice(0, MAX_ROWS);
+  const quoted = new Set(sites.map((site) => site.domain));
+  // Sites ChatGPT opened while answering; the ones it also quoted are listed above.
+  const checked = result.retrievedSites
+    .filter(
+      (site) => !isOwnSite(site.domain, ownHost) && !quoted.has(site.domain),
+    )
+    .slice(0, MAX_ROWS);
   const brands = result.brandsAlongside.slice(0, MAX_ROWS);
   // Results cached before the split carry no `branded` flag: skip the section.
   const hasSplit = result.topQueries.some((q) => q.branded !== undefined);
@@ -33,10 +40,15 @@ export function BrandLookupInsights({ result, projectId }: Props) {
     .filter((q) => q.branded === false)
     .slice(0, MAX_ROWS);
 
-  if (!hasSplit && sites.length === 0 && brands.length === 0) return null;
+  const panels =
+    Number(hasSplit) +
+    [sites, checked, brands].filter((l) => l.length > 0).length;
+  if (panels === 0) return null;
 
   return (
-    <div className="grid gap-3 px-4 pb-4 lg:grid-cols-3">
+    <div
+      className={`grid gap-3 px-4 pb-4 ${panels === 4 ? "lg:grid-cols-2" : "lg:grid-cols-3"}`}
+    >
       {hasSplit ? (
         <Panel
           title="Where AI recommends you"
@@ -76,6 +88,21 @@ export function BrandLookupInsights({ result, projectId }: Props) {
           ))}
         </Panel>
       ) : null}
+      {checked.length > 0 ? (
+        <Panel
+          title="Sites ChatGPT checked"
+          lead="ChatGPT opened these while answering, but did not quote them as often."
+          tip="If one of them has a page about you, keep it accurate. If not, it may be a place to be listed."
+        >
+          {checked.map((site) => (
+            <Row
+              key={site.domain}
+              label={site.domain}
+              value={`${formatCount(site.mentions)} answers`}
+            />
+          ))}
+        </Panel>
+      ) : null}
       {brands.length > 0 ? (
         <Panel
           title="Brands AI names with you"
@@ -94,7 +121,7 @@ export function BrandLookupInsights({ result, projectId }: Props) {
       <Link
         to="/p/$projectId/ai-visibility/setup"
         params={{ projectId }}
-        className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline lg:col-span-3"
+        className="col-span-full inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
       >
         Track the questions that matter to you every week
         <ArrowRight className="size-4" aria-hidden />

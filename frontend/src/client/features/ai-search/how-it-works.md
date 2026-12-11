@@ -40,4 +40,7 @@
    you** reads the tone of the answers that name the brand (paid, on click).
 5. **Research.** **Test a question** asks one question live before tracking
    it. **Look up any brand** shows how often AI already mentions any brand
-   or domain. Both show the cost first and run only when you submit.
+   or domain. Both show the cost first and run only when you submit. A test
+   answer also lists the pages AI read but did not quote, and says so when
+   one of them is about your brand. A lookup adds the sites ChatGPT checked
+   that it did not quote as often.

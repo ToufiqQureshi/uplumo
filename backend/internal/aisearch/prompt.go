@@ -111,16 +111,35 @@ func shapeSuccess(model string, r llmResponse) ModelSuccess {
 	if fanOut == nil {
 		fanOut = []string{}
 	}
+	citations := extractCitations(r)
 	return ModelSuccess{
 		Status:        "success",
 		Model:         model,
 		ModelName:     r.ModelName,
 		Text:          extractText(r),
-		Citations:     extractCitations(r),
+		Citations:     citations,
 		FanOutQueries: fanOut[:min(len(fanOut), maxFanOutQueries)],
+		PagesRead:     pagesNotCited(r.SearchResults, citations),
 		OutputTokens:  roundOrNil(r.OutputTokens),
 		WebSearch:     r.WebSearch != nil && *r.WebSearch,
 	}
+}
+
+// pagesNotCited lists the pages the model found but left out of its answer:
+// where a page was read and still lost to the pages it cited. A trailing
+// slash does not make a cited page look uncited.
+func pagesNotCited(raw []rawPage, citations []Citation) []FoundPage {
+	cited := map[string]bool{}
+	for _, c := range citations {
+		cited[strings.TrimSuffix(c.URL, "/")] = true
+	}
+	out := []FoundPage{}
+	for _, p := range foundPages(raw, maxDetailPages) {
+		if !cited[strings.TrimSuffix(p.URL, "/")] {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // withHighlightBrand marks the citations that match brand and whether the
@@ -129,6 +148,10 @@ func (s ModelSuccess) withHighlightBrand(brand string) ModelSuccess {
 	citations := make([]Citation, len(s.Citations))
 	copy(citations, s.Citations)
 	s.BrandMentioned = nil
+	if s.PagesRead == nil {
+		// Answers cached before pages were kept: send a list, not null.
+		s.PagesRead = []FoundPage{}
+	}
 	if brand == "" {
 		for i := range citations {
 			citations[i].MatchedBrand = false

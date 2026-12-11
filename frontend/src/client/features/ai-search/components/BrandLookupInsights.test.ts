@@ -94,3 +94,33 @@ it("words the lead for results without counts", () => {
     unbrandedLead(result({ brandedQuestions: 0, unbrandedQuestions: 1 })),
   ).toBe("1 of 1 question where AI named you don't use your name.");
 });
+
+it("lists the sites ChatGPT checked that are not already quoted or the brand's own", () => {
+  const text = render(
+    result({
+      sourceSites: [
+        { domain: "tripadvisor.in", mentions: 30, aiSearchVolume: null },
+      ],
+      retrievedSites: [
+        { domain: "tripadvisor.in", mentions: 9, aiSearchVolume: null },
+        { domain: "www.dellaresorts.com", mentions: 7, aiSearchVolume: null },
+        { domain: "holidify.com", mentions: 4, aiSearchVolume: null },
+      ],
+    }),
+  );
+  expect(text).toContain("Sites ChatGPT checked");
+  expect(text).toContain("holidify.com4 answers");
+  expect(text).not.toContain("tripadvisor.in9");
+  expect(text).not.toContain("dellaresorts");
+});
+
+it("shows the checked sites alone when nothing else came back", () => {
+  const text = render(
+    result({
+      retrievedSites: [
+        { domain: "holidify.com", mentions: 4, aiSearchVolume: null },
+      ],
+    }),
+  );
+  expect(text).toContain("Sites ChatGPT checked");
+});

@@ -310,16 +310,19 @@ type ModelResult interface{ modelResult() }
 
 // ModelSuccess is a model's answer.
 type ModelSuccess struct {
-	Status               string     `json:"status"`
-	Model                string     `json:"model"`
-	ModelName            *string    `json:"modelName"`
-	Text                 string     `json:"text"`
-	Citations            []Citation `json:"citations"`
-	FanOutQueries        []string   `json:"fanOutQueries"`
-	BrandMentioned       *bool      `json:"brandMentioned"`
-	OutputTokens         *int       `json:"outputTokens"`
-	WebSearch            bool       `json:"webSearch"`
-	WebSearchCountryCode *string    `json:"webSearchCountryCode"`
+	Status        string     `json:"status"`
+	Model         string     `json:"model"`
+	ModelName     *string    `json:"modelName"`
+	Text          string     `json:"text"`
+	Citations     []Citation `json:"citations"`
+	FanOutQueries []string   `json:"fanOutQueries"`
+	// PagesRead are pages the model found while searching but did not cite.
+	// They come with the same answer, so showing them costs nothing.
+	PagesRead            []FoundPage `json:"pagesRead"`
+	BrandMentioned       *bool       `json:"brandMentioned"`
+	OutputTokens         *int        `json:"outputTokens"`
+	WebSearch            bool        `json:"webSearch"`
+	WebSearchCountryCode *string     `json:"webSearchCountryCode"`
 }
 
 // ModelError says why a model produced no answer.

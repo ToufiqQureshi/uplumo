@@ -74,6 +74,9 @@ sets `go_ai_tracking_runs.refunded_credits`. Setup's history shows it.
 Form → `POST .../ai-search/prompt-explorer` → one `llm_responses/live` per
 chosen model (ceiling `PromptExplorerCeilingUSD`). Answers are cached per
 workspace, prompt, models and country for 7 days; a repeat is free.
+Each answer also lists **Pages AI read but did not cite**: the provider's
+`search_results` minus the cited URLs (trailing slash ignored), from the same
+response, so 0 extra calls. Answers cached before this show none.
 
 ## Look up any brand: 1 submit = up to 7 LLM Mentions tasks
 
@@ -81,6 +84,9 @@ Form → cost dialog (about the action's credits) → `POST .../brand-lookup` �
 `llm_mentions/target_metrics`, then per platform a mentions sample and top
 pages, plus one comparison per platform with competitors. $0.10 per task +
 $0.001 per row. Cached 24 h per workspace and inputs; one flight per key.
+**Sites ChatGPT checked** reads `search_results_domain` from the same
+`target_metrics` task, minus the brand's own site and the sites already
+listed as quoted: 0 extra calls.
 
 ## AI buttons: up to 15 credits per click
 
