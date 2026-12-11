@@ -40,6 +40,9 @@ const (
 	KindAIOverviewMiss  = "ai_overview_miss"
 	KindAIOverviewCited = "ai_overview_cited"
 	KindAuditIssue      = "audit_issue"
+	KindAINamedUp       = "ai_named_up"
+	KindAINamedDown     = "ai_named_down"
+	KindAISourceGap     = "ai_source_gap"
 	KindTrafficUp       = "traffic_up"
 	KindTrafficDown     = "traffic_down"
 )
@@ -78,6 +81,7 @@ type Sources struct {
 	Rankings      bool `json:"rankings"`
 	Opportunities bool `json:"opportunities"`
 	Audit         bool `json:"audit"`
+	AIVisibility  bool `json:"aiVisibility"`
 }
 
 // Brief is what GrowMy wrote for one website.

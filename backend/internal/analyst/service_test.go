@@ -42,6 +42,9 @@ func (f *fakeReader) Opportunities(context.Context, string, string, time.Time) (
 	return nil, false, nil
 }
 func (f *fakeReader) Audit(context.Context, string) (*AuditData, error) { return f.audit, nil }
+func (f *fakeReader) AIVisibility(context.Context, string, string) (*AIData, error) {
+	return nil, nil
+}
 
 type fakeMailer struct {
 	mu   sync.Mutex

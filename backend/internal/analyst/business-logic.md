@@ -4,6 +4,11 @@
   stored data. It never starts a rank check, audit, keyword lookup or model
   call, so no credits are charged and no provider is billed. Tests assert
   the reader is called once per week per website.
+- **AI visibility lines need real numbers.** The brief calls the share of AI
+  answers naming you up or down only when both checks have at least 5
+  answers and it moved 5 points or more (`aiShareStep`, `minAIAnswers`). The
+  site it names is the one cited most in answers that left you out, counted
+  once per answer, with blog.x.com and x.com as one site.
 - **Preview reuse.** A preview made in the last hour is shown again, so
   repeated clicks do not use up the website's Google API quota.
 - **A paid add-on, not part of any plan** (owner, 9 Dec 2026). Preview and
