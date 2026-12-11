@@ -84,7 +84,7 @@ func TestComposeActionsRankDedupeAndCap(t *testing.T) {
 	}
 	// Each action opens the screen that shows it: the Google Search page for
 	// a page losing clicks, Fix it for a title to rewrite.
-	if b.Actions[0].Path != "/p/p1/search-performance" || b.Actions[1].Path != "/p/p1/search-performance?tab=opportunities" || b.Actions[2].Path != "/p/p1/fix-it" {
+	if !strings.HasPrefix(b.Actions[0].Path, "/p/p1/search-performance?") || b.Actions[1].Path != "/p/p1/search-performance?tab=opportunities" || b.Actions[2].Path != "/p/p1/fix-it" {
 		t.Fatalf("paths = %q, %q, %q", b.Actions[0].Path, b.Actions[1].Path, b.Actions[2].Path)
 	}
 	if !strings.HasSuffix(b.Headline, "Three things are worth doing this week.") {
@@ -99,9 +99,9 @@ func TestComposeActionsRankDedupeAndCap(t *testing.T) {
 // empty one.
 func TestComposeActionScreens(t *testing.T) {
 	cases := []struct{ kind, want string }{
-		{"losing_page", "/p/p1/search-performance"},
-		{"decaying_page", "/p/p1/search-performance"},
-		{"cannibalization", "/p/p1/search-performance"},
+		{"losing_page", "/p/p1/search-performance?pageMatch=equals&pageText=https%3A%2F%2Facme.com%2Fpricing&tab=pages"},
+		{"decaying_page", "/p/p1/search-performance?pageMatch=equals&pageText=https%3A%2F%2Facme.com%2Fpricing&tab=pages"},
+		{"cannibalization", "/p/p1/search-performance?queryMatch=equals&queryText=acme%20price&tab=queries"},
 		{"ctr_gap", "/p/p1/fix-it"},
 	}
 	for _, c := range cases {
