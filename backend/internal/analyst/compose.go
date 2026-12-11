@@ -55,7 +55,7 @@ func Compose(in Inputs) Brief {
 type paths struct{ project string }
 
 func (p paths) base() string          { return "/p/" + p.project }
-func (p paths) nextActions() string   { return p.base() + "/next-actions" }
+func (p paths) fixIt() string         { return p.base() + "/fix-it" }
 func (p paths) opportunities() string { return p.base() + "/search-performance?tab=opportunities" }
 func (p paths) search() string        { return p.base() + "/search-performance" }
 func (p paths) rankings() string      { return p.base() + "/rank-tracking" }
@@ -190,21 +190,21 @@ func searchAction(a SearchAction, p paths) (Item, bool) {
 	case "losing_page":
 		return Item{Kind: KindLosingPage, key: a.Page, Title: "Win back clicks on " + page,
 			Detail: fmt.Sprintf("It got %s fewer clicks than in the 28 days before. Check what changed on the page and who now ranks above it.", whole(monthly)),
-			Path:   p.nextActions(), Impact: monthly}, page != ""
+			Path:   p.search(), Impact: monthly}, page != ""
 	case "decaying_page":
 		detail := "Its clicks fell two periods in a row. Refresh the facts, dates and examples, then check its title still matches what people search."
 		if len(a.Clicks) == 3 {
 			detail = fmt.Sprintf("Its clicks fell two periods in a row (%s, then %s, now %s). Refresh the facts, dates and examples.", whole(a.Clicks[0]), whole(a.Clicks[1]), whole(a.Clicks[2]))
 		}
-		return Item{Kind: KindDecayingPage, key: a.Page, Title: "Refresh " + page, Detail: detail, Path: p.nextActions(), Impact: monthly}, page != ""
+		return Item{Kind: KindDecayingPage, key: a.Page, Title: "Refresh " + page, Detail: detail, Path: p.search(), Impact: monthly}, page != ""
 	case "ctr_gap":
 		return Item{Kind: KindCTRGap, key: a.Page, Title: fmt.Sprintf("Rewrite the Google title and description of %s", page),
 			Detail: fmt.Sprintf("People searching %s see it but click it less than your other pages at that spot. About %s more clicks a month is possible.", quote(a.Subject), whole(monthly)),
-			Path:   p.nextActions(), Impact: monthly}, page != "" && a.Subject != ""
+			Path:   p.fixIt(), Impact: monthly}, page != "" && a.Subject != ""
 	case "cannibalization":
 		return Item{Kind: KindCannibalization, key: a.Subject, Title: fmt.Sprintf("Pick one page for %s", quote(a.Subject)),
 			Detail: "Several of your pages compete for this search, so Google splits its clicks between them. Make one page the answer and link the others to it.",
-			Path:   p.nextActions(), Impact: monthly}, a.Subject != ""
+			Path:   p.search(), Impact: monthly}, a.Subject != ""
 	}
 	return Item{}, false
 }
