@@ -17,7 +17,7 @@ import { Card, CardContent } from "@/client/components/ui/card";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 
 /**
- * The frame of Market research and Test a question: summary, paid-plan gate,
+ * The frame of Look up any brand and Test a question: summary, paid-plan gate,
  * search form, error, then the loading skeleton, the results or the recent
  * searches. The URL holds the active search; the page holds the form state.
  */

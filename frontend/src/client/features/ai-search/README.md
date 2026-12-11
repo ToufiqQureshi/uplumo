@@ -1,7 +1,7 @@
 # AI visibility
 
 One page, `/p/$projectId/ai-visibility`, that shows what ChatGPT, Gemini,
-Google AI Overview, Perplexity and Claude answer when customers ask the
+Google AI Overview, Google AI Mode, Perplexity and Claude answer when customers ask the
 questions a workspace tracks, and who they recommend. Every number links to
 the saved answer behind it.
 
@@ -24,12 +24,15 @@ redirect to the tab that now holds them.
 ## Code map
 
 - `aiVisibilityMetrics.ts`: verdict sentence, share of voice, per-engine
-  rates, the question × engine matrix, cited sites (grouped by registrable
-  domain with `tldts`), and `checkFreshness` (is the latest check older
+  rates, the question × engine matrix, own pages AI cites (`ownCitedPaths`),
+  and `checkFreshness` (is the latest check older
   than its schedule). Pure functions over saved answers.
 - `questionInsights.ts`: per question, what each engine answered, who it
   chose, the pages it cited or only found, and the reasons and next steps
   shown on the Overview cards. Built from `details` (below); pure, free.
+- `sourceTypes.ts`, `components/SourceTypes.tsx`: every site AI cited,
+  sorted into competitor websites, listings and profiles, and articles and
+  other pages, from the saved answers (rules in `business-logic.md`).
 - `alertRules.ts`, `VisibilityAlerts.tsx`: what changed since the
   previous comparable check, on the Overview.
 - `userRequestedRun.ts`: marks a search the customer submitted in this page
@@ -52,5 +55,5 @@ paid answer instead of dropping it: the AI's web searches
 (`fan_out_queries`), pages it found (`search_results`), ads, business cards
 with ratings, products with prices (ChatGPT), and Google's organic results
 next to an AI Overview. Parsed in `backend/internal/aisearch/tracking_details.go`.
-Gemini's scraper returns none of these; Claude and Perplexity return
-searches and found pages.
+Gemini's scraper returns none of these. Claude returns searches and found
+pages; Perplexity's saved answers have found pages but no searches.

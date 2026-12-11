@@ -195,45 +195,6 @@ export function visibilityVerdict(answers: TrackingAnswer[]): Verdict | null {
   };
 }
 
-type CitedSource = {
-  domain: string;
-  /** Answers that cite this domain. */
-  answers: number;
-  /** True when it is the customer's own site. */
-  own: boolean;
-};
-
-/**
- * Sites AI cites across the answers, most cited first. Hosts of one site
- * (www.x.com, blog.x.com) count as that site once per answer.
- */
-export function citedSources(
-  answers: TrackingAnswer[],
-  ownDomain: string,
-): CitedSource[] {
-  const own = citedSite(ownDomain);
-  const counts = new Map<string, number>();
-  for (const a of answers) {
-    if (!measured(a)) continue;
-    const seen = new Set<string>();
-    for (const c of a.citations) {
-      const domain = citedSite(c.domain ?? safeHost(c.url));
-      if (!domain || seen.has(domain)) continue;
-      seen.add(domain);
-      counts.set(domain, (counts.get(domain) ?? 0) + 1);
-    }
-  }
-  return sortBy(
-    [...counts.entries()].map(([domain, n]) => ({
-      domain,
-      answers: n,
-      own: domain === own,
-    })),
-    [(x) => x.answers, "desc"],
-    (x) => x.domain,
-  );
-}
-
 /**
  * How many measured answers cite each page of the customer's own site, keyed
  * by path without a trailing slash ("/" for the home page). Lets the AI
@@ -275,14 +236,6 @@ export function pagePath(path: string): string {
 export function citedSite(host: string): string {
   const bare = host.toLowerCase().replace(/^www\./, "");
   return bare ? (getDomain(bare) ?? bare) : "";
-}
-
-function safeHost(url: string): string {
-  try {
-    return new URL(url).hostname.toLowerCase();
-  } catch {
-    return "";
-  }
 }
 
 /** A check's day with the month spelled out: "27 Nov 2026", never 11/10. */

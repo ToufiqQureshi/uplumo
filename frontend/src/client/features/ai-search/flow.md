@@ -8,7 +8,7 @@ everything in the browser from
 those answers (`aiVisibilityMetrics.ts`, `insights/*.ts`). Share of voice
 comes from the tracked brands in those answers, not from a provider call.
 
-Test a question and Market research read their search from the URL but buy
+Test a question and Look up any brand read their search from the URL but buy
 nothing until the customer submits the form in this page load
 (`userRequestedRun.ts`). A reload, bookmark, shared link, redirect from an
 old URL or a "recent searches" link only fills the form.
@@ -20,6 +20,13 @@ from the saved answers and their `details`. The data arrives with the
 answer the check already bought (DataForSEO returns it in the same
 `task_get`), so keeping it costs nothing; buttons only open the Content
 Editor, the page in the editor or an external site.
+
+## Where AI gets its answers: 0 paid calls
+
+`classifySources` (`sourceTypes.ts`) sorts every site the saved answers cite
+(the customer's own site left out) into competitor websites, listings and
+profiles, and articles and other pages, and counts for each the answers that
+cite it and those that do not name the customer. Browser only; no request.
 
 ## Visitors from AI: 0 paid calls
 
@@ -68,7 +75,7 @@ Form → `POST .../ai-search/prompt-explorer` → one `llm_responses/live` per
 chosen model (ceiling `PromptExplorerCeilingUSD`). Answers are cached per
 workspace, prompt, models and country for 7 days; a repeat is free.
 
-## Market research: 1 submit = up to 7 LLM Mentions tasks
+## Look up any brand: 1 submit = up to 7 LLM Mentions tasks
 
 Form → cost dialog (about the action's credits) → `POST .../brand-lookup` →
 `llm_mentions/target_metrics`, then per platform a mentions sample and top

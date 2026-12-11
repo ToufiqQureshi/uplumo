@@ -26,9 +26,13 @@
      Analytics) and the pages they landed on; a page AI also cites in the
      saved answers says "AI cites this page in N answers". Hidden when AI
      sent nobody;
-   - share of voice (only with competitors), a bar per engine and the sites
-     AI cites most. Hosts of one site (www., blog., a proxy subdomain) count
-     as one site.
+   - where AI gets its answers: every site AI cited, in three groups.
+     **Competitor websites** (a business's own site), **Listings and
+     profiles** (a directory, review or profile page about one business,
+     saying whether AI read a page about you there) and **Articles and
+     other pages**. Each site shows how many answers cite it and how many of
+     those leave you out. Hosts of one site (www., blog.) count as one;
+   - share of voice (only with competitors) and a bar per engine.
 4. **Answers.** A grid of questions × engines. Each cell says Named, Linked
    only, Not named or No answer. Click it to read what the engine actually
    said, who it recommended and which sources it trusted. Filter to "AI
