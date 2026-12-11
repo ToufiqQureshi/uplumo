@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -27,20 +27,17 @@ import {
 } from "@/client/features/reports/reportScheduleApi";
 import {
   analystKey,
-  formatChange,
-  formatCount,
-  formatPeriod,
   getOverview,
-  previewBrief,
   saveSchedule,
   WEEKDAYS,
   type AnalystOverview,
-  type Brief,
-  type BriefItem,
 } from "./analystApi";
+import { getReport, reportKey } from "./growmyAgentApi";
+import { GrowMyReport } from "./GrowMyReport";
+import { GrowMyWork } from "./GrowMyWork";
 import { daysLeft, RifzaAddOnCard } from "./RifzaAddOnCard";
 import { GrowMyMemory } from "./GrowMyMemory";
-import { RifzaChat } from "./RifzaChat";
+import { RifzaChat, type QuickItems } from "./RifzaChat";
 import { useCanManageBilling } from "@/client/features/team/organizationQueries";
 
 // Passed to Select as items so the closed trigger shows "Monday", not "1".
@@ -82,41 +79,48 @@ export function WeekdaySelect({
   );
 }
 
-/** GrowMy's page: this week's brief and the weekly email. Nothing here spends
- *  credits: the brief is built from free reads and stored data. */
+/**
+ * GrowMy's page. GrowMy works as an agent: its report says what changed,
+ * why it matters and what to do; its work list holds what it proposes for
+ * your approval; the chat and what it knows sit beside them. Opening the
+ * page spends nothing.
+ */
 export function RifzaPage({ projectId }: { projectId: string }) {
-  const client = useQueryClient();
   const canManageBilling = useCanManageBilling();
   const overview = useQuery({
     queryKey: analystKey(projectId),
     queryFn: () => getOverview(projectId),
     retry: false,
   });
-  const preview = useMutation({
+  const reportState = useQuery({
+    queryKey: reportKey(projectId),
+    queryFn: () => getReport(projectId),
     retry: false,
-    meta: { errorToast: false },
-    mutationFn: () => previewBrief(projectId),
-    onSuccess: () =>
-      client.invalidateQueries({ queryKey: analystKey(projectId) }),
+    enabled: overview.data?.allowed === true,
   });
+  const [prefill, setPrefill] = useState<{ text: string; at: number } | null>(
+    null,
+  );
+  const chatRef = useRef<HTMLDivElement>(null);
   const data = overview.data;
-  const shown = preview.data ?? data?.latest ?? null;
+  const findings = reportState.data?.latest?.report?.findings;
+  const quick: QuickItems | null = findings
+    ? {
+        actions: findings.filter((f) => f.group === "action"),
+        wins: findings.filter((f) => f.group === "win"),
+        watch: findings.filter((f) => f.group === "watch"),
+      }
+    : (data?.latest?.brief ?? null);
+  const ask = (text: string) => {
+    setPrefill({ text, at: Date.now() });
+    chatRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-6">
+    <div className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-6">
       <PageHeader
         title="GrowMy"
-        description="Your AI SEO analyst. Every week GrowMy reads your Google data, tracked keywords, opportunities and site audit and tells you what changed and what to do first (no credits). Ask GrowMy anything about your website below."
-        actions={
-          <Button
-            disabled={preview.isPending || data?.allowed === false}
-            onClick={() => preview.mutate()}
-          >
-            {preview.isPending
-              ? "Reading your data…"
-              : "Preview this week's brief"}
-          </Button>
-        }
+        description="Your AI SEO agent. GrowMy reads your Google data, rankings, opportunities and site audit, tells you what changed and why, proposes the work, and does it once you approve."
       />
       {overview.isError ? (
         <p role="alert" className="text-sm text-destructive">
@@ -141,24 +145,23 @@ export function RifzaPage({ projectId }: { projectId: string }) {
           </Link>
         </p>
       ) : null}
-      {preview.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {getStandardErrorMessage(preview.error)}
-        </p>
-      ) : null}
-      {shown?.brief ? (
-        <BriefView brief={shown.brief} />
-      ) : data?.allowed ? (
-        <Card>
-          <CardContent className="py-8 text-sm text-muted-foreground">
-            No brief yet. Click “Preview this week's brief” to see what GrowMy
-            finds.
-          </CardContent>
-        </Card>
-      ) : null}
-      {data?.allowed ? <GrowMyMemory projectId={projectId} /> : null}
       {data?.allowed ? (
-        <RifzaChat projectId={projectId} brief={shown?.brief ?? null} />
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+          <div className="min-w-0 space-y-6">
+            <GrowMyReport projectId={projectId} onAsk={ask} />
+            <GrowMyWork projectId={projectId} />
+          </div>
+          <aside className="min-w-0 space-y-6">
+            <div ref={chatRef} className="scroll-mt-4">
+              <RifzaChat
+                projectId={projectId}
+                brief={quick}
+                prefill={prefill}
+              />
+            </div>
+            <GrowMyMemory projectId={projectId} />
+          </aside>
+        </div>
       ) : null}
       {data ? (
         <ScheduleCard
@@ -171,68 +174,6 @@ export function RifzaPage({ projectId }: { projectId: string }) {
         <History state={data} />
       ) : null}
     </div>
-  );
-}
-
-function BriefView({ brief }: { brief: Brief }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardDescription>
-          {formatPeriod(brief.periodStart, brief.periodEnd)}, against the 28
-          days before
-        </CardDescription>
-        <CardTitle className="text-xl leading-snug">{brief.headline}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {brief.numbers.length > 0 ? (
-          <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            {brief.numbers.map((n) => {
-              const change = formatChange(n);
-              return (
-                <div key={n.label} className="space-y-1">
-                  <dt className="text-xs text-muted-foreground">{n.label}</dt>
-                  <dd className="text-2xl font-semibold tabular-nums">
-                    {formatCount(n.value)}
-                    {change ? (
-                      <span className="ml-2 text-sm font-normal text-muted-foreground">
-                        {change}
-                      </span>
-                    ) : null}
-                  </dd>
-                </div>
-              );
-            })}
-          </dl>
-        ) : null}
-        <Section title="Do this week" items={brief.actions} />
-        <Section title="Wins" items={brief.wins} />
-        <Section title="Watch" items={brief.watch} />
-      </CardContent>
-    </Card>
-  );
-}
-
-function Section({ title, items }: { title: string; items: BriefItem[] }) {
-  if (items.length === 0) return null;
-  return (
-    <section className="space-y-2">
-      <h2 className="text-sm font-semibold">{title}</h2>
-      <ol className="space-y-3">
-        {items.map((item) => (
-          <li key={item.title} className="rounded-md border p-3">
-            <a href={item.path} className="font-medium hover:underline">
-              {item.title}
-            </a>
-            {item.detail ? (
-              <p className="mt-1 text-sm text-muted-foreground">
-                {item.detail}
-              </p>
-            ) : null}
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }
 

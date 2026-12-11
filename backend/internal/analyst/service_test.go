@@ -28,6 +28,7 @@ import (
 type fakeReader struct {
 	reads  atomic.Int32
 	search *SearchData
+	audit  *AuditData
 	err    error
 }
 
@@ -40,7 +41,7 @@ func (f *fakeReader) Rankings(context.Context, string) (*RankData, error)     { 
 func (f *fakeReader) Opportunities(context.Context, string, string, time.Time) ([]OpportunityItem, bool, error) {
 	return nil, false, nil
 }
-func (f *fakeReader) Audit(context.Context, string) (*AuditData, error) { return nil, nil }
+func (f *fakeReader) Audit(context.Context, string) (*AuditData, error) { return f.audit, nil }
 
 type fakeMailer struct {
 	mu   sync.Mutex

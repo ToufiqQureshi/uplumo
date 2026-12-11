@@ -96,12 +96,6 @@ export function saveSchedule(
   return apiRequest(path(projectId, "schedule"), overviewSchema, "POST", input);
 }
 
-/** Writes this week's brief from free reads (0 credits). A preview from the
- *  last hour is returned again. */
-export function previewBrief(projectId: string) {
-  return apiRequest(path(projectId, "preview"), recordSchema, "POST", {});
-}
-
 export const WEEKDAYS = [
   "Sunday",
   "Monday",

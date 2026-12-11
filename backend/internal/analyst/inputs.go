@@ -64,6 +64,15 @@ type SearchData struct {
 	Actions     []SearchAction
 	Gains       []QueryGain
 	TopPages    []PageClicks
+	// Trend is the window's clicks and impressions per day, oldest first.
+	Trend []DayPoint
+}
+
+// DayPoint is one day of Search Console traffic.
+type DayPoint struct {
+	Date        string  `json:"date"`
+	Clicks      float64 `json:"clicks"`
+	Impressions float64 `json:"impressions"`
 }
 
 // PageClicks is one page's Google search traffic in the window.

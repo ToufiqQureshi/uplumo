@@ -27,8 +27,10 @@ type Deps struct {
 }
 
 // Mount registers GrowMy's routes under a project. Every route is a POST with
-// a JSON body. Only chat/ask can start paid work; overview, schedule, preview,
-// chat/turns, chat/clear and memory/* read and write rows or make free reads.
+// a JSON body. Only chat/ask and report/write can start paid work; overview,
+// schedule, preview,
+// chat/turns, chat/clear, memory/* and tasks/* read and write rows or make free
+// reads. report/write pays for one model call per website per week.
 func Mount(mux *http.ServeMux, d Deps) {
 	if d.Logger == nil {
 		d.Logger = slog.Default()
@@ -122,6 +124,56 @@ func Mount(mux *http.ServeMux, d Deps) {
 		}
 		return r.svc.DeleteFact(r.ctx, r.org, r.project, in.ID)
 	})))
+	// GrowMy's report: reading is free; write pays for one model call, once
+	// per website per week.
+	mux.Handle(base+"report", protect(handle(d, func(r request) (any, error) {
+		if err := r.decode(&struct{}{}); err != nil {
+			return nil, err
+		}
+		return r.svc.Reports(r.ctx, r.org, r.project)
+	})))
+	mux.Handle(base+"report/write", protect(handle(d, func(r request) (any, error) {
+		if err := r.decode(&struct{}{}); err != nil {
+			return nil, err
+		}
+		_ = http.NewResponseController(r.w).SetWriteDeadline(time.Now().Add(chatTimeout + 15*time.Second))
+		ctx, cancel := context.WithTimeout(r.ctx, chatTimeout)
+		defer cancel()
+		return r.svc.WriteReport(ctx, r.org, r.project)
+	})))
+	// GrowMy's work: proposals the owner approves. A site audit costs no
+	// credits.
+	mux.Handle(base+"tasks", protect(handle(d, func(r request) (any, error) {
+		if err := r.decode(&struct{}{}); err != nil {
+			return nil, err
+		}
+		tasks, err := r.svc.Tasks(r.ctx, r.org, r.project)
+		return map[string]any{"tasks": tasks}, err
+	})))
+	mux.Handle(base+"tasks/approve", protect(handle(d, func(r request) (any, error) {
+		var in struct {
+			ID string `json:"id"`
+		}
+		if err := r.decode(&in); err != nil {
+			return nil, err
+		}
+		user, ok := auth.UserFromContext(r.ctx)
+		if !ok {
+			return nil, errors.New("growmy task request without user")
+		}
+		tasks, err := r.svc.ApproveTask(r.ctx, r.org, r.project, user.ID, in.ID)
+		return map[string]any{"tasks": tasks}, err
+	})))
+	mux.Handle(base+"tasks/dismiss", protect(handle(d, func(r request) (any, error) {
+		var in struct {
+			ID string `json:"id"`
+		}
+		if err := r.decode(&in); err != nil {
+			return nil, err
+		}
+		tasks, err := r.svc.DismissTask(r.ctx, r.org, r.project, in.ID)
+		return map[string]any{"tasks": tasks}, err
+	})))
 }
 
 type request struct {
@@ -162,6 +214,8 @@ func writeResult(logger *slog.Logger, w http.ResponseWriter, r *http.Request, re
 	case spend.WriteHTTPError(w, err):
 	case errors.Is(err, ErrChatUnavailable):
 		httpx.WriteError(w, http.StatusServiceUnavailable, "chat_unavailable", "GrowMy's chat is not set up on this server yet.")
+	case errors.Is(err, ErrReportRunning):
+		httpx.WriteError(w, http.StatusConflict, "report_running", "GrowMy is still writing this week's report.")
 	case errors.Is(err, ErrTurnRunning):
 		httpx.WriteError(w, http.StatusConflict, "turn_running", "GrowMy is still answering this question.")
 	case errors.Is(err, ErrUnavailable):

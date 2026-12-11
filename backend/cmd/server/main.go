@@ -466,7 +466,7 @@ func run(logger *slog.Logger) (err error) {
 	} else {
 		logger.Warn("monthly client reports not configured; they stay off until LOOPS_TRANSACTIONAL_MONTHLY_REPORT_ID and LOOPS_API_KEY are set")
 	}
-	analystSvc := buildAnalyst(ctx, cfg, logger, db, gscService, ga4Svc, rankTrackingService, gateSvc)
+	analystSvc := buildAnalyst(cfg, logger, db, gscService, ga4Svc, rankTrackingService, gateSvc)
 	if strings.TrimSpace(cfg.OpenRouterAPIKey) != "" {
 		// GrowMy's chat: DeepSeek on OpenRouter plus DataForSEO lookups, held
 		// and charged per step to the GrowMy add-on's credits.
@@ -475,6 +475,11 @@ func run(logger *slog.Logger) (err error) {
 			analystSvc.Chat.DFS = dfClient
 		}
 	}
+	if auditSvc != nil {
+		analystSvc.Audits = growmyAudits{svc: auditSvc}
+	}
+	// The job starts once the service is fully wired: it reads the model.
+	go analystSvc.Run(ctx)
 	// The free audit reads Chrome field data only when a CrUX key is set;
 	// without one its Core Web Vitals check reports "not measured".
 	freeChecker := audit.NewPageChecker(audit.NewGuard())
@@ -768,7 +773,7 @@ func buildOpportunities(ctx context.Context, logger *slog.Logger, db *pgxpool.Po
 // buildAnalyst wires GrowMy, the weekly SEO analyst. Briefs are written from
 // free reads only. Without the Loops template GrowMy still previews briefs on
 // screen and sends nothing.
-func buildAnalyst(ctx context.Context, cfg config.Config, logger *slog.Logger, db *pgxpool.Pool, gscSvc *gsc.Service, ga4Svc *ga4.Service, ranks *ranktracking.Service, gate *billing.Service) *analyst.Service {
+func buildAnalyst(cfg config.Config, logger *slog.Logger, db *pgxpool.Pool, gscSvc *gsc.Service, ga4Svc *ga4.Service, ranks *ranktracking.Service, gate *billing.Service) *analyst.Service {
 	svc := &analyst.Service{
 		DB: db, Logger: logger, PublicURL: cfg.PublicURL.String(),
 		Reader: analyst.Services{GSC: gscSvc, GA4: ga4Svc, Ranks: ranks, Opps: &opportunities.Store{DB: db}, Audits: audit.NewRepository(db)},
@@ -791,7 +796,6 @@ func buildAnalyst(ctx context.Context, cfg config.Config, logger *slog.Logger, d
 		if svc.RenewTemplateID == "" {
 			logger.Warn("GrowMy renewal reminders not configured; set LOOPS_TRANSACTIONAL_RIFZA_RENEW_ID")
 		}
-		go svc.Run(ctx)
 	} else {
 		logger.Warn("GrowMy weekly emails not configured; they stay off until LOOPS_TRANSACTIONAL_ANALYST_WEEKLY_ID and LOOPS_API_KEY are set")
 	}
@@ -1002,4 +1006,33 @@ func newDashboardOverview(db *pgxpool.Pool, backlinksSvc *backlinks.Service) *da
 		svc.Backlinks = backlinksSvc
 	}
 	return svc
+}
+
+// growmyAudits lets GrowMy start the site audits the owner approves, with
+// the same plan limits as the Site Audit screen.
+type growmyAudits struct{ svc *audit.Service }
+
+func (a growmyAudits) Start(ctx context.Context, org, projectID, userID, startURL string) (string, error) {
+	tier, err := a.svc.ResolveAuditLimitTier(ctx, org)
+	if err == nil {
+		var res audit.StartAuditResult
+		res, err = a.svc.StartAudit(ctx, audit.StartAuditInput{ActorUserID: userID, OrganizationID: org, ProjectID: projectID, StartURL: startURL, LighthouseStrategy: audit.LighthouseAuto, LimitTier: tier})
+		if err == nil {
+			return res.AuditID, nil
+		}
+	}
+	switch {
+	case errors.Is(err, audit.ErrPaymentRequired):
+		return "", analyst.ValidationError("Site audits need a paid plan.")
+	case errors.Is(err, audit.ErrAuditAlreadyRunning), errors.Is(err, audit.ErrAuditCapacityReached):
+		return "", analyst.ValidationError("Another site audit is running. Try again when it finishes.")
+	case errors.Is(err, audit.ErrStartURLInvalid), errors.Is(err, audit.ErrCrawlTargetBlocked):
+		return "", analyst.ValidationError("The website's address cannot be crawled. Check it in the project settings.")
+	}
+	return "", err
+}
+
+func (a growmyAudits) Status(ctx context.Context, auditID, projectID string) (string, error) {
+	st, err := a.svc.GetStatus(ctx, auditID, projectID)
+	return st.Status, err
 }
