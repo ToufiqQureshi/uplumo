@@ -87,6 +87,7 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 - **AI visibility**: source types by data rules (default) or one DeepSeek
   call per new domain, cached globally (needs "haan"). Sentiment: nobody has
   clicked it since 20 Nov; remove it or run it with every check (paid).
+  GrowMy AI thresholds (5 points, 5 answers in #429) are defaults; confirm.
 - **Doc guard test**: a CI test that fails when a feature doc names a file,
   route or table that does not exist (changes CI, needs "haan").
 - Railway log "provider outcome unknown; reservation needs reconciliation"
@@ -105,6 +106,22 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   GrowMy fact has no undo; failed-payment recovery email copy.
 
 ## Recent sessions
+
+### 11 Dec 2026 (evening): AI visibility PRs, open-seo comparison
+
+- Owner: use the DataForSEO MCP freely, take ideas from open-seo, and be
+  better at showing data and giving value, not at feature count. "PR bana
+  sab kar … aaj raat tak pura complete": separate branch per PR allowed.
+- open-seo leaves the insight work to an agent (MCP and skills). Uplumo
+  explains the data on its own screens.
+- Stack, merge in this order: #426 (AI traffic) → #427 (source groups plus
+  "page AI read" links) → #428 (Prompt Explorer "pages AI read but did not
+  cite", Brand Lookup "Sites ChatGPT checked"). #429 (GrowMy brief reads the
+  AI check: named share ±5 points, top site citing others) is separate,
+  on main. All of them add 0 paid calls.
+- Not built: Search Console's AI performance (a `generativeAi` scope,
+  reported 9 Dec). Google's docs were unreachable from the cloud session, so
+  test it locally first.
 
 ### 11 Dec 2026: AI visibility made useful, docs cleanup
 
@@ -137,10 +154,3 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 - "What GrowMy knows" (30 facts), five questions one at a time (free), free
   `remember` tool; typical answer +2–3 GrowMy credits, worst ~+20. Code
   names `rifza_*` stay so payments and data keep working.
-
-### 8–9 Dec 2026: GrowMy add-on billing, Fix-it Webflow/Wix/Shopify
-
-- Built add-on billing, chat (DeepSeek V4 Pro on OpenRouter, three paid
-  DataForSEO lookups max per answer), Fix-it core + Webflow, Wix and Shopify
-  via installed apps. Loops templates, Shopify and Wix apps, Railway
-  variables set in Chrome with the owner logged in.
