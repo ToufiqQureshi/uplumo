@@ -85,9 +85,7 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 - **Cloudflare**: managed robots.txt blocks ChatGPT-User, GPTBot, ClaudeBot,
   Perplexity and others while the app allows them; no HSTS header (11 Dec).
 - **AI visibility**: source types by data rules (default) or one DeepSeek
-  call per new domain, cached globally (needs "haan"). Sentiment: nobody has
-  clicked it since 20 Nov; remove it or run it with every check (paid).
-  GrowMy AI thresholds (5 points, 5 answers in #429) are defaults; confirm.
+  call per new domain, cached globally (needs "haan").
 - **Doc guard test**: a CI test that fails when a feature doc names a file,
   route or table that does not exist (changes CI, needs "haan").
 - Railway log "provider outcome unknown; reservation needs reconciliation"
@@ -99,9 +97,9 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   `.agents/product-marketing.md` ("Owner to fill").
 - Marketing suite (Instagram → Email → WhatsApp → Ads): order not
   confirmed; Meta and Google Ads approvals only he can start (18 Nov).
-- Smaller asks still open: deleting a GrowMy fact has no undo;
-  failed-payment recovery email copy. In PRs: audit "checks queued" as a
-  notice (#430), no packs for staff workspaces (#431). Checked 11 Dec and
+- Smaller asks still open: failed-payment recovery email copy. In PRs:
+  audit "checks queued" as a notice (#430), no packs for staff workspaces
+  (#431), undo a deleted GrowMy fact (#432). Checked 11 Dec and
   already fine: GA4 report cache is 30 min, the Google breaker is per user,
   and receipts say Razorpay because only Razorpay payments get Uplumo
   receipts (Paddle sends its own invoice).
@@ -127,6 +125,12 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 - Not built: Search Console's AI performance (a `generativeAi` scope,
   reported 9 Dec). Google's docs were unreachable from the cloud session, so
   test it locally first.
+- Owner answered "haan … jo sahi lagey kar achhe se": Search Console AI is
+  tested on his machine on 12 Dec, then built; GrowMy AI thresholds stay
+  5 points / 5 answers; fact delete gets Undo (#432). Sentiment kept as is:
+  a click, at most 15 credits, each answer classified once. Not removed,
+  because he asked for AI Sentiment. Not run with every check, because
+  nothing paid fires without a click.
 
 ### 11 Dec 2026: AI visibility made useful, docs cleanup
 
