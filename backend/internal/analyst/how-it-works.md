@@ -16,7 +16,9 @@
 3. **GrowMy's work** lists what GrowMy proposes, such as a site audit when
    there is none or the last is over 30 days old. Nothing runs until you click
    **Approve**; **Not now** drops it. A site audit uses no credits; you can
-   watch it in Site Audit, and GrowMy marks it done when it finishes.
+   watch it in Site Audit, and GrowMy marks it done when it finishes. GrowMy
+   proposes no audit until the website's address is in the project settings.
+   If an approved task cannot start, GrowMy says why; **Dismiss** clears it.
 4. **Ask GrowMy**, beside the report. Quick replies ("What should I do
    first?", "What went well?", "What should I watch?") come from the report
    and are free. Type any question about your website: GrowMy reads your

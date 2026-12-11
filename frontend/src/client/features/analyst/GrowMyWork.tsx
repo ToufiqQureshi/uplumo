@@ -150,9 +150,19 @@ function TaskRow(props: {
           See the results
         </Button>
       ) : (
-        <p role="alert" className="text-sm text-destructive">
-          {task.error}
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="alert" className="text-sm text-destructive">
+            {task.error}
+          </p>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={props.busy}
+            onClick={props.onDismiss}
+          >
+            Dismiss
+          </Button>
+        </div>
       )}
     </li>
   );

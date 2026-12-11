@@ -128,11 +128,13 @@ func (s *Service) proposeTask(ctx context.Context, org, projectID, kind, reason 
 }
 
 // proposeFromInputs proposes the work the week's data calls for: an audit
-// when there is none, or the last is over 30 days old.
-func (s *Service) proposeFromInputs(ctx context.Context, org, projectID string, in Inputs) {
-	if s.Audits == nil {
+// when there is none, or the last is over 30 days old. A website without an
+// address cannot be audited, so nothing is proposed for it.
+func (s *Service) proposeFromInputs(ctx context.Context, org string, p project, in Inputs) {
+	if s.Audits == nil || cleanDomain(p.Domain) == "" {
 		return
 	}
+	projectID := p.ID
 	reason := ""
 	switch {
 	case in.Audit == nil:
@@ -200,13 +202,14 @@ func (s *Service) startTask(ctx context.Context, org string, p project, userID, 
 	}
 }
 
-// DismissTask drops a proposal the owner does not want.
+// DismissTask drops a proposal the owner does not want, or a failed task
+// the owner has read.
 func (s *Service) DismissTask(ctx context.Context, org, projectID, id string) ([]Task, error) {
 	if err := s.memoryAccess(ctx, org, projectID); err != nil {
 		return nil, err
 	}
 	tag, err := s.DB.Exec(ctx, `UPDATE go_growmy_tasks SET status = 'dismissed', updated_at = now()
-		WHERE id = $1 AND organization_id = $2 AND project_id = $3 AND status = 'proposed'`, id, org, projectID)
+		WHERE id = $1 AND organization_id = $2 AND project_id = $3 AND status IN ('proposed', 'failed')`, id, org, projectID)
 	if err != nil {
 		return nil, fmt.Errorf("dismiss growmy task: %w", err)
 	}
@@ -218,10 +221,14 @@ func (s *Service) DismissTask(ctx context.Context, org, projectID, id string) ([
 
 // proposeAuditTool is the chat's propose_site_audit tool. Free: it only
 // adds a proposal the owner approves on the screen.
-func (s *Service) proposeAuditTool(ctx context.Context, org, projectID, reason string) string {
+func (s *Service) proposeAuditTool(ctx context.Context, org string, p project, reason string) string {
 	if s.Audits == nil {
 		return "Not proposed: site audits are not set up on this server."
 	}
+	if cleanDomain(p.Domain) == "" {
+		return "Not proposed: this website has no address yet. Tell the owner to add it in the project settings, then a site audit can run."
+	}
+	projectID := p.ID
 	if strings.TrimSpace(reason) == "" {
 		reason = "GrowMy suggested it in the chat."
 	}

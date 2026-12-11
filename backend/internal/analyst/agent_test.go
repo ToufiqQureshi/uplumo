@@ -286,6 +286,32 @@ func TestARecentAuditIsNotProposedAgain(t *testing.T) {
 	}
 }
 
+// A website with no address cannot be audited, so GrowMy proposes no audit
+// for it: neither from the report nor from the chat.
+func TestNoAuditIsProposedForAWebsiteWithoutAnAddress(t *testing.T) {
+	c, audits := newAgentEnv(t,
+		reportReply(explained),
+		askTools(toolCall("propose_site_audit", `{"reason":"Find broken pages"}`)),
+		openrouter.Result{Text: "Add your website's address first.", Usage: openrouter.Usage{CostUSD: 0.001}},
+	)
+	if _, err := c.db.Exec(t.Context(), `UPDATE projects SET domain = '' WHERE id = $1`, c.project); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.svc.WriteReport(t.Context(), c.org, c.project); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.ask(t, "k1", "Are my pages broken?", false); err != nil {
+		t.Fatal(err)
+	}
+	if tasks, _ := c.svc.Tasks(t.Context(), c.org, c.project); len(tasks) != 0 || audits.starts() != 0 {
+		t.Fatalf("tasks = %+v, starts %d", tasks, audits.starts())
+	}
+	last := c.llm.reqs[len(c.llm.reqs)-1].Messages
+	if got := last[len(last)-1].Content; !strings.Contains(got, "no address yet") {
+		t.Fatalf("tool result = %q", got)
+	}
+}
+
 func TestDismissedAndFailedTasks(t *testing.T) {
 	c, audits := newAgentEnv(t)
 	if _, err := c.svc.proposeTask(t.Context(), c.org, c.project, TaskSiteAudit, "why"); err != nil {
@@ -310,6 +336,21 @@ func TestDismissedAndFailedTasks(t *testing.T) {
 	tasks, err = c.svc.ApproveTask(t.Context(), c.org, c.project, c.user, tasks[0].ID)
 	if err != nil || tasks[0].Status != TaskFailed || !strings.Contains(tasks[0].Error, "Another site audit") {
 		t.Fatalf("failed start = %+v, %v", tasks[0], err)
+	}
+	// The owner clears a failed task once read; a running one cannot be.
+	if tasks, err = c.svc.DismissTask(t.Context(), c.org, c.project, tasks[0].ID); err != nil || tasks[0].Status != TaskDismissed {
+		t.Fatalf("dismiss failed = %+v, %v", tasks, err)
+	}
+	audits.fail = nil
+	if _, err := c.svc.proposeTask(t.Context(), c.org, c.project, TaskSiteAudit, "why"); err != nil {
+		t.Fatal(err)
+	}
+	tasks, _ = c.svc.Tasks(t.Context(), c.org, c.project)
+	if tasks, err = c.svc.ApproveTask(t.Context(), c.org, c.project, c.user, tasks[0].ID); err != nil || tasks[0].Status != TaskRunning {
+		t.Fatalf("running = %+v, %v", tasks, err)
+	}
+	if _, err := c.svc.DismissTask(t.Context(), c.org, c.project, tasks[0].ID); !errors.Is(err, ErrTaskNotOpen) {
+		t.Fatalf("dismiss running = %v", err)
 	}
 }
 

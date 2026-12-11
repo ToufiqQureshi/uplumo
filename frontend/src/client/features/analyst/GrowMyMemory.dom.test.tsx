@@ -163,6 +163,28 @@ it("deletes a fact", async () => {
   expect(host.textContent).not.toContain("Leather bags");
 });
 
+it("cancels an edit without saving, by button or Escape", async () => {
+  vi.mocked(getMemory).mockResolvedValue(known);
+  await show();
+  for (const leave of ["button", "escape"]) {
+    await act(async () => button("Edit: Leather bags").click());
+    const input = host.querySelector<HTMLInputElement>(
+      'input[aria-label="Edit fact"]',
+    )!;
+    await type(input, "Changed");
+    await act(async () => {
+      if (leave === "button") button("Cancel").click();
+      else
+        input.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        );
+    });
+    expect(host.querySelector('input[aria-label="Edit fact"]')).toBeNull();
+    expect(host.textContent).toContain("Leather bags");
+    expect(host.textContent).not.toContain("Changed");
+  }
+});
+
 it("keeps what was typed when GrowMy refuses it", async () => {
   vi.mocked(getMemory).mockResolvedValue(known);
   vi.mocked(addFact).mockRejectedValue(

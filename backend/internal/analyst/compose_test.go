@@ -82,14 +82,36 @@ func TestComposeActionsRankDedupeAndCap(t *testing.T) {
 			t.Fatalf("action %d = %q, want %q", i, b.Actions[i].Title, title)
 		}
 	}
-	if b.Actions[1].Path != "/p/p1/search-performance?tab=opportunities" || b.Actions[0].Path != "/p/p1/next-actions" {
-		t.Fatalf("paths = %q, %q", b.Actions[0].Path, b.Actions[1].Path)
+	// Each action opens the screen that shows it: the Google Search page for
+	// a page losing clicks, Fix it for a title to rewrite.
+	if b.Actions[0].Path != "/p/p1/search-performance" || b.Actions[1].Path != "/p/p1/search-performance?tab=opportunities" || b.Actions[2].Path != "/p/p1/fix-it" {
+		t.Fatalf("paths = %q, %q, %q", b.Actions[0].Path, b.Actions[1].Path, b.Actions[2].Path)
 	}
 	if !strings.HasSuffix(b.Headline, "Three things are worth doing this week.") {
 		t.Fatalf("headline = %q", b.Headline)
 	}
 	if !b.Sources.SearchConsole || !b.Sources.Opportunities || b.Sources.Analytics {
 		t.Fatalf("sources = %+v", b.Sources)
+	}
+}
+
+// Every Search Console action opens a screen that shows that work, never an
+// empty one.
+func TestComposeActionScreens(t *testing.T) {
+	cases := []struct{ kind, want string }{
+		{"losing_page", "/p/p1/search-performance"},
+		{"decaying_page", "/p/p1/search-performance"},
+		{"cannibalization", "/p/p1/search-performance"},
+		{"ctr_gap", "/p/p1/fix-it"},
+	}
+	for _, c := range cases {
+		in := Inputs{ProjectID: "p1", Search: &SearchData{Actions: []SearchAction{
+			{Kind: c.kind, Page: "https://acme.com/pricing", Subject: "acme price", Impact: 20},
+		}}}
+		b := Compose(in)
+		if len(b.Actions) != 1 || b.Actions[0].Path != c.want {
+			t.Fatalf("%s: actions = %+v, want path %q", c.kind, b.Actions, c.want)
+		}
 	}
 }
 

@@ -270,7 +270,7 @@ func (s *Service) composeReport(ctx context.Context, org string, p project, id s
 	if err != nil {
 		return Report{}, 0, err
 	}
-	s.proposeFromInputs(ctx, org, p.ID, in)
+	s.proposeFromInputs(ctx, org, p, in)
 	brief := Compose(in)
 	report := Report{
 		Week: brief.Week, GeneratedAt: now, PeriodStart: brief.PeriodStart, PeriodEnd: brief.PeriodEnd,
