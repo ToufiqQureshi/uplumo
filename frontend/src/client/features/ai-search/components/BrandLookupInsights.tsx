@@ -17,20 +17,19 @@ const MAX_ROWS = 8;
 
 /**
  * The three answers a business owner needs from a lookup: where AI already
- * recommends them to people who did not search their name, which sites AI
- * reads about them (where to be listed and reviewed), and which brands it
- * names beside them. All come with the lookup; showing them buys nothing.
+ * recommends them, which sites appear as citations or search results, and
+ * which brands it names beside them. The lookup already returns these data.
  */
 export function BrandLookupInsights({ result, projectId }: Props) {
   const ownHost = result.resolvedTarget.toLowerCase().replace(/^www\./, "");
+  const citedDomains = new Set(result.sourceSites.map((site) => site.domain));
   const sites = result.sourceSites
     .filter((site) => !isOwnSite(site.domain, ownHost))
     .slice(0, MAX_ROWS);
-  const quoted = new Set(sites.map((site) => site.domain));
-  // Sites ChatGPT opened while answering; the ones it also quoted are listed above.
+  // Exclude every reported citation, even when it is past the display limit.
   const checked = result.retrievedSites
     .filter(
-      (site) => !isOwnSite(site.domain, ownHost) && !quoted.has(site.domain),
+      (site) => !isOwnSite(site.domain, ownHost) && !citedDomains.has(site.domain),
     )
     .slice(0, MAX_ROWS);
   const brands = result.brandsAlongside.slice(0, MAX_ROWS);
@@ -75,9 +74,9 @@ export function BrandLookupInsights({ result, projectId }: Props) {
       ) : null}
       {sites.length > 0 ? (
         <Panel
-          title="Sites AI reads about you"
-          lead="AI quotes these sites in its answers about you."
-          tip="AI repeats what these sites say about you, so keep it accurate."
+          title="Sites cited in AI answers"
+          lead="These sites were cited in AI answers about you."
+          tip="If a cited site lists your business, check that its details are accurate."
         >
           {sites.map((site) => (
             <Row
@@ -90,8 +89,8 @@ export function BrandLookupInsights({ result, projectId }: Props) {
       ) : null}
       {checked.length > 0 ? (
         <Panel
-          title="Sites ChatGPT checked"
-          lead="ChatGPT opened these while answering, but did not quote them as often."
+          title="Sites in ChatGPT search results"
+          lead="These sites appeared in search results but are not in the reported citation list."
           tip="If one of them has a page about you, keep it accurate. If not, it may be a place to be listed."
         >
           {checked.map((site) => (
