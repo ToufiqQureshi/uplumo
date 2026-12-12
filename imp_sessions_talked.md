@@ -97,14 +97,30 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   `.agents/product-marketing.md` ("Owner to fill").
 - Marketing suite (Instagram → Email → WhatsApp → Ads): order not
   confirmed; Meta and Google Ads approvals only he can start (18 Nov).
-- Smaller asks still open: failed-payment recovery email copy. In PRs:
-  audit "checks queued" as a notice (#430), no packs for staff workspaces
-  (#431), undo a deleted GrowMy fact (#432). Checked 11 Dec and
-  already fine: GA4 report cache is 30 min, the Google breaker is per user,
+- Smaller asks still open: failed-payment recovery email copy. Checked
+  11 Dec and already fine: GA4 report cache is 30 min, the Google breaker is per user,
   and receipts say Razorpay because only Razorpay payments get Uplumo
   receipts (Paddle sends its own invoice).
 
 ## Recent sessions
+
+### 12 Dec 2026: merged the stack, live QA in Chrome
+
+- Owner: "tu merge kar de, and sab quality ui button data business logic
+  sab kuch test kar"; then "time nai rehta ha ci pe … kaam jaldi karna ha"
+  and "ek baar me ek cheez bugs dundh fix kar … fir aagey jaa". He wants
+  speed: targeted checks, merge, test live; no polling CI to the end.
+- Merged #426–#432, then live-QA fixes: #433 one page counted once (ChatGPT
+  adds utm_source to cited links), #434 dashboard AI card while a check
+  runs, tracker starts from the project's market (was India), no hidden
+  names, #435/#436 analytics "check again" says what it found, #437 one
+  business memory (GrowMy reads the Context page, Context shows GrowMy
+  facts), #438 rank tracking starts with the project's domain, #439 test
+  schema for #437.
+- Not bugs: answer images show as titles on purpose (privacy); the cost
+  hint is hidden only on staff workspaces (not charged).
+- Staff project "Default" now has uplumo.com, one AI tracker (automatic
+  checks off) and two 10-page audits from the QA.
 
 ### 11 Dec 2026 (evening): AI visibility PRs, open-seo comparison
 
@@ -149,11 +165,3 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 - Owner: tests and md docs feel outdated. Agreed: fix each feature's docs
   and tests when that feature is worked on (AI visibility first), no
   big-bang rewrite; this file rewritten short.
-
-### 11 Dec 2026: Live QA, GrowMy agent (PR 1 of 2)
-
-- Tested every tab live; fixed #422, #423, #424. GrowMy weekly report,
-  health charts, "GrowMy's work" (audit after Approve), chat with screen
-  buttons. PR 2 next: GrowMy blog (topics from data, user images, site
-  theme, approve, publish to WordPress, Webflow, Wix, Shopify); cost plan
-  before coding.
