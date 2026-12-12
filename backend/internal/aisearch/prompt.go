@@ -2,6 +2,7 @@ package aisearch
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 	"unicode/utf8"
 
@@ -131,15 +132,38 @@ func shapeSuccess(model string, r llmResponse) ModelSuccess {
 func pagesNotCited(raw []rawPage, citations []Citation) []FoundPage {
 	cited := map[string]bool{}
 	for _, c := range citations {
-		cited[strings.TrimSuffix(c.URL, "/")] = true
+		cited[pageKey(c.URL)] = true
 	}
 	out := []FoundPage{}
 	for _, p := range foundPages(raw, maxDetailPages) {
-		if !cited[strings.TrimSuffix(p.URL, "/")] {
+		if !cited[pageKey(p.URL)] {
 			out = append(out, p)
 		}
 	}
 	return out
+}
+
+// pageKey names one page however its link is spelled: ChatGPT adds
+// utm_source to the links it cites but not to its search results, and hosts
+// differ by case or www. The path keeps its case and other query values stay,
+// because they can name a different page (?id=2).
+func pageKey(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return strings.TrimSuffix(raw, "/")
+	}
+	q := u.Query()
+	for k := range q {
+		if strings.HasPrefix(strings.ToLower(k), "utm_") {
+			q.Del(k)
+		}
+	}
+	host := strings.TrimPrefix(strings.ToLower(u.Host), "www.")
+	key := host + strings.TrimSuffix(u.EscapedPath(), "/")
+	if len(q) > 0 {
+		key += "?" + q.Encode()
+	}
+	return key
 }
 
 // withHighlightBrand marks the citations that match brand and whether the

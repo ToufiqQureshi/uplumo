@@ -75,7 +75,8 @@ Form → `POST .../ai-search/prompt-explorer` → one `llm_responses/live` per
 chosen model (ceiling `PromptExplorerCeilingUSD`). Answers are cached per
 workspace, prompt, models and country for 7 days; a repeat is free.
 Each answer also lists **Pages AI read but did not cite**: the provider's
-`search_results` minus the cited URLs (trailing slash ignored), from the same
+`search_results` minus the cited URLs (compared without utm\_\* tags, the hash,
+www. or a trailing slash: ChatGPT adds utm_source to cited links), from the same
 response, so 0 extra calls. Answers cached before this show none.
 
 ## Look up any brand: 1 submit = up to 7 LLM Mentions tasks

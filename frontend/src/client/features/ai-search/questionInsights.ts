@@ -87,6 +87,25 @@ function hostOf(url: string) {
   }
 }
 
+/**
+ * One page however its link is spelled: without utm_* tags, the hash, www.
+ * or a trailing slash. Other query values stay, as they can name another
+ * page (?page=2). The backend's pageKey does the same.
+ */
+function pageKey(url: string) {
+  try {
+    const u = new URL(url);
+    for (const k of new Set(u.searchParams.keys()))
+      if (k.toLowerCase().startsWith("utm_")) u.searchParams.delete(k);
+    u.searchParams.sort();
+    const query = u.searchParams.toString();
+    const host = u.hostname.replace(/^www\./, "");
+    return `${host}${u.pathname.replace(/\/+$/, "")}${query ? `?${query}` : ""}`;
+  } catch {
+    return url;
+  }
+}
+
 const money = (price: number, currency: string) => {
   try {
     return new Intl.NumberFormat(undefined, {
@@ -158,12 +177,18 @@ export function questionInsights(
     ) => {
       const domain = hostOf(url).replace(/^www\./, "");
       if (!domain) return;
-      // One page reached through two hosts of a site (a proxy, www.) is one row.
-      const key = title ? `${citedSite(domain)}|${title.toLowerCase()}` : url;
-      const page = pages.get(key) ?? {
+      // A cited link often has only its domain as a title; that names no page.
+      const pageTitle = title && title.toLowerCase() !== domain ? title : "";
+      // One page is one row: whether ChatGPT added utm_source to the link,
+      // or the page came through two hosts of a site (a proxy, www.) with
+      // the same title.
+      const keys = [pageKey(url)];
+      if (pageTitle)
+        keys.push(`${citedSite(domain)}|${pageTitle.toLowerCase()}`);
+      const page = keys.map((k) => pages.get(k)).find(Boolean) ?? {
         url,
         domain,
-        title,
+        title: pageTitle,
         cited: false,
         foundOnly: false,
         own: citedSite(domain) === own,
@@ -171,9 +196,9 @@ export function questionInsights(
       };
       page.cited ||= cited;
       page.foundOnly = !page.cited;
-      page.title ||= title;
+      page.title ||= pageTitle;
       if (!page.engines.includes(engine)) page.engines.push(engine);
-      pages.set(key, page);
+      for (const k of keys) pages.set(k, page);
     };
     for (const e of answered) {
       for (const c of e.answer.citations)
@@ -184,7 +209,7 @@ export function questionInsights(
         addPage(e.engine, p.url, p.title, false);
     }
     const pageRows = sortBy(
-      [...pages.values()],
+      [...new Set(pages.values())],
       [(p) => Number(p.own), "desc"],
       [(p) => Number(p.cited), "desc"],
       [(p) => p.engines.length, "desc"],

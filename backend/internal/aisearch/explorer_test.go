@@ -339,10 +339,16 @@ func TestLLMResponseNeverSendsACountryWithoutWebSearch(t *testing.T) {
 
 func TestExplorePromptListsPagesReadButNotCited(t *testing.T) {
 	api := newFakeAPI(t)
-	reply := answer(true, "Use Acme.", "https://acme.com/review/", "https://acme.com/pricing")
+	// ChatGPT adds utm_source to the links it cites; its search results
+	// carry the bare address (seen live 12 Dec 2026).
+	reply := answer(true, "Use Acme.", "https://acme.com/review/", "https://acme.com/pricing",
+		"https://www.acme.com/guide?utm_source=chatgpt.com#top", "https://shop.example/item?id=1&utm_source=chatgpt.com")
 	reply["search_results"] = []any{
 		map[string]any{"url": "https://acme.com/review", "title": "Cited with a slash"},
 		map[string]any{"url": "https://acme.com/pricing/", "title": "Cited without one"},
+		map[string]any{"url": "https://ACME.com/guide", "title": "Cited with utm_source and www"},
+		map[string]any{"url": "https://shop.example/item?id=1", "title": "Cited with its own query kept"},
+		map[string]any{"url": "https://shop.example/item?id=2", "title": "Another item"},
 		map[string]any{"url": "https://rival.com/blog", "title": "Rival blog"},
 		map[string]any{"url": "https://rival.com/blog", "title": "Repeated"},
 		map[string]any{"url": "javascript:alert(1)", "title": "Unsafe"},
@@ -361,8 +367,8 @@ func TestExplorePromptListsPagesReadButNotCited(t *testing.T) {
 		for _, p := range firstSuccess(t, result, 0).PagesRead {
 			urls = append(urls, p.URL)
 		}
-		if len(urls) != 2 || urls[0] != "https://rival.com/blog" || !strings.HasPrefix(urls[1], "https://docs.example/") {
-			t.Errorf("pages read = %v, want rival.com/blog then the unicode page", urls)
+		if len(urls) != 3 || urls[0] != "https://shop.example/item?id=2" || urls[1] != "https://rival.com/blog" || !strings.HasPrefix(urls[2], "https://docs.example/") {
+			t.Errorf("pages read = %v, want item 2, rival.com/blog, then the unicode page", urls)
 		}
 	}
 	if calls := len(api.requestsTo(chatGPTResponsePath)); calls != 1 {
