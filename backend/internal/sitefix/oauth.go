@@ -95,7 +95,7 @@ func (s *Service) CallbackURL(platform string) string {
 }
 
 // StartOAuth returns the platform's install screen for this project.
-func (s *Service) StartOAuth(ctx context.Context, org, projectID, userID, platform, shop string) (string, error) {
+func (s *Service) StartOAuth(ctx context.Context, org, projectID, userID, platform, shop string, staff bool) (string, error) {
 	if err := s.Repo.projectExists(ctx, org, projectID); err != nil {
 		return "", err
 	}
@@ -105,6 +105,9 @@ func (s *Service) StartOAuth(ctx context.Context, org, projectID, userID, platfo
 	o, err := s.oauth(platform)
 	if err != nil {
 		return "", err
+	}
+	if !s.canConnect(platform, staff) {
+		return "", ErrComingSoon
 	}
 	state, err := s.States.sign(oauthState{Org: org, Project: projectID, User: userID, Platform: platform,
 		Expires: s.now().Add(stateLifetime).Unix(), Nonce: rand.Text()})

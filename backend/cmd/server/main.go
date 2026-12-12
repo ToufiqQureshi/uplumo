@@ -658,10 +658,15 @@ func buildSiteFix(cfg config.Config, db *pgxpool.Pool) (*sitefix.Service, error)
 	if cfg.PublicURL != nil {
 		public = cfg.PublicURL.String()
 	}
+	live := map[string]bool{}
+	for _, p := range cfg.SiteFixLivePlatforms {
+		live[p] = true
+	}
 	return &sitefix.Service{
 		Repo:      sitefix.Repository{DB: db},
 		Cipher:    cipher,
 		Providers: providers,
+		Live:      live,
 		States:    sitefix.States{Key: stateKey[:]},
 		PublicURL: public,
 	}, nil

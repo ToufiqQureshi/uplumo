@@ -10,7 +10,9 @@ platform read of up to 500 pages).
 - **Webflow:** screen -> `sites` (token checked, not stored) -> customer
   picks a site -> `connect` (token checked again, site must be in the list,
   stored encrypted).
-- **Wix / Shopify:** screen -> `oauth/start` (plan checked; state signed
+- **Wix / Shopify:** screen -> `oauth/start` (plan checked; refused with
+  `coming_soon` unless the platform is in `SITE_FIX_LIVE_PLATFORMS` or the
+  person is staff; state signed
   with HMAC, bound to organization, project, person and platform, valid 15
   minutes) -> platform install screen -> `GET .../oauth/{platform}/callback`
   -> state verified, same person, project access checked again, plan checked

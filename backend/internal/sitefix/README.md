@@ -36,11 +36,16 @@ signed state names the project; access is checked again before storing.
 | `WIX_APP_ID`, `WIX_APP_SECRET`               | Wix                            |
 | `WIX_SHARE_URL_ID` (optional)                | Wix install while unlisted     |
 | `SHOPIFY_CLIENT_ID`, `SHOPIFY_CLIENT_SECRET` | Shopify                        |
+| `SITE_FIX_LIVE_PLATFORMS` (e.g. `wix,shopify`) | Customers can connect that app |
 
 Shopify's allowed redirect URL is `{PUBLIC_URL}/api/v1/site-fix/oauth/shopify/callback`
 (legacy install flow on). Wix needs no redirect setting: the install link
 carries `{PUBLIC_URL}/api/v1/site-fix/oauth/wix/callback` as `postInstallationUrl`.
 `WIX_SHARE_URL_ID` is the GUID the app's share install link resolves to.
+
+A set-up Wix or Shopify app shows as coming soon, and its install is
+refused, until it is listed in `SITE_FIX_LIVE_PLATFORMS`. Staff
+(`STAFF_EMAILS`) can always install, to test before the review passes.
 
 ## Tables
 

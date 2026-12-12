@@ -2,6 +2,8 @@ package sitefix
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -18,6 +20,7 @@ func oauthEnv(t *testing.T) (*env, *fakeShopify, func(ctx context.Context, userI
 	e := testEnv(t)
 	f, shop := newFakeShopify(t)
 	e.svc.Providers[PlatformShopify] = shop
+	e.svc.Live = map[string]bool{PlatformShopify: true}
 	e.svc.States = States{Key: []byte("test-state-key")}
 	e.svc.PublicURL = "https://uplumo.test/"
 	access := func(_ context.Context, userID, projectID string) (string, error) {
@@ -32,7 +35,7 @@ func oauthEnv(t *testing.T) (*env, *fakeShopify, func(ctx context.Context, userI
 // install starts an install and returns the callback Shopify would send.
 func install(t *testing.T, e *env) url.Values {
 	t.Helper()
-	link, err := e.svc.StartOAuth(t.Context(), e.org, e.proj, e.user, PlatformShopify, "Acme")
+	link, err := e.svc.StartOAuth(t.Context(), e.org, e.proj, e.user, PlatformShopify, "Acme", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +68,7 @@ func TestOAuthStateIsBoundToPersonProjectAndTime(t *testing.T) {
 		}
 	}
 	e.svc.Now = nil
-	if st, _ := e.svc.Status(t.Context(), e.org, e.proj); st.Connection != nil {
+	if st, _ := e.svc.Status(t.Context(), e.org, e.proj, false); st.Connection != nil {
 		t.Fatal("a rejected callback connected the site")
 	}
 	lost := func(context.Context, string, string) (string, error) { return "", auth.ErrProjectNotFound }
@@ -80,17 +83,17 @@ func TestOAuthStateIsBoundToPersonProjectAndTime(t *testing.T) {
 func TestOAuthInstallConnectsAndFixesWithRotatingTokens(t *testing.T) {
 	e, f, access := oauthEnv(t)
 	e.plans.paid.Store(false)
-	if _, err := e.svc.StartOAuth(t.Context(), e.org, e.proj, e.user, PlatformShopify, "acme"); !matches(err, ErrPlanRequired) {
+	if _, err := e.svc.StartOAuth(t.Context(), e.org, e.proj, e.user, PlatformShopify, "acme", false); !matches(err, ErrPlanRequired) {
 		t.Fatalf("free plan start err = %v", err)
 	}
 	e.plans.paid.Store(true)
-	if _, err := e.svc.StartOAuth(t.Context(), e.org, e.proj, e.user, PlatformWebflow, ""); !matches(err, ValidationError("")) {
+	if _, err := e.svc.StartOAuth(t.Context(), e.org, e.proj, e.user, PlatformWebflow, "", false); !matches(err, ValidationError("")) {
 		t.Errorf("token platform start err = %v", err)
 	}
 	if project, err := e.svc.FinishOAuth(t.Context(), e.user, PlatformShopify, install(t, e), access); err != nil || project != e.proj {
 		t.Fatalf("finish = %q %v", project, err)
 	}
-	st, err := e.svc.Status(t.Context(), e.org, e.proj)
+	st, err := e.svc.Status(t.Context(), e.org, e.proj, false)
 	if err != nil || st.Connection == nil || st.Connection.Platform != PlatformShopify || st.Connection.SiteName != "Acme" || st.Connection.CanPublish {
 		t.Fatalf("status = %+v, %v", st.Connection, err)
 	}
@@ -156,5 +159,76 @@ func TestOAuthCallbackRoute(t *testing.T) {
 	}
 	if loc := get(cb); loc != "/p/"+e.proj+"/fix-it?connected=shopify" {
 		t.Errorf("good callback went to %s", loc)
+	}
+}
+
+func TestAppPlatformIsComingSoonUntilLive(t *testing.T) {
+	e, _, _ := oauthEnv(t)
+	var staff bool
+	var staffErr error
+	withUser := func(h http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ctx := auth.WithUser(auth.WithProjectOrganization(r.Context(), e.org), auth.User{ID: e.user})
+			h.ServeHTTP(w, r.WithContext(ctx))
+		})
+	}
+	mux := http.NewServeMux()
+	Mount(mux, Deps{Service: e.svc, WithSession: withUser, WithProjectAccess: func(h http.Handler) http.Handler { return h },
+		IsStaff: func(_ context.Context, u auth.User) (bool, error) {
+			if u.ID != e.user {
+				t.Errorf("staff check for %q", u.ID)
+			}
+			return staff, staffErr
+		}, Logger: slog.New(slog.DiscardHandler)})
+	call := func(path, body string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/projects/"+e.proj+"/site-fix/"+path, strings.NewReader(body)))
+		return rec
+	}
+	soon := func() map[string]bool {
+		rec := call("status", `{}`)
+		var st StatusView
+		if err := json.Unmarshal(rec.Body.Bytes(), &st); err != nil {
+			t.Fatalf("status = %d %s", rec.Code, rec.Body)
+		}
+		out := map[string]bool{}
+		for _, p := range st.Platforms {
+			out[p.ID] = p.Soon
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		name       string
+		live       map[string]bool
+		staff      bool
+		wantSoon   bool
+		wantStart  int
+		wantAnswer string
+	}{
+		{"in review, customer", nil, false, true, http.StatusConflict, "coming_soon"},
+		{"in review, other app live", map[string]bool{PlatformWix: true}, false, true, http.StatusConflict, "coming_soon"},
+		{"in review, staff tests the install", nil, true, false, http.StatusOK, "admin/oauth/authorize"},
+		{"live, customer", map[string]bool{PlatformShopify: true}, false, false, http.StatusOK, "admin/oauth/authorize"},
+	} {
+		e.svc.Live, staff = tc.live, tc.staff
+		got := soon()
+		if got[PlatformShopify] != tc.wantSoon || got[PlatformWebflow] {
+			t.Errorf("%s: soon = %v", tc.name, got)
+		}
+		rec := call("oauth/start", `{"platform":"shopify","shop":"acme"}`)
+		if rec.Code != tc.wantStart || !strings.Contains(rec.Body.String(), tc.wantAnswer) {
+			t.Errorf("%s: start = %d %s", tc.name, rec.Code, rec.Body)
+		}
+	}
+	e.svc.Live, staff = nil, false
+	if rec := call("connect", `{"platform":"webflow","token":"`+fakeToken+`","siteId":"site1"}`); rec.Code != http.StatusOK {
+		t.Errorf("webflow connect while apps are in review = %d %s", rec.Code, rec.Body)
+	}
+	staffErr = errors.New("db down")
+	if rec := call("status", `{}`); rec.Code != http.StatusInternalServerError {
+		t.Errorf("status with a failing staff check = %d", rec.Code)
+	}
+	if rec := call("oauth/start", `{"platform":"shopify","shop":"acme"}`); rec.Code != http.StatusInternalServerError {
+		t.Errorf("start with a failing staff check = %d", rec.Code)
 	}
 }

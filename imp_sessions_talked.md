@@ -81,7 +81,8 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 
 - **Fix-it live test**: no connection in production yet (11 Dec). Test a
   Webflow token and a Wix install on a real site; Shopify needs app review,
-  Wix needs an App Market listing to be public.
+  Wix needs an App Market listing to be public. When one goes live, add it
+  to `SITE_FIX_LIVE_PLATFORMS` on Railway and update the homepage copy.
 - **Cloudflare**: managed robots.txt blocks ChatGPT-User, GPTBot, ClaudeBot,
   Perplexity and others while the app allows them; no HSTS header (11 Dec).
 - **AI visibility**: source types by data rules (default) or one DeepSeek
@@ -103,6 +104,16 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   receipts (Paddle sends its own invoice).
 
 ## Recent sessions
+
+### 12 Dec 2026: homepage tour video, Fix-it "coming soon"
+
+- Owner wanted a sales and marketing video "home page pe aya to dekh sakey
+  fir buy karey". A 40-second Remotion video (16:9 and 9:16, sample data)
+  replaces the sample dashboard under the homepage hero. Its source is in
+  `D:/upl/uplumo-video`, outside the repo; it has no music yet.
+- Owner confirmed only Webflow is live for Fix-it; Wix and Shopify wait
+  on review. Homepage and video say so; the app shows them as "soon" until
+  `SITE_FIX_LIVE_PLATFORMS` lists them (staff can still install to test).
 
 ### 12 Dec 2026: merged the stack, live QA in Chrome
 
@@ -147,21 +158,3 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   a click, at most 15 credits, each answer classified once. Not removed,
   because he asked for AI Sentiment. Not run with every check, because
   nothing paid fires without a click.
-
-### 11 Dec 2026: AI visibility made useful, docs cleanup
-
-- Owner: "hamara ai visibility intelligent nai ha … hotel ke bajaye
-  booking.com, MakeMyTrip, Agoda aata hai … site owners ko only websites
-  dekhni hai … data fekh rahe hai, insight nai dikha paare". Wants it to
-  work for every kind of client, compared with Profound, Peec, Semrush,
-  Ahrefs, Otterly.
-- Production check (read-only): tracking works (10 runs, 243 answers, 0
-  failed); sentiment unused since 20 Nov; Fix-it 0 connections; AI visits
-  arrive (ChatGPT 37) but were not shown on AI visibility.
-- Plan agreed ("haan #2 aur #4"): #426 AI traffic on Overview (done, 0
-  credits); next PRs: source types + gap score, show Prompt Explorer pages
-  and `retrievedSites` (bought but dropped), action button per gap, GrowMy
-  weekly source opportunities. One PR at a time.
-- Owner: tests and md docs feel outdated. Agreed: fix each feature's docs
-  and tests when that feature is worked on (AI visibility first), no
-  big-bang rewrite; this file rewritten short.
