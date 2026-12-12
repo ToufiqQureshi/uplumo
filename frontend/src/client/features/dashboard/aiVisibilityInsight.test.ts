@@ -3,10 +3,42 @@ import type { TrackingAnswer } from "@/client/features/ai-search/trackingApi";
 import { DASHBOARD_CARDS } from "./dashboardLayout";
 import {
   aiNextStep,
+  checkPending,
   citedInstead,
   latestChecks,
+  noCheckYet,
   shareChange,
 } from "./aiVisibilityInsight";
+
+describe("noCheckYet", () => {
+  const prompts = { prompts: [{ text: "q", topic: "", paused: false }] };
+  it("asks to set up only when nothing is saved", () => {
+    expect(noCheckYet(null, [])).toBe("setup");
+    expect(noCheckYet({ prompts: [] }, [])).toBe("setup");
+  });
+  it("says a check is on its way once questions are saved", () => {
+    // Seen live 12 Dec 2026: the card asked to set up tracking while the
+    // first check was queued.
+    expect(noCheckYet(prompts, [run("r1", "queued", 0)])).toBe("running");
+    expect(noCheckYet(prompts, [run("r1", "running", 0)])).toBe("running");
+    expect(noCheckYet(prompts, [])).toBe("saved");
+  });
+  it("says the last check got no answers when it failed", () => {
+    expect(noCheckYet(prompts, [run("r1", "failed", 0)])).toBe("failed");
+    expect(noCheckYet(prompts, [run("r1", "completed", 0)])).toBe("failed");
+  });
+});
+
+describe("checkPending", () => {
+  it("polls only while a check is queued or running", () => {
+    expect(checkPending([run("r1", "queued", 0)])).toBe(true);
+    expect(
+      checkPending([run("r2", "completed"), run("r1", "running", 0)]),
+    ).toBe(true);
+    expect(checkPending([run("r1", "completed")])).toBe(false);
+    expect(checkPending([])).toBe(false);
+  });
+});
 
 const run = (id: string, status: string, answered = 3) => ({
   id,

@@ -15,6 +15,7 @@ import {
   type TrackingEstimate,
 } from "./trackingApi";
 import { QuestionStarter } from "./components/QuestionStarter";
+import { newTrackerConfig, type TrackerProject } from "./newTrackerConfig";
 
 const ENGINES = [
   ["chat_gpt", "ChatGPT"],
@@ -35,6 +36,8 @@ type TrackingFormProps = {
   maxPrompts: number;
   /** A check is queued or collecting; another would be refused. */
   checkRunning?: boolean;
+  /** The project's site and market, used to start a new tracker. */
+  project?: TrackerProject;
 };
 
 export function TrackingForm({
@@ -43,21 +46,11 @@ export function TrackingForm({
   providerConfigured,
   maxPrompts,
   checkRunning = false,
+  project,
 }: TrackingFormProps) {
   const queryClient = useQueryClient();
   const [config, setConfig] = useState<TrackingConfig>(
-    saved ?? {
-      brand: "",
-      domain: "",
-      competitors: [],
-      prompts: [{ text: "", topic: "General", paused: false }],
-      engines: ["chat_gpt", "gemini"],
-      locationCode: 2356,
-      languageCode: "en",
-      interval: "weekly",
-      enabled: false,
-      maxCreditsPerRun: 0,
-    },
+    () => saved ?? newTrackerConfig(project),
   );
   const [competitorText, setCompetitorText] = useState(
     saved?.competitors.map((c) => `${c.name}, ${c.domain}`).join("\n") ?? "",

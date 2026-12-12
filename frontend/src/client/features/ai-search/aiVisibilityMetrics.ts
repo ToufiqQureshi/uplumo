@@ -232,6 +232,15 @@ export function pagePath(path: string): string {
   return path.replace(/\/+$/, "") || "/";
 }
 
+/**
+ * The first few names and how many more, so a long list fits one line
+ * without hiding that others were named: "A, B, C, D +2 more".
+ */
+export function shortList(names: string[], max = 4): string {
+  const shown = names.slice(0, max).join(", ");
+  return names.length > max ? `${shown} +${names.length - max} more` : shown;
+}
+
 /** The registrable site of a host: blog.example.co.uk is example.co.uk. */
 export function citedSite(host: string): string {
   const bare = host.toLowerCase().replace(/^www\./, "");

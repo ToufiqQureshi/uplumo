@@ -6,8 +6,21 @@ import {
   ownCitedPaths,
   promptMatrix,
   shareOfVoice,
+  shortList,
   visibilityVerdict,
 } from "./aiVisibilityMetrics";
+
+describe("shortList", () => {
+  it("says how many more were named instead of dropping them", () => {
+    // Seen live 12 Dec 2026: five recommended, four shown, Scrunch AI gone.
+    expect(shortList(["A", "B", "C", "D", "Scrunch AI"])).toBe(
+      "A, B, C, D +1 more",
+    );
+    expect(shortList(["A", "B", "C", "D"])).toBe("A, B, C, D");
+    expect(shortList([])).toBe("");
+    expect(shortList(["दिल्ली होटल", "B"], 1)).toBe("दिल्ली होटल +1 more");
+  });
+});
 import type { TrackingAnswer } from "./trackingApi";
 
 type Brands = [own: boolean, rivalA?: boolean, rivalB?: boolean];
