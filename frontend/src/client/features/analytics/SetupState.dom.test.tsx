@@ -10,10 +10,10 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 let host: HTMLDivElement;
 let root: Root;
-let onCheckAgain: ReturnType<typeof vi.fn>;
+let onCheckAgain: ReturnType<typeof vi.fn<() => void>>;
 
 beforeEach(() => {
-  onCheckAgain = vi.fn();
+  onCheckAgain = vi.fn<() => void>();
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
