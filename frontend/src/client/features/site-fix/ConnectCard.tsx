@@ -37,7 +37,9 @@ export function ConnectCard({
   status: SiteFixStatus;
 }) {
   const [picked, setPicked] = useState<PlatformInfo | null>(
-    status.platforms.find((p) => !p.soon) ?? status.platforms[0] ?? null,
+    status.platforms.find((p) => p.canConnect && !p.soon) ??
+      status.platforms[0] ??
+      null,
   );
   if (!picked) {
     return (
@@ -51,9 +53,11 @@ export function ConnectCard({
       <CardHeader>
         <CardTitle>Connect your website</CardTitle>
         <CardDescription>
-          {picked.soon
+          {!picked.canConnect
             ? `Connecting ${PLATFORM_NAMES[picked.id]} sites is coming soon. Uplumo's app is waiting for ${PLATFORM_NAMES[picked.id]}'s review.`
-            : HOW_TO[picked.id]}
+            : picked.soon
+              ? `${HOW_TO[picked.id]} Customers see ${PLATFORM_NAMES[picked.id]} as coming soon until its review passes; as staff you can install it to test.`
+              : HOW_TO[picked.id]}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -70,7 +74,7 @@ export function ConnectCard({
             </Button>
           ))}
         </div>
-        {picked.soon ? null : picked.install ? (
+        {!picked.canConnect ? null : picked.install ? (
           <InstallForm
             key={picked.id}
             projectId={projectId}

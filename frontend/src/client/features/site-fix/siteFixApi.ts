@@ -32,6 +32,7 @@ const statusSchema = z.object({
       install: z.boolean(),
       needsShop: z.boolean(),
       soon: z.boolean(),
+      canConnect: z.boolean(),
     }),
   ),
   connection: connectionSchema.nullable(),

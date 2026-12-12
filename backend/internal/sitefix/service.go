@@ -128,8 +128,10 @@ type PlatformInfo struct {
 	Install   bool `json:"install"`
 	NeedsShop bool `json:"needsShop"`
 	// Soon is true while the platform's app waits for the platform's
-	// review: the screen lists it as coming soon and it cannot connect.
-	Soon bool `json:"soon"`
+	// review: customers see it as coming soon. CanConnect is false for
+	// them; staff keep it, to test the install.
+	Soon       bool `json:"soon"`
+	CanConnect bool `json:"canConnect"`
 }
 
 // canConnect reports whether this person may connect the platform: Webflow needs
@@ -168,7 +170,7 @@ func (s *Service) Status(ctx context.Context, org, projectID string, staff bool)
 			continue
 		}
 		_, install := p.(OAuthProvider)
-		out.Platforms = append(out.Platforms, PlatformInfo{ID: id, Install: install, NeedsShop: id == PlatformShopify, Soon: !s.canConnect(id, staff)})
+		out.Platforms = append(out.Platforms, PlatformInfo{ID: id, Install: install, NeedsShop: id == PlatformShopify, Soon: !s.canConnect(id, false), CanConnect: s.canConnect(id, staff)})
 	}
 	c, err := s.Repo.connection(ctx, org, projectID)
 	if err != nil && !errors.Is(err, ErrNotConnected) {
