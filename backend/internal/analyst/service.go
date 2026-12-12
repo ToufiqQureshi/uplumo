@@ -393,6 +393,10 @@ func (s *Service) readInputs(ctx context.Context, org, projectID string, now tim
 		v, err := s.Reader.Audit(c, projectID)
 		return keep(&in.Audit, v, err)
 	})
+	read("ai_visibility", func(c context.Context) error {
+		v, err := s.Reader.AIVisibility(c, org, projectID)
+		return keep(&in.AI, v, err)
+	})
 	if err := ctx.Err(); err != nil {
 		return Inputs{}, err
 	}

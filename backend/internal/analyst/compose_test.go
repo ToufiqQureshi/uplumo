@@ -242,3 +242,51 @@ func titles(items []Item) []string {
 	}
 	return out
 }
+
+func TestComposeAIVisibility(t *testing.T) {
+	gap := []AIGap{{Site: "travelguide.example", Answers: 4}}
+	tests := []struct {
+		name      string
+		ai        *AIData
+		wantWin   string
+		wantWatch []string
+	}{
+		{"not tracked says nothing", nil, "", nil},
+		{"first check: only the gap", &AIData{Answered: 20, Named: 5, Gaps: gap}, "",
+			[]string{"AI cites travelguide.example in 4 answers that leave you out"}},
+		{"a move under five points is not news", &AIData{Answered: 40, Named: 15, Before: &AICount{Answered: 40, Named: 14}}, "", nil},
+		{"share up is a win", &AIData{Answered: 20, Named: 10, Before: &AICount{Answered: 20, Named: 6}},
+			"AI names you in 50% of answers, up from 30%", nil},
+		{"share down is watched before the gap", &AIData{Answered: 20, Named: 2, Before: &AICount{Answered: 10, Named: 5}, Gaps: []AIGap{{Site: "x.example", Answers: 1}}}, "",
+			[]string{"AI names you in 10% of answers, down from 50%", "AI cites x.example in 1 answer that leave you out"}},
+		{"too few answers is noise", &AIData{Answered: 4, Named: 4, Before: &AICount{Answered: 20, Named: 0}}, "", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			in := baseInputs()
+			in.AI = tt.ai
+			b := Compose(in)
+			var win string
+			for _, w := range b.Wins {
+				if w.Kind == KindAINamedUp {
+					win = w.Title
+				}
+			}
+			if win != tt.wantWin {
+				t.Errorf("win = %q, want %q", win, tt.wantWin)
+			}
+			watch := titles(b.Watch)
+			if strings.Join(watch, "|") != strings.Join(tt.wantWatch, "|") {
+				t.Errorf("watch = %q, want %q", watch, tt.wantWatch)
+			}
+			for _, item := range append(b.Wins, b.Watch...) {
+				if item.Path != "/p/p1/ai-visibility" {
+					t.Errorf("%s path = %q, want the AI visibility screen", item.Kind, item.Path)
+				}
+			}
+			if b.Sources.AIVisibility != (tt.ai != nil) {
+				t.Errorf("sources.aiVisibility = %v", b.Sources.AIVisibility)
+			}
+		})
+	}
+}

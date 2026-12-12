@@ -25,6 +25,14 @@ const changeShare = 0.10
 // rankMoveMin is how many places a tracked keyword must move to be news.
 const rankMoveMin = 3
 
+// aiShareStep is how many points the share of AI answers naming the brand
+// must move between two checks to be news; minAIAnswers is the fewest
+// answers each check needs before a share means anything.
+const (
+	aiShareStep  = 0.05
+	minAIAnswers = 5
+)
+
 // minActionImpact is the fewest clicks a month an action must be worth.
 // Below one click a month it is noise, not work.
 const minActionImpact = 1.0
@@ -38,7 +46,7 @@ func Compose(in Inputs) Brief {
 		Numbers: []Number{}, Actions: []Item{}, Wins: []Item{}, Watch: []Item{},
 		Sources: Sources{
 			SearchConsole: in.Search != nil, Analytics: in.Site != nil, Rankings: in.Rankings != nil,
-			Opportunities: in.HasOppRun, Audit: in.Audit != nil,
+			Opportunities: in.HasOppRun, Audit: in.Audit != nil, AIVisibility: in.AI != nil,
 		},
 	}
 	p := paths{project: in.ProjectID}
@@ -75,6 +83,7 @@ func (p paths) filtered(v url.Values) string {
 }
 func (p paths) rankings() string { return p.base() + "/rank-tracking" }
 func (p paths) audit() string    { return p.base() + "/audit" }
+func (p paths) ai() string       { return p.base() + "/ai-visibility" }
 
 func numbers(in Inputs) []Number {
 	out := []Number{}
@@ -296,7 +305,28 @@ func wins(in Inputs, p paths) []Item {
 				Detail: "Being a cited source in the AI answer keeps you visible above the blue links.", Path: p.rankings()})
 		}
 	}
+	if item, ok := aiNamedChange(in.AI, p); ok && item.Kind == KindAINamedUp {
+		out = append(out, item)
+	}
 	return capItems(out, maxWins)
+}
+
+// aiNamedChange compares the share of AI answers naming the brand between
+// the last two checks. Small checks and small moves are not news.
+func aiNamedChange(a *AIData, p paths) (Item, bool) {
+	if a == nil || a.Before == nil || a.Answered < minAIAnswers || a.Before.Answered < minAIAnswers {
+		return Item{}, false
+	}
+	now := float64(a.Named) / float64(a.Answered)
+	before := float64(a.Before.Named) / float64(a.Before.Answered)
+	detail := fmt.Sprintf("%d of %d answers named you in the latest AI visibility check, against %d of %d the check before.", a.Named, a.Answered, a.Before.Named, a.Before.Answered)
+	switch {
+	case now-before >= aiShareStep:
+		return Item{Kind: KindAINamedUp, Title: fmt.Sprintf("AI names you in %s of answers, up from %s", percent(now), percent(before)), Detail: detail, Path: p.ai()}, true
+	case before-now >= aiShareStep:
+		return Item{Kind: KindAINamedDown, Title: fmt.Sprintf("AI names you in %s of answers, down from %s", percent(now), percent(before)), Detail: detail, Path: p.ai()}, true
+	}
+	return Item{}, false
 }
 
 func watch(in Inputs, p paths) []Item {
@@ -320,6 +350,14 @@ func watch(in Inputs, p paths) []Item {
 			out = append(out, Item{Kind: KindRankDown, Title: fmt.Sprintf("Down to %s on Google for %s", position(m.To), quote(m.Keyword)),
 				Detail: "Down from " + position(m.From) + ". Check who now ranks above you.", Path: p.rankings()})
 		}
+	}
+	if item, ok := aiNamedChange(in.AI, p); ok && item.Kind == KindAINamedDown {
+		out = append(out, item)
+	}
+	if a := in.AI; a != nil && len(a.Gaps) > 0 {
+		g := a.Gaps[0]
+		out = append(out, Item{Kind: KindAISourceGap, Title: fmt.Sprintf("AI cites %s in %d answer%s that leave you out", g.Site, g.Answers, plural(g.Answers)),
+			Detail: "Open the page AI read there. Get your business on it, or publish a page that answers the same question better.", Path: p.ai()})
 	}
 	if a := in.Audit; a != nil && a.Critical > 0 && len(a.Issues) > 0 {
 		top := a.Issues[0]

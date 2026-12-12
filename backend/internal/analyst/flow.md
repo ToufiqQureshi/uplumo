@@ -13,6 +13,8 @@ screen -> `POST /analyst/preview` -> `Service.Preview`
    - Rank tracking: stored results of up to 3 tracked domains (database).
    - Opportunities: cards of the latest completed run under 14 days old (database).
    - Site audit: issue counts of the latest completed audit (database).
+   - AI visibility: the latest finished check and the one before
+     (`sitereport.AITracking`, database). It never starts a check.
 4. `Compose` writes the brief; it is stored with status `ready`.
 
 **Paid calls per click: 0. Credits: 0.** A failing source is left out of

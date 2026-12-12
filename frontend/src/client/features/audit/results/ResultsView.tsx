@@ -29,6 +29,7 @@ import { TabsTrigger } from "@/client/components/ui/tabs";
 
 type ResultsTab = "issues" | "pages" | "performance";
 
+const CHECKS_QUEUED = "external-checks-pending";
 export function ResultsView({
   projectId,
   data,
@@ -47,9 +48,18 @@ export function ResultsView({
   const ignoredPairs = useIgnoredIssues(projectId);
   // Ignored (issue type, page) pairs leave every count; the Issues tab lists
   // them apart so they can be restored.
-  const { active: issues, ignored: ignoredIssues } = useMemo(
+  const { active, ignored: ignoredIssues } = useMemo(
     () => partitionIgnoredIssues(data.issues, ignoredPairs),
     [data.issues, ignoredPairs],
+  );
+  // "External link checks are queued" is the audit still working, not a
+  // problem on the site: a notice, kept out of every count.
+  const checksQueued = active.some(
+    (issue) => issue.issueType === CHECKS_QUEUED,
+  );
+  const issues = useMemo(
+    () => active.filter((issue) => issue.issueType !== CHECKS_QUEUED),
+    [active],
   );
   const crawlStopped = issues.some(
     (issue) => issue.issueType === "crawl-rate-limited",
@@ -133,6 +143,18 @@ export function ResultsView({
       )}
 
       <RenderingWarnings data={data} />
+
+      {checksQueued && (
+        <Alert>
+          <AlertTitle>
+            External links and image sizes are still being checked.
+          </AlertTitle>
+          <AlertDescription>
+            They run separately so the rest of the audit is ready sooner.
+            Refresh this page in a few minutes to see them.
+          </AlertDescription>
+        </Alert>
+      )}
 
       {data.checksNeedRescan ? (
         <Alert variant="warning">
