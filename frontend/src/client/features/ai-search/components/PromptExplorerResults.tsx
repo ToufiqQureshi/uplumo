@@ -199,16 +199,16 @@ function PagesReadList({
   pages: PageRead[];
   highlightBrand: string | null;
 }) {
-  const ownRead = pages.some((page) => isBrandPage(page, highlightBrand));
+  const hasBrandResult = pages.some((page) => isBrandPage(page, highlightBrand));
   return (
     <div className="border-t border-border px-5 py-3">
       <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-        Pages AI read but did not cite ({pages.length})
+        Search results not cited in this answer ({pages.length})
       </p>
       <p className="mt-1 mb-2 text-xs text-muted-foreground">
-        {ownRead
-          ? `AI read a page about ${highlightBrand} and still quoted other pages. Put a clear answer to this question near the top of that page.`
-          : "AI found these while searching and quoted other pages instead."}
+        {hasBrandResult
+          ? `A result mentions ${highlightBrand}. Check whether that page answers the question directly. Appearing in search results does not mean the model read the page.`
+          : "These pages appeared in search results. That does not mean the model opened or read them."}
       </p>
       <ExpandableList
         items={pages}
