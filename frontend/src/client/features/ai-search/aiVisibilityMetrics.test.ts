@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   checkDay,
   checkFreshness,
-  citedSources,
   engineBreakdown,
   ownCitedPaths,
   promptMatrix,
@@ -241,58 +240,6 @@ describe("ownCitedPaths", () => {
         "",
       ).size,
     ).toBe(0);
-  });
-});
-
-describe("citedSources", () => {
-  it("counts each domain once per answer and flags the customer's site", () => {
-    const rows = citedSources(
-      [
-        answer("q1", "chat_gpt", [false], {
-          citations: [
-            cite("https://www.review.example/a"),
-            cite("https://review.example/b"),
-            cite("https://blog.ownco.example/post"),
-          ],
-        }),
-        answer("q2", "gemini", [false], {
-          citations: [
-            cite("https://x.example/1", "review.example"),
-            cite("not a url"),
-          ],
-        }),
-      ],
-      "www.ownco.example",
-    );
-    expect(rows).toEqual([
-      { domain: "review.example", answers: 2, own: false },
-      { domain: "ownco.example", answers: 1, own: true },
-    ]);
-  });
-
-  it("counts two hosts of one site as one source", () => {
-    const rows = citedSources(
-      [
-        answer("q1", "chat_gpt", [false], {
-          citations: [
-            cite("https://uslugirozwojowe.parp.gov.pl/a"),
-            cite("https://gr-prod-bur-proxy.parp.gov.pl/b"),
-          ],
-        }),
-        answer("q2", "gemini", [false], {
-          citations: [
-            cite("https://gr-prod-bur-proxy.parp.gov.pl/c"),
-            cite("https://shop.example.co.uk/x"),
-            cite("https://www.example.co.uk/y"),
-          ],
-        }),
-      ],
-      "ownco.example",
-    );
-    expect(rows).toEqual([
-      { domain: "parp.gov.pl", answers: 2, own: false },
-      { domain: "example.co.uk", answers: 1, own: false },
-    ]);
   });
 });
 

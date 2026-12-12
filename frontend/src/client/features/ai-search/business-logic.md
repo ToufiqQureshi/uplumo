@@ -1,14 +1,14 @@
 # AI visibility: rules that protect money and trust
 
 - **Nothing paid on load.** Tabs read saved answers. Test a question and
-  Market research buy only after a submit in the same page load; an opened
+  Look up any brand buy only after a submit in the same page load; an opened
   URL, reload or redirect fills the form and waits. Why: an expired cache
   plus an old bookmark used to buy a lookup with no click.
 - **No automatic retries, in the browser or the server.** A Prompt Explorer answer that did not search the web is shown as it is, not bought again. Paid queries set `retry: false`
   and ignore window focus and reconnect.
 - **Cost before the click.** The tracker shows the estimate before saving or
   running; the run sends the approved credits and the server refuses a run
-  whose cost grew. Market research asks before a large charge. Holds settle
+  whose cost grew. Look up any brand asks before a large charge. Holds settle
   to the real provider cost, never above the approved ceiling.
 - **Credits round trip exactly.** A ceiling of n credits is held as
   `n / billing.CreditsPerProviderUSD` dollars and converts back to n credits
@@ -45,6 +45,18 @@
   exactly what AI said.
 - **One run at a time per project**, guarded by the server (`409`) and an
   Idempotency-Key on the run request.
+- **Source groups come from the answers, not from lists.** A site is a
+  competitor website when its name matches a business AI or the customer
+  named, by letters ("Hospitality Minds" and hospitalityminds.com; a short
+  name must match exactly), or when AI cites its home page. A listing is a
+  site with a cited page whose address, title or quoted words (the link's
+  `#:~:text=` part) name a known business. A site that is not a listing is
+  also a competitor website when its cited page title carries its own name
+  and at least half the answers citing it say that name (a business quoted
+  on its service page, not its home page). Everything else is content. Why: AI rarely links the businesses it names,
+  and a list of directories or travel sites would only fit one country and
+  one industry. AI's "names" that are really descriptions ("Hotel revenue
+  management consulting") only count once they match a cited site.
 - **"Get mentioned on" points at third-party pages only.** Never your site,
   a tracked competitor's, a recommended business's, or a cited home page
   (a home page is a business's own site, and the provider can misname a

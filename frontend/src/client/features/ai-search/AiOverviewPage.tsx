@@ -8,7 +8,6 @@ import { trackingApi, trackingKey } from "./trackingApi";
 import {
   checkDay,
   checkFreshness,
-  citedSources,
   engineBreakdown,
   ownCitedPaths,
   pagePath,
@@ -19,6 +18,8 @@ import { EngineName } from "./EngineName";
 import { QuestionCard } from "./components/QuestionCard";
 import { engineLabel } from "./platformLabels";
 import { questionInsights } from "./questionInsights";
+import { classifySources } from "./sourceTypes";
+import { SourceTypes } from "./components/SourceTypes";
 import {
   analyticsSummaryQueryOptions,
   rangeForDays,
@@ -65,7 +66,7 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
   const verdict = visibilityVerdict(ai.answers);
   const shares = shareOfVoice(ai.answers);
   const engines = engineBreakdown(ai.answers);
-  const sources = citedSources(ai.answers, ai.configuration.domain).slice(0, 6);
+  const sources = classifySources(ai.answers, ai.configuration);
   const cited = ownCitedPaths(ai.answers, ai.configuration.domain);
   const answered = engines.reduce((s, e) => s + e.answered, 0);
   const latest = ai.run;
@@ -205,6 +206,8 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
         />
       ) : null}
 
+      <SourceTypes sources={sources} />
+
       <div className="grid gap-4 lg:grid-cols-2">
         {shares.length > 1 ? (
           <Panel
@@ -241,33 +244,6 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
             ))}
           </ul>
         </Panel>
-        {sources.length ? (
-          <Panel
-            title="Sites AI cites most"
-            hint="Being listed or linked on these makes AI more likely to name you."
-          >
-            <ol className="flex flex-col divide-y text-sm">
-              {sources.map((s) => (
-                <li
-                  key={s.domain}
-                  className="flex items-center justify-between gap-3 py-2"
-                >
-                  <span className="min-w-0 truncate font-medium">
-                    {s.domain}
-                    {s.own ? (
-                      <span className="ml-2 text-xs text-success">
-                        your site
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="shrink-0 tabular-nums text-muted-foreground">
-                    {s.answers} answer{s.answers === 1 ? "" : "s"}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </Panel>
-        ) : null}
       </div>
     </div>
   );
