@@ -57,6 +57,12 @@
   and a list of directories or travel sites would only fit one country and
   one industry. AI's "names" that are really descriptions ("Hotel revenue
   management consulting") only count once they match a cited site.
+- **A new tracker starts from the project's site and market** (its domain,
+  country and language), never from one country. A country the AI engines
+  do not cover falls back to the first one they do. Why: Uplumo is global;
+  a United States project once opened on India.
+- **Lists never hide names silently.** A long "Recommended" list shows four
+  names and "+N more".
 - **One page is counted once.** A cited link and a search result are the same
   page when they differ only by utm\_\* tags, the hash, www. or a trailing
   slash (ChatGPT adds utm_source to the links it cites). A title that is just

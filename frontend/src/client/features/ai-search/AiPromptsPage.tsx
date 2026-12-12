@@ -13,6 +13,7 @@ import {
   type PromptRow,
   checkDay,
   checkTime,
+  shortList,
 } from "./aiVisibilityMetrics";
 import type { TrackingAnswer } from "./trackingApi";
 import { EngineName } from "./EngineName";
@@ -301,10 +302,7 @@ function AnswerProof({
           <dt className="text-xs text-muted-foreground">Recommended</dt>
           <dd className="font-semibold">
             {answer.recommended.length
-              ? answer.recommended
-                  .slice(0, 4)
-                  .map((r) => r.name)
-                  .join(", ")
+              ? shortList(answer.recommended.map((r) => r.name))
               : rivals.length
                 ? rivals.map((r) => r.name).join(", ")
                 : "None detected"}
