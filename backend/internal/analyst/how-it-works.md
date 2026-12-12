@@ -31,7 +31,9 @@
 5. **What GrowMy knows**, under the chat: GrowMy asks five short questions,
    one at a time (what you sell, your customers and markets, competitors,
    key pages, what counts as a lead or sale). Answer, or click Later. Add
-   anything else, and edit or delete any line. When you tell GrowMy something
+   anything else, and edit or delete any line. Deleted something by mistake?
+   Click Undo under the list to bring the last deleted line back (until you
+   add something else). When you tell GrowMy something
    lasting in the chat, it saves it here too and says so. All of this is
    free; GrowMy reads it before every answer and report.
 6. To get the weekly brief by email, add up to five addresses, choose a day

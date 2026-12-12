@@ -112,7 +112,8 @@ with the Site Audit screen's plan limits, without JavaScript rendering:
 Screen card -> `POST /analyst/memory`, `memory/add`, `memory/update`,
 `memory/delete` -> `memory.go` -> `go_rifza_facts`. Rows only: **0 paid calls,
 0 credits.** `add` takes a per-website advisory lock, so the 30-fact limit
-holds under concurrent requests.
+holds under concurrent requests. Undo after a delete is one `memory/add`
+call with the deleted fact's topic and text.
 
 In the chat, the facts and the still-open questions go into GrowMy's
 instructions for every model step. `remember` (free tool, at most 3 per

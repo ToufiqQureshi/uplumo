@@ -85,8 +85,7 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 - **Cloudflare**: managed robots.txt blocks ChatGPT-User, GPTBot, ClaudeBot,
   Perplexity and others while the app allows them; no HSTS header (11 Dec).
 - **AI visibility**: source types by data rules (default) or one DeepSeek
-  call per new domain, cached globally (needs "haan"). Sentiment: nobody has
-  clicked it since 20 Nov; remove it or run it with every check (paid).
+  call per new domain, cached globally (needs "haan").
 - **Doc guard test**: a CI test that fails when a feature doc names a file,
   route or table that does not exist (changes CI, needs "haan").
 - Railway log "provider outcome unknown; reservation needs reconciliation"
@@ -98,13 +97,40 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   `.agents/product-marketing.md` ("Owner to fill").
 - Marketing suite (Instagram → Email → WhatsApp → Ads): order not
   confirmed; Meta and Google Ads approvals only he can start (18 Nov).
-- Smaller asks still open: report preview GA4 cache 5 → 30–60 min; Google
-  API circuit breaker per customer, not global (`google/api.go`); "Razorpay"
-  hard-coded on receipts; Billing shows credit packs to staff workspaces;
-  "External link checks are queued" counted as an audit issue; deleting a
-  GrowMy fact has no undo; failed-payment recovery email copy.
+- Smaller asks still open: failed-payment recovery email copy. In PRs:
+  audit "checks queued" as a notice (#430), no packs for staff workspaces
+  (#431), undo a deleted GrowMy fact (#432). Checked 11 Dec and
+  already fine: GA4 report cache is 30 min, the Google breaker is per user,
+  and receipts say Razorpay because only Razorpay payments get Uplumo
+  receipts (Paddle sends its own invoice).
 
 ## Recent sessions
+
+### 11 Dec 2026 (evening): AI visibility PRs, open-seo comparison
+
+- Owner: use the DataForSEO MCP freely, take ideas from open-seo, and be
+  better at showing data and giving value, not at feature count. "PR bana
+  sab kar … aaj raat tak pura complete": separate branch per PR allowed.
+- open-seo leaves the insight work to an agent (MCP and skills). Uplumo
+  explains the data on its own screens.
+- Stack, merge in this order: #426 (AI traffic) → #427 (source groups plus
+  "page AI read" links) → #428 (Prompt Explorer "pages AI read but did not
+  cite", Brand Lookup "Sites ChatGPT checked"). #429 (GrowMy brief reads the
+  AI check: named share ±5 points, top site citing others) is separate,
+  on main. All of them add 0 paid calls.
+- Inner-page competitors fixed in #427: a site whose page title carries its
+  name, and which most answers name, is a competitor. Words AI quoted
+  (`#:~:text=`) mark directories (IndiaMART, Grotal) as listings. Checked on
+  the latest production run.
+- Not built: Search Console's AI performance (a `generativeAi` scope,
+  reported 9 Dec). Google's docs were unreachable from the cloud session, so
+  test it locally first.
+- Owner answered "haan … jo sahi lagey kar achhe se": Search Console AI is
+  tested on his machine on 12 Dec, then built; GrowMy AI thresholds stay
+  5 points / 5 answers; fact delete gets Undo (#432). Sentiment kept as is:
+  a click, at most 15 credits, each answer classified once. Not removed,
+  because he asked for AI Sentiment. Not run with every check, because
+  nothing paid fires without a click.
 
 ### 11 Dec 2026: AI visibility made useful, docs cleanup
 
@@ -131,16 +157,3 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   buttons. PR 2 next: GrowMy blog (topics from data, user images, site
   theme, approve, publish to WordPress, Webflow, Wix, Shopify); cost plan
   before coding.
-
-### 10 Dec 2026: GrowMy asks and remembers; Rifza renamed GrowMy
-
-- "What GrowMy knows" (30 facts), five questions one at a time (free), free
-  `remember` tool; typical answer +2–3 GrowMy credits, worst ~+20. Code
-  names `rifza_*` stay so payments and data keep working.
-
-### 8–9 Dec 2026: GrowMy add-on billing, Fix-it Webflow/Wix/Shopify
-
-- Built add-on billing, chat (DeepSeek V4 Pro on OpenRouter, three paid
-  DataForSEO lookups max per answer), Fix-it core + Webflow, Wix and Shopify
-  via installed apps. Loops templates, Shopify and Wix apps, Railway
-  variables set in Chrome with the owner logged in.
