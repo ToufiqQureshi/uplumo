@@ -31,7 +31,7 @@
      profiles** (a directory, review or profile page about one business,
      saying whether AI read a page about you there) and **Articles and
      other pages**. Each site shows how many answers cite it and how many of
-     those leave you out. Hosts of one site (www., blog.) count as one;
+     those leave you out, with a link to the page AI read most there. Hosts of one site (www., blog.) count as one;
    - share of voice (only with competitors) and a bar per engine.
 4. **Answers.** A grid of questions × engines. Each cell says Named, Linked
    only, Not named or No answer. Click it to read what the engine actually

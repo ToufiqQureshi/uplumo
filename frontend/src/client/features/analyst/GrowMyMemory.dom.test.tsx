@@ -50,6 +50,15 @@ const known: Memory = {
   max: 30,
 };
 
+/** A promise the test settles by hand. */
+function later<T>() {
+  const hand: { resolve?: (value: T) => void } = {};
+  const promise = new Promise<T>((done) => {
+    hand.resolve = done;
+  });
+  return { promise, resolve: (value: T) => hand.resolve?.(value) };
+}
+
 let host: HTMLDivElement;
 let root: Root;
 
@@ -160,7 +169,73 @@ it("deletes a fact", async () => {
   await act(async () => button("Delete: Leather bags").click());
   await settle();
   expect(deleteFact).toHaveBeenCalledWith("p1", "f1");
-  expect(host.textContent).not.toContain("Leather bags");
+  expect(host.querySelector('[aria-label="Delete: Leather bags"]')).toBeNull();
+});
+
+it("brings a deleted fact back once on Undo, under its topic", async () => {
+  vi.mocked(getMemory).mockResolvedValue(known);
+  vi.mocked(deleteFact).mockResolvedValue({
+    ...known,
+    facts: [known.facts[1]],
+  });
+  const saving = later<Memory>();
+  vi.mocked(addFact).mockReturnValue(saving.promise);
+  await show();
+  await act(async () => button("Delete: Leather bags").click());
+  await settle();
+  expect(host.textContent).toContain("Deleted: Leather bags");
+  // A second click while the first is saving sends nothing more.
+  const undo = button("Undo");
+  await act(async () => undo.click());
+  await act(async () => undo.click());
+  expect(addFact).toHaveBeenCalledTimes(1);
+  expect(addFact).toHaveBeenCalledWith("p1", {
+    topic: "business",
+    fact: "Leather bags",
+  });
+  await act(async () => saving.resolve(known));
+  await settle();
+  expect(host.textContent).not.toContain("Deleted:");
+  expect(button("Delete: Leather bags")).toBeTruthy();
+});
+
+it("offers Undo again when bringing the fact back fails", async () => {
+  vi.mocked(getMemory).mockResolvedValue(known);
+  vi.mocked(deleteFact).mockResolvedValue({
+    ...known,
+    facts: [known.facts[1]],
+  });
+  vi.mocked(addFact).mockRejectedValue(
+    new ApiError(400, "invalid_request", "Delete one first."),
+  );
+  await show();
+  await act(async () => button("Delete: Leather bags").click());
+  await settle();
+  await act(async () => button("Undo").click());
+  await settle();
+  expect(host.textContent).toContain("Delete one first.");
+  expect(host.textContent).toContain("Deleted: Leather bags");
+});
+
+it("stops offering Undo once something else is added", async () => {
+  vi.mocked(getMemory).mockResolvedValue(known);
+  vi.mocked(deleteFact).mockResolvedValue({
+    ...known,
+    facts: [known.facts[1]],
+  });
+  vi.mocked(addFact).mockResolvedValue(known);
+  await show();
+  await act(async () => button("Delete: Leather bags").click());
+  await settle();
+  await type(
+    host.querySelector<HTMLInputElement>(
+      'input[aria-label="Something GrowMy should know"]',
+    )!,
+    "Ships worldwide",
+  );
+  await act(async () => button("Add").click());
+  await settle();
+  expect(host.textContent).not.toContain("Deleted:");
 });
 
 it("cancels an edit without saving, by button or Escape", async () => {

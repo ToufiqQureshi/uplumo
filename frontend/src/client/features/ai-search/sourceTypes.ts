@@ -8,10 +8,14 @@ import type { TrackingAnswer, TrackingConfig } from "./trackingApi";
  * answers only (no provider call, no credits) and with no word or site list:
  *
  * - business: a business's own website. Its name matches a brand AI or the
- *   customer named (Hospitality Minds and hospitalityminds.com), or AI cites
- *   its home page. Competitors win here.
+ *   customer named (Hospitality Minds and hospitalityminds.com), AI cites
+ *   its home page, or (for a site that is not a listing) its cited pages
+ *   carry its own name in the title and most answers citing it say that
+ *   name: AI recommends the business and quotes its service page.
+ *   Competitors win here.
  * - listing: a site with a page about one business (a directory, review or
- *   profile page: the business's name is in the page address or title).
+ *   profile page: the business's name is in the page address, its title or
+ *   the words AI quoted from it, the link's #:~:text= part).
  *   The customer acts by getting listed there.
  * - content: everything else AI read (articles, roundups, videos, posts).
  *   The customer acts by getting into that content.
@@ -66,13 +70,19 @@ function sameBusiness(label: string, name: string): boolean {
   return name.startsWith(label) || label.startsWith(name);
 }
 
+/** The words AI quoted from a page (a #:~:text= link), as letters. */
+function quoted(hash: string): string {
+  const at = hash.indexOf(":~:text=");
+  return at < 0 ? "" : letters(hash.slice(at + 8));
+}
+
 const measured = (a: TrackingAnswer) =>
   a.status === "completed" && a.answer.trim() !== "";
 
 type SiteFacts = {
   answers: Set<string>;
   withoutYou: Set<string>;
-  pages: Map<string, { title: string; answers: number }>;
+  pages: Map<string, { title: string; quotes: string; answers: number }>;
 };
 
 export function classifySources(
@@ -81,6 +91,8 @@ export function classifySources(
 ): Sources {
   const own = citedSite(config.domain);
   const sites = new Map<string, SiteFacts>();
+  // Each measured answer's text as letters, to see which sites it names.
+  const texts = new Map<string, string>();
   // Every business name AI or the customer gave, as letters. AI also
   // "names" descriptions ("Hotel revenue management consulting"); those
   // only count once they match a cited site.
@@ -98,6 +110,7 @@ export function classifySources(
 
   for (const a of answers) {
     if (!measured(a)) continue;
+    texts.set(a.id, letters(a.answer));
     for (const r of a.recommended) addName(r.name);
     const namesYou = a.brands[0]?.mentioned ?? false;
     const seenPages = new Set<string>();
@@ -118,10 +131,15 @@ export function classifySources(
       facts.answers.add(a.id);
       if (!namesYou) facts.withoutYou.add(a.id);
       const key = `${url.hostname.replace(/^www\./, "")}${url.pathname}`;
-      const page = facts.pages.get(key) ?? { title: "", answers: 0 };
+      const page = facts.pages.get(key) ?? {
+        title: "",
+        quotes: "",
+        answers: 0,
+      };
       if (!seenPages.has(key)) page.answers += 1;
       seenPages.add(key);
       page.title ||= c.title ?? "";
+      page.quotes += quoted(url.hash);
       facts.pages.set(key, page);
       sites.set(site, facts);
     }
@@ -173,6 +191,7 @@ export function classifySources(
       [...facts.pages.entries()].map(([key, p]) => ({
         url: `https://${key}`,
         title: p.title,
+        quotes: p.quotes,
         answers: p.answers,
       })),
       [(p) => p.answers, "desc"],
@@ -198,11 +217,22 @@ export function classifySources(
     const profiles = new Set<string>();
     let youListed = false;
     for (const p of pages) {
-      const text = letters(new URL(p.url).pathname) + letters(p.title);
+      const text =
+        letters(new URL(p.url).pathname) + letters(p.title) + p.quotes;
       if (ownKeys.some((k) => text.includes(k))) youListed = true;
       for (const [key, profileName] of profileKeys) {
         if (key !== siteLabel && text.includes(key)) profiles.add(profileName);
       }
+    }
+    if (!youListed && profiles.size === 0 && namesItself(siteLabel, facts)) {
+      out.business.push({
+        ...base,
+        kind: "business",
+        name: site,
+        profiles: [],
+        youListed: false,
+      });
+      continue;
     }
     if (youListed || profiles.size > 0) {
       out.listing.push({
@@ -222,6 +252,21 @@ export function classifySources(
       });
     }
   }
+  // A site AI recommends by name and quotes on its own page: its pages carry
+  // its name in the title and at least half the answers citing it say it.
+  // Long names only, so a short label does not match ordinary words.
+  function namesItself(siteLabel: string, facts: SiteFacts): boolean {
+    if (siteLabel.length < MIN_PREFIX) return false;
+    const titled = [...facts.pages.values()].some((p) =>
+      letters(p.title).includes(siteLabel),
+    );
+    if (!titled) return false;
+    const saying = [...facts.answers].filter((id) =>
+      texts.get(id)?.includes(siteLabel),
+    ).length;
+    return saying * 2 >= facts.answers.size;
+  }
+
   const byWeight = (list: Source[]) =>
     sortBy(
       list,

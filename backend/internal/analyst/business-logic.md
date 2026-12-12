@@ -44,6 +44,10 @@
   knows; the owner edits or deletes any of them. GrowMy only adds (at most
   3 per answer) and never changes or deletes a fact by itself. Facts are
   passed to the model as data, not instructions.
+- **A mistaken delete can be undone.** Undo saves the last deleted fact again
+  through `memory/add`, so the 30-fact limit and the duplicate check still
+  hold and a double click saves it once. It comes back as the owner's fact,
+  at the end of the list. Undo is offered until something else is added.
 - **Memory is bounded** (30 facts, 300 characters each, per website), because
   it is sent with every model step and so costs credits on every answer.
 - **One question at a time.** GrowMy asks the owner at most one question per

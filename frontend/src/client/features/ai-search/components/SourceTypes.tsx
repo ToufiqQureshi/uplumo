@@ -61,6 +61,7 @@ function PageLink({ page }: { page: Source["pages"][number] }) {
       target="_blank"
       rel="noreferrer noopener"
       className="block truncate text-xs text-muted-foreground underline underline-offset-2"
+      title="The page AI read most here"
     >
       {page.title || page.url}
     </a>
@@ -99,7 +100,7 @@ export function SourceTypes({
       <div className="grid gap-4 lg:grid-cols-3">
         <Group
           title="Competitor websites"
-          hint="Businesses whose own site AI used. Compare their pages with yours."
+          hint="Businesses whose own site AI used. Open the page AI read and compare it with yours."
           sources={sources.business}
         >
           {(s) => (
@@ -110,12 +111,13 @@ export function SourceTypes({
                   {s.site}
                 </p>
               ) : null}
+              {s.pages[0] ? <PageLink page={s.pages[0]} /> : null}
             </>
           )}
         </Group>
         <Group
           title="Listings and profiles"
-          hint="Sites where AI read a page about one business. Be listed here too."
+          hint="Sites where AI read a page about one business. Open the page AI read and get a page like it for you."
           sources={sources.listing}
         >
           {(s) => (
@@ -137,6 +139,7 @@ export function SourceTypes({
                   Pages about {s.profiles.join(", ")}
                 </p>
               ) : null}
+              {s.pages[0] ? <PageLink page={s.pages[0]} /> : null}
             </>
           )}
         </Group>
