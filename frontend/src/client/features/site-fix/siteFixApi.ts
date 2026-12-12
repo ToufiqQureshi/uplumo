@@ -31,6 +31,7 @@ const statusSchema = z.object({
       id: platformSchema,
       install: z.boolean(),
       needsShop: z.boolean(),
+      soon: z.boolean(),
     }),
   ),
   connection: connectionSchema.nullable(),

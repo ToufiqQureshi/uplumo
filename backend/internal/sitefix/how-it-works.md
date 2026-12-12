@@ -9,6 +9,8 @@
      access. Wix sends you back to Uplumo, connected.
    - **Shopify:** type the store address (`your-store.myshopify.com`), click
      **Install on Shopify** and approve. Shopify sends you back, connected.
+   - Until Uplumo's Wix or Shopify app passes that platform's review, its
+     button says **soon** and the card explains it is coming soon.
 3. Uplumo lists the website's pages (Shopify: pages and products), those
    with a title or description problem first (missing, too long, too short,
    by the site audit's ranges).

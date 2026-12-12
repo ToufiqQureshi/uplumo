@@ -12,7 +12,7 @@ templates and served with ETags. No page makes a paid provider call.
 | `answers.go` | Product-page questions (`*FAQ`), `plansWith`, BreadcrumbList and FAQPage JSON-LD, `llms.txt` |
 | `blog.go` | Markdown posts in `blog/`, their BlogPosting/FAQPage JSON-LD and related guides |
 | `templates/` | One HTML template per page; `base.html` holds the head, nav, FAQ block and footer |
-| `static/` | Fonts, logo, social card, product screenshots, blog covers |
+| `static/` | Fonts, logo, social card, product screenshots, the landing tour videos (`product/tour-*.mp4`, made in the separate Remotion project), blog covers |
 
 ## Routes (registered in `httpapi`)
 

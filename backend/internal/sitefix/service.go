@@ -43,6 +43,9 @@ type Service struct {
 	// Providers holds the platforms set up on this server; a platform
 	// missing here answers "not set up".
 	Providers map[string]Provider
+	// Live holds the app platforms customers may connect; the rest show as
+	// coming soon (see canConnect).
+	Live map[string]bool
 	// Plans is nil when billing is not configured: fixing is then open.
 	Plans PaidPlans
 	// States signs install round trips; PublicURL builds their callback.
@@ -124,6 +127,16 @@ type PlatformInfo struct {
 	// pasting a token; NeedsShop when the install needs the store address.
 	Install   bool `json:"install"`
 	NeedsShop bool `json:"needsShop"`
+	// Soon is true while the platform's app waits for the platform's
+	// review: the screen lists it as coming soon and it cannot connect.
+	Soon bool `json:"soon"`
+}
+
+// canConnect reports whether this person may connect the platform: Webflow needs
+// no app review; an app platform once its app is live; staff always, so
+// they can test an install before the review passes.
+func (s *Service) canConnect(platform string, staff bool) bool {
+	return platform == PlatformWebflow || staff || s.Live[platform]
 }
 
 // StatusView is what the fix-it screen opens with.
@@ -140,7 +153,7 @@ func (s *Service) view(c Connection) *ConnectionView {
 }
 
 // Status is the plan, the platforms set up here and the connection.
-func (s *Service) Status(ctx context.Context, org, projectID string) (StatusView, error) {
+func (s *Service) Status(ctx context.Context, org, projectID string, staff bool) (StatusView, error) {
 	if err := s.Repo.projectExists(ctx, org, projectID); err != nil {
 		return StatusView{}, err
 	}
@@ -155,7 +168,7 @@ func (s *Service) Status(ctx context.Context, org, projectID string) (StatusView
 			continue
 		}
 		_, install := p.(OAuthProvider)
-		out.Platforms = append(out.Platforms, PlatformInfo{ID: id, Install: install, NeedsShop: id == PlatformShopify})
+		out.Platforms = append(out.Platforms, PlatformInfo{ID: id, Install: install, NeedsShop: id == PlatformShopify, Soon: !s.canConnect(id, staff)})
 	}
 	c, err := s.Repo.connection(ctx, org, projectID)
 	if err != nil && !errors.Is(err, ErrNotConnected) {
