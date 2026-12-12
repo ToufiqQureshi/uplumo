@@ -53,6 +53,13 @@
   through `memory/add`, so the 30-fact limit and the duplicate check still
   hold and a double click saves it once. It comes back as the owner's fact,
   at the end of the list. Undo is offered until something else is added.
+- **One business, one memory.** GrowMy also reads the project's Context page
+  (business overview, goal, positioning, competitors, key pages: at most five
+  lines of 300 characters, so a bounded part of every prompt), never asks
+  what it already answers, and shows those lines read-only with a link to
+  edit them there. The Context page and connected agents get GrowMy's facts
+  as `growmyFacts`, read-only. Why: the same business was written twice and
+  the two copies disagreed.
 - **Memory is bounded** (30 facts, 300 characters each, per website), because
   it is sent with every model step and so costs credits on every answer.
 - **One question at a time.** GrowMy asks the owner at most one question per

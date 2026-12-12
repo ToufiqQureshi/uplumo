@@ -286,7 +286,7 @@ func (s *Service) answer(ctx context.Context, org, userID string, p project, his
 	if err != nil {
 		return "", nil, err
 	}
-	facts, err := s.facts(ctx, s.DB, org, p.ID)
+	facts, err := s.knownFacts(ctx, org, p.ID)
 	if err != nil {
 		return "", nil, err
 	}

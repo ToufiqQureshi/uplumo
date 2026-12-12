@@ -55,6 +55,10 @@ const projectContextSchema = z.object({
   reportTemplates: z.array(
     z.object({ name: z.string(), description: z.string() }),
   ),
+  /** What the owner told GrowMy; edited on the GrowMy screen. */
+  growmyFacts: z
+    .array(z.object({ topic: z.string(), fact: z.string() }))
+    .default([]),
 });
 
 export type ProjectContextData = z.infer<typeof projectContextSchema>;

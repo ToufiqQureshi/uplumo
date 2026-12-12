@@ -87,7 +87,7 @@ func (s *Service) Memory(ctx context.Context, org, projectID string) (Memory, er
 	if err := s.memoryAccess(ctx, org, projectID); err != nil {
 		return Memory{}, err
 	}
-	facts, err := s.facts(ctx, s.DB, org, projectID)
+	facts, err := s.knownFacts(ctx, org, projectID)
 	if err != nil {
 		return Memory{}, err
 	}
@@ -247,6 +247,10 @@ func memoryPrompt(facts []Fact) string {
 		b.WriteString("\n- Nothing yet.")
 	}
 	for _, f := range facts {
+		if f.Source == FactFromContext {
+			fmt.Fprintf(&b, "\n- [%s, from the Context page] %s", f.Topic, f.Fact)
+			continue
+		}
 		fmt.Fprintf(&b, "\n- [%s] %s", f.Topic, f.Fact)
 	}
 	if open := openQuestions(facts); len(open) > 0 {

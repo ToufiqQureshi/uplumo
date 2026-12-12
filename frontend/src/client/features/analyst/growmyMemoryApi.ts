@@ -17,7 +17,8 @@ const memorySchema = z.object({
       id: z.string(),
       topic: topicSchema,
       fact: z.string(),
-      source: z.enum(["owner", "growmy"]),
+      // "context": read from the project's Context page, edited there.
+      source: z.enum(["owner", "growmy", "context"]),
       createdAt: z.string(),
     }),
   ),

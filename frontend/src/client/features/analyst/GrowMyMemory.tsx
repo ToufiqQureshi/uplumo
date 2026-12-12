@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { Pencil, Trash2 } from "lucide-react";
 import { Badge } from "@/client/components/ui/badge";
 import { Button } from "@/client/components/ui/button";
@@ -94,7 +95,9 @@ export function GrowMyMemory({ projectId }: { projectId: string }) {
   }
   const data = memory.data;
   if (!data) return null;
-  const full = data.facts.length >= data.max;
+  // Facts from the Context page do not count toward GrowMy's own limit.
+  const saved = data.facts.filter((f) => f.source !== "context").length;
+  const full = saved >= data.max;
   const open = data.questions.filter((q) => !later.includes(q.topic));
   const question = open[0];
   const failed = add.error ?? update.error ?? remove.error;
@@ -105,7 +108,7 @@ export function GrowMyMemory({ projectId }: { projectId: string }) {
         <CardTitle>What GrowMy knows</CardTitle>
         <CardDescription>
           GrowMy reads this before every answer. Edit or delete anything that is
-          wrong. {data.facts.length} of {data.max}.
+          wrong. {saved} of {data.max}.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -125,6 +128,7 @@ export function GrowMyMemory({ projectId }: { projectId: string }) {
             {data.facts.map((f) => (
               <FactRow
                 key={f.id}
+                projectId={projectId}
                 fact={f}
                 busy={update.isPending || remove.isPending}
                 onSave={(fact) => update.mutateAsync({ id: f.id, fact })}
@@ -223,6 +227,7 @@ function AnswerForm(props: {
 }
 
 function FactRow(props: {
+  projectId: string;
   fact: Fact;
   busy: boolean;
   onSave: (fact: string) => Promise<unknown>;
@@ -234,6 +239,22 @@ function FactRow(props: {
     setValue(props.fact.fact);
     setEditing(false);
   };
+  if (props.fact.source === "context") {
+    // One business, one memory: this line lives on the Context page.
+    return (
+      <li className="flex flex-wrap items-center gap-2 p-3 text-sm">
+        <Badge variant="outline">{TOPIC_LABELS[props.fact.topic]}</Badge>
+        <span className="min-w-0 flex-1 break-words">{props.fact.fact}</span>
+        <Link
+          to="/p/$projectId/context"
+          params={{ projectId: props.projectId }}
+          className="text-xs text-muted-foreground underline underline-offset-2"
+        >
+          Edit on the Context page
+        </Link>
+      </li>
+    );
+  }
   return (
     <li className="flex flex-wrap items-center gap-2 p-3 text-sm">
       <Badge variant="outline">{TOPIC_LABELS[props.fact.topic]}</Badge>
