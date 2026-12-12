@@ -5,8 +5,8 @@
    $69 + tax elsewhere) for 30 days and 15,000 GrowMy credits. It is one
    payment, not a subscription.
 2. GrowMy works as your agent. At the start of each week it reads your
-   Search Console, Analytics, tracked keywords, opportunities and last site
-   audit, and writes **GrowMy's report**: what changed, what it means for
+   Search Console, Analytics, tracked keywords, opportunities, last site
+   audit and last AI visibility check, and writes **GrowMy's report**: what changed, what it means for
    your business, and what to do first. Each finding says why it matters and
    the next step, with **Open** (the Uplumo screen that fixes it) and **Ask
    GrowMy**. Below it, **Website health** charts your Google clicks per day

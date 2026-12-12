@@ -19,7 +19,7 @@ GrowMy is a paid add-on (`plans.RifzaPackID`, ₹5,499 / $69 for 30 days and
 | ------------- | ----------------------------------------------------------------------------- |
 | `types.go`    | The brief, schedule and overview shapes the screen reads                      |
 | `inputs.go`   | The reading window and the `Reader` interface (one method per source)         |
-| `reader.go`   | `Services`: reads Search Console, Analytics, rank checks, opportunities, audit |
+| `reader.go`   | `Services`: reads Search Console, Analytics, rank checks, opportunities, audit, AI visibility |
 | `compose.go`  | `Compose`: turns the inputs into a brief, pure and deterministic              |
 | `service.go`  | Schedule save, overview, preview (reused for an hour), `Build`                |
 | `job.go`      | The ten-minute job: queue the week's brief, claim, write once, email, retry   |
