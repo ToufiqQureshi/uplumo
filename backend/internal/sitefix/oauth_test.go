@@ -185,15 +185,15 @@ func TestAppPlatformIsComingSoonUntilLive(t *testing.T) {
 		mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/projects/"+e.proj+"/site-fix/"+path, strings.NewReader(body)))
 		return rec
 	}
-	soon := func() map[string]bool {
+	soon := func() map[string]PlatformInfo {
 		rec := call("status", `{}`)
 		var st StatusView
 		if err := json.Unmarshal(rec.Body.Bytes(), &st); err != nil {
 			t.Fatalf("status = %d %s", rec.Code, rec.Body)
 		}
-		out := map[string]bool{}
+		out := map[string]PlatformInfo{}
 		for _, p := range st.Platforms {
-			out[p.ID] = p.Soon
+			out[p.ID] = p
 		}
 		return out
 	}
@@ -202,17 +202,18 @@ func TestAppPlatformIsComingSoonUntilLive(t *testing.T) {
 		live       map[string]bool
 		staff      bool
 		wantSoon   bool
+		wantCan    bool
 		wantStart  int
 		wantAnswer string
 	}{
-		{"in review, customer", nil, false, true, http.StatusConflict, "coming_soon"},
-		{"in review, other app live", map[string]bool{PlatformWix: true}, false, true, http.StatusConflict, "coming_soon"},
-		{"in review, staff tests the install", nil, true, false, http.StatusOK, "admin/oauth/authorize"},
-		{"live, customer", map[string]bool{PlatformShopify: true}, false, false, http.StatusOK, "admin/oauth/authorize"},
+		{"in review, customer", nil, false, true, false, http.StatusConflict, "coming_soon"},
+		{"in review, other app live", map[string]bool{PlatformWix: true}, false, true, false, http.StatusConflict, "coming_soon"},
+		{"in review, staff sees it as soon and can test", nil, true, true, true, http.StatusOK, "admin/oauth/authorize"},
+		{"live, customer", map[string]bool{PlatformShopify: true}, false, false, true, http.StatusOK, "admin/oauth/authorize"},
 	} {
 		e.svc.Live, staff = tc.live, tc.staff
 		got := soon()
-		if got[PlatformShopify] != tc.wantSoon || got[PlatformWebflow] {
+		if shop := got[PlatformShopify]; shop.Soon != tc.wantSoon || shop.CanConnect != tc.wantCan || got[PlatformWebflow].Soon || !got[PlatformWebflow].CanConnect {
 			t.Errorf("%s: soon = %v", tc.name, got)
 		}
 		rec := call("oauth/start", `{"platform":"shopify","shop":"acme"}`)

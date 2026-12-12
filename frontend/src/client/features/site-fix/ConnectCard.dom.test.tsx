@@ -41,12 +41,14 @@ const webflow = {
   install: false,
   needsShop: false,
   soon: false,
+  canConnect: true,
 } as const;
 const shopify = {
   id: "shopify",
   install: true,
   needsShop: true,
   soon: true,
+  canConnect: false,
 } as const;
 
 function render(s: SiteFixStatus) {
@@ -78,7 +80,16 @@ it("opens on a platform that can connect and shows one in review as coming soon"
 });
 
 it("offers the install once the platform is live", () => {
-  render(status([{ ...shopify, soon: false }]));
+  render(status([{ ...shopify, soon: false, canConnect: true }]));
   expect(button("Install on Shopify")).toBeDefined();
   expect(container.textContent).not.toContain("coming soon");
+});
+
+it("lets staff install a platform in review while saying customers see it as soon", () => {
+  render(status([{ ...shopify, canConnect: true }]));
+  expect(button("Shopify · soon")).toBeDefined();
+  expect(container.textContent).toContain(
+    "as staff you can install it to test",
+  );
+  expect(button("Install on Shopify")).toBeDefined();
 });
