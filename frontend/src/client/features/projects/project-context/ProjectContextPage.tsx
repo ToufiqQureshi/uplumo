@@ -1,6 +1,7 @@
 import * as React from "react";
 import { InlineConfirm } from "@/client/components/InlineConfirm";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { Pencil } from "lucide-react";
 import { QueryState } from "@/client/components/QueryState";
 import {
@@ -76,6 +77,8 @@ export function ProjectContextPage({ projectId }: { projectId: string }) {
             sections={context.sections}
             missingSections={context.missingSections}
           />
+
+          <GrowMyFacts projectId={projectId} facts={context.growmyFacts} />
 
           <CompetitorsSection
             projectId={projectId}
@@ -344,6 +347,43 @@ function CustomSectionForm({
         size="xs"
       />
     </form>
+  );
+}
+
+/**
+ * What the owner told GrowMy. One business has one memory: agents read these
+ * with the rest of the context, and GrowMy reads this page. Edited on the
+ * GrowMy screen, so the list is read-only here and hidden when empty.
+ */
+function GrowMyFacts({
+  projectId,
+  facts,
+}: {
+  projectId: string;
+  facts: ProjectContextData["growmyFacts"];
+}) {
+  if (facts.length === 0) return null;
+  return (
+    <section className="space-y-3">
+      <SectionHeader
+        title="What you told GrowMy"
+        hint="GrowMy and your agents both read these."
+      />
+      <ul className={listClass}>
+        {facts.map((f) => (
+          <li key={`${f.topic}:${f.fact}`} className="p-3 text-sm">
+            {f.fact}
+          </li>
+        ))}
+      </ul>
+      <Link
+        to="/p/$projectId/growmy"
+        params={{ projectId }}
+        className="text-xs text-muted-foreground underline underline-offset-2"
+      >
+        Edit them on the GrowMy screen
+      </Link>
+    </section>
   );
 }
 

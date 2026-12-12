@@ -283,7 +283,7 @@ func (s *Service) composeReport(ctx context.Context, org string, p project, id s
 	if brief.Empty {
 		return report, 0, nil
 	}
-	facts, err := s.facts(ctx, s.DB, org, p.ID)
+	facts, err := s.knownFacts(ctx, org, p.ID)
 	if err != nil {
 		return Report{}, 0, err
 	}

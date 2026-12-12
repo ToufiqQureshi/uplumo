@@ -8,6 +8,10 @@ import type * as MemoryApi from "./growmyMemoryApi";
 import { addFact, deleteFact, getMemory, type Memory } from "./growmyMemoryApi";
 import { GrowMyMemory } from "./GrowMyMemory";
 
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
+}));
+
 vi.mock("./growmyMemoryApi", async (importOriginal) => ({
   ...(await importOriginal<typeof MemoryApi>()),
   getMemory: vi.fn(),
@@ -274,6 +278,33 @@ it("keeps what was typed when GrowMy refuses it", async () => {
   await settle();
   expect(host.textContent).toContain("GrowMy already knows this.");
   expect(box.value).toBe("Leather bags");
+});
+
+it("shows Context page facts read-only, outside GrowMy's own limit", async () => {
+  vi.mocked(getMemory).mockResolvedValue({
+    ...known,
+    max: 2,
+    facts: [
+      ...known.facts,
+      {
+        id: "ctx_business_overview",
+        topic: "business",
+        fact: "Boutique hotel in Jaipur",
+        source: "context",
+        createdAt: "0001-01-01T00:00:00Z",
+      },
+    ],
+  });
+  await show();
+  expect(host.textContent).toContain("Boutique hotel in Jaipur");
+  expect(host.textContent).toContain("Edit on the Context page");
+  expect(host.textContent).toContain("2 of 2.");
+  expect(
+    host.querySelector('[aria-label="Delete: Boutique hotel in Jaipur"]'),
+  ).toBeNull();
+  expect(
+    host.querySelector('[aria-label="Edit: Boutique hotel in Jaipur"]'),
+  ).toBeNull();
 });
 
 it("stops offering to add once the memory is full", async () => {
