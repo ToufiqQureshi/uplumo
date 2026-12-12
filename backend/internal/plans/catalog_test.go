@@ -286,3 +286,12 @@ func TestEveryPaidPlanOffersMonthlyClientReports(t *testing.T) {
 		}
 	}
 }
+
+// Fix-it is listed on exactly the plans whose Publishing feature lets it run.
+func TestFixItLineMatchesPublishing(t *testing.T) {
+	for _, plan := range Catalog() {
+		if got := slices.Contains(plan.Highlights, FixItHighlight); got != plan.Allows(Publishing) {
+			t.Errorf("%s lists Fix-it = %v, but Publishing = %v", plan.ID, got, plan.Allows(Publishing))
+		}
+	}
+}

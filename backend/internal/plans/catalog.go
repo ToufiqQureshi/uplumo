@@ -223,6 +223,10 @@ var (
 	businessFeatures = append(slices.Clone(proFeatures), WhiteLabel)
 )
 
+// FixItHighlight is the pricing line for Fix-it, which the Publishing
+// feature gates. It names only the platforms customers can connect today.
+const FixItHighlight = "Fix page titles and descriptions on your Webflow site, with undo"
+
 // sharedHighlights close every paid plan's list.
 var sharedHighlights = []string{
 	"Uplumo Analytics with AI traffic detection",
@@ -232,6 +236,7 @@ var sharedHighlights = []string{
 	"Content editor with SEO and AI-answer scores",
 	"AI writing assistant",
 	"Publish articles straight to your WordPress site",
+	FixItHighlight,
 	"Tell Bing and other IndexNow search engines about new pages instantly",
 }
 

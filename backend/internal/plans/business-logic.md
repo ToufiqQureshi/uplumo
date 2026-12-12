@@ -18,3 +18,7 @@
 - **Expired add-ons.** Sites added under an add-on keep working after it ends,
   but no new site fits; add-ons that ran out one after another never stack
   into a permanent allowance (`billing.repository.addOnSites`).
+- **Plan cards list only what the plan enforces.** The Fix-it line
+  (`FixItHighlight`) sits on exactly the plans with `Publishing`, which
+  gates Fix-it, and names only Webflow until the Wix and Shopify apps are
+  live.
