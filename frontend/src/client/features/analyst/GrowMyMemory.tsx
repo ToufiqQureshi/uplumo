@@ -60,7 +60,10 @@ export function GrowMyMemory({ projectId }: { projectId: string }) {
     meta: { errorToast: false },
     mutationFn: (input: { topic: Topic; fact: string }) =>
       addFact(projectId, input),
-    onSuccess: save,
+    onSuccess: (next) => {
+      save(next);
+      setDeleted(null);
+    },
   });
   const update = useMutation({
     retry: false,
@@ -72,10 +75,15 @@ export function GrowMyMemory({ projectId }: { projectId: string }) {
   const remove = useMutation({
     retry: false,
     meta: { errorToast: false },
-    mutationFn: (id: string) => deleteFact(projectId, id),
-    onSuccess: save,
+    mutationFn: (fact: Fact) => deleteFact(projectId, fact.id),
+    onSuccess: (next, fact) => {
+      save(next);
+      setDeleted(fact);
+    },
   });
   const [later, setLater] = useState<Topic[]>([]);
+  // The last fact deleted, until it is restored or anything is added.
+  const [deleted, setDeleted] = useState<Fact | null>(null);
 
   if (memory.isError) {
     return (
@@ -120,10 +128,36 @@ export function GrowMyMemory({ projectId }: { projectId: string }) {
                 fact={f}
                 busy={update.isPending || remove.isPending}
                 onSave={(fact) => update.mutateAsync({ id: f.id, fact })}
-                onDelete={() => remove.mutate(f.id)}
+                onDelete={() => remove.mutate(f)}
               />
             ))}
           </ul>
+        ) : null}
+        {deleted ? (
+          <p
+            role="status"
+            className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
+          >
+            <span className="min-w-0 flex-1 break-words">
+              Deleted: {deleted.fact}
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={add.isPending}
+              onClick={() => {
+                // Hidden at once so a second click cannot save it twice;
+                // shown again if saving fails.
+                setDeleted(null);
+                add.mutate(
+                  { topic: deleted.topic, fact: deleted.fact },
+                  { onError: () => setDeleted(deleted) },
+                );
+              }}
+            >
+              Undo
+            </Button>
+          </p>
         ) : null}
         {full ? (
           <p className="text-sm text-muted-foreground">
