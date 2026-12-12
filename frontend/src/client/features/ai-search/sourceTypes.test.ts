@@ -65,6 +65,54 @@ describe("letters", () => {
 });
 
 describe("classifySources", () => {
+  it("names a home-page competitor as AI did and shows the real page title", () => {
+    // Seen live 12 Dec 2026: ChatGPT cites peec.ai/?utm_source=chatgpt.com
+    // titled "peec.ai", recommends "Peec AI", and its search results hold
+    // the page's real title.
+    const out = classifySources(
+      [
+        answer(
+          false,
+          [
+            {
+              url: "https://peec.ai/?utm_source=chatgpt.com",
+              title: "peec.ai",
+            },
+            {
+              url: "https://www.rival.example/?utm_source=x",
+              title: "rival.example",
+            },
+          ],
+          ["Peec AI", "Pe"],
+          {
+            details: {
+              searchQueries: [],
+              searchResults: [
+                {
+                  url: "https://peec.ai/",
+                  domain: "peec.ai",
+                  title: "Peec AI: AI search analytics",
+                },
+              ],
+              ads: [],
+              businesses: [],
+              products: [],
+              googleResults: [],
+            },
+          },
+        ),
+      ],
+      config,
+    );
+    expect(
+      out.business.map((s) => [s.site, s.name, s.pages[0]?.title]),
+    ).toEqual([
+      ["peec.ai", "Peec AI", "Peec AI: AI search analytics"],
+      // No real title anywhere: no title, so the link shows the address.
+      ["rival.example", "rival.example", ""],
+    ]);
+  });
+
   it("sorts competitor sites, listings and articles from the answers", () => {
     const answers = [
       answer(

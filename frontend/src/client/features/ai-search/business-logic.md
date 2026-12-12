@@ -57,6 +57,14 @@
   and a list of directories or travel sites would only fit one country and
   one industry. AI's "names" that are really descriptions ("Hotel revenue
   management consulting") only count once they match a cited site.
+- **One page is counted once.** A cited link and a search result are the same
+  page when they differ only by utm\_\* tags, the hash, www. or a trailing
+  slash (ChatGPT adds utm_source to the links it cites). A title that is just
+  the domain names no page, so the search result's real title is shown. A
+  site known as a business by its home page shows the name AI gave it when
+  that name starts with the site's name (peec.ai is "Peec AI"). Why: one
+  page counted twice made "none of the 34 pages" wrong and listed a cited
+  page again as "read but not cited".
 - **"Get mentioned on" points at third-party pages only.** Never your site,
   a tracked competitor's, a recommended business's, or a cited home page
   (a home page is a business's own site, and the provider can misname a

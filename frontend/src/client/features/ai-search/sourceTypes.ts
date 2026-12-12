@@ -70,6 +70,52 @@ function sameBusiness(label: string, name: string): boolean {
   return name.startsWith(label) || label.startsWith(name);
 }
 
+/** A page's address without www., the hash, the query or a trailing slash. */
+function pageKeyOf(url: string): string {
+  try {
+    const u = new URL(url);
+    return `${u.hostname.replace(/^www\./, "")}${u.pathname.replace(/\/+$/, "")}`;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Titles of the pages in AI's search results, by page. A cited link often has
+ * only its domain as a title; the same page found in the search has the real one.
+ */
+function titlesFound(a: TrackingAnswer): Map<string, string> {
+  const titles = new Map<string, string>();
+  for (const p of a.details.searchResults) {
+    const key = pageKeyOf(p.url);
+    if (key && p.title) titles.set(key, p.title);
+  }
+  return titles;
+}
+
+/** A cited page's title, or the found one when the cited title is the domain. */
+function pageTitle(
+  cited: string,
+  url: URL,
+  found: Map<string, string>,
+): string {
+  const host = url.hostname.replace(/^www\./, "");
+  if (cited && cited.toLowerCase() !== host) return cited;
+  return found.get(pageKeyOf(url.href)) ?? "";
+}
+
+/**
+ * The name AI gave a site already known to be a business by its home page,
+ * when one starts with the site's name: peec.ai is "Peec AI".
+ */
+function nameStartingWith(
+  names: Map<string, string>,
+  siteLabel: string,
+): string | undefined {
+  if (siteLabel.length < MIN_KEY) return undefined;
+  return [...names.entries()].find(([key]) => key.startsWith(siteLabel))?.[1];
+}
+
 /** The words AI quoted from a page (a #:~:text= link), as letters. */
 function quoted(hash: string): string {
   const at = hash.indexOf(":~:text=");
@@ -114,6 +160,7 @@ export function classifySources(
     for (const r of a.recommended) addName(r.name);
     const namesYou = a.brands[0]?.mentioned ?? false;
     const seenPages = new Set<string>();
+    const foundTitles = titlesFound(a);
     for (const c of a.citations) {
       let url: URL;
       try {
@@ -138,7 +185,7 @@ export function classifySources(
       };
       if (!seenPages.has(key)) page.answers += 1;
       seenPages.add(key);
-      page.title ||= c.title ?? "";
+      page.title ||= pageTitle(c.title ?? "", url, foundTitles);
       page.quotes += quoted(url.hash);
       facts.pages.set(key, page);
       sites.set(site, facts);
@@ -172,7 +219,9 @@ export function classifySources(
     const homes = [...facts.pages.keys()].filter(
       (k) => k.indexOf("/") === k.length - 1,
     ).length;
-    if (homes > 0 && homes * 2 >= facts.pages.size) business.set(site, site);
+    if (homes > 0 && homes * 2 >= facts.pages.size) {
+      business.set(site, nameStartingWith(names, siteLabel) ?? site);
+    }
   }
 
   // Businesses a page can be about: tracked competitors and every business
