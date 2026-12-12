@@ -270,7 +270,7 @@ func TestAssets(t *testing.T) {
 	if len(refs) < 3 {
 		t.Fatalf("pages reference %d assets, want the logo, the font and the social card", len(refs))
 	}
-	wantType := map[string]string{".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".js": "text/javascript; charset=utf-8", ".mp4": "video/mp4"}
+	wantType := map[string]string{".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".js": "text/javascript; charset=utf-8", ".mp4": "video/mp4", ".webp": "image/webp"}
 	for _, ref := range refs {
 		rec := get(s.ServeAsset, ref, nil)
 		ext := ref[strings.LastIndex(ref, "."):strings.Index(ref, "?")]
@@ -294,6 +294,9 @@ func TestAssets(t *testing.T) {
 	}
 	if !strings.Contains(contentSecurityPolicy, "media-src 'self'") {
 		t.Error("the page policy blocks the tour video")
+	}
+	if !strings.Contains(page, `poster="/site/product/tour-poster.webp?v=`) {
+		t.Error("the tour video has no poster, so a phone that blocks autoplay shows a black box")
 	}
 	if videos != 2 {
 		t.Errorf("landing references %d tour videos, want the wide and the tall one", videos)
