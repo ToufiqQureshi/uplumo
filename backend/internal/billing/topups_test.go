@@ -419,3 +419,29 @@ func TestEveryPaidPlanBuysWebsitesOneAtATime(t *testing.T) {
 		t.Fatalf("Free add-on err = %v, want plan refusal", err)
 	}
 }
+
+// A staff workspace already has everything without limits: a pack would
+// take real money for nothing, so checkout refuses it before any order.
+func TestTopUpCheckoutRefusesAStaffWorkspace(t *testing.T) {
+	ctx := t.Context()
+	f := newFixture(ctx, t)
+	staff := "owner+" + rand.Text() + "@uplumo.test"
+	f.svc.SetStaffEmails([]string{staff})
+	f.addMember(ctx, t, staff, "owner", true)
+
+	if offers, err := f.svc.TopUpOffers(ctx, f.org); err != nil || len(offers) != 0 {
+		t.Errorf("staff offers = %v, %v; want none", offers, err)
+	}
+	for _, pack := range []string{"credits_5000", plans.RifzaPackID} {
+		if _, err := f.svc.CheckoutTopUp(ctx, f.org, pack, plans.INR); !errors.Is(err, errTopUpUnlimited) {
+			t.Errorf("%s checkout err = %v, want errTopUpUnlimited", pack, err)
+		}
+	}
+	var orders int
+	if err := f.pool.QueryRow(ctx, `SELECT count(*) FROM go_billing_topups WHERE organization_id=$1`, f.org).Scan(&orders); err != nil {
+		t.Fatal(err)
+	}
+	if orders != 0 {
+		t.Errorf("top-up rows = %d, want none", orders)
+	}
+}
