@@ -59,6 +59,7 @@ func openContextTestDB(t *testing.T) *pgxpool.Pool {
 		`CREATE TABLE project_key_pages(id text PRIMARY KEY,project_id text NOT NULL,url text NOT NULL,role text NOT NULL,topic text,notes text,updated_at text NOT NULL,updated_by text NOT NULL,UNIQUE(project_id,url))`,
 		`CREATE TABLE project_research_log(id text PRIMARY KEY,project_id text NOT NULL,entry_date text NOT NULL,summary text NOT NULL,created_by text NOT NULL,created_at text NOT NULL)`,
 		`CREATE TABLE report_templates(id text PRIMARY KEY,project_id text NOT NULL,name text NOT NULL,description text NOT NULL)`,
+		`CREATE TABLE go_rifza_facts(seq bigserial,project_id text NOT NULL,topic text NOT NULL,fact text NOT NULL)`,
 		`INSERT INTO projects(id) VALUES('project-1')`,
 	} {
 		if _, err := pool.Exec(ctx, stmt); err != nil {
@@ -99,6 +100,31 @@ func TestPostgresContextApplyIsAtomicAndPreservesOmittedFields(t *testing.T) {
 	}
 	if len(got.Sections) != 1 || got.Sections[0].Key != "current_goal" {
 		t.Fatalf("failed batch partially changed sections: %+v", got.Sections)
+	}
+	if got.GrowMyFacts == nil || len(got.GrowMyFacts) != 0 {
+		t.Fatalf("growmyFacts = %#v, want an empty list", got.GrowMyFacts)
+	}
+}
+
+func TestPostgresContextShowsWhatTheOwnerToldGrowMy(t *testing.T) {
+	pool := openContextTestDB(t)
+	ctx := context.Background()
+	for _, stmt := range []string{
+		`INSERT INTO go_rifza_facts(project_id,topic,fact) VALUES('project-1','business','Boutique hotel in Jaipur')`,
+		`INSERT INTO go_rifza_facts(project_id,topic,fact) VALUES('project-1','audience','दिल्ली के परिवार')`,
+		`INSERT INTO go_rifza_facts(project_id,topic,fact) VALUES('project-2','business','Another site')`,
+	} {
+		if _, err := pool.Exec(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := (&Service{Repo: Repository{DB: pool}}).Get(ctx, "project-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []GrowMyFact{{Topic: "business", Fact: "Boutique hotel in Jaipur"}, {Topic: "audience", Fact: "दिल्ली के परिवार"}}
+	if fmt.Sprint(got.GrowMyFacts) != fmt.Sprint(want) {
+		t.Fatalf("growmyFacts = %v, want %v (in order, this project only)", got.GrowMyFacts, want)
 	}
 }
 
