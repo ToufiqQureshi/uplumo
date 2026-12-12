@@ -21,6 +21,15 @@ answer the check already bought (DataForSEO returns it in the same
 `task_get`), so keeping it costs nothing; buttons only open the Content
 Editor, the page in the editor or an external site.
 
+## Visitors from AI: 0 paid calls
+
+Overview also reads `GET /api/v1/projects/{id}/analytics/summary` for the
+last 30 days (Uplumo's own analytics, no provider) and shows
+`AiVisitorsCard`: visitors per AI assistant and the pages they landed on.
+`ownCitedPaths` (`aiVisibilityMetrics.ts`) counts the saved answers that cite
+each page of the customer's site, so a landing page AI also cites says so.
+The card is hidden when AI sent no visitors.
+
 ## Changes since the previous check: 0 paid calls
 
 Overview finds the previous run with the same `scopeKey`, reads its saved

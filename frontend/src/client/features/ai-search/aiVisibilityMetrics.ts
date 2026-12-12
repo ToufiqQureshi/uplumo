@@ -234,6 +234,43 @@ export function citedSources(
   );
 }
 
+/**
+ * How many measured answers cite each page of the customer's own site, keyed
+ * by path without a trailing slash ("/" for the home page). Lets the AI
+ * traffic card say which landing pages AI also cites.
+ */
+export function ownCitedPaths(
+  answers: TrackingAnswer[],
+  ownDomain: string,
+): Map<string, number> {
+  const own = citedSite(ownDomain);
+  const counts = new Map<string, number>();
+  if (!own) return counts;
+  for (const a of answers) {
+    if (!measured(a)) continue;
+    const seen = new Set<string>();
+    for (const c of a.citations) {
+      let url: URL;
+      try {
+        url = new URL(c.url);
+      } catch {
+        continue;
+      }
+      if (citedSite(url.hostname) !== own) continue;
+      const path = pagePath(url.pathname);
+      if (seen.has(path)) continue;
+      seen.add(path);
+      counts.set(path, (counts.get(path) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
+/** A page path without its trailing slash, so /guide/ and /guide match. */
+export function pagePath(path: string): string {
+  return path.replace(/\/+$/, "") || "/";
+}
+
 /** The registrable site of a host: blog.example.co.uk is example.co.uk. */
 export function citedSite(host: string): string {
   const bare = host.toLowerCase().replace(/^www\./, "");

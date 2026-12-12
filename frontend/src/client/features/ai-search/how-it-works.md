@@ -22,6 +22,10 @@
      showed, your Google rank next to an AI Overview), what to do (write a
      page, fix the page AI found but ignored, get mentioned on a site AI
      cited), and every page AI cited or found;
+   - visitors AI assistants sent in the last 30 days (from Uplumo
+     Analytics) and the pages they landed on; a page AI also cites in the
+     saved answers says "AI cites this page in N answers". Hidden when AI
+     sent nobody;
    - share of voice (only with competitors), a bar per engine and the sites
      AI cites most. Hosts of one site (www., blog., a proxy subdomain) count
      as one site.
