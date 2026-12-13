@@ -115,6 +115,10 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   your site"), featured answer format, related searches, SERP result types;
   new score checks for each. Fixed: PAA source page titles were scored as
   questions. Not built: per-draft LLM checks (paid each time).
+- Owner asked for a blog on it "taaki hum bhi google pe rank kar sakey", in
+  the same PR: `/blog/ai-content-optimization` (210/mo US, KD 20). PR #447.
+- Open: merge #447 needs his yes. Before 21 Dec, 6 other SERP callers must
+  pin `resolve_poisoned_results: false` or their cost passes the ceilings.
 
 ### 13 Dec 2026: open PRs reviewed, fixed, merged
 
