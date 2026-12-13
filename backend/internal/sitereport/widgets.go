@@ -91,7 +91,8 @@ type cellView struct {
 	Href      template.URL
 	Num       bool
 	Badge     Delta
-	// Tone colours a position: "top", "near" or "far".
+	// Tone colours a position: "top", "near" or "far"; a rival's position is
+	// "ahead" (it beats the site) or "behind".
 	Tone string
 }
 
@@ -853,7 +854,9 @@ func rankCompetitors(r *Rankings, o WidgetOptions) *tableView {
 		seen := map[string]int{}
 		for _, row := range r.Rows {
 			for _, c := range row.Competitors {
-				seen[c.Domain]++
+				if d := evidenceDomain(c.Domain); d != "" {
+					seen[d]++
+				}
 			}
 		}
 		for d := range seen {
@@ -868,6 +871,9 @@ func rankCompetitors(r *Rankings, o WidgetOptions) *tableView {
 	}
 	for _, row := range firstN(r.Rows, o.Limit) {
 		you := cellView{Text: positionText(row.Position), Num: true}
+		if row.Position != nil {
+			you.Tone = positionTone(float64(*row.Position))
+		}
 		cells := []cellView{{Text: row.Keyword}, {Text: volumeText(row.Volume), Num: true}, you}
 		for _, c := range competitors {
 			rank := 0
@@ -879,8 +885,10 @@ func rankCompetitors(r *Rankings, o WidgetOptions) *tableView {
 			cell := cellView{Text: "—", Num: true}
 			if rank > 0 {
 				cell.Text = fmt.Sprintf("#%d", rank)
+				// Red where the rival beats the site, green where the site wins.
+				cell.Tone = "behind"
 				if row.Position == nil || rank < *row.Position {
-					cell.Sub = "ahead of you"
+					cell.Sub, cell.Tone = "ahead of you", "ahead"
 				}
 			}
 			cells = append(cells, cell)
@@ -916,10 +924,24 @@ func rankGroups(r *Rankings) *tableView {
 	return out
 }
 
+// moveSize is how far a keyword moved; one that entered or left the top 100
+// counts from position 101, so it ranks with the biggest moves.
+func moveSize(r RankRow) int {
+	const outside = 101
+	now, before := outside, outside
+	if r.Position != nil {
+		now = *r.Position
+	}
+	if r.Previous != nil {
+		before = *r.Previous
+	}
+	return abs(before - now)
+}
+
 func rankMovers(r *Rankings, limit int) *tableView {
 	rows := slices.Clone(r.Rows)
 	rows = slices.DeleteFunc(rows, func(row RankRow) bool { return rankMove(row).Text == "" || rankMove(row).Tone == "flat" })
-	slices.SortStableFunc(rows, func(a, b RankRow) int { return abs(b.Change()) - abs(a.Change()) })
+	slices.SortStableFunc(rows, func(a, b RankRow) int { return moveSize(b) - moveSize(a) })
 	out := &tableView{Head: []colView{{Label: "Keyword"}, {Label: "Position", Num: true}, {Label: "Change", Num: true}}}
 	for _, row := range firstN(rows, limit) {
 		out.Rows = append(out.Rows, rowView{Cells: []cellView{{Text: row.Keyword}, {Text: positionText(row.Position), Num: true}, {Badge: rankMove(row), Num: true}}})

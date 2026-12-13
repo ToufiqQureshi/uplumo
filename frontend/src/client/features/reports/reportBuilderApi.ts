@@ -64,7 +64,8 @@ const previewSchema = z.object({
 export type AutoText = z.infer<typeof previewSchema>["text"];
 
 /** Renders the report with real data. Free: Google reads are not billed and
- *  every other source is stored data; the server reuses reads for 5 minutes. */
+ *  every other source is stored data; the server reuses reads for 30 minutes
+ *  (2 minutes for "not connected" or "nothing saved yet"). */
 export function previewReport(
   projectId: string,
   input: PeriodInput & {

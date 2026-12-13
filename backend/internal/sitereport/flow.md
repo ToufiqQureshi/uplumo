@@ -11,7 +11,8 @@ Reports page -> "Create client report" -> /p/{projectId}/reports/new (builder)
   -> sitereport.Service.Preview
        Store.Project                     (Postgres, scoped to the org)
        in parallel, only the sources the layout's widgets read, each cached
-       for 30 minutes per workspace + project + period:
+       for 30 minutes per workspace + project + period ("not connected" or
+       "nothing saved yet" for 2 minutes):
          search    -> gsc.Service.GetPerformance + GetPageRows + GetQueryRows
          search pages (chosen-page widgets) -> gsc GetPageRows for both periods
          traffic   -> ga4.Service.GetExplorerOverview (one batch read)
@@ -19,8 +20,8 @@ Reports page -> "Create client report" -> /p/{projectId}/reports/new (builder)
          traffic pages (chosen-page widgets) -> ga4.Service.RunExplorerReport (one batch read)
          analytics -> analytics.Service.SummarizeAgainst (stored aggregates, the exact comparison window)
          rankings, competitors -> ranktracking ResultsAt (positions by the period end vs the newest check by the comparison window end)
-         ai_visibility -> aisearch.Tracking.State + Answers (latest and previous check)
-         local_visibility -> current business and saved check, grid and review snapshots
+         ai_visibility -> aisearch.Tracking.State + Answers (newest check by the period end, and the one before it)
+         local_visibility -> current business and saved check, grid and review snapshots (newest by the period end)
          audit     -> go_audits / go_audit_issues / go_audit_lighthouse_results (newest by the period end, and the last one finished on or before the comparison window ends)
          backlinks -> backlink_snapshots (newest by the period end, and the last one captured on or before the comparison window ends)
        Render (html/template, inline SVG and CSS bars; KPI cards with the earlier value and

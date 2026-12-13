@@ -782,7 +782,9 @@ func buildAnalyst(cfg config.Config, logger *slog.Logger, db *pgxpool.Pool, gscS
 	svc := &analyst.Service{
 		DB: db, Logger: logger, PublicURL: cfg.PublicURL.String(),
 		Reader: analyst.Services{GSC: gscSvc, GA4: ga4Svc, Ranks: ranks, Opps: &opportunities.Store{DB: db}, Audits: audit.NewRepository(db),
-			AI: sitereport.AITracking{Service: aiTracking}.Read},
+			AI: func(ctx context.Context, org, projectID string) (*sitereport.AIVisibility, error) {
+				return sitereport.AITracking{Service: aiTracking}.Read(ctx, org, projectID, time.Time{}) // the newest check
+			}},
 	}
 	if gate != nil {
 		// GrowMy is a paid add-on (owner, 9 Dec 2026), not part of any plan.
