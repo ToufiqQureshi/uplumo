@@ -48,6 +48,8 @@ type siteGraph struct {
 	// redirects maps a crawled URL that redirects within the site to its
 	// target: a link to it is a link to the target.
 	redirects map[string]string
+	// redirectIDs holds the stored row ID of each redirecting URL.
+	redirectIDs map[string]string
 	// startTitle is the start page's title, to tell the other host serving the
 	// same site from a parked page.
 	startTitle string
@@ -81,6 +83,7 @@ func newSiteGraph(startURL string) *siteGraph {
 	return &siteGraph{
 		startURL: startURL, startHost: host, otherHost: other,
 		inlinks: map[string]*inlinks{}, errorPages: map[string]CrawledPageResult{}, redirects: map[string]string{},
+		redirectIDs: map[string]string{},
 	}
 }
 
@@ -111,6 +114,7 @@ func (g *siteGraph) addPage(page CrawledPageResult) []string {
 		if target, ok := normalizeURL(page.RedirectURL, page.URL); ok {
 			target, _ = g.onSiteHost(target)
 			g.redirects[page.URL] = target
+			g.redirectIDs[page.URL] = page.ID
 		}
 	}
 	if page.FetchClass != FetchOK {
@@ -195,6 +199,8 @@ func (g *siteGraph) issues(complete bool) []DetectedIssue {
 		issues = append(issues, g.errorIssue(g.errorPages[pageURL]))
 	}
 
+	issues = append(issues, g.redirectLinkIssues()...)
+
 	// A page that needs JavaScript hides its links from the crawl, so nothing
 	// can be called an orphan then.
 	if complete && !g.jsShell {
@@ -225,6 +231,27 @@ func (g *siteGraph) issues(complete bool) []DetectedIssue {
 	if g.otherHostLinkCount > 0 {
 		issues = append(issues, DetectedIssue{IssueType: IssueLinksToOtherHost, PageURL: g.startURL, Details: map[string]any{
 			"siteWide": true, "otherHost": g.otherHost, "pages": g.otherHostLinkCount, "examples": g.otherHostLinks,
+		}})
+	}
+	return issues
+}
+
+// redirectLinkIssues reports each redirecting URL that the site's own pages
+// still link to, with those pages and the address the link should use.
+func (g *siteGraph) redirectLinkIssues() []DetectedIssue {
+	from := make([]string, 0, len(g.redirects))
+	for pageURL := range g.redirects {
+		if entry := g.inlinks[pageURL]; entry != nil && entry.pages > 0 {
+			from = append(from, pageURL)
+		}
+	}
+	slices.Sort(from)
+	issues := make([]DetectedIssue, 0, len(from))
+	for _, pageURL := range from {
+		entry := g.inlinks[pageURL]
+		pageID := g.redirectIDs[pageURL]
+		issues = append(issues, DetectedIssue{IssueType: IssueInternalLinkRedirect, PageID: &pageID, PageURL: pageURL, Details: map[string]any{
+			"redirectsTo": g.redirects[pageURL], "linkedFrom": entry.sources, "linkCount": entry.pages,
 		}})
 	}
 	return issues

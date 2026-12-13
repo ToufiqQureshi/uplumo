@@ -28,10 +28,11 @@ const (
 	maxExternalImages   = 30
 	maxProbeSources     = 3
 	maxProbeURLLength   = 2048
+	maxProbeRedirects   = 5
 	maxProbeRobotsBytes = 64 * 1024
 	largeImageBytes     = 500_000
 	probeTimeout        = 5 * time.Second
-	probeBudget         = 25 * time.Second
+	probeBudget         = 60 * time.Second
 	probeHostInterval   = time.Second
 	probeWorkers        = 4
 	probeAttempts       = 10
@@ -160,7 +161,7 @@ func (e *ExternalChecks) schedule(ctx context.Context, job JobPayload, signals *
 	if err := e.repo.InsertIssues(ctx, job.AuditID, []DetectedIssue{pending}); err != nil {
 		return err
 	}
-	_, err = e.queue.Enqueue(ctx, jobs.EnqueueInput{Queue: ExternalChecksQueue, IdempotencyKey: job.AuditID, Payload: raw, MaxAttempts: probeAttempts, Timeout: 40 * time.Second})
+	_, err = e.queue.Enqueue(ctx, jobs.EnqueueInput{Queue: ExternalChecksQueue, IdempotencyKey: job.AuditID, Payload: raw, MaxAttempts: probeAttempts, Timeout: probeBudget + 20*time.Second})
 	if err != nil {
 		finishErr := e.finish(ctx, payload, nil, true)
 		return errors.Join(fmt.Errorf("queue external checks: %w", err), finishErr)
@@ -516,6 +517,16 @@ func (p *externalProber) probe(ctx context.Context, candidate externalProbe) (in
 	if err != nil {
 		return 0, 0, false
 	}
+	// Many servers refuse HEAD; their GET answer is the one visitors get.
+	if response.StatusCode == http.StatusMethodNotAllowed || response.StatusCode == http.StatusNotImplemented {
+		_ = response.Body.Close()
+		if err := p.wait(ctx, host, strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))); err != nil {
+			return 0, 0, false
+		}
+		if response, err = p.request(ctx, http.MethodGet, candidate.Target); err != nil {
+			return 0, 0, false
+		}
+	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode >= 300 && response.StatusCode < 400 || response.StatusCode == 401 || response.StatusCode == 403 || response.StatusCode == 405 || response.StatusCode == 429 {
 		return 0, 0, false
@@ -532,11 +543,19 @@ func runExternalProbes(ctx context.Context, guard *Guard, candidates []externalP
 	}
 	client := *guard.NewClient(probeTimeout)
 	client.Timeout = probeTimeout
-	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	// Follow redirects (http to https, a moved page) to the answer a visitor
+	// gets; each hop must pass the same SSRF check as the first URL.
+	client.CheckRedirect = func(next *http.Request, via []*http.Request) error {
+		if len(via) >= maxProbeRedirects || !safeProbeURL(next.URL.String()) {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}
 	prober := externalProber{client: &client, hosts: map[string]*externalHost{}, limiter: limiter}
 	var mu sync.Mutex
 	issues := []DetectedIssue{}
 	incomplete := false
+	verified := 0
 	var wg sync.WaitGroup
 	semaphore := make(chan struct{}, probeWorkers)
 	for _, candidate := range candidates {
@@ -551,13 +570,15 @@ func runExternalProbes(ctx context.Context, guard *Guard, candidates []externalP
 		}
 		wg.Go(func() {
 			defer func() { <-semaphore }()
-			status, size, verified := prober.probe(ctx, candidate)
+			status, size, ok := prober.probe(ctx, candidate)
 			mu.Lock()
 			defer mu.Unlock()
-			if !verified {
-				incomplete = true
+			if !ok {
+				// A site that refuses bots (403, 429, robots.txt) or a slow
+				// host says nothing about the link; it is left out.
 				return
 			}
+			verified++
 			issue := IssueType("")
 			if candidate.Kind == "link" && status >= 400 {
 				issue = IssueBrokenExternalLink
@@ -575,5 +596,8 @@ func runExternalProbes(ctx context.Context, guard *Guard, candidates []externalP
 		})
 	}
 	wg.Wait()
-	return issues, incomplete
+	// The check counts as done when it reached every link in its time budget
+	// and could verify at least half of them. One social site refusing bots
+	// used to mark every audit's check incomplete.
+	return issues, incomplete || ctx.Err() != nil || 2*verified < len(candidates)
 }

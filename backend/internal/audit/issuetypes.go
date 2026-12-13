@@ -81,6 +81,7 @@ const (
 	IssueHTTPNotRedirected            IssueType = "http-not-redirected"
 	IssueMissingCanonical             IssueType = "missing-canonical"
 	IssueLinksToOtherHost             IssueType = "links-to-other-host"
+	IssueInternalLinkRedirect         IssueType = "internal-link-redirect"
 )
 
 // issueDescriptor is the server-side part of an issue descriptor: the severity
@@ -159,6 +160,7 @@ var issueRegistry = map[IssueType]issueDescriptor{
 	IssueHTTPNotRedirected:            {SeverityCritical, "HTTP does not redirect to HTTPS"},
 	IssueMissingCanonical:             {SeverityInfo, "Pages have no canonical tag"},
 	IssueLinksToOtherHost:             {SeverityWarning, "Internal links use the other address (www or not)"},
+	IssueInternalLinkRedirect:         {SeverityWarning, "Internal links point to a redirect"},
 }
 
 // severityOf returns the severity for an issue type, defaulting to warning so a
@@ -246,6 +248,7 @@ var issueRemediation = map[IssueType]string{
 	IssueHTTPNotRedirected:                      "Permanently (301) redirect every http:// address to the same https:// address. Most hosts, CDNs and website builders have an \"always use HTTPS\" setting for this. After that, add the HSTS header.",
 	IssueMissingCanonical:                       "Add <link rel=\"canonical\" href=\"...\"> to each page's head, pointing at the page's own full address on the main host. Most CMS and SEO plugins can add it to every page at once.",
 	IssueLinksToOtherHost:                       "Change these links to the site's main address. In most sites they come from the menu, footer or a hard-coded link in the template, so one edit fixes every page.",
+	IssueInternalLinkRedirect:                   "Change these links to the page's final address (shown for each one). Old addresses usually sit in the menu, footer or old posts; each changed link saves a redirect hop for visitors and search engines.",
 }
 
 var issueExplanations = map[IssueType]string{
@@ -312,6 +315,7 @@ var issueExplanations = map[IssueType]string{
 	IssueHTTPNotRedirected:            "The insecure http:// address shows the site instead of sending visitors to https://. Search engines can index both copies and visitors can stay on the insecure one.",
 	IssueMissingCanonical:             "A canonical tag tells search engines which address is the real one when a page can be reached in more than one way (with parameters, with or without www, /index.html).",
 	IssueLinksToOtherHost:             "Your own pages link to the other address of the site. Each click goes through a redirect, or opens a duplicate copy when there is no redirect.",
+	IssueInternalLinkRedirect:         "Your own pages link to an address that redirects. Every click and every crawl takes an extra hop, which slows pages and wastes the crawl time search engines give your site.",
 	IssueThinContent:                  "Pages with very little text rarely satisfy a searcher's question and may rank poorly.",
 	IssueTitleTooLong:                 "Search engines cut long titles short, which can hide the key words.",
 	IssueTitleTooShort:                "A very short title wastes space that could describe what the page offers.",

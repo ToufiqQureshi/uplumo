@@ -330,7 +330,7 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 	for _, seed := range seedURLs {
 		normalized, ok := normalizeURL(seed, "")
 		normalized, _ = graph.onSiteHost(normalized)
-		if ok && robots.IsAllowed(normalized) {
+		if ok && !isFileURL(normalized) && robots.IsAllowed(normalized) {
 			if _, alreadyQueued := queued[normalized]; !alreadyQueued {
 				queue = append(queue, crawlQueueItem{url: normalized, inSitemap: true})
 				queued[normalized] = struct{}{}
@@ -342,17 +342,22 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 	throttle.SetBackoff(r.backoffFirst, r.backoffMax)
 	window := CrawlWindow.Initial
 	pagesCrawled := 0
+	// Redirects are saved but do not use the page limit, so a site whose menu
+	// still links to old addresses gets its real pages checked. maxFetches
+	// bounds the extra requests.
+	fetched := 0
+	maxFetches := 2 * maxPages
 	stoppedEarly := false
 	partial := false
 	batchNum := 0
 
-	for len(queue) > 0 && pagesCrawled < maxPages {
+	for len(queue) > 0 && pagesCrawled < maxPages && fetched < maxFetches {
 		if ctx.Err() != nil {
 			return pagesCrawled, false, ctx.Err()
 		}
 		batchNum++
 		batchSize := min(window, len(queue))
-		batchSize = min(batchSize, maxPages-pagesCrawled)
+		batchSize = min(batchSize, maxPages-pagesCrawled, maxFetches-fetched)
 		batch := queue[:batchSize]
 		queue = queue[batchSize:]
 		queueRemainingAfter := len(queue)
@@ -419,7 +424,12 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 		if err := r.repo.InsertCrawledBatch(ctx, job.AuditID, pages, issues); err != nil {
 			return pagesCrawled, false, err
 		}
-		pagesCrawled += len(pages)
+		fetched += len(pages)
+		for _, page := range pages {
+			if !isRedirectPage(page) {
+				pagesCrawled++
+			}
+		}
 		if r.progress != nil && len(progressEntries) > 0 {
 			if err := r.progress.PushCrawledURLs(ctx, job.AuditID, progressEntries); err != nil {
 				r.logger.WarnContext(ctx, "push crawl progress", "audit_id", job.AuditID, "err", err)
@@ -449,6 +459,9 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 			}
 			found := linkTargets[page.URL]
 			targets := []string{page.CanonicalURL, page.HeaderCanonicalURL}
+			if isRedirectPage(page) {
+				targets = append(targets, page.RedirectURL)
+			}
 			for _, alternate := range page.Technical.Hreflangs {
 				targets = append(targets, alternate.URL)
 			}
@@ -469,7 +482,7 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 				if _, alreadyQueued := queued[next]; alreadyQueued {
 					continue // Already queued, skip
 				}
-				if !isCrawlableURL(next) {
+				if !isCrawlableURL(next) || isFileURL(next) {
 					continue
 				}
 				if !robots.IsAllowed(next) {
@@ -508,6 +521,11 @@ func (r *Runner) crawl(ctx context.Context, job JobPayload, _ string, seedURLs [
 		return pagesCrawled, false, err
 	}
 	return pagesCrawled, complete, nil
+}
+
+// isRedirectPage reports a page that answered with a redirect to another URL.
+func isRedirectPage(page CrawledPageResult) bool {
+	return page.StatusCode >= 300 && page.StatusCode < 400 && page.RedirectURL != ""
 }
 
 // fetchWithRetry fetches a URL, retrying a 429 while the throttle allows.
