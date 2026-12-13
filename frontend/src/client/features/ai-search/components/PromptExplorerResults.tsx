@@ -199,7 +199,9 @@ function PagesReadList({
   pages: PageRead[];
   highlightBrand: string | null;
 }) {
-  const hasBrandResult = pages.some((page) => isBrandPage(page, highlightBrand));
+  const hasBrandResult = pages.some((page) =>
+    isBrandPage(page, highlightBrand),
+  );
   return (
     <div className="border-t border-border px-5 py-3">
       <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">

@@ -29,7 +29,8 @@ export function BrandLookupInsights({ result, projectId }: Props) {
   // Exclude every reported citation, even when it is past the display limit.
   const checked = result.retrievedSites
     .filter(
-      (site) => !isOwnSite(site.domain, ownHost) && !citedDomains.has(site.domain),
+      (site) =>
+        !isOwnSite(site.domain, ownHost) && !citedDomains.has(site.domain),
     )
     .slice(0, MAX_ROWS);
   const brands = result.brandsAlongside.slice(0, MAX_ROWS);

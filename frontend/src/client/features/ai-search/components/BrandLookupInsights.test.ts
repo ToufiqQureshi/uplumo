@@ -95,7 +95,7 @@ it("words the lead for results without counts", () => {
   ).toBe("1 of 1 question where AI named you don't use your name.");
 });
 
-it("lists the sites ChatGPT checked that are not already quoted or the brand's own", () => {
+it("lists the ChatGPT search-result sites that are not already cited or the brand's own", () => {
   const text = render(
     result({
       sourceSites: [
@@ -108,13 +108,13 @@ it("lists the sites ChatGPT checked that are not already quoted or the brand's o
       ],
     }),
   );
-  expect(text).toContain("Sites ChatGPT checked");
+  expect(text).toContain("Sites in ChatGPT search results");
   expect(text).toContain("holidify.com4 answers");
   expect(text).not.toContain("tripadvisor.in9");
   expect(text).not.toContain("dellaresorts");
 });
 
-it("shows the checked sites alone when nothing else came back", () => {
+it("shows the search-result sites alone when nothing else came back", () => {
   const text = render(
     result({
       retrievedSites: [
@@ -122,5 +122,5 @@ it("shows the checked sites alone when nothing else came back", () => {
       ],
     }),
   );
-  expect(text).toContain("Sites ChatGPT checked");
+  expect(text).toContain("Sites in ChatGPT search results");
 });

@@ -9,12 +9,13 @@ vi.mock("@tanstack/react-router", () => ({
   Link: () => null,
 }));
 
+const site = (domain: string) => ({
+  domain,
+  mentions: 1,
+  aiSearchVolume: null,
+});
+
 it("does not list a cited domain as search-only when it is past the citation display limit", async () => {
-  const site = (domain: string) => ({
-    domain,
-    mentions: 1,
-    aiSearchVolume: null,
-  });
   const ninth = "ninth-citation.example";
   const searchOnly = "search-only.example";
   const result = brandLookupResultSchema.parse({

@@ -38,12 +38,14 @@ const page = (url: string, title: string) => ({
 });
 
 describe("PromptExplorerResults pages read", () => {
-  it("hides the list when AI read nothing it left out, or the answer predates it", () => {
-    expect(render([], "Lakeview")).not.toContain("did not cite");
-    expect(render(undefined, "Lakeview")).not.toContain("did not cite");
+  it("hides the list when no search result was left uncited, or the answer predates it", () => {
+    expect(render([], "Lakeview")).not.toContain("not cited in this answer");
+    expect(render(undefined, "Lakeview")).not.toContain(
+      "not cited in this answer",
+    );
   });
 
-  it("says AI read the brand's page and still quoted others", () => {
+  it("flags a search result about the brand without claiming the model read it", () => {
     const html = render(
       [
         page("https://lakeviewstays.example/goa", "Rooms in Goa"),
@@ -51,8 +53,8 @@ describe("PromptExplorerResults pages read", () => {
       ],
       "lakeview",
     );
-    expect(html).toContain("Pages AI read but did not cite (2)");
-    expect(html).toContain("AI read a page about lakeview");
+    expect(html).toContain("Search results not cited in this answer (2)");
+    expect(html).toContain("A result mentions lakeview");
     expect(html).toContain('href="https://travelblog.example/goa"');
   });
 
@@ -61,7 +63,7 @@ describe("PromptExplorerResults pages read", () => {
       [page("https://travelblog.example/goa", "")],
       "lakeview",
     );
-    expect(html).toContain("quoted other pages instead");
+    expect(html).toContain("That does not mean the model opened or read them");
     expect(html).toContain("travelblog.example/goa");
   });
 
