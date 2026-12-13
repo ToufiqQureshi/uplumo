@@ -82,6 +82,8 @@ const (
 	IssueMissingCanonical             IssueType = "missing-canonical"
 	IssueLinksToOtherHost             IssueType = "links-to-other-host"
 	IssueInternalLinkRedirect         IssueType = "internal-link-redirect"
+	IssueMissingOpenGraph             IssueType = "missing-open-graph"
+	IssueInvalidStructuredData        IssueType = "invalid-structured-data"
 )
 
 // issueDescriptor is the server-side part of an issue descriptor: the severity
@@ -161,6 +163,8 @@ var issueRegistry = map[IssueType]issueDescriptor{
 	IssueMissingCanonical:             {SeverityInfo, "Pages have no canonical tag"},
 	IssueLinksToOtherHost:             {SeverityWarning, "Internal links use the other address (www or not)"},
 	IssueInternalLinkRedirect:         {SeverityWarning, "Internal links point to a redirect"},
+	IssueMissingOpenGraph:             {SeverityInfo, "Pages have no share preview (Open Graph)"},
+	IssueInvalidStructuredData:        {SeverityWarning, "Structured data (JSON-LD) does not parse"},
 }
 
 // severityOf returns the severity for an issue type, defaulting to warning so a
@@ -249,6 +253,8 @@ var issueRemediation = map[IssueType]string{
 	IssueMissingCanonical:                       "Add <link rel=\"canonical\" href=\"...\"> to each page's head, pointing at the page's own full address on the main host. Most CMS and SEO plugins can add it to every page at once.",
 	IssueLinksToOtherHost:                       "Change these links to the site's main address. In most sites they come from the menu, footer or a hard-coded link in the template, so one edit fixes every page.",
 	IssueInternalLinkRedirect:                   "Change these links to the page's final address (shown for each one). Old addresses usually sit in the menu, footer or old posts; each changed link saves a redirect hop for visitors and search engines.",
+	IssueMissingOpenGraph:                       "Add og:title, og:description and og:image tags to each page's head. Most CMS and SEO plugins fill them from the page title, description and featured image.",
+	IssueInvalidStructuredData:                  "Run the page through Google's Rich Results Test, fix the JSON syntax it points at (a missing comma or quote, a stray trailing comma) and check again. Search engines ignore the whole block until it parses.",
 }
 
 var issueExplanations = map[IssueType]string{
@@ -316,6 +322,8 @@ var issueExplanations = map[IssueType]string{
 	IssueMissingCanonical:             "A canonical tag tells search engines which address is the real one when a page can be reached in more than one way (with parameters, with or without www, /index.html).",
 	IssueLinksToOtherHost:             "Your own pages link to the other address of the site. Each click goes through a redirect, or opens a duplicate copy when there is no redirect.",
 	IssueInternalLinkRedirect:         "Your own pages link to an address that redirects. Every click and every crawl takes an extra hop, which slows pages and wastes the crawl time search engines give your site.",
+	IssueMissingOpenGraph:             "When someone shares the page on social networks or in a chat app, it shows without a proper title or image, so fewer people click.",
+	IssueInvalidStructuredData:        "A JSON-LD block on the page is not valid JSON. Search engines skip it silently, so the business details, reviews or FAQs in it never reach the results.",
 	IssueThinContent:                  "Pages with very little text rarely satisfy a searcher's question and may rank poorly.",
 	IssueTitleTooLong:                 "Search engines cut long titles short, which can hide the key words.",
 	IssueTitleTooShort:                "A very short title wastes space that could describe what the page offers.",

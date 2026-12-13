@@ -180,6 +180,7 @@ export function formatIssueDetail(key: string, value: unknown): string {
     if (key === "otherUrls") return `Same as: ${joined}`;
     if (key === "examples") return `For example: ${joined}`;
     if (key === "images") return `Images: ${joined}`;
+    if (key === "missing") return `Missing: ${joined}`;
     return joined;
   }
 
@@ -238,6 +239,12 @@ export function formatIssueDetail(key: string, value: unknown): string {
   if (key === "shouldRedirectTo") return `Should redirect to: ${stringValue}`;
   if (key === "otherHost") return `Other address: ${stringValue}`;
   if (key === "redirectsTo") return `Redirects to: ${stringValue}`;
+  if (key === "brokenBlocks") {
+    return `${plural(Number(stringValue), "JSON-LD block")} broken`;
+  }
+  if (key === "blocks") {
+    return `${plural(Number(stringValue), "JSON-LD block")} on the page`;
+  }
 
   // Humanize unknown camelCase keys
   const humanized = key

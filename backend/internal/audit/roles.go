@@ -47,6 +47,8 @@ var roleMap = map[IssueType][]Role{
 	IssueMissingCanonical:             {RoleDeveloper, RoleSEO},
 	IssueLinksToOtherHost:             {RoleDeveloper},
 	IssueInternalLinkRedirect:         {RoleSEO, RoleContent},
+	IssueMissingOpenGraph:             {RoleSEO, RoleContent},
+	IssueInvalidStructuredData:        {RoleDeveloper, RoleSEO},
 	IssueHeadingOrderSkip:             {RoleDeveloper},
 
 	// SEO issues: rankings/indexing/AI-readiness work
@@ -67,13 +69,13 @@ var roleMap = map[IssueType][]Role{
 	IssueAICrawlersBlocked:        {RoleSEO},
 	IssueMissingLLMsTxt:           {RoleSEO},
 	IssueMissingBusinessSchema:    {RoleSEO},
-	IssueDuplicateTitle:           {RoleSEO},
-	IssueDuplicateMetaDescription: {RoleSEO},
+	IssueDuplicateTitle:           {RoleSEO, RoleContent},
+	IssueDuplicateMetaDescription: {RoleSEO, RoleContent},
 	IssueDuplicateContent:         {RoleSEO},
-	IssueTitleTooLong:             {RoleSEO},
-	IssueTitleTooShort:            {RoleSEO},
-	IssueMetaDescriptionTooLong:   {RoleSEO},
-	IssueMetaDescriptionTooShort:  {RoleSEO},
+	IssueTitleTooLong:             {RoleSEO, RoleContent},
+	IssueTitleTooShort:            {RoleSEO, RoleContent},
+	IssueMetaDescriptionTooLong:   {RoleSEO, RoleContent},
+	IssueMetaDescriptionTooShort:  {RoleSEO, RoleContent},
 	IssueBrokenInternalLink:       {RoleSEO, RoleDeveloper},
 	IssueBrokenExternalLink:       {RoleSEO},
 

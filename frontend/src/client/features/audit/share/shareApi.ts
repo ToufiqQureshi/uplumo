@@ -76,6 +76,20 @@ const roleReportSchema = z.object({
     }),
   ),
   passed: z.array(z.string()),
+  // Lighthouse checks, developer report only. Older servers omit it.
+  pageSpeed: z
+    .array(
+      z.object({
+        url: z.string(),
+        strategy: z.string(),
+        performanceScore: z.number().nullable(),
+        seoScore: z.number().nullable(),
+        lcpMs: z.number().nullable(),
+        cls: z.number().nullable(),
+        inpMs: z.number().nullable(),
+      }),
+    )
+    .default([]),
 });
 
 export type PublicRoleReport = z.infer<typeof roleReportSchema>;

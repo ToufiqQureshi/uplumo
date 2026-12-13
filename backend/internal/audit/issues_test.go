@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -14,6 +15,43 @@ func okPage() CrawledPageResult {
 		WordCount: 500, IsIndexable: true, IsHTML: true, ResponseTimeMs: 100,
 		Links:   []PageLink{{TargetURL: "https://example.com/a", IsInternal: true}},
 		H1Count: 1, HeadingOrder: []int{1, 2},
+		OgTitle: "A perfectly reasonable title", OgDescription: "A share description", OgImage: "https://example.com/share.png",
+	}
+}
+
+func TestRunPageReportersShareTagsAndStructuredData(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		edit    func(*CrawledPageResult)
+		want    IssueType
+		details map[string]any
+	}{
+		{"no share tags", func(p *CrawledPageResult) { p.OgTitle, p.OgDescription, p.OgImage = "", " ", "" }, IssueMissingOpenGraph, map[string]any{"missing": []string{"og:title", "og:description", "og:image"}}},
+		{"no share image", func(p *CrawledPageResult) { p.OgImage = "" }, IssueMissingOpenGraph, map[string]any{"missing": []string{"og:image"}}},
+		{"broken JSON-LD", func(p *CrawledPageResult) { p.AI.LDJSONBlocks, p.AI.LDJSONBroken = 2, 1 }, IssueInvalidStructuredData, map[string]any{"brokenBlocks": 1, "blocks": 2}},
+		{"noindex page is not checked", func(p *CrawledPageResult) { p.OgImage = ""; p.IsIndexable = false; p.RobotsMeta = "noindex" }, "", nil},
+		{"app shell is not checked", func(p *CrawledPageResult) { p.OgImage = ""; p.JavaScriptShell = true }, "", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			page := okPage()
+			tc.edit(&page)
+			issues := runPageReporters(page)
+			var got *DetectedIssue
+			for i := range issues {
+				if issues[i].IssueType == IssueMissingOpenGraph || issues[i].IssueType == IssueInvalidStructuredData {
+					got = &issues[i]
+				}
+			}
+			if tc.want == "" {
+				if got != nil {
+					t.Fatalf("unexpected %+v", *got)
+				}
+				return
+			}
+			if got == nil || got.IssueType != tc.want || fmt.Sprint(got.Details) != fmt.Sprint(tc.details) {
+				t.Fatalf("issues = %+v, want %s %v", issues, tc.want, tc.details)
+			}
+		})
 	}
 }
 
