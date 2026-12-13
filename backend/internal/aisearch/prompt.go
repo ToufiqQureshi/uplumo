@@ -101,7 +101,7 @@ func extractCitations(r llmResponse) []Citation {
 			}
 		}
 	}
-	return citations[:min(len(citations), maxCitations)]
+	return citations
 }
 
 // shapeSuccess turns a raw answer into the brand-agnostic payload that is
@@ -118,7 +118,7 @@ func shapeSuccess(model string, r llmResponse) ModelSuccess {
 		Model:         model,
 		ModelName:     r.ModelName,
 		Text:          extractText(r),
-		Citations:     citations,
+		Citations:     citations[:min(len(citations), maxCitations)],
 		FanOutQueries: fanOut[:min(len(fanOut), maxFanOutQueries)],
 		PagesRead:     pagesNotCited(r.SearchResults, citations),
 		OutputTokens:  roundOrNil(r.OutputTokens),
@@ -126,9 +126,8 @@ func shapeSuccess(model string, r llmResponse) ModelSuccess {
 	}
 }
 
-// pagesNotCited lists the pages the model found but left out of its answer:
-// where a page was read and still lost to the pages it cited. A trailing
-// slash does not make a cited page look uncited.
+// pagesNotCited lists search results without a matching answer citation.
+// Search results alone do not show which pages the model opened or read.
 func pagesNotCited(raw []rawPage, citations []Citation) []FoundPage {
 	cited := map[string]bool{}
 	for _, c := range citations {

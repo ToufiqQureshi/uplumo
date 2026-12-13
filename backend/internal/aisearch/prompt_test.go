@@ -1,6 +1,7 @@
 package aisearch
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 )
@@ -68,13 +69,25 @@ func TestExtractCitations(t *testing.T) {
 			t.Errorf("citations = %+v, want only the first https://example.com/a", got)
 		}
 	})
-	t.Run("caps the list", func(t *testing.T) {
+	t.Run("caps displayed citations but still matches later citations", func(t *testing.T) {
 		var annotations []responseAnnotation
 		for i := range 40 {
 			annotations = append(annotations, responseAnnotation{URL: ptr("https://example.com/" + string(rune('a'+i%26)) + string(rune('a'+i/26)))})
 		}
-		if got := extractCitations(message(annotations...)); len(got) != maxCitations {
-			t.Errorf("citations = %d, want %d", len(got), maxCitations)
+		r := message(annotations...)
+		if err := json.Unmarshal([]byte(`[{"url":"https://www.example.com/za/?utm_source=chatgpt"},{"url":"https://example.com/not-cited"}]`), &r.SearchResults); err != nil {
+			t.Fatal(err)
+		}
+		got := shapeSuccess(modelChatGPT, r)
+		if len(got.Citations) != maxCitations {
+			t.Errorf("displayed citations = %d, want %d", len(got.Citations), maxCitations)
+		}
+		if len(got.PagesRead) != 1 || got.PagesRead[0].URL != "https://example.com/not-cited" {
+			t.Errorf("search results without citations = %+v, want only /not-cited", got.PagesRead)
+		}
+		got = shapeSuccess(modelChatGPT, llmResponse{SearchResults: r.SearchResults})
+		if len(got.Citations) != 0 || len(got.PagesRead) != 2 {
+			t.Errorf("without annotations, got %d citations and %d search results, want 0 and 2", len(got.Citations), len(got.PagesRead))
 		}
 	})
 }
