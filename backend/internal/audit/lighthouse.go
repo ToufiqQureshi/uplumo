@@ -214,7 +214,7 @@ func SelectLighthouseSample(pages []LighthouseSamplePage, startURL string, strat
 	for _, page := range pages {
 		// A bot challenge can answer 200; a paid check of it measures the
 		// challenge, so only successful fetches qualify.
-		if page.StatusCode >= 200 && page.StatusCode < 300 && page.FetchClass == FetchOK {
+		if page.StatusCode >= 200 && page.StatusCode < 300 && page.FetchClass == FetchOK && !isFileURL(page.URL) {
 			validPages = append(validPages, page)
 		}
 	}
@@ -347,11 +347,30 @@ func FetchLighthouseResult(ctx context.Context, provider LighthouseProvider, fie
 			SeoScore:           floatFromInt(data.Scores.SEO),
 			LcpMs:              data.Metrics.LargestContentfulPaint.NumericValue,
 			CLS:                data.Metrics.CumulativeLayoutShift.NumericValue,
-			InpMs:              data.Metrics.InteractionToNextPaint.NumericValue,
+			InpMs:              inpMs(data),
 			TtfbMs:             data.Metrics.ServerResponseTime.NumericValue,
 		},
 		PayloadJSON: string(payloadJSON),
 	}
+}
+
+// inpMs is the lab INP when Lighthouse measured one. A lab run makes no
+// clicks, so it usually has none; then real visitors' INP (75th percentile,
+// from Chrome field data) is used.
+func inpMs(data StoredLighthousePayload) *float64 {
+	if lab := data.Metrics.InteractionToNextPaint.NumericValue; lab != nil {
+		return lab
+	}
+	if data.FieldData == nil {
+		return nil
+	}
+	for _, metric := range data.FieldData.Metrics {
+		if metric.Key == "inp" {
+			value := metric.Percentile
+			return &value
+		}
+	}
+	return nil
 }
 
 // floatFromInt converts an optional int score to an optional float.

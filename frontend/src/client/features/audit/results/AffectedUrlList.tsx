@@ -237,6 +237,7 @@ export function formatIssueDetail(key: string, value: unknown): string {
   if (key === "url") return `Opens at: ${stringValue}`;
   if (key === "shouldRedirectTo") return `Should redirect to: ${stringValue}`;
   if (key === "otherHost") return `Other address: ${stringValue}`;
+  if (key === "redirectsTo") return `Redirects to: ${stringValue}`;
 
   // Humanize unknown camelCase keys
   const humanized = key

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"path"
 	"strings"
 	"time"
 )
@@ -330,6 +331,28 @@ func isCrawlableURL(raw string) bool {
 		return false
 	}
 	return !isBlockedHost(parsed.Hostname())
+}
+
+// fileExtensions are paths that name a file, not a web page. Galleries link
+// straight to photos and PDFs; fetching them as pages spent half of a 50-page
+// audit on images that have no title, headings or links.
+var fileExtensions = map[string]struct{}{
+	".jpg": {}, ".jpeg": {}, ".png": {}, ".gif": {}, ".webp": {}, ".avif": {}, ".svg": {}, ".bmp": {}, ".ico": {}, ".tif": {}, ".tiff": {}, ".heic": {},
+	".pdf": {}, ".doc": {}, ".docx": {}, ".xls": {}, ".xlsx": {}, ".ppt": {}, ".pptx": {}, ".csv": {}, ".txt": {}, ".rtf": {}, ".odt": {},
+	".zip": {}, ".rar": {}, ".7z": {}, ".gz": {}, ".tar": {}, ".dmg": {}, ".exe": {}, ".apk": {},
+	".mp3": {}, ".wav": {}, ".ogg": {}, ".m4a": {}, ".mp4": {}, ".mov": {}, ".webm": {}, ".avi": {}, ".mkv": {},
+	".css": {}, ".js": {}, ".json": {}, ".woff": {}, ".woff2": {}, ".ttf": {}, ".otf": {}, ".eot": {},
+}
+
+// isFileURL reports whether the URL's path ends in a known file extension
+// (case-insensitive), so the crawl and the page-speed sample skip it.
+func isFileURL(raw string) bool {
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	_, file := fileExtensions[strings.ToLower(path.Ext(parsed.Path))]
+	return file
 }
 
 // startURLRedirectHops bounds how many redirects the start-URL probe follows.

@@ -92,7 +92,7 @@ func TestExternalProbeHonorsRobotsAndClassifiesOnlyVerifiedResults(t *testing.T)
 		{"robots blocked", "User-agent: *\nDisallow: /blocked", 404, "link", "", "", "", true, 0},
 		{"oversized robots", strings.Repeat("x", 65537), 200, "link", "", "", "", true, 0},
 		{"redirect unknown", "", 302, "link", "", "", "", true, 1},
-		{"head unsupported", "", 405, "link", "", "", "", true, 1},
+		{"head and get unsupported", "", 405, "link", "", "", "", true, 2},
 		{"rate limited", "", 429, "link", "", "", "", true, 1},
 		{"large image", "", 200, "image", "image/png", "500001", IssueLargeImage, false, 1},
 		{"small image", "", 200, "image", "image/png", "500000", "", false, 1},
@@ -127,7 +127,7 @@ func TestExternalProbeHonorsRobotsAndClassifiesOnlyVerifiedResults(t *testing.T)
 			}
 			mu.Lock()
 			defer mu.Unlock()
-			if len(methods) != tc.heads+1 || methods[0] != "GET /robots.txt" || tc.heads == 1 && methods[1] != "HEAD /blocked" {
+			if len(methods) != tc.heads+1 || methods[0] != "GET /robots.txt" || tc.heads >= 1 && methods[1] != "HEAD /blocked" {
 				t.Fatalf("requests = %v", methods)
 			}
 		})
@@ -438,5 +438,96 @@ func TestExternalJobChecksOnceAndRetainsPartialResults(t *testing.T) {
 	defer mu.Unlock()
 	if len(requests) != 2 || requests[0] != "GET /robots.txt" || requests[1] != "HEAD /broken" {
 		t.Fatalf("requests on retry = %v", requests)
+	}
+}
+
+// A moved link is judged by the page it lands on, and a server that refuses
+// HEAD is asked with GET, the request a visitor's browser makes.
+func TestExternalProbeFollowsRedirectsAndFallsBackToGet(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/robots.txt":
+			http.NotFound(w, r)
+		case "/moved":
+			http.Redirect(w, r, "http://destination.example/gone", http.StatusMovedPermanently)
+		case "/moved-ok":
+			http.Redirect(w, r, "http://destination.example/fine", http.StatusFound)
+		case "/no-head":
+			if r.Method == http.MethodHead {
+				w.WriteHeader(http.StatusMethodNotAllowed)
+				return
+			}
+			http.NotFound(w, r)
+		case "/fine":
+			w.WriteHeader(http.StatusOK)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	source := []externalProbeSource{{ID: "page", URL: "https://example.com/"}}
+	candidates := []externalProbe{
+		{Target: "http://destination.example/moved", Kind: "link", Sources: source},
+		{Target: "http://destination.example/moved-ok", Kind: "link", Sources: source},
+		{Target: "http://destination.example/no-head", Kind: "link", Sources: source},
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	issues, incomplete := runExternalProbes(ctx, &Guard{Client: dialAllTo(server)}, candidates, nil)
+	if incomplete {
+		t.Fatal("every link was verified, yet the check is incomplete")
+	}
+	broken := map[string]bool{}
+	for _, issue := range issues {
+		if issue.IssueType == IssueBrokenExternalLink {
+			broken[issue.DedupeKey] = true
+		}
+	}
+	if !broken["http://destination.example/moved"] || !broken["http://destination.example/no-head"] || len(broken) != 2 {
+		t.Fatalf("broken links = %v, want /moved and /no-head", broken)
+	}
+}
+
+// One site that refuses bots (a social network answering 403) no longer
+// marks the whole check incomplete; most links unverified still does.
+func TestExternalProbeCompletenessCountsVerifiedLinks(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		refused    int
+		healthy    int
+		incomplete bool
+	}{
+		{"one refusing site", 1, 3, false},
+		{"half verified", 2, 2, false},
+		{"most refused", 3, 1, true},
+		{"nothing verified", 2, 0, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch {
+				case r.URL.Path == "/robots.txt":
+					http.NotFound(w, r)
+				case strings.HasPrefix(r.URL.Path, "/refused"):
+					w.WriteHeader(http.StatusForbidden)
+				default:
+					w.WriteHeader(http.StatusOK)
+				}
+			}))
+			defer server.Close()
+			source := []externalProbeSource{{ID: "page", URL: "https://example.com/"}}
+			candidates := []externalProbe{}
+			for i := range tc.refused {
+				candidates = append(candidates, externalProbe{Target: fmt.Sprintf("http://destination.example/refused%d", i), Kind: "link", Sources: source})
+			}
+			for i := range tc.healthy {
+				candidates = append(candidates, externalProbe{Target: fmt.Sprintf("http://destination.example/ok%d", i), Kind: "link", Sources: source})
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			issues, incomplete := runExternalProbes(ctx, &Guard{Client: dialAllTo(server)}, candidates, nil)
+			if incomplete != tc.incomplete || len(issues) != 0 {
+				t.Fatalf("incomplete = %v, issues = %+v; want incomplete %v and no issues", incomplete, issues, tc.incomplete)
+			}
+		})
 	}
 }

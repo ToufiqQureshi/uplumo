@@ -252,3 +252,23 @@ func TestGuardPropagatesResolverFailure(t *testing.T) {
 		t.Fatal("expected an error when the resolver fails")
 	}
 }
+
+func TestIsFileURL(t *testing.T) {
+	for raw, want := range map[string]bool{
+		"https://example.com/photos/Pool.JPG":      true,
+		"https://example.com/brochure.pdf?v=2":     true,
+		"https://example.com/a/b/plan.docx#page=2": true,
+		"https://example.com/":                     false,
+		"https://example.com/rooms":                false,
+		"https://example.com/blog/post.html":       false,
+		"https://example.com/index.php?id=4":       false,
+		"https://example.com/über/café.JPEG":       true,
+		"https://example.com/v1.2/":                false,
+		"https://example.com/image.jpg/":           false,
+		"::not a url":                              false,
+	} {
+		if got := isFileURL(raw); got != want {
+			t.Errorf("isFileURL(%q) = %v, want %v", raw, got, want)
+		}
+	}
+}

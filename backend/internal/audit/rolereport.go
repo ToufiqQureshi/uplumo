@@ -223,7 +223,7 @@ var (
 	signalChecks   = []IssueType{IssueMissingBusinessSchema, IssueNoQuestionAnswers, IssueSeveralPhoneNumbers}
 	hreflangChecks = []IssueType{IssueHreflangNoSelf, IssueHreflangNoDefault, IssueHreflangNotReciprocal, IssueHreflangBadTarget}
 	sitemapChecks  = []IssueType{IssueSitemapNoindex, IssueSitemapBlocked, IssueSitemapNoncanonical}
-	graphChecks    = []IssueType{IssueBrokenInternalLink, IssueMissingCanonical, IssueLinksToOtherHost}
+	graphChecks    = []IssueType{IssueBrokenInternalLink, IssueMissingCanonical, IssueLinksToOtherHost, IssueInternalLinkRedirect}
 	// shellSkipped are the checks the crawler skips on pages that look like an
 	// unrendered app shell.
 	shellSkipped = []IssueType{
