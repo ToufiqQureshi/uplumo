@@ -24,6 +24,7 @@
 - Term coverage rewards presence once, not repeated keyword use. Competitor frequency is descriptive guidance. Subtopic checks require prose below a matching heading, but do not prove semantic completeness. Missing research checks contribute no available points.
 - Competitor depth uses original page word counts, not truncated excerpts. Own-site pages are excluded before deriving terms and headings.
 - SEO and AEO both check overlap against sampled competitor excerpts. This is not an internet-wide plagiarism or AI detector. Future and impossible dates do not satisfy freshness.
+- AI Overview phrases, related searches and the featured answer come from the one SERP the brief already bought; nothing is fetched to show them. Covering the overview's phrases makes a fuller source page; it cannot promise an AI citation. The overview is shown as plain text: link targets are dropped and Markdown is never rendered.
 - Editorial review supplies priorities, supporting passages, suggested edits and uncertainty. It cannot guarantee rankings or AI citations. Publishing still requires human fact checking.
 
 ## Scoring rules (all local, all in `scoring-config.ts`)
@@ -53,24 +54,36 @@ Every check's detail says what it saw against what it wants ("Opening answer has
 | No filler or AI boilerplate |     10 | Stock phrases per 1000 words: 0 is full, 3 or more is zero. English only.                                                             |
 | Image alt text              |      5 | Only when the draft has images; alt text of 8 or more characters.                                                                     |
 
-With a search brief, the brief checks (term coverage, term ranges, topic placement, depth, subtopics) are added, and every check above except topic placement (already among the brief checks) stays.
+With a search brief, the brief checks are added, and every check above except topic placement (already among the brief checks) stays:
+
+| Brief check             | Weight | Rule                                                                                                                          |
+| ----------------------- | -----: | ----------------------------------------------------------------------------------------------------------------------------- |
+| Important term coverage |     15 | The 10 terms most top pages share, weighted by how many pages use them; presence counts once.                                 |
+| Terms within ranges     |      5 | No term used far beyond what top pages do.                                                                                    |
+| Draft depth             |     10 | At least the 25th-percentile word count of the top pages (200 when unknown).                                                  |
+| Subtopics               |     30 | Each heading subtopic several top pages share has an H2 with at least 15 words below it.                                      |
+| Related searches        |     10 | Each of the first 8 related searches has all its meaningful words in the draft. Not counted when Google shows none.           |
+| Answer format           |      5 | When Google's featured answer is a list or a table, the draft has one. Paragraph answers are left to the direct answer check. |
+
+The SERP checks (AI Overview, related searches, answer format) are "not counted" on briefs built before the editor read them, until the writer refreshes the brief.
 
 ### AI-answer checks (total 100 without a brief, 120 with one)
 
-| Check                       | Weight | Rule                                                                                                                                                         |
-| --------------------------- | -----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Direct answer               |     15 | The first prose paragraph has 15–90 words, is a statement and names the topic. Right length but no topic = 50%.                                              |
-| Question-led sections       |     15 | H2/H3 headings that are questions ("?" in any language, or an English question word first) with a 20–90 word paragraph right under them. Two = full.         |
-| Explain the topic           |     10 | A sentence starting with the topic says what it is.                                                                                                          |
-| Specific facts              |     10 | At least one sentence with a number, date or measurement per 300 words.                                                                                      |
-| Source links                |     12 | One link to another site per 500 words (at least one).                                                                                                       |
-| Name things clearly         |      5 | Two distinct names (a capitalised word mid-sentence, or two or more capitalised words in a row). List markers, table cells and sentence starts do not count. |
-| Show who wrote it           |     10 | An author is chosen for the byline.                                                                                                                          |
-| Show freshness              |      5 | Reviewed date within 12 months.                                                                                                                              |
-| FAQ section                 |      3 | A real FAQ, or three answered question headings instead. Google rarely shows FAQ rich results now, so this is small.                                         |
-| Scannable format            |      5 | A list or a table is present.                                                                                                                                |
-| No filler or AI boilerplate |     10 | As in SEO.                                                                                                                                                   |
-| Questions from the brief    |     20 | Only with a brief: each brief question has a matching heading and answer. Adds on top of question-led sections.                                              |
+| Check                       | Weight | Rule                                                                                                                                                               |
+| --------------------------- | -----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Direct answer               |     15 | The first prose paragraph has 15–90 words, is a statement and names the topic. Right length but no topic = 50%.                                                    |
+| Question-led sections       |     15 | H2/H3 headings that are questions ("?" in any language, or an English question word first) with a 20–90 word paragraph right under them. Two = full.               |
+| Explain the topic           |     10 | A sentence starting with the topic says what it is.                                                                                                                |
+| Specific facts              |     10 | At least one sentence with a number, date or measurement per 300 words.                                                                                            |
+| Source links                |     12 | One link to another site per 500 words (at least one).                                                                                                             |
+| Name things clearly         |      5 | Two distinct names (a capitalised word mid-sentence, or two or more capitalised words in a row). List markers, table cells and sentence starts do not count.       |
+| Show who wrote it           |     10 | An author is chosen for the byline.                                                                                                                                |
+| Show freshness              |      5 | Reviewed date within 12 months.                                                                                                                                    |
+| FAQ section                 |      3 | A real FAQ, or three answered question headings instead. Google rarely shows FAQ rich results now, so this is small.                                               |
+| Scannable format            |      5 | A list or a table is present.                                                                                                                                      |
+| No filler or AI boilerplate |     10 | As in SEO.                                                                                                                                                         |
+| Questions from the brief    |     20 | Only with a brief: each of the first 10 brief questions (the ones the panel shows) has a matching heading and answer. Adds on top of question-led sections.        |
+| AI Overview coverage        |     15 | Only with a brief that read the SERP and an AI Overview: share of the overview's phrases the draft names (all meaningful words, any order). Not counted otherwise. |
 
 ### Why these rules
 

@@ -24,6 +24,12 @@ export type ContentBrief = {
   questions: string[];
   competitorTexts: string[];
   competitorWordCounts?: number[];
+  // From the brief's SERP. serpRead is false on briefs built before the
+  // editor read them; those checks then wait for a refresh.
+  serpRead?: boolean;
+  aiOverviewTerms?: string[] | null;
+  snippetFormat?: "paragraph" | "list" | "table" | null;
+  relatedSearches?: string[];
 };
 type ContentScore = {
   score: number;

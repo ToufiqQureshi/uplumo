@@ -21,6 +21,7 @@ const brief: SearchBrief = {
       headings: ["What is RevPAR?"],
       wordCount: 900,
       text: "Channel manager and RevPAR explained.",
+      citedByAI: false,
     },
   ],
   terms: [
@@ -28,6 +29,11 @@ const brief: SearchBrief = {
     { term: "revpar", min: 1, max: 2, domains: 5 },
   ],
   subtopics: ["revpar"],
+  serpRead: false,
+  aiOverview: null,
+  featuredSnippet: null,
+  relatedSearches: [],
+  serpFeatures: [],
 };
 
 describe("brief view", () => {
@@ -89,5 +95,47 @@ describe("brief view", () => {
       })),
     };
     expect(briefForWriter(big).length).toBeLessThanOrEqual(6_000);
+  });
+
+  it("gives the writer Google's AI Overview phrases, answer format and related searches", () => {
+    const text = briefForWriter({
+      ...brief,
+      serpRead: true,
+      aiOverview: {
+        text: "Full overview text is not sent.",
+        references: [],
+        terms: ["occupancy rate", "adr"],
+        citesYou: false,
+      },
+      featuredSnippet: {
+        url: "https://a.test",
+        domain: "a.test",
+        title: "",
+        text: "",
+        format: "list",
+      },
+      relatedSearches: ["revpar formula"],
+    });
+    expect(text).toContain("occupancy rate, adr");
+    expect(text).toContain("featured answer is a list");
+    expect(text).toContain("- revpar formula");
+    expect(text).not.toContain("Full overview text");
+  });
+
+  it("maps the SERP data into the scoring brief", () => {
+    const mapped = toScoringBrief({
+      ...brief,
+      serpRead: true,
+      aiOverview: {
+        text: "x",
+        references: [],
+        terms: ["adr"],
+        citesYou: false,
+      },
+      relatedSearches: ["revpar formula"],
+    });
+    expect(mapped.aiOverviewTerms).toEqual(["adr"]);
+    expect(mapped.relatedSearches).toEqual(["revpar formula"]);
+    expect(toScoringBrief(brief).aiOverviewTerms).toBeNull();
   });
 });

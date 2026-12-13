@@ -14,7 +14,7 @@ Current clusters (keep new posts inside one and link them):
 
 | Cluster | Pillar | Supporting posts |
 | --- | --- | --- |
-| AI search basics | `seo-vs-aeo-vs-geo` | `what-is-aeo`, `how-to-rank-in-chatgpt`, `how-to-get-website-cited-by-ai` |
+| AI search basics | `seo-vs-aeo-vs-geo` | `what-is-aeo`, `how-to-rank-in-chatgpt`, `how-to-get-website-cited-by-ai`, `ai-content-optimization` |
 | AI visibility tools (commercial) | `best-aeo-tools` | `profound-alternatives`, `peec-ai-alternatives`, `best-semrush-alternatives` |
 | Measurement | `how-to-track-competitors-in-ai-search` | `chatgpt-recommends-competitors-not-my-business`, `chatgpt-traffic-google-analytics`, `why-website-not-ranking-google` |
 

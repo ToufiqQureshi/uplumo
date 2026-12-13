@@ -64,6 +64,13 @@ type ContentBrief struct {
 	Subtopics      []string          `json:"subtopics"`
 	Keywords       []BriefKeyword    `json:"keywords,omitempty"`
 	ResearchStatus string            `json:"researchStatus,omitempty"`
+	// SERPRead is false on briefs built before the editor read the AI
+	// Overview, featured snippet and related searches; only a refresh adds them.
+	SERPRead        bool             `json:"serpRead"`
+	AIOverview      *BriefAIOverview `json:"aiOverview"`
+	FeaturedSnippet *BriefSnippet    `json:"featuredSnippet"`
+	RelatedSearches []string         `json:"relatedSearches"`
+	SERPFeatures    []string         `json:"serpFeatures"`
 }
 
 // BriefTerm is a phrase most competitor pages use, with the per-page use
@@ -84,6 +91,8 @@ type BriefCompetitor struct {
 	// Text is the page's main content, cut to 20,000 characters. The editor
 	// uses it for article length and the copied-text check.
 	Text string `json:"text"`
+	// CitedByAI marks a page Google's AI Overview cites.
+	CitedByAI bool `json:"citedByAI"`
 }
 
 // BriefProvider performs the bounded DataForSEO request sequence.
@@ -141,6 +150,14 @@ func (s BriefService) Get(ctx context.Context, organizationID string, input Brie
 	// Recompute prevalence after filtering the customer's own pages.
 	brief.Terms = briefTerms(brief.Competitors)
 	brief.Subtopics = briefSubtopics(brief.Competitors)
+	if brief.AIOverview != nil {
+		// Copy before setting: the cached overview is shared by workspaces.
+		overview := *brief.AIOverview
+		overview.CitesYou = ownDomain != "" && slices.ContainsFunc(overview.References, func(ref BriefReference) bool {
+			return sameOrSubdomain(hostFromURL(ref.URL), ownDomain)
+		})
+		brief.AIOverview = &overview
+	}
 	return brief, nil
 }
 
@@ -217,6 +234,9 @@ func validateBriefResult(result ContentBrief) error {
 			return errors.New("SERP brief returned an invalid question")
 		}
 	}
+	if !validateSERPExtras(result) {
+		return errors.New("SERP brief returned invalid AI Overview or SERP data")
+	}
 	for _, competitor := range result.Competitors {
 		if hostFromURL(competitor.URL) == "" || utf8.RuneCountInString(competitor.Title) > 1_000 || len(competitor.Headings) > briefMaxHeadings || utf8.RuneCountInString(competitor.Text) > briefMaxTextRunes || competitor.WordCount < 0 {
 			return errors.New("SERP brief returned invalid competitor data")
@@ -250,7 +270,16 @@ func (p DataForSEOBriefProvider) Fetch(ctx context.Context, organizationID strin
 	var brief ContentBrief
 	brief.Keyword, brief.LocationCode, brief.LanguageCode = input.Keyword, input.LocationCode, input.LanguageCode
 	err := p.Client.DoBudgeted(ctx, organizationID, spend.KeywordResearch, billing.ContentBriefMaxUSD(), func(request dataforseo.DoBudgetedRequest) error {
-		serpBody, err := json.Marshal([]map[string]any{{"keyword": input.Keyword, "location_code": input.LocationCode, "language_code": input.LanguageCode, "depth": briefDepth}})
+		serpBody, err := json.Marshal([]map[string]any{{"keyword": input.Keyword, "location_code": input.LocationCode, "language_code": input.LanguageCode, "depth": briefDepth,
+			// Priced in billing.ContentBriefMaxUSD; refunded when Google shows none.
+			"load_async_ai_overview": true,
+			// Google serves many AI Overview sources as google.com/goto
+			// redirects; resolving them names the real site. No extra charge,
+			// up to 40 s slower (briefRequestTimeout allows for it).
+			"resolve_goto_urls": true,
+			// DataForSEO turns this on by default from 21 Dec 2026, and it adds
+			// a SERP page to the price. Pinned off so the quote stays true.
+			"resolve_poisoned_results": false}})
 		if err != nil {
 			return fmt.Errorf("encode SERP brief request: %w", err)
 		}
@@ -263,7 +292,11 @@ func (p DataForSEOBriefProvider) Fetch(ctx context.Context, organizationID strin
 			return err
 		}
 		brief.Questions = extractBriefQuestions(serpResult)
+		extras := readSERPExtras(serpResult, input.Keyword)
+		brief.SERPRead = true
+		brief.AIOverview, brief.FeaturedSnippet, brief.RelatedSearches, brief.SERPFeatures = extras.overview, extras.snippet, extras.related, extras.features
 		urls := make([]string, 0, briefParseAttempts)
+		serpTitles := map[string]string{}
 		seenHosts := map[string]bool{}
 		for _, item := range extractOrganicItems(serpResult) {
 			link, _ := item["url"].(string)
@@ -273,6 +306,7 @@ func (p DataForSEOBriefProvider) Fetch(ctx context.Context, organizationID strin
 			}
 			seenHosts[host] = true
 			urls = append(urls, link)
+			serpTitles[link], _ = item["title"].(string)
 			if len(urls) == briefParseAttempts {
 				break
 			}
@@ -294,6 +328,10 @@ func (p DataForSEOBriefProvider) Fetch(ctx context.Context, organizationID strin
 			}
 			competitor, ok := parseCompetitorPage(payload, link)
 			if ok {
+				// The title Google shows beats the page's first heading.
+				if title := strings.TrimSpace(serpTitles[link]); title != "" && utf8.RuneCountInString(title) <= briefMaxFieldRunes {
+					competitor.Title = title
+				}
 				brief.Competitors = append(brief.Competitors, competitor)
 			}
 		}
@@ -303,6 +341,7 @@ func (p DataForSEOBriefProvider) Fetch(ctx context.Context, organizationID strin
 		}
 		brief.Terms = briefTerms(brief.Competitors)
 		brief.Subtopics = briefSubtopics(brief.Competitors)
+		markCitedCompetitors(brief.Competitors, brief.AIOverview)
 		// One bounded call supplies seed metrics, intent and long-tail suggestions.
 		// Failure is partial data, never a retry of the already-paid SERP.
 		brief.Keywords, brief.ResearchStatus = fetchBriefKeywords(ctx, request, input)
@@ -363,13 +402,10 @@ func extractBriefQuestions(value json.RawMessage) []string {
 			if current["type"] == "people_also_ask" {
 				inPAA = true
 			}
-			if inPAA {
-				if question, ok := current["question"].(string); ok {
-					questions = addBriefQuestion(questions, seen, question)
-				}
-				if question, ok := current["title"].(string); ok && !strings.EqualFold(strings.TrimSpace(question), "people also ask") {
-					questions = addBriefQuestion(questions, seen, question)
-				}
+			// Only a PAA element's title is a question. Its expanded answer
+			// carries the source page's title, which is not.
+			if question, ok := current["title"].(string); ok && inPAA && current["type"] == "people_also_ask_element" {
+				questions = addBriefQuestion(questions, seen, question)
 			}
 			for _, child := range current {
 				walk(child, inPAA)

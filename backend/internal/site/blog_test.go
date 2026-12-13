@@ -265,6 +265,7 @@ func TestBlogCoverValidation(t *testing.T) {
 func TestPublishedBlogContent(t *testing.T) {
 	s := newSite(t, &url.URL{Scheme: "https", Host: "uplumo.com"})
 	posts := []struct{ slug, published, updated string }{
+		{"ai-content-optimization", "2026-12-13", "2026-12-13"},
 		{"seo-aeo-tool-for-agencies-freelancers", "2026-12-04", "2026-12-04"},
 		{"how-to-create-white-label-seo-report", "2026-12-05", "2026-12-05"},
 		{"how-to-check-google-keyword-rankings", "2026-12-05", "2026-12-05"},
@@ -334,6 +335,7 @@ func TestGuideNavigationAndImages(t *testing.T) {
 		slug          string
 		links, images int
 	}{
+		{"ai-content-optimization", 8, 4},
 		{"seo-aeo-tool-for-agencies-freelancers", 12, 4},
 		{"how-to-create-white-label-seo-report", 9, 3},
 		{"how-to-check-google-keyword-rankings", 9, 3},

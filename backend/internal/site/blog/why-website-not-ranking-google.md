@@ -104,7 +104,7 @@ For a hotel room page, that could mean occupancy, bed setup, actual room photogr
 
 Write down the questions your page leaves unanswered. Then improve those sections using information you can verify.
 
-**How Uplumo helps:** The Content Editor supports search briefs, SEO and AI-answer checks, and targeted AI assistance. A search brief can bring competitor-page context and related questions into the writing process. You can also upload images and review internal-link suggestions drawn from your own site's data.
+**How Uplumo helps:** The Content Editor supports search briefs, SEO and AI-answer checks, and targeted AI assistance. A search brief can bring competitor-page context and related questions into the writing process. You can also upload images and review internal-link suggestions drawn from your own site's data. See [AI content optimization](/blog/ai-content-optimization) for the full workflow.
 
 The practical advantage is continuity: you can research the topic, review a search brief, improve the draft and publish to a connected WordPress site without rebuilding the task in separate documents. The editor can suggest relevant internal links using your own Search Console data or latest audit pages. Review each suggestion for relevance before inserting it.
 

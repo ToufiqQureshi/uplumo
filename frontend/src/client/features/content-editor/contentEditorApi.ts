@@ -161,6 +161,7 @@ const searchBriefSchema = z.object({
           .transform((v) => v ?? []),
         wordCount: z.number().int().nonnegative(),
         text: z.string(),
+        citedByAI: z.boolean().optional().default(false),
       }),
     )
     .nullable()
@@ -179,6 +180,48 @@ const searchBriefSchema = z.object({
   subtopics: z
     .array(z.string())
     .nullable()
+    .transform((v) => v ?? []),
+  // Briefs cached before the editor read the AI Overview have serpRead false.
+  serpRead: z.boolean().optional().default(false),
+  aiOverview: z
+    .object({
+      text: z.string(),
+      references: z
+        .array(
+          z.object({
+            url: z.url({ protocol: /^https?$/ }),
+            domain: z.string(),
+            title: z.string(),
+            text: z.string(),
+          }),
+        )
+        .nullable()
+        .transform((v) => v ?? []),
+      terms: z
+        .array(z.string())
+        .nullable()
+        .transform((v) => v ?? []),
+      citesYou: z.boolean(),
+    })
+    .nullish()
+    .transform((v) => v ?? null),
+  featuredSnippet: z
+    .object({
+      url: z.url({ protocol: /^https?$/ }),
+      domain: z.string(),
+      title: z.string(),
+      text: z.string(),
+      format: z.enum(["paragraph", "list", "table"]),
+    })
+    .nullish()
+    .transform((v) => v ?? null),
+  relatedSearches: z
+    .array(z.string())
+    .nullish()
+    .transform((v) => v ?? []),
+  serpFeatures: z
+    .array(z.string())
+    .nullish()
     .transform((v) => v ?? []),
 });
 

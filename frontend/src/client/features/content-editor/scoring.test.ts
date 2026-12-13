@@ -263,10 +263,12 @@ Updated in 2026.`;
       "question-coverage",
       "author",
       "freshness",
+      "ai-overview",
       "faq",
       "list-table",
       "filler",
     ]);
+    // A brief without SERP data leaves the AI Overview check uncounted.
     expect(result.checks.reduce((sum, c) => sum + c.weight, 0)).toBe(
       100 + SCORING_RULES.briefQuestions.weight,
     );

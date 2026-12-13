@@ -105,6 +105,21 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 
 ## Recent sessions
 
+### 13 Dec 2026: content editor reads Google's AI Overview
+
+- Owner: "content editor me seo and aeo score bhohat strong and advance bana
+  ... data for seo se jo jo kaam ka hoga lele ... ek PR me sab". Said yes
+  to `load_async_ai_overview` on the brief SERP (+$0.002, brief ~30 -> ~32
+  credits, refunded by DataForSEO when Google shows no overview).
+- Built: brief keeps AI Overview (phrases, cited pages + passages, "cites
+  your site"), featured answer format, related searches, SERP result types;
+  new score checks for each. Fixed: PAA source page titles were scored as
+  questions. Not built: per-draft LLM checks (paid each time).
+- Owner asked for a blog on it "taaki hum bhi google pe rank kar sakey", in
+  the same PR: `/blog/ai-content-optimization` (210/mo US, KD 20). PR #447.
+- Open: merge #447 needs his yes. Before 21 Dec, 6 other SERP callers must
+  pin `resolve_poisoned_results: false` or their cost passes the ceilings.
+
 ### 13 Dec 2026: reports bug hunt
 
 - Owner: "Reports bekkar ha, UI bekkar" → asked for a redesign (exec
@@ -138,21 +153,3 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 - Owner confirmed only Webflow is live for Fix-it; Wix and Shopify wait
   on review. Homepage and video say so; the app shows them as "soon" until
   `SITE_FIX_LIVE_PLATFORMS` lists them (staff can still install to test).
-
-### 12 Dec 2026: merged the stack, live QA in Chrome
-
-- Owner: "tu merge kar de, and sab quality ui button data business logic
-  sab kuch test kar"; then "time nai rehta ha ci pe … kaam jaldi karna ha"
-  and "ek baar me ek cheez bugs dundh fix kar … fir aagey jaa". He wants
-  speed: targeted checks, merge, test live; no polling CI to the end.
-- Merged #426–#432, then live-QA fixes: #433 one page counted once (ChatGPT
-  adds utm_source to cited links), #434 dashboard AI card while a check
-  runs, tracker starts from the project's market (was India), no hidden
-  names, #435/#436 analytics "check again" says what it found, #437 one
-  business memory (GrowMy reads the Context page, Context shows GrowMy
-  facts), #438 rank tracking starts with the project's domain, #439 test
-  schema for #437.
-- Not bugs: answer images show as titles on purpose (privacy); the cost
-  hint is hidden only on staff workspaces (not charged).
-- Staff project "Default" now has uplumo.com, one AI tracker (automatic
-  checks off) and two 10-page audits from the QA.

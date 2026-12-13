@@ -65,7 +65,7 @@ func DevicesCount(devices string) int {
 
 // CostPerSerp is the provider cost of one request at the given depth (10-100).
 func CostPerSerp(depth int, method Method) float64 {
-	return dataforseo.RankSerpCostUSD(depth, method == Queued)
+	return dataforseo.SerpAIOverviewCostUSD(depth, method == Queued)
 }
 
 // EstimateCheck prices one full check of the keywords on the given devices.

@@ -45,7 +45,7 @@ var typicalUSD = []struct {
 	usd     float64
 	maxUSD  float64
 }{
-	{spend.RankTracking, "", "keyword check (top 30, scheduled)", dataforseo.RankSerpCostUSD(30, true), 0},
+	{spend.RankTracking, "", "keyword check (top 30, scheduled)", dataforseo.SerpAIOverviewCostUSD(30, true), 0},
 	{spend.SiteAudit, ActionJavaScriptRender, "JavaScript-rendered page (up to 20 app shells per audit)", dataforseo.OnPageJavaScriptCostUSD(1), dataforseo.OnPageJavaScriptCostUSD(20)},
 	{spend.KeywordResearch, "", "keyword search", 0.047, 0},
 	{spend.KeywordResearch, ActionContentBrief, "search brief", ContentBriefMaxUSD(), ContentBriefMaxUSD()},
@@ -141,7 +141,7 @@ const (
 
 // ContentBriefMaxUSD keeps the quote and provider hold on the published rates.
 func ContentBriefMaxUSD() float64 {
-	return dataforseo.SerpCostUSD(ContentBriefSERPDepth, false) +
+	return dataforseo.SerpAIOverviewCostUSD(ContentBriefSERPDepth, false) +
 		dataforseo.ContentParsingCostUSD(ContentBriefParseAttempts) +
 		dataforseo.EstimateUSD("/v3/dataforseo_labs/google/keyword_suggestions/live", []byte(`[{"limit":`+strconv.Itoa(ContentBriefKeywordLimit+1)+`}]`))
 }
