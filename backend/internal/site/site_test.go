@@ -932,13 +932,13 @@ func TestLandingNamesIntegrations(t *testing.T) {
 	}{
 		{
 			name:         "apps waiting for review are coming soon",
-			integrations: Integrations{{Name: "Webflow"}, {Name: "Wix", Soon: true}, {Name: "Shopify", Soon: true}},
-			want:         []string{"Works with and integrates with", "<li>Webflow</li>", `<li>Wix <span class="sticker sm">Soon</span></li>`, "Works with Webflow:", "Wix and Shopify coming soon."},
+			integrations: Integrations{{ID: "webflow", Name: "Webflow"}, {ID: "wix", Name: "Wix", Soon: true}, {ID: "shopify", Name: "Shopify", Soon: true}},
+			want:         []string{"Works with and integrates with", "<span>Webflow</span></li>", `<span class="sr-only">Wix</span> <span class="sticker sm">Soon</span></li>`, "Works with Webflow:", "Wix and Shopify coming soon."},
 		},
 		{
 			name:         "every app live",
-			integrations: Integrations{{Name: "Webflow"}, {Name: "Wix"}, {Name: "Shopify"}},
-			want:         []string{"<li>Shopify</li>", "Works with Webflow, Wix and Shopify:"},
+			integrations: Integrations{{ID: "webflow", Name: "Webflow"}, {ID: "wix", Name: "Wix"}, {ID: "shopify", Name: "Shopify"}},
+			want:         []string{"<span>Shopify</span></li>", "Works with Webflow, Wix and Shopify:"},
 			absent:       []string{"Soon</span>", "coming soon."},
 		},
 		{
@@ -953,6 +953,9 @@ func TestLandingNamesIntegrations(t *testing.T) {
 				t.Fatal(err)
 			}
 			body := get(s.ServeLanding, "/", nil).Body.String()
+			if logos := strings.Count(body, `<svg aria-hidden="true" focusable="false" fill="currentColor"`); logos != len(tt.integrations) {
+				t.Errorf("landing shows %d platform logos, want %d", logos, len(tt.integrations))
+			}
 			for _, w := range tt.want {
 				if !strings.Contains(body, w) {
 					t.Errorf("landing lacks %q", w)
@@ -975,5 +978,11 @@ func TestFooterLinksProductHunt(t *testing.T) {
 	}
 	if !strings.Contains(body, `"sameAs":["https://www.producthunt.com/@uplumo"]`) {
 		t.Error("Organization JSON-LD lacks sameAs Product Hunt")
+	}
+}
+
+func TestUnknownPlatformLogoFailsTheBuild(t *testing.T) {
+	if _, err := New(&url.URL{Scheme: "https", Host: "uplumo.com"}, Integrations{{ID: "squarespace", Name: "Squarespace"}}); err == nil {
+		t.Fatal("New() = nil error, want an error for a platform without a logo")
 	}
 }

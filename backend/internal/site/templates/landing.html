@@ -17,7 +17,7 @@
 {{with .Integrations}}
 <div class="works-with">
 <p class="eyebrow faint" id="works-with">Works with and integrates with</p>
-<ul aria-labelledby="works-with">{{range .}}<li>{{.Name}}{{if .Soon}} <span class="sticker sm">Soon</span>{{end}}</li>{{end}}</ul>
+<ul aria-labelledby="works-with">{{range .}}<li{{if .Wordmark}} class="wordmark"{{end}}>{{logo .ID}}<span{{if .Wordmark}} class="sr-only"{{end}}>{{.Name}}</span>{{if .Soon}} <span class="sticker sm">Soon</span>{{end}}</li>{{end}}</ul>
 <a href="/blog/shopify-wix-webflow-seo">What you can fix on your site →</a>
 </div>
 {{end}}

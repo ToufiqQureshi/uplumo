@@ -31,5 +31,8 @@ templates and served with ETags. No page makes a paid provider call.
   from `New`'s `Integrations` (built in `cmd/server` from `sitefix.Platforms`
   and `SITE_FIX_LIVE_PLATFORMS`): a platform customers cannot connect yet
   shows **Soon**. Never type a platform list into the template.
+- Platform logos in `static/brands/<platform>.svg` are Simple Icons 16.41.0
+  (CC0-1.0), inlined in the theme's text colour. The marks belong to their
+  owners and only say that Uplumo connects to those platforms.
 - The footer and the Organization JSON-LD (`sameAs`) link Uplumo's Product
   Hunt profile (`productHuntURL`).

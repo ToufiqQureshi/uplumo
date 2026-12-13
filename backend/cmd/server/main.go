@@ -646,7 +646,7 @@ func siteIntegrations(livePlatforms []string) site.Integrations {
 	}
 	var out site.Integrations
 	for _, p := range sitefix.Platforms() {
-		out = append(out, site.Integration{Name: sitefix.PlatformName(p), Soon: !sitefix.OpenToCustomers(p, live)})
+		out = append(out, site.Integration{ID: p, Name: sitefix.PlatformName(p), Soon: !sitefix.OpenToCustomers(p, live)})
 	}
 	return out
 }

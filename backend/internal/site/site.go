@@ -124,9 +124,16 @@ type page struct {
 // Integration is a website platform Uplumo connects to. Soon is true while
 // customers cannot connect it yet (its app waits for the platform's review).
 type Integration struct {
+	// ID is the platform's id (sitefix.Platform*); its logo is
+	// static/brands/<ID>.svg.
+	ID   string
 	Name string
 	Soon bool
 }
+
+// Wordmark reports whether the platform's logo already spells its name
+// (Wix), so the name is kept for screen readers only.
+func (i Integration) Wordmark() bool { return i.ID == "wix" }
 
 // Integrations is a list of platforms the landing page names.
 type Integrations []Integration
@@ -216,7 +223,16 @@ func build(publicURL *url.URL, blogFiles fs.FS, integrations Integrations) (*Sit
 		}
 		return AssetsPrefix + file + "?v=" + v, nil
 	}
-	tmpl, err := template.New("").Funcs(template.FuncMap{"asset": asset, "inr": formatINR}).
+	// logo inlines a platform's embedded logo, so it takes the text colour
+	// of either theme.
+	logo := func(id string) (template.HTML, error) {
+		b, err := fs.ReadFile(static, "brands/"+id+".svg")
+		if err != nil {
+			return "", fmt.Errorf("logo %q: %w", id, err)
+		}
+		return template.HTML(b), nil // #nosec G203 -- our own embedded file
+	}
+	tmpl, err := template.New("").Funcs(template.FuncMap{"asset": asset, "inr": formatINR, "logo": logo}).
 		ParseFS(templateFS, "templates/*.html")
 	if err != nil {
 		return nil, fmt.Errorf("parse site templates: %w", err)

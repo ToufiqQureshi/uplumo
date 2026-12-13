@@ -41,9 +41,9 @@ func TestSiteIntegrations(t *testing.T) {
 		live []string
 		want site.Integrations
 	}{
-		{"only webflow without app review", nil, site.Integrations{{Name: "Webflow"}, {Name: "Wix", Soon: true}, {Name: "Shopify", Soon: true}}},
-		{"wix listed", []string{"wix"}, site.Integrations{{Name: "Webflow"}, {Name: "Wix"}, {Name: "Shopify", Soon: true}}},
-		{"all listed", []string{"wix", "shopify"}, site.Integrations{{Name: "Webflow"}, {Name: "Wix"}, {Name: "Shopify"}}},
+		{"only webflow without app review", nil, site.Integrations{{ID: "webflow", Name: "Webflow"}, {ID: "wix", Name: "Wix", Soon: true}, {ID: "shopify", Name: "Shopify", Soon: true}}},
+		{"wix listed", []string{"wix"}, site.Integrations{{ID: "webflow", Name: "Webflow"}, {ID: "wix", Name: "Wix"}, {ID: "shopify", Name: "Shopify", Soon: true}}},
+		{"all listed", []string{"wix", "shopify"}, site.Integrations{{ID: "webflow", Name: "Webflow"}, {ID: "wix", Name: "Wix"}, {ID: "shopify", Name: "Shopify"}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
