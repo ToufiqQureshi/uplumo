@@ -147,7 +147,8 @@ section.band{border-top:1px solid var(--border);padding:clamp(3.5rem,8vw,6rem) 0
 .plan-stats dd{order:-1}
 .plan ul.plan-checks{list-style:none;padding:0;gap:.625rem}
 .plan-checks li{position:relative;padding-left:1.625rem}
-.plan-checks li::before{content:"";position:absolute;left:0;top:.2rem;width:1.0625rem;height:1.0625rem;border-radius:50%;background:var(--lime) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='%2307090a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/80% no-repeat}
+.plan-checks li::before{content:"";position:absolute;left:0;top:.2rem;width:1.0625rem;height:1.0625rem;border-radius:50%;background:var(--lime)}
+.plan-checks li::after{content:"";position:absolute;left:.35rem;top:.36rem;width:.3rem;height:.55rem;border:solid #07090a;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .plan-addons{font-size:.8125rem;line-height:1.5;color:var(--muted)}
 .plan-addons span{font-weight:600;color:var(--fg)}
 .plan-all{font-size:.8125rem;text-align:center;color:var(--muted)}

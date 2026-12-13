@@ -998,3 +998,14 @@ func TestUnknownPlatformLogoFailsTheBuild(t *testing.T) {
 		t.Fatal("New() = nil error, want an error for a platform without a logo")
 	}
 }
+
+// The Content-Security-Policy allows no data: images, so CSS must not use
+// them: the browser would drop the image and log an error.
+func TestStylesUseNoDataImages(t *testing.T) {
+	s := newSite(t, &url.URL{Scheme: "https", Host: "uplumo.com"})
+	for path, serve := range map[string]http.HandlerFunc{"/": s.ServeLanding, "/pricing": s.ServePricing} {
+		if body := get(serve, path, nil).Body.String(); strings.Contains(body, "url(\"data:") || strings.Contains(body, "url(data:") {
+			t.Errorf("%s uses a data: image the CSP blocks", path)
+		}
+	}
+}
