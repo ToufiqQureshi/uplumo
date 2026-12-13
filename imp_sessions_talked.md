@@ -105,6 +105,17 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 
 ## Recent sessions
 
+### 13 Dec 2026: open PRs reviewed, fixed, merged
+
+- Owner: "jo PR ha sab review, bugs fix and merge and deploy".
+- #445 (AI search: search results vs citations): fixed Prettier, a lint
+  error and 4 tests still expecting the old copy. #419: main already had
+  the tour video, so only the "Dental services in Pune" sample title
+  changed. #418: QA skill + CLAUDE.md line; its spend.go fix was already
+  on main.
+- Open (owner): `billing/spendguard.go` `checkWorkspaceDaily` still has a
+  per-workspace daily cap while CLAUDE.md says there is none: keep or remove?
+
 ### 12 Dec 2026: homepage tour video, Fix-it "coming soon"
 
 - Owner wanted a sales and marketing video "home page pe aya to dekh sakey
