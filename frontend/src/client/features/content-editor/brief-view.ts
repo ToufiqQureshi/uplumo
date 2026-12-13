@@ -29,6 +29,10 @@ export function toScoringBrief(
     subtopics: brief.subtopics,
     questions: brief.questions,
     competitorTexts: brief.competitors.map((competitor) => competitor.text),
+    serpRead: brief.serpRead,
+    aiOverviewTerms: brief.aiOverview ? brief.aiOverview.terms : null,
+    snippetFormat: brief.featuredSnippet?.format ?? null,
+    relatedSearches: brief.relatedSearches,
   };
 }
 
@@ -71,6 +75,21 @@ export function briefForWriter(brief: SearchBrief | null): string {
       ),
     "Terms and competitor frequency references (not required repetition counts):",
     ...brief.terms.map((term) => `- ${term.term}: ${term.min}-${term.max}`),
+    ...(brief.aiOverview?.terms.length
+      ? [
+          "Phrases Google's AI Overview uses (cover the ones that fit, in your own words):",
+          `- ${brief.aiOverview.terms.join(", ")}`,
+        ]
+      : []),
+    ...(brief.featuredSnippet && brief.featuredSnippet.format !== "paragraph"
+      ? [`Google's featured answer is a ${brief.featuredSnippet.format}.`]
+      : []),
+    ...(brief.relatedSearches.length
+      ? [
+          "Related searches:",
+          ...brief.relatedSearches.slice(0, 8).map((search) => `- ${search}`),
+        ]
+      : []),
     "Questions people ask:",
     ...brief.questions.slice(0, 15).map((question) => `- ${question}`),
     "Source URLs and headings (not verified factual evidence):",

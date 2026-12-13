@@ -31,6 +31,11 @@ import {
   titleCheck,
 } from "./scoring-checks";
 import {
+  aiOverviewCheck,
+  answerFormatCheck,
+  relatedSearchesCheck,
+} from "./scoring-serp-checks";
+import {
   definesTopic,
   faqCheck,
   freshnessCheck,
@@ -121,11 +126,13 @@ export function briefSeo(
   body: string,
   brief: ContentBrief,
 ): ScoreCheck[] {
-  const terms = sortBy(
+  const ctx = buildContext(d, body, brief.siteDomain),
+    termRules = RULES.briefTerms,
+    terms = sortBy(
       brief.terms,
       [(term) => term.domains, "desc"],
       [(term) => term.term, "asc"],
-    ).slice(0, 10),
+    ).slice(0, termRules.scored),
     denom = terms.reduce((s, t) => s + Math.max(1, t.domains), 0),
     covered = terms.reduce((s, t) => {
       const n = phraseCount(body, t.term);
@@ -147,26 +154,30 @@ export function briefSeo(
     ),
     lo = lengths.length
       ? lengths[Math.floor((lengths.length - 1) * 0.25)]
-      : 200,
+      : RULES.briefDepth.fallbackLow,
     hi = lengths.length
       ? lengths[Math.ceil((lengths.length - 1) * 0.75)]
-      : 1800,
+      : RULES.briefDepth.fallbackHigh,
     n = count(body),
-    depth = n >= lo ? 10 : (10 * n) / Math.max(1, lo);
+    depthWeight = RULES.briefDepth.weight,
+    depth = n >= lo ? depthWeight : (depthWeight * n) / Math.max(1, lo),
+    subWeight = RULES.briefSubtopics.weight;
   return [
     check(
       "term-coverage",
       "Important term coverage",
       terms.length + " brief terms weighted by competitor prevalence.",
-      terms.length ? 15 : 0,
-      denom ? (15 * covered) / denom : 0,
+      terms.length ? termRules.coverageWeight : 0,
+      denom ? (termRules.coverageWeight * covered) / denom : 0,
     ),
     check(
       "term-ranges",
       "Terms within suggested ranges",
       over + " of " + terms.length + " terms exceed their range.",
-      terms.length ? 5 : 0,
-      terms.length ? (5 * (terms.length - over)) / terms.length : 0,
+      terms.length ? termRules.rangeWeight : 0,
+      terms.length
+        ? (termRules.rangeWeight * (terms.length - over)) / terms.length
+        : 0,
     ),
     topicPlacement(d, body),
     check(
@@ -180,16 +191,18 @@ export function briefSeo(
         " words (" +
         lengths.length +
         " pages). Cover the topic fully; length alone is not a goal.",
-      10,
+      depthWeight,
       depth,
     ),
     check(
       "subtopics",
       "Brief subtopics with explanations",
       sh + "/" + brief.subtopics.length + " subtopics covered.",
-      brief.subtopics.length ? 30 : 0,
-      brief.subtopics.length ? (30 * sh) / brief.subtopics.length : 0,
+      brief.subtopics.length ? subWeight : 0,
+      brief.subtopics.length ? (subWeight * sh) / brief.subtopics.length : 0,
     ),
+    relatedSearchesCheck(body, brief),
+    answerFormatCheck(ctx, brief),
   ];
 }
 
@@ -204,7 +217,10 @@ export function aeo(
     // checks only ask that the article opens with a real answer and answers
     // the questions its own headings ask.
     qheads = heads(body).filter((h) => h.includes("?") || h.includes("？")),
-    questions = brief?.questions ?? [],
+    questions = (brief?.questions ?? []).slice(
+      0,
+      RULES.briefQuestions.maxQuestions,
+    ),
     answeredSections = questionSections(ctx.blocks).filter(
       (section) => section.answered,
     ).length,
@@ -267,6 +283,7 @@ export function aeo(
       freshness.weight,
       freshness.passed ? freshness.weight : 0,
     ),
+    aiOverviewCheck(body, brief),
     faqCheck(body, answeredSections),
     listTableCheck(
       ctx,
@@ -286,5 +303,8 @@ function sectionHasExplanation(body: string, heading: string) {
         ?.replace(/^#+\s*/u, "")
         .trim() === heading,
   );
-  return count((section ?? "").split("\n").slice(1).join(" ")) >= 15;
+  return (
+    count((section ?? "").split("\n").slice(1).join(" ")) >=
+    RULES.briefSubtopics.minExplanationWords
+  );
 }

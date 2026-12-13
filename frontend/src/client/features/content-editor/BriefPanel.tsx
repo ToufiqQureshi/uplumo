@@ -1,6 +1,8 @@
 import { useRef } from "react";
 import { toast } from "sonner";
 import { ResearchInsights } from "./ResearchInsights";
+import { SerpInsights } from "./SerpInsights";
+import { SCORING_RULES } from "./scoring-config";
 import { useMutation } from "@tanstack/react-query";
 import { RefreshCw, Search } from "lucide-react";
 import { cn } from "cn";
@@ -194,6 +196,7 @@ export function BriefPanel({
         brief={current}
         targetTopics={targetTopics ?? keyword}
       />
+      <SerpInsights brief={current} content={content} />
       <div>
         <h3 className="label-mono mb-2 text-muted-foreground">
           Terms · used / competitor reference
@@ -215,15 +218,19 @@ export function BriefPanel({
                       return;
                     }
                     let range: { from: number; to: number } | undefined;
+                    // Match in the original text: lowercasing can change a
+                    // string's length (İ), which would select the wrong text.
+                    const pattern = new RegExp(
+                      item.term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+                      "iu",
+                    );
                     editor.state.doc.descendants((node, position) => {
                       if (range || !node.isText || !node.text) return !range;
-                      const index = node.text
-                        .toLocaleLowerCase()
-                        .indexOf(item.term);
-                      if (index >= 0) {
+                      const match = pattern.exec(node.text);
+                      if (match) {
                         range = {
-                          from: position + index,
-                          to: position + index + item.term.length,
+                          from: position + match.index,
+                          to: position + match.index + match[0].length,
                         };
                       }
                       return !range;
@@ -258,34 +265,36 @@ export function BriefPanel({
             Questions people ask
           </h3>
           <ul className="space-y-1.5">
-            {current.questions.slice(0, 10).map((question) => (
-              <li
-                key={question}
-                className="flex items-start justify-between gap-2 text-sm"
-              >
-                <span>{question}</span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={
-                    !editor || articleHeadings.has(normalizeText(question))
-                  }
-                  onClick={() =>
-                    editor
-                      ?.chain()
-                      .focus("end")
-                      .insertContent(`\n\n## ${question}\n\n`, {
-                        contentType: "markdown",
-                      })
-                      .run()
-                  }
+            {current.questions
+              .slice(0, SCORING_RULES.briefQuestions.maxQuestions)
+              .map((question) => (
+                <li
+                  key={question}
+                  className="flex items-start justify-between gap-2 text-sm"
                 >
-                  {articleHeadings.has(normalizeText(question))
-                    ? "Heading present"
-                    : "Add as heading"}
-                </Button>
-              </li>
-            ))}
+                  <span>{question}</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={
+                      !editor || articleHeadings.has(normalizeText(question))
+                    }
+                    onClick={() =>
+                      editor
+                        ?.chain()
+                        .focus("end")
+                        .insertContent(`\n\n## ${question}\n\n`, {
+                          contentType: "markdown",
+                        })
+                        .run()
+                    }
+                  >
+                    {articleHeadings.has(normalizeText(question))
+                      ? "Heading present"
+                      : "Add as heading"}
+                  </Button>
+                </li>
+              ))}
           </ul>
         </div>
       ) : null}
@@ -309,6 +318,11 @@ export function BriefPanel({
                 {" "}
                 · {competitor.wordCount.toLocaleString()} words
               </span>
+              {competitor.citedByAI ? (
+                <span className="ml-1 rounded-full border border-success/40 bg-success/10 px-1.5 py-0.5 text-[0.65rem]">
+                  Cited in AI Overview
+                </span>
+              ) : null}
               {competitor.headings.length ? (
                 <p className="mt-0.5 line-clamp-2 text-muted-foreground">
                   {competitor.headings.slice(0, 6).join(" · ")}

@@ -69,7 +69,7 @@ For a page with impressions but few clicks, inspect the actual queries in **Sear
 
 A page with no impressions may still be new, indexed for other queries or not matched to demand. Do not claim “Google penalized it” without evidence. Check indexing first, then the query and competitor formats. The [website not ranking guide](/blog/why-website-not-ranking-google) helps separate indexing, clicks and leads.
 
-Useful content answers the question with accurate details and a clear next step. Inspect outdated facts, unsupported claims, thin explanations and duplicated paragraphs. Review titles and descriptions for clarity, but treat a title change as a hypothesis to measure, not a guaranteed CTR lift. Google may generate a different result title or snippet.
+Useful content answers the question with accurate details and a clear next step. Inspect outdated facts, unsupported claims, thin explanations and duplicated paragraphs. Review titles and descriptions for clarity, but treat a title change as a hypothesis to measure, not a guaranteed CTR lift. Google may generate a different result title or snippet. On Shopify, Wix or Webflow you can [fix titles and meta descriptions from one screen](/blog/shopify-wix-webflow-seo) instead of editing each page in the builder.
 
 For pages aimed at AI answers, use the [AEO audit checklist](/blog/aeo-audit-checklist) after the technical basics. A page must be understandable to people first. No special markup guarantees inclusion in an AI answer.
 

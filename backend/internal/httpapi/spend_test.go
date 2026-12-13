@@ -77,7 +77,7 @@ func TestPaidLookupsSpendTheWorkspacesCreditsEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pages, err := site.New(&url.URL{Scheme: "https", Host: "uplumo.com"})
+	pages, err := site.New(&url.URL{Scheme: "https", Host: "uplumo.com"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

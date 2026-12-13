@@ -14,6 +14,13 @@
 <a class="btn btn-ghost" href="{{.SignUp}}" data-uplumo-event="signup_click">Start free, no card →</a>
 <a class="btn btn-ghost" href="/pricing" data-uplumo-event="pricing_open">See pricing</a>
 </div>
+{{with .Integrations}}
+<div class="works-with">
+<p class="eyebrow faint" id="works-with">Works with and integrates with</p>
+<ul aria-labelledby="works-with">{{range .}}<li>{{.Name}}{{if .Soon}} <span class="sticker sm">Soon</span>{{end}}</li>{{end}}</ul>
+<a href="/blog/shopify-wix-webflow-seo">What you can fix on your site →</a>
+</div>
+{{end}}
 </div>
 
 <div class="wrap" style="max-width:68.75rem;padding-top:4.5rem;padding-bottom:6rem">
@@ -78,7 +85,7 @@
 <article class="card">
 <p class="eyebrow">06 · Fix it on your site</p>
 <h3>Fix page titles and descriptions without leaving Uplumo.</h3>
-<p>Works with Webflow: connect your site, rewrite a page's Google title or description, and save it to your site from Uplumo. No plugin. Every change keeps the old text, so you can undo it. Wix and Shopify are coming soon. Available on paid plans.</p>
+<p>Works with {{.Integrations.Open}}: connect your site, rewrite a page's Google title or description, and save it to your site from Uplumo. No plugin. Every change keeps the old text, so you can undo it.{{with .Integrations.Soon}} {{.}} coming soon.{{end}} Available on paid plans. <a href="/blog/shopify-wix-webflow-seo">See how it works</a>.</p>
 </article>
 <article class="card">
 <h3>Compare your Google Maps competitors.</h3>

@@ -118,9 +118,10 @@ func SerpCostUSD(depth int, queued bool) float64 {
 	return serpCeiling(path, map[string]any{"depth": float64(depth)})
 }
 
-// RankSerpCostUSD is SerpCostUSD for a rank check, which also loads Google's
-// asynchronous AI Overview so its citations can be read.
-func RankSerpCostUSD(depth int, queued bool) float64 {
+// SerpAIOverviewCostUSD is SerpCostUSD with load_async_ai_overview, which
+// also loads Google's asynchronous AI Overview so its text and citations can
+// be read (rank checks and content briefs).
+func SerpAIOverviewCostUSD(depth int, queued bool) float64 {
 	path := "/v3/serp/google/organic/live/advanced"
 	if queued {
 		path = "/v3/serp/google/organic/task_post"

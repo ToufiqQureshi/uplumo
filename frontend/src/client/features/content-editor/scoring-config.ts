@@ -98,5 +98,41 @@ export const SCORING_RULES = {
     weight: 3, // Google rarely shows FAQ rich results now, so a small check.
     answeredSectionsInstead: 3, // Three answered question sections replace it.
   },
-  briefQuestions: { weight: 20 },
+  briefQuestions: {
+    weight: 20,
+    // The brief panel lists this many; the score never asks for questions the
+    // writer cannot see.
+    maxQuestions: 10,
+  },
+  // Search brief checks: each compares the draft with what Google shows for
+  // the topic. Applies only while a brief for the same topic is loaded.
+  briefTerms: {
+    coverageWeight: 15, // Using the terms most top pages share.
+    rangeWeight: 5, // Not repeating them far beyond what top pages do.
+    scored: 10, // The ten terms the most pages use.
+  },
+  briefDepth: {
+    weight: 10,
+    // Without competitor lengths, a broad range that flags only very thin pages.
+    fallbackLow: 200,
+    fallbackHigh: 1800,
+  },
+  briefSubtopics: {
+    weight: 30, // Topics several top pages give their own section.
+    minExplanationWords: 15, // A heading needs prose below it to count.
+  },
+  relatedSearches: {
+    weight: 10, // What people search next shows what the page should also answer.
+    scored: 8,
+  },
+  answerFormat: {
+    // Google shows a list or table as the featured answer; a page that
+    // offers the same shape can be chosen for it.
+    weight: 5,
+  },
+  aiOverview: {
+    // Phrases Google's AI Overview uses for the topic: the points an AI
+    // answer expects a source page to cover.
+    weight: 15,
+  },
 } as const;

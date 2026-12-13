@@ -58,7 +58,7 @@ If the URL is indexed, review whether it targets something customers search for 
 
 Look at the actual results for the important queries. Compare your title, the displayed snippet, competing page types and any prominent search features. Avoid blaming AI Overviews from the click count alone.
 
-**Fix:** If the page matches the search but the title is vague, make it specific. A title such as “Family Rooms in [Town] | [Hotel Name]” is clearer than “Rooms,” provided it describes the page accurately. Google may choose its own title or snippet. If a pricing query leads to a general article, fix the page mismatch before polishing the description.
+**Fix:** If the page matches the search but the title is vague, make it specific. A title such as “Family Rooms in [Town] | [Hotel Name]” is clearer than “Rooms,” provided it describes the page accurately. Google may choose its own title or snippet. If a pricing query leads to a general article, fix the page mismatch before polishing the description. If your site runs on Shopify, Wix or Webflow, see [how to fix titles and meta descriptions on those platforms](/blog/shopify-wix-webflow-seo).
 
 **Where Uplumo helps:** Connect Search Console to **Google Search** in Uplumo to see which keywords and pages gained or lost clicks, why a drop happened (lower position, fewer searches or fewer clicks on your result), and which searches sit on positions 8 to 20. Use Rank Tracking for consistent keyword checks. The next action depends on whether the issue is low visibility, weak relevance or an unhelpful search listing.
 
@@ -104,7 +104,7 @@ For a hotel room page, that could mean occupancy, bed setup, actual room photogr
 
 Write down the questions your page leaves unanswered. Then improve those sections using information you can verify.
 
-**How Uplumo helps:** The Content Editor supports search briefs, SEO and AI-answer checks, and targeted AI assistance. A search brief can bring competitor-page context and related questions into the writing process. You can also upload images and review internal-link suggestions drawn from your own site's data.
+**How Uplumo helps:** The Content Editor supports search briefs, SEO and AI-answer checks, and targeted AI assistance. A search brief can bring competitor-page context and related questions into the writing process. You can also upload images and review internal-link suggestions drawn from your own site's data. See [AI content optimization](/blog/ai-content-optimization) for the full workflow.
 
 The practical advantage is continuity: you can research the topic, review a search brief, improve the draft and publish to a connected WordPress site without rebuilding the task in separate documents. The editor can suggest relevant internal links using your own Search Console data or latest audit pages. Review each suggestion for relevance before inserting it.
 

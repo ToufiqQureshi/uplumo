@@ -138,7 +138,7 @@ Start with a real question from sales calls, support tickets, Google Search Cons
 ### Turn the question into a useful draft in Uplumo
 
 1. **Pick a primary intent and a business outcome.** Use keyword research and the Google results to choose the page type. Decide whether the reader should check availability, compare plans or ask for a quote.
-2. **Create a search brief in the Content Editor.** Review what top-ranking pages cover. Then add the details your business can prove, such as actual photos, original examples, check-in rules, shipping cut-offs or a clear breakdown of what’s included.
+2. **Create a search brief in the Content Editor.** Review what top-ranking pages and Google's AI Overview cover ([how AI content optimization works](/blog/ai-content-optimization)). Then add the details your business can prove, such as actual photos, original examples, check-in rules, shipping cut-offs or a clear breakdown of what’s included.
 3. **Answer the main question early.** Use the topic naturally in the title, H1 and opening. Give each subheading a job. A heading like **What’s included in the family package?** helps a reader find what they came for.
 4. **Add visuals where they answer a question.** Use actual product screenshots, venue photos or a process diagram. Give the image useful alt text and put important facts in the surrounding copy.
 5. **Review focused suggestions and publish.** The editor’s SEO and AI-answer scores flag areas to review. Check every factual claim, add relevant internal links and use a clear next action. Paid plans can publish to a connected WordPress site.

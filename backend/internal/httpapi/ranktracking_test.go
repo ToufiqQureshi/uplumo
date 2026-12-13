@@ -39,7 +39,7 @@ func TestRankTrackingIsScopedToTheSignedInOrganizationAndUsesProjectMarket(t *te
 	exec(ctx, t, pool, `INSERT INTO projects (id,organization_id,name,domain,location_code,language_code) VALUES ($1,$3,'Own','example.com',2356,'hi'),($2,$4,'Other','example.com',2124,'fr'),($5,$3,'Sibling','example.com',2840,'en')`, ownProject, otherProject, ownOrg, otherOrg, siblingProject)
 	exec(ctx, t, pool, `INSERT INTO session (id,token,user_id,expires_at,updated_at) VALUES ($1,$2,$3,now()+interval '1 hour',now())`, "rt-session-"+id, token, userID)
 
-	pages, err := site.New(&url.URL{Scheme: "https", Host: "uplumo.com"})
+	pages, err := site.New(&url.URL{Scheme: "https", Host: "uplumo.com"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func TestSavedKeywordsAreScopedToTheSignedInOrganization(t *testing.T) {
 	exec(ctx, t, pool, `INSERT INTO projects (id,organization_id,name,domain,location_code,language_code) VALUES ($1,$3,'Own','example.com',2356,'hi'),($2,$4,'Other','example.com',2124,'fr')`, ownProject, otherProject, ownOrg, otherOrg)
 	exec(ctx, t, pool, `INSERT INTO session (id,token,user_id,expires_at,updated_at) VALUES ($1,$2,$3,now()+interval '1 hour',now())`, "sk-session-"+id, token, userID)
 
-	pages, err := site.New(&url.URL{Scheme: "https", Host: "uplumo.com"})
+	pages, err := site.New(&url.URL{Scheme: "https", Host: "uplumo.com"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
