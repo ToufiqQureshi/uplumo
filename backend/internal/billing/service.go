@@ -310,6 +310,19 @@ func (s *Service) subscribedStatus(ctx context.Context, orgID string) (Status, e
 	}, nil
 }
 
+// PaidNowSQL is the SQL condition that the go_billing_subscriptions row
+// named alias pays for its plan now, the same rule as Status and lapsed, for
+// reports that count paying workspaces in SQL.
+func PaidNowSQL(alias string) string {
+	quoted := make([]string, len(proStatuses))
+	for i, status := range proStatuses {
+		quoted[i] = "'" + status + "'"
+	}
+	return fmt.Sprintf(`(%[1]s.status IN (%[2]s) AND (%[1]s.current_period_end IS NULL
+		OR now() < %[1]s.current_period_end + CASE WHEN %[1]s.cancel_at_period_end THEN interval '0' ELSE interval '%[3]d seconds' END))`,
+		alias, strings.Join(quoted, ","), int(renewalGrace.Seconds()))
+}
+
 // lapsed reports whether sub's paid period is over though its stored state
 // still grants the plan: a cancelled plan ends at its period end, a renewing
 // one renewalGrace later when no renewal arrived.
@@ -533,7 +546,13 @@ func (s *Service) CheckoutPlan(ctx context.Context, orgID, plan, currency string
 		return Checkout{}, fmt.Errorf("checkout for organization %s: %w", orgID, err)
 	}
 	if found && slices.Contains(liveStatuses, current.Status) {
-		return Checkout{}, ErrAlreadySubscribed
+		if !s.lapsed(current) {
+			return Checkout{}, ErrAlreadySubscribed
+		}
+		if err := s.endLapsed(ctx, orgID, current); err != nil {
+			return Checkout{}, fmt.Errorf("checkout for organization %s: %w", orgID, err)
+		}
+		current.Status = "expired"
 	}
 	provider := providerRazorpay
 	if currency == plans.USD {
@@ -587,6 +606,29 @@ func (s *Service) checkoutFor(provider, id string) Checkout {
 		return Checkout{Provider: providerPaddle, TransactionID: id, ClientToken: s.paddle.clientToken}
 	}
 	return Checkout{Provider: providerRazorpay, SubscriptionID: id, KeyID: s.razorpay.KeyID()}
+}
+
+// endLapsed ends a subscription whose paid period is over (see lapsed) before
+// a new checkout replaces it. A renewing one is cancelled at its provider
+// first, so the old and the new subscription can never both charge; one
+// cancelled at period end has already stopped charging.
+func (s *Service) endLapsed(ctx context.Context, orgID string, lapsed subscription) error {
+	if !lapsed.CancelAtPeriodEnd {
+		var stopper subscriptionStopper = razorpayStopper{s.razorpay}
+		if lapsed.Provider == providerPaddle {
+			if s.paddle == nil {
+				return ErrPaymentUnavailable
+			}
+			stopper = paddleStopper{s.paddle.client}
+		}
+		if err := stopper.cancelNow(ctx, lapsed.ID); err != nil {
+			return fmt.Errorf("end lapsed subscription %s: %w: %w", lapsed.ID, ErrPaymentProvider, err)
+		}
+	}
+	if _, err := s.repo.markCancelled(ctx, orgID, lapsed.ID, "expired", false); err != nil {
+		return fmt.Errorf("end lapsed subscription %s: %w", lapsed.ID, err)
+	}
+	return nil
 }
 
 // dropUnpaid cancels an unpaid checkout that a new one replaces.

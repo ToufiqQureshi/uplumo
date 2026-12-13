@@ -10,10 +10,12 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/toufiqqureshi/uplumo/backend/internal/billing"
 	"github.com/toufiqqureshi/uplumo/backend/internal/plans"
 )
 
-// liveStatuses are the Razorpay states that grant a paid plan (billing.proStatuses).
+// liveStatuses are the Razorpay states that grant a paid plan (billing.proStatuses),
+// before the period-end check of billing.PaidNowSQL.
 var liveStatuses = []string{"authenticated", "active", "pending"}
 
 // Money is an amount in a currency's subunits (paise or cents).
@@ -67,21 +69,21 @@ func (s Stats) Overview(ctx context.Context) (Overview, error) {
 		(SELECT count(*) FROM "user" WHERE created_at >= date_trunc('day', now())),
 		(SELECT count(*) FROM "user" WHERE created_at >= now() - interval '7 days'),
 		(SELECT count(*) FROM "user" WHERE created_at >= now() - interval '30 days'),
-		(SELECT count(*) FROM go_billing_subscriptions WHERE status = ANY($1)),
+		(SELECT count(*) FROM go_billing_subscriptions bs WHERE `+billing.PaidNowSQL("bs")+`),
 		(SELECT count(*) FROM go_billing_subscriptions WHERE status = 'cancelled' AND updated_at >= now() - interval '30 days'),
-		(SELECT count(*) FROM go_billing_subscriptions WHERE status = ANY($1) AND cancel_at_period_end AND current_period_end <= now() + interval '7 days'),
-		(SELECT count(*) FROM go_billing_subscriptions WHERE status IN ('halted','pending'))`, liveStatuses,
+		(SELECT count(*) FROM go_billing_subscriptions bs WHERE `+billing.PaidNowSQL("bs")+` AND bs.cancel_at_period_end AND bs.current_period_end <= now() + interval '7 days'),
+		(SELECT count(*) FROM go_billing_subscriptions bs WHERE bs.status IN ('halted','pending') AND `+billing.PaidNowSQL("bs")+`)`,
 	).Scan(&o.Users, &o.VerifiedUsers, &o.BlockedUsers, &o.NewToday, &o.New7Days, &o.New30Days,
 		&o.PayingWorkspaces, &o.CancelledLast30, &o.EndingNext7, &o.PaymentFailing)
 	if err != nil {
 		return o, fmt.Errorf("overview counts: %w", err)
 	}
-	if o.PlanCounts, err = counts(ctx, s.DB, `SELECT coalesce(CASE WHEN bs.status = ANY($1) THEN bs.plan END, 'free'), count(*)
-		FROM organization o LEFT JOIN go_billing_subscriptions bs ON bs.organization_id = o.id GROUP BY 1 ORDER BY 2 DESC`, liveStatuses); err != nil {
+	if o.PlanCounts, err = counts(ctx, s.DB, `SELECT coalesce(CASE WHEN `+billing.PaidNowSQL("bs")+` THEN bs.plan END, 'free'), count(*)
+		FROM organization o LEFT JOIN go_billing_subscriptions bs ON bs.organization_id = o.id GROUP BY 1 ORDER BY 2 DESC`); err != nil {
 		return o, err
 	}
 	// MRR is each active subscription at its catalog price in its own currency.
-	rows, err := s.DB.Query(ctx, `SELECT plan, currency, count(*) FROM go_billing_subscriptions WHERE status = 'active' GROUP BY 1, 2`)
+	rows, err := s.DB.Query(ctx, `SELECT bs.plan, bs.currency, count(*) FROM go_billing_subscriptions bs WHERE bs.status = 'active' AND `+billing.PaidNowSQL("bs")+` GROUP BY 1, 2`)
 	if err != nil {
 		return o, fmt.Errorf("mrr: %w", err)
 	}
@@ -172,10 +174,10 @@ type Subscription struct {
 func (s Stats) Subscriptions(ctx context.Context) ([]Subscription, error) {
 	return pgxCollect(ctx, s.DB, `SELECT bs.organization_id, coalesce(o.name, ''),
 			coalesce((SELECT u.email FROM member m JOIN "user" u ON u.id = m.user_id WHERE m.organization_id = bs.organization_id AND m.role = 'owner' ORDER BY m.created_at LIMIT 1), ''),
-			bs.plan, bs.currency, bs.status, bs.current_period_end, bs.cancel_at_period_end, bs.updated_at,
+			bs.plan, bs.currency, CASE WHEN bs.status = ANY($1) AND NOT `+billing.PaidNowSQL("bs")+` THEN 'expired' ELSE bs.status END, bs.current_period_end, bs.cancel_at_period_end, bs.updated_at,
 			coalesce((SELECT sum(p.amount - p.amount_refunded) FROM go_billing_payments p WHERE p.organization_id = bs.organization_id AND p.currency = bs.currency), 0)
 		FROM go_billing_subscriptions bs LEFT JOIN organization o ON o.id = bs.organization_id
-		ORDER BY (bs.status = ANY($1)) DESC, bs.current_period_end NULLS LAST, bs.updated_at DESC`,
+		ORDER BY `+billing.PaidNowSQL("bs")+` DESC, bs.current_period_end NULLS LAST, bs.updated_at DESC`,
 		func(r pgx.CollectableRow) (Subscription, error) {
 			var v Subscription
 			return v, r.Scan(&v.OrganizationID, &v.Workspace, &v.OwnerEmail, &v.Plan, &v.Currency, &v.Status,
@@ -214,7 +216,7 @@ func (s Stats) Marketing(ctx context.Context) (Marketing, error) {
 		(SELECT count(*) FROM user_onboarding_answers WHERE coalesce(completed_at, '') <> ''),
 		(SELECT count(DISTINCT m.user_id) FROM member m JOIN projects p ON p.organization_id = m.organization_id AND p.archived_at IS NULL AND p.domain IS NOT NULL),
 		(SELECT count(DISTINCT m.user_id) FROM member m WHERE EXISTS (SELECT 1 FROM gsc_connections g WHERE g.organization_id = m.organization_id) OR EXISTS (SELECT 1 FROM ga4_connections g WHERE g.organization_id = m.organization_id)),
-		(SELECT count(DISTINCT m.user_id) FROM member m JOIN go_billing_subscriptions bs ON bs.organization_id = m.organization_id AND bs.status = ANY($1))`, liveStatuses,
+		(SELECT count(DISTINCT m.user_id) FROM member m JOIN go_billing_subscriptions bs ON bs.organization_id = m.organization_id AND `+billing.PaidNowSQL("bs")+`)`,
 	).Scan(&signed, &verified, &onboarded, &withSite, &withGoogle, &paid)
 	if err != nil {
 		return m, fmt.Errorf("funnel: %w", err)
@@ -291,13 +293,13 @@ func (s Stats) Finance(ctx context.Context) (Finance, error) {
 	}
 	f.TopCostWorkspace, err = pgxCollect(ctx, s.DB, `SELECT ps.organization_id, coalesce(o.name, ''),
 			coalesce((SELECT u.email FROM member m JOIN "user" u ON u.id = m.user_id WHERE m.organization_id = ps.organization_id AND m.role = 'owner' ORDER BY m.created_at LIMIT 1), ''),
-			coalesce((SELECT CASE WHEN bs.status = ANY($1) THEN bs.plan END FROM go_billing_subscriptions bs WHERE bs.organization_id = ps.organization_id), 'free'),
+			coalesce((SELECT CASE WHEN `+billing.PaidNowSQL("bs")+` THEN bs.plan END FROM go_billing_subscriptions bs WHERE bs.organization_id = ps.organization_id), 'free'),
 			sum(ps.cost_usd)::float8
 		FROM go_provider_spend ps LEFT JOIN organization o ON o.id = ps.organization_id
 		WHERE ps.created_at >= now() - interval '30 days' GROUP BY 1, 2 ORDER BY 5 DESC LIMIT 10`,
 		func(r pgx.CollectableRow) (WorkspaceCost, error) {
 			var v WorkspaceCost
 			return v, r.Scan(&v.OrganizationID, &v.Workspace, &v.OwnerEmail, &v.Plan, &v.CostUSD)
-		}, liveStatuses)
+		})
 	return f, err
 }
