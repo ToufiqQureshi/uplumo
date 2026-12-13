@@ -91,7 +91,8 @@ type cellView struct {
 	Href      template.URL
 	Num       bool
 	Badge     Delta
-	// Tone colours a position: "top", "near" or "far".
+	// Tone colours a position: "top", "near" or "far"; a rival's position is
+	// "ahead" (it beats the site) or "behind".
 	Tone string
 }
 
@@ -870,6 +871,9 @@ func rankCompetitors(r *Rankings, o WidgetOptions) *tableView {
 	}
 	for _, row := range firstN(r.Rows, o.Limit) {
 		you := cellView{Text: positionText(row.Position), Num: true}
+		if row.Position != nil {
+			you.Tone = positionTone(float64(*row.Position))
+		}
 		cells := []cellView{{Text: row.Keyword}, {Text: volumeText(row.Volume), Num: true}, you}
 		for _, c := range competitors {
 			rank := 0
@@ -881,8 +885,10 @@ func rankCompetitors(r *Rankings, o WidgetOptions) *tableView {
 			cell := cellView{Text: "—", Num: true}
 			if rank > 0 {
 				cell.Text = fmt.Sprintf("#%d", rank)
+				// Red where the rival beats the site, green where the site wins.
+				cell.Tone = "behind"
 				if row.Position == nil || rank < *row.Position {
-					cell.Sub = "ahead of you"
+					cell.Sub, cell.Tone = "ahead of you", "ahead"
 				}
 			}
 			cells = append(cells, cell)

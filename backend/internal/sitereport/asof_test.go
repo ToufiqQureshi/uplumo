@@ -114,3 +114,12 @@ func TestRankCompetitorsCountsWWWAndBareDomainOnce(t *testing.T) {
 		t.Fatalf("columns = %+v; rival.com must be one column", got.Head)
 	}
 }
+
+func TestRankCompetitorsColoursWhoWins(t *testing.T) {
+	r := &Rankings{Rows: []RankRow{{Keyword: "a", Position: ptr(4), Competitors: []CompetitorRank{{Domain: "x.com", Rank: 1}, {Domain: "y.com", Rank: 9}}}}}
+	got := rankCompetitors(r, WidgetOptions{Items: []string{"x.com", "y.com"}, Limit: 10})
+	cells := got.Rows[0].Cells
+	if cells[2].Tone != "top" || cells[3].Tone != "ahead" || cells[4].Tone != "behind" {
+		t.Fatalf("tones you=%q x=%q y=%q", cells[2].Tone, cells[3].Tone, cells[4].Tone)
+	}
+}

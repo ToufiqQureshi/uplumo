@@ -85,7 +85,12 @@
   with the check before the one it shows, and says so.
 - **Biggest moves first.** Keyword movers count a keyword that entered or
   left the top 100 from position 101, so it is never cut for a 1-place move.
-  Competitor columns count www.rival.com and rival.com as one site.
+  Competitor columns count www.rival.com and rival.com as one site. A
+  rival's position is red where it beats the site and green where the site
+  wins; the site's own position takes the usual top/near/far colour.
+- **The client reads the story first.** A new report opens with the
+  summary, then AI visibility, then rankings vs competitors, then the
+  Search, traffic and site detail.
 - **Search Console comparison dates are bounded.** A caller-supplied base may
   be at most three days longer than the period (calendar months differ by
   that much), so the public Search Console route cannot be used to read a

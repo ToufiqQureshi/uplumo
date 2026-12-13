@@ -187,7 +187,8 @@ function half(widget: Widget): Widget {
   return { ...widget, width: "half" };
 }
 
-/** The starting report: every source in full detail. Widgets whose source
+/** The starting report: every source in full detail, in the order a client
+ *  reads it: what happened, AI answers, rivals, then the detail. Widgets whose source
  *  has no data are left out of the client's copy, so one layout fits every
  *  client. */
 export function defaultLayout(accent = "#bf9954"): Layout {
@@ -198,6 +199,18 @@ export function defaultLayout(accent = "#bf9954"): Layout {
         half(newWidget("summary")),
         half(newWidget("wins")),
         newWidget("text", "What we worked on this month, and what comes next."),
+      ]),
+      page("AI visibility", [
+        newWidget("ai_summary"),
+        half(newWidget("ai_rivals")),
+        half(newWidget("ai_engines")),
+        newWidget("ai_prompts"),
+      ]),
+      page("Rankings vs competitors", [
+        newWidget("rank_competitors"),
+        half(newWidget("rank_groups")),
+        half(newWidget("rank_movers")),
+        newWidget("rank_keywords"),
       ]),
       page("Google Search", [
         newWidget("gsc_kpis"),
@@ -216,18 +229,6 @@ export function defaultLayout(accent = "#bf9954"): Layout {
         newWidget("ga4_landing_pages"),
       ]),
       page("Uplumo Analytics", [newWidget("site_analytics")]),
-      page("AI visibility", [
-        newWidget("ai_summary"),
-        half(newWidget("ai_rivals")),
-        half(newWidget("ai_engines")),
-        newWidget("ai_prompts"),
-      ]),
-      page("Rankings", [
-        newWidget("rank_keywords"),
-        half(newWidget("rank_groups")),
-        half(newWidget("rank_movers")),
-        newWidget("rank_competitors"),
-      ]),
       page("Local visibility", [newWidget("local")]),
       page("Site health and links", [
         newWidget("audit"),
