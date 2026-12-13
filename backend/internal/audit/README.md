@@ -27,7 +27,12 @@ keeps it equal to `roles.go`.
 
 ## Role reports and share links
 
-A finished audit can be shown as a developer, SEO or content report. A member
+A finished audit can be shown as a developer, SEO or content report. Each
+issue lists up to 50 pages with their details (the current title or
+description a writer has to rewrite). Copy issues (title and description
+length, duplicate titles and descriptions, share tags) go to SEO and content;
+the developer report also carries the page-speed table from the audit's
+Lighthouse checks (`pageSpeedFor` in `rolereport.go`). A member
 creates a link for one role; anyone holding it reads that role's report with no
 login until the link expires (1 to 90 days) or is revoked.
 

@@ -27,7 +27,7 @@ type RoleReportSummary struct {
 const maxReportURLs = 50
 
 // maxReportEvidence caps the evidence lines listed per issue type.
-const maxReportEvidence = 5
+const maxReportEvidence = maxReportURLs
 
 // RoleReportIssue represents one issue type with affected URLs and evidence.
 type RoleReportIssue struct {
@@ -49,6 +49,45 @@ type RoleReport struct {
 	Summary RoleReportSummary `json:"summary"`
 	Issues  []RoleReportIssue `json:"issues"`
 	Passed  []string          `json:"passed"` // titles of checks that ran and found nothing
+	// PageSpeed holds the audit's Lighthouse checks; only the developer
+	// report carries them, since only a developer acts on them.
+	PageSpeed []RoleReportPageSpeed `json:"pageSpeed"`
+}
+
+// RoleReportPageSpeed is one Lighthouse check of one page on one device.
+// Scores are 0 to 100; a metric Lighthouse did not return is null.
+type RoleReportPageSpeed struct {
+	URL              string   `json:"url"`
+	Strategy         string   `json:"strategy"`
+	PerformanceScore *int     `json:"performanceScore"`
+	SeoScore         *int     `json:"seoScore"`
+	LcpMs            *float64 `json:"lcpMs"`
+	CLS              *float64 `json:"cls"`
+	InpMs            *float64 `json:"inpMs"`
+}
+
+// pageSpeedFor keeps the successful Lighthouse checks, slowest first.
+func pageSpeedFor(records []LighthouseRecord) []RoleReportPageSpeed {
+	rows := []RoleReportPageSpeed{}
+	for _, record := range records {
+		if record.ErrorMessage != nil || record.PerformanceScore == nil {
+			continue
+		}
+		rows = append(rows, RoleReportPageSpeed{
+			URL: record.URL, Strategy: record.Strategy, PerformanceScore: record.PerformanceScore,
+			SeoScore: record.SeoScore, LcpMs: record.LcpMs, CLS: record.CLS, InpMs: record.InpMs,
+		})
+	}
+	slices.SortStableFunc(rows, func(a, b RoleReportPageSpeed) int {
+		if c := *a.PerformanceScore - *b.PerformanceScore; c != 0 {
+			return c
+		}
+		if c := strings.Compare(a.URL, b.URL); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Strategy, b.Strategy)
+	})
+	return rows
 }
 
 var severityRank = map[IssueSeverity]int{SeverityCritical: 0, SeverityWarning: 1, SeverityInfo: 2}
@@ -106,7 +145,11 @@ func BuildRoleReport(results ResultsPayload, role Role) RoleReport {
 		reportIssues = append(reportIssues, item)
 	}
 
-	return RoleReport{Role: role, Audit: audit, Summary: summary, Issues: reportIssues, Passed: passedChecks(results, role, byType)}
+	report := RoleReport{Role: role, Audit: audit, Summary: summary, Issues: reportIssues, Passed: passedChecks(results, role, byType), PageSpeed: []RoleReportPageSpeed{}}
+	if role == RoleDeveloper {
+		report.PageSpeed = pageSpeedFor(results.Lighthouse)
+	}
+	return report
 }
 
 // affectedURLs returns the sorted unique page URLs (capped) and the true count.
@@ -240,7 +283,10 @@ func (c coverage) ran(it IssueType) bool {
 	switch {
 	case it == IssueOrphanPage:
 		return c.crawlComplete && c.anySitemap && !c.jsShellPages
-	case it == IssueHostNotRedirected, it == IssueHTTPNotRedirected:
+	case it == IssueHostNotRedirected, it == IssueHTTPNotRedirected,
+		// Audits saved before these checks have no rows for them either, so
+		// "none found" cannot be told from "never checked".
+		it == IssueMissingOpenGraph, it == IssueInvalidStructuredData:
 		// A skipped or failed probe reports nothing, which is not a pass.
 		return false
 	case slices.Contains(graphChecks, it):

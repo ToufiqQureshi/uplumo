@@ -21,6 +21,9 @@
   HTTPS redirect probes are never listed as passed: a skipped probe reports
   nothing. Audits from before these checks (`crawl_complete` null) do not list
   the new checks as passed either.
+- **New checks are never "passed" by default.** Missing share tags (Open
+  Graph) and JSON-LD that does not parse are reported per page, but older
+  audits have no rows for them, so a report never lists them as passed.
 - **Report the cause once.** A site served on both www and non-www is one
   critical issue, not dozens of duplicate titles; missing HSTS and missing
   canonical are one site-wide issue each; a broken URL is reported once with

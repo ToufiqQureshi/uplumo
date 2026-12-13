@@ -197,6 +197,13 @@ func runPageReporters(page CrawledPageResult) []DetectedIssue {
 		report(IssueMetaDescriptionTooShort, map[string]any{"length": descriptionChars, "description": page.MetaDescription})
 	}
 
+	if missing := missingOpenGraph(page); len(missing) > 0 {
+		report(IssueMissingOpenGraph, map[string]any{"missing": missing})
+	}
+	if page.AI.LDJSONBroken > 0 {
+		report(IssueInvalidStructuredData, map[string]any{"brokenBlocks": page.AI.LDJSONBroken, "blocks": page.AI.LDJSONBlocks})
+	}
+
 	switch {
 	case page.H1Count == 0:
 		report(IssueMissingH1, nil)
@@ -259,4 +266,19 @@ func nullable(value string) any {
 		return nil
 	}
 	return value
+}
+
+// missingOpenGraph lists the share-preview tags a page lacks.
+func missingOpenGraph(page CrawledPageResult) []string {
+	missing := []string{}
+	if strings.TrimSpace(page.OgTitle) == "" {
+		missing = append(missing, "og:title")
+	}
+	if strings.TrimSpace(page.OgDescription) == "" {
+		missing = append(missing, "og:description")
+	}
+	if strings.TrimSpace(page.OgImage) == "" {
+		missing = append(missing, "og:image")
+	}
+	return missing
 }

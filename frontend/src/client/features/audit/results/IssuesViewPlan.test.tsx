@@ -104,7 +104,15 @@ it("opens the issue with its evidence from Show pages", () => {
 it("filters the issues by who fixes them", () => {
   expect(rowTitles()).toHaveLength(3);
   act(() => button("Content")?.click());
-  expect(rowTitles()).toEqual(["issue-images-missing-alt"]);
+  // Duplicate titles are rewritten by whoever writes the copy, so they show
+  // for Content as well as SEO.
+  expect(rowTitles()).toHaveLength(2);
+  expect(rowTitles()).toEqual(
+    expect.arrayContaining([
+      "issue-duplicate-title",
+      "issue-images-missing-alt",
+    ]),
+  );
   act(() => button("Developer")?.click());
   expect(rowTitles()).toEqual(["issue-host-not-redirected"]);
 });

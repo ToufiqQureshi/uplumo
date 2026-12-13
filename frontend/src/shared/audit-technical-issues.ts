@@ -213,6 +213,22 @@ export const AUDIT_TECHNICAL_ISSUE_TYPES = {
     howToFix:
       "Change these links to the site's main address. In most sites they come from the menu, footer or a hard-coded link in the template, so one edit fixes every page.",
   },
+  "missing-open-graph": {
+    severity: "info",
+    title: "Pages have no share preview (Open Graph)",
+    explanation:
+      "When someone shares the page on social networks or in a chat app, it shows without a proper title or image, so fewer people click.",
+    howToFix:
+      "Add og:title, og:description and og:image tags to each page's head. Most CMS and SEO plugins fill them from the page title, description and featured image.",
+  },
+  "invalid-structured-data": {
+    severity: "warning",
+    title: "Structured data (JSON-LD) does not parse",
+    explanation:
+      "A JSON-LD block on the page is not valid JSON. Search engines skip it silently, so the business details, reviews or FAQs in it never reach the results.",
+    howToFix:
+      "Run the page through Google's Rich Results Test, fix the JSON syntax it points at (a missing comma or quote, a stray trailing comma) and check again. Search engines ignore the whole block until it parses.",
+  },
   "internal-link-redirect": {
     severity: "warning",
     title: "Internal links point to a redirect",

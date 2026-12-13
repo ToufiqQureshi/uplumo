@@ -25,4 +25,6 @@
    checked for free; "Check backlinks" buys a fresh summary after showing the
    credit cost.
 8. **Share report** sends a developer, SEO or content version to someone who
-   has no account.
+   has no account. The writer's version lists every page's current title or
+   description to rewrite; the developer's version adds the page-speed
+   results (LCP, CLS, INP) slowest page first.
