@@ -79,12 +79,6 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 
 ## Waiting for the owner
 
-- **Fix-it live test**: no connection in production yet (11 Dec). Test a
-  Webflow token and a Wix install on a real site; Shopify needs app review,
-  Wix needs an App Market listing to be public. When one goes live, add it
-  to `SITE_FIX_LIVE_PLATFORMS` on Railway; the homepage strip and Fix-it card
-  follow on the next deploy (pricing line `plans.FixItHighlight` still names
-  Webflow only and must be edited by hand).
 - **Cloudflare**: managed robots.txt blocks ChatGPT-User, GPTBot, ClaudeBot,
   Perplexity and others while the app allows them; no HSTS header (11 Dec).
 - **AI visibility**: source types by data rules (default) or one DeepSeek
@@ -139,8 +133,10 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 - Built: hero strip "Works with and integrates with Webflow · Wix · Shopify",
   driven by `SITE_FIX_LIVE_PLATFORMS` (Wix/Shopify show **Soon** until
   listed); blog `/blog/shopify-wix-webflow-seo`; Product Hunt in footer and
-  `sameAs`. Owner sees Wix/Shopify connect because he is staff; customers
-  don't until the variable lists them.
+  `sameAs`. Then logos (Simple Icons, CC0) on the strip, pushed straight to
+  main at his ask ("PR nai, direct"). Owner: "Wix, Shopify, Webflow sab live
+  ha": `SITE_FIX_LIVE_PLATFORMS=wix,shopify` set on Railway; pricing line now
+  names all three.
 
 ### 13 Dec 2026: content editor reads Google's AI Overview
 

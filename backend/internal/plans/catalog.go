@@ -224,8 +224,9 @@ var (
 )
 
 // FixItHighlight is the pricing line for Fix-it, which the Publishing
-// feature gates. It names only the platforms customers can connect today.
-const FixItHighlight = "Fix page titles and descriptions on your Webflow site, with undo"
+// feature gates. It names only the platforms customers can connect today
+// (Webflow, and Wix and Shopify in SITE_FIX_LIVE_PLATFORMS since 13 Dec 2026).
+const FixItHighlight = "Fix page titles and descriptions on your Webflow, Wix or Shopify site, with undo"
 
 // sharedHighlights close every paid plan's list.
 var sharedHighlights = []string{

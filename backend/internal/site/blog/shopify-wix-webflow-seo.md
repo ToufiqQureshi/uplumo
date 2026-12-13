@@ -88,7 +88,7 @@ Uplumo stores the token encrypted and never shows it again. A Webflow token can 
 2. Click **Install on Shopify** and approve the app in Shopify.
 3. Shopify sends you back to Uplumo, connected.
 
-Wix and Shopify connect through Uplumo's app on each platform. If a platform shows **Soon** on your Fix it screen, its app is still in that platform's review and opens to every customer once it passes. Webflow needs no app review.
+Wix and Shopify connect through Uplumo's app on each platform; Webflow needs no app, only the token you create.
 
 ## What each platform lets Uplumo change
 
