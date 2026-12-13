@@ -401,6 +401,7 @@ func TestPagesHaveNoDeadLinks(t *testing.T) {
 		"www.bing.com":            true,
 		"www.brightlocal.com":     true,
 		"www.screamingfrog.co.uk": true,
+		"search.google.com":       true,
 	}
 	// The privacy policy must point at Google's own policy and at the page
 	// where a user removes our access. Any other outside link is a mistake.

@@ -105,6 +105,18 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 
 ## Recent sessions
 
+### 13 Dec 2026: site audit fixes, top-5 SEO and AEO blogs
+
+- Owner: site audit "kyu achhe se nai karra", reports to SEO/content/dev
+  incomplete; "hata de?" -> no, fix it; "2 pr me complete work ... bina ruke".
+- Audit PRs: #449 (skip files, follow redirects without using the page
+  limit, external link checks, INP) and #450 (copy issues to content, OG
+  and broken JSON-LD checks, PageSpeed table in the dev report).
+- Blogs: new `/blog/best-seo-tools` (3,600/mo US, KD 40) and refreshed
+  `best-aeo-tools` with a top-5 table; prices checked 13 Dec.
+- Open asks: Railway vars not set (GOOGLE_TOKEN_ENCRYPTION_KEY,
+  TURNSTILE_SECRET_KEY, RIFZA_MODEL); keep or delete staging services?
+
 ### 13 Dec 2026: content editor reads Google's AI Overview
 
 - Owner: "content editor me seo and aeo score bhohat strong and advance bana
@@ -143,13 +155,3 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   on main.
 - Open (owner): `billing/spendguard.go` `checkWorkspaceDaily` still has a
   per-workspace daily cap while CLAUDE.md says there is none: keep or remove?
-
-### 12 Dec 2026: homepage tour video, Fix-it "coming soon"
-
-- Owner wanted a sales and marketing video "home page pe aya to dekh sakey
-  fir buy karey". A 40-second Remotion video (16:9 and 9:16, sample data)
-  replaces the sample dashboard under the homepage hero. Its source is in
-  `D:/upl/uplumo-video`, outside the repo; it has no music yet.
-- Owner confirmed only Webflow is live for Fix-it; Wix and Shopify wait
-  on review. Homepage and video say so; the app shows them as "soon" until
-  `SITE_FIX_LIVE_PLATFORMS` lists them (staff can still install to test).
