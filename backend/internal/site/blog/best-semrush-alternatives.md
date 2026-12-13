@@ -95,7 +95,7 @@ Uplumo joins the data most small teams check separately. Connect Google Search C
 1. **List your weekly jobs.** Rank checks, link research, audits, content briefs, AI answer checks or client reports.
 2. **Count your volume.** Keywords tracked, sites, users and AI prompts. Compare plans on those numbers.
 3. **Run the same test in each trial.** Use five keywords, one competitor domain and three buyer questions. Compare the data and how quickly you reach a decision.
-4. **Check the AI side.** If AI answers matter to your buyers, decide whether you need prompt tracking now. Our [best AEO tools comparison](/blog/best-aeo-tools) covers specialist options.
+4. **Check the AI side.** If AI answers matter to your buyers, decide whether you need prompt tracking now. Our [best AEO tools comparison](/blog/best-aeo-tools) covers specialist options, and the [best SEO tools](/blog/best-seo-tools) guide compares Semrush with Ahrefs, SE Ranking, Moz Pro and Uplumo.
 
 If your site is not ranking at all, no tool switch will fix it. Start with [why a website is not ranking on Google](/blog/why-website-not-ranking-google).
 

@@ -107,6 +107,18 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 
 ## Recent sessions
 
+### 13 Dec 2026: site audit fixes, top-5 SEO and AEO blogs
+
+- Owner: site audit "kyu achhe se nai karra", reports to SEO/content/dev
+  incomplete; "hata de?" -> no, fix it; "2 pr me complete work ... bina ruke".
+- Audit PRs: #449 (skip files, follow redirects without using the page
+  limit, external link checks, INP) and #450 (copy issues to content, OG
+  and broken JSON-LD checks, PageSpeed table in the dev report).
+- Blogs: new `/blog/best-seo-tools` (3,600/mo US, KD 40) and refreshed
+  `best-aeo-tools` with a top-5 table; prices checked 13 Dec.
+- Open asks: Railway vars not set (GOOGLE_TOKEN_ENCRYPTION_KEY,
+  TURNSTILE_SECRET_KEY, RIFZA_MODEL); keep or delete staging services?
+
 ### 13 Dec 2026: homepage "Works with" strip, Shopify/Wix/Webflow blog
 
 - Owner: "home page pe dikhna chahiye ... works and integrate with daal na,
@@ -144,14 +156,3 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   new report order (Summary, AI, Rankings vs competitors, then detail),
   red/green competitor grid, cleaner cards and table headers.
 - Open (owner): spendguard per-workspace daily cap: keep or remove?
-
-### 13 Dec 2026: open PRs reviewed, fixed, merged
-
-- Owner: "jo PR ha sab review, bugs fix and merge and deploy".
-- #445 (AI search: search results vs citations): fixed Prettier, a lint
-  error and 4 tests still expecting the old copy. #419: main already had
-  the tour video, so only the "Dental services in Pune" sample title
-  changed. #418: QA skill + CLAUDE.md line; its spend.go fix was already
-  on main.
-- Open (owner): `billing/spendguard.go` `checkWorkspaceDaily` still has a
-  per-workspace daily cap while CLAUDE.md says there is none: keep or remove?
