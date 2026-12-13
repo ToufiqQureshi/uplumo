@@ -123,7 +123,8 @@ func TestBillingEndToEnd(t *testing.T) {
 		assertJSON(t, as(handler, ownerToken, http.MethodPost, "/api/v1/billing/checkout"), http.StatusOK,
 			fmt.Sprintf(`{"provider":"razorpay","subscriptionId":%q,"keyId":"rzp_test_key"}`, subID))
 
-		periodEnd := time.Date(2026, 11, 7, 0, 0, 0, 0, time.UTC)
+		// A month ahead: a paid plan ends at its period end.
+		periodEnd := time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 1, 0)
 		event := fmt.Sprintf(`{"entity":"event","event":"subscription.activated","contains":["subscription"],
 			"payload":{"subscription":{"entity":{"id":%q,"plan_id":"plan_pro","status":"active","current_end":%d,"notes":{"organization_id":%q}}}},
 			"created_at":%d}`, subID, periodEnd.Unix(), org, time.Now().Unix())
@@ -135,7 +136,7 @@ func TestBillingEndToEnd(t *testing.T) {
 		assertJSON(t, webhook(handler, event, hmacHex(event), eventID), http.StatusOK, `{"status":"duplicate"}`)
 
 		assertJSON(t, as(handler, memberToken, http.MethodGet, "/api/v1/billing/status"), http.StatusOK,
-			`{"plan":"pro","status":"active","currency":"INR","currentPeriodEnd":"2026-11-07T00:00:00Z","cancelAtPeriodEnd":false,"unlimited":false,"checkoutCurrency":"INR","paddleClientToken":"","paymentsConfigured":true,"availablePlans":["pro"],"usage":{"sites":{"used":0,"limit":3,"exceeded":false},"members":{"used":2,"limit":3,"exceeded":false},"trackedKeywords":{"used":0,"limit":500,"exceeded":false}}}`)
+			`{"plan":"pro","status":"active","currency":"INR","currentPeriodEnd":"`+periodEnd.Format(time.RFC3339)+`","cancelAtPeriodEnd":false,"unlimited":false,"checkoutCurrency":"INR","paddleClientToken":"","paymentsConfigured":true,"availablePlans":["pro"],"usage":{"sites":{"used":0,"limit":3,"exceeded":false},"members":{"used":2,"limit":3,"exceeded":false},"trackedKeywords":{"used":0,"limit":500,"exceeded":false}}}`)
 		assertError(t, as(handler, ownerToken, http.MethodPost, "/api/v1/billing/checkout"), http.StatusConflict, "already_subscribed")
 	})
 

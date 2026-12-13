@@ -66,6 +66,12 @@ const orgNote = "organization_id"
 // customer; a new checkout must not replace one.
 var liveStatuses = []string{"authenticated", "active", "pending", "halted", "paused"}
 
+// renewalGrace is how long a renewing plan stays paid past its period end
+// while the renewal's webhook has not arrived: Razorpay redelivers a failed
+// webhook for 24 hours. After it the plan reads as Free, so a missed
+// cancellation or expiry never leaves a paid plan running for free.
+const renewalGrace = 3 * 24 * time.Hour
+
 // proStatuses are the states that grant the paid plan. "pending" is
 // Razorpay retrying a failed charge, a grace period; "halted" is retries
 // exhausted.
@@ -156,6 +162,8 @@ type Service struct {
 	webhookSecret string
 	staffEmails   []string
 	Forecast      func(context.Context, string, time.Time) (int64, error)
+	// now is the clock that ends a plan at its period end; nil is time.Now.
+	now func() time.Time
 }
 
 // NewService returns a Service that sells only Pro, as the Razorpay plan
@@ -281,8 +289,13 @@ func (s *Service) subscribedStatus(ctx context.Context, orgID string) (Status, e
 	if !found {
 		return Status{Plan: PlanFree, Status: "none"}, nil
 	}
+	status := sub.Status
+	if s.lapsed(sub) {
+		// The provider never told us the plan ended; it ended all the same.
+		status = "expired"
+	}
 	plan := PlanFree
-	if _, sold := plans.Get(sub.Plan); sold && slices.Contains(proStatuses, sub.Status) {
+	if _, sold := plans.Get(sub.Plan); sold && slices.Contains(proStatuses, status) {
 		// A plan that left the catalog (Agency) reads as Free, as it unlocks.
 		plan = sub.Plan
 	}
@@ -292,9 +305,27 @@ func (s *Service) subscribedStatus(ctx context.Context, orgID string) (Status, e
 		periodEnd = &utc
 	}
 	return Status{
-		Plan: plan, Status: sub.Status, Currency: sub.Currency, CurrentPeriodEnd: periodEnd,
-		CancelAtPeriodEnd: sub.CancelAtPeriodEnd && slices.Contains(liveStatuses, sub.Status),
+		Plan: plan, Status: status, Currency: sub.Currency, CurrentPeriodEnd: periodEnd,
+		CancelAtPeriodEnd: sub.CancelAtPeriodEnd && slices.Contains(liveStatuses, status),
 	}, nil
+}
+
+// lapsed reports whether sub's paid period is over though its stored state
+// still grants the plan: a cancelled plan ends at its period end, a renewing
+// one renewalGrace later when no renewal arrived.
+func (s *Service) lapsed(sub subscription) bool {
+	if sub.CurrentPeriodEnd == nil || !slices.Contains(proStatuses, sub.Status) {
+		return false
+	}
+	end := *sub.CurrentPeriodEnd
+	if !sub.CancelAtPeriodEnd {
+		end = end.Add(renewalGrace)
+	}
+	now := time.Now
+	if s.now != nil {
+		now = s.now
+	}
+	return !now().Before(end)
 }
 
 // IsUnlimited reports whether orgID is a staff workspace.

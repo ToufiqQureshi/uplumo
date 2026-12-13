@@ -558,6 +558,8 @@ type fixture struct {
 	failWith int
 	// duringCreate runs while the fake Razorpay handles a creation.
 	duringCreate func()
+	// clock is the service's now; it starts at t2.
+	clock        time.Time
 	planOverride func(*razorpay.Plan)
 	// invoices answers the fake Razorpay's invoice listing, by subscription id.
 	invoices map[string][]razorpay.Invoice
@@ -715,6 +717,8 @@ func newFixture(ctx context.Context, t *testing.T) *fixture {
 	}))
 	t.Cleanup(srv.Close)
 	f.svc = NewService(pool, razorpay.NewClient(srv.URL, testKeyID, "key-secret"), testPlanID, testWebhookSecret)
+	f.clock = t2
+	f.svc.now = func() time.Time { return f.clock }
 
 	if _, err := pool.Exec(ctx, `INSERT INTO organization (id, name, slug, created_at) VALUES ($1, 'Acme', $1, now())`, f.org); err != nil {
 		t.Fatalf("create organization: %v", err)
