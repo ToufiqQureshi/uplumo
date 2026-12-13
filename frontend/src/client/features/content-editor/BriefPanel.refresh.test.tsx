@@ -47,6 +47,11 @@ const brief: SearchBrief = {
   competitors: [],
   terms: [],
   subtopics: [],
+  serpRead: false,
+  aiOverview: null,
+  featuredSnippet: null,
+  relatedSearches: [],
+  serpFeatures: [],
 };
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });

@@ -105,6 +105,17 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 
 ## Recent sessions
 
+### 13 Dec 2026: content editor reads Google's AI Overview
+
+- Owner: "content editor me seo and aeo score bhohat strong and advance bana
+  ... data for seo se jo jo kaam ka hoga lele ... ek PR me sab". Said yes
+  to `load_async_ai_overview` on the brief SERP (+$0.002, brief ~30 -> ~32
+  credits, refunded by DataForSEO when Google shows no overview).
+- Built: brief keeps AI Overview (phrases, cited pages + passages, "cites
+  your site"), featured answer format, related searches, SERP result types;
+  new score checks for each. Fixed: PAA source page titles were scored as
+  questions. Not built: per-draft LLM checks (paid each time).
+
 ### 13 Dec 2026: open PRs reviewed, fixed, merged
 
 - Owner: "jo PR ha sab review, bugs fix and merge and deploy".
