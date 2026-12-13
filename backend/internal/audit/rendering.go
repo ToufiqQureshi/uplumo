@@ -20,10 +20,6 @@ type JavaScriptRenderer interface {
 	Render(ctx context.Context, organizationID, auditID string, urls []string) (map[string]RenderedHTML, error)
 }
 
-// IsAuditRenderingAllowed is retained for environment-only compatibility.
-// Rendering availability now comes only from Service's wired renderer.
-func IsAuditRenderingAllowed(_ func(string) string) bool { return false }
-
 // RenderUsage counts the provider units one audit's rendering used.
 type RenderUsage struct {
 	CloudflareAttempts int `json:"cloudflareAttempts"`

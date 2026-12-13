@@ -76,14 +76,16 @@ const (
 	IssueSeveralPhoneNumbers          IssueType = "several-phone-numbers"
 	IssueLargestContentfulPaint       IssueType = "poor-largest-contentful-paint"
 	IssueCumulativeLayoutShift        IssueType = "poor-cumulative-layout-shift"
-	IssueTotalBlockingTime            IssueType = "poor-total-blocking-time"
-	IssueHostNotRedirected            IssueType = "host-not-redirected"
-	IssueHTTPNotRedirected            IssueType = "http-not-redirected"
-	IssueMissingCanonical             IssueType = "missing-canonical"
-	IssueLinksToOtherHost             IssueType = "links-to-other-host"
-	IssueInternalLinkRedirect         IssueType = "internal-link-redirect"
-	IssueMissingOpenGraph             IssueType = "missing-open-graph"
-	IssueInvalidStructuredData        IssueType = "invalid-structured-data"
+	// IssueTotalBlockingTime reports slow INP; the id predates INP and stays
+	// so stored audits keep their issues.
+	IssueTotalBlockingTime     IssueType = "poor-total-blocking-time"
+	IssueHostNotRedirected     IssueType = "host-not-redirected"
+	IssueHTTPNotRedirected     IssueType = "http-not-redirected"
+	IssueMissingCanonical      IssueType = "missing-canonical"
+	IssueLinksToOtherHost      IssueType = "links-to-other-host"
+	IssueInternalLinkRedirect  IssueType = "internal-link-redirect"
+	IssueMissingOpenGraph      IssueType = "missing-open-graph"
+	IssueInvalidStructuredData IssueType = "invalid-structured-data"
 )
 
 // issueDescriptor is the server-side part of an issue descriptor: the severity
