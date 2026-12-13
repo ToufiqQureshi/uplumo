@@ -213,4 +213,12 @@ export const AUDIT_TECHNICAL_ISSUE_TYPES = {
     howToFix:
       "Change these links to the site's main address. In most sites they come from the menu, footer or a hard-coded link in the template, so one edit fixes every page.",
   },
+  "internal-link-redirect": {
+    severity: "warning",
+    title: "Internal links point to a redirect",
+    explanation:
+      "Your own pages link to an address that redirects. Every click and every crawl takes an extra hop, which slows pages and wastes the crawl time search engines give your site.",
+    howToFix:
+      "Change these links to the page's final address (shown for each one). Old addresses usually sit in the menu, footer or old posts; each changed link saves a redirect hop for visitors and search engines.",
+  },
 } as const;

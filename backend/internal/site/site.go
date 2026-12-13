@@ -114,7 +114,46 @@ type page struct {
 	Post  *Post
 	// Related is the further reading under a post.
 	Related []Post
+	// ProductHunt is Uplumo's Product Hunt profile URL.
+	ProductHunt string
+	// Integrations are the website platforms fix-it connects to, shown on
+	// the landing page.
+	Integrations Integrations
 }
+
+// Integration is a website platform Uplumo connects to. Soon is true while
+// customers cannot connect it yet (its app waits for the platform's review).
+type Integration struct {
+	Name string
+	Soon bool
+}
+
+// Integrations is a list of platforms the landing page names.
+type Integrations []Integration
+
+// Open names the platforms customers can connect now, in plain English
+// ("Webflow, Wix and Shopify").
+func (l Integrations) Open() string { return l.names(false) }
+
+// Soon names the platforms that are coming soon.
+func (l Integrations) Soon() string { return l.names(true) }
+
+func (l Integrations) names(soon bool) string {
+	var names []string
+	for _, i := range l {
+		if i.Soon == soon {
+			names = append(names, i.Name)
+		}
+	}
+	if len(names) < 2 {
+		return strings.Join(names, "")
+	}
+	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
+}
+
+// productHuntURL is Uplumo's Product Hunt profile, linked in the footer and
+// named in the Organization JSON-LD.
+const productHuntURL = "https://www.producthunt.com/@uplumo"
 
 // Site serves the pre-rendered pages and the static assets.
 type Site struct {
@@ -149,17 +188,18 @@ type renderedPage struct {
 
 // New renders the pages with publicURL, the site's absolute origin (e.g.
 // https://uplumo.com), as the base of canonical, Open Graph and JSON-LD
-// URLs.
-func New(publicURL *url.URL) (*Site, error) {
+// URLs, and integrations, the platforms the landing page says Uplumo works
+// with.
+func New(publicURL *url.URL, integrations Integrations) (*Site, error) {
 	blogFiles, err := fs.Sub(blogFS, "blog")
 	if err != nil {
 		return nil, fmt.Errorf("open blog posts: %w", err)
 	}
-	return build(publicURL, blogFiles)
+	return build(publicURL, blogFiles, integrations)
 }
 
 // build is New with the blog posts read from blogFiles.
-func build(publicURL *url.URL, blogFiles fs.FS) (*Site, error) {
+func build(publicURL *url.URL, blogFiles fs.FS, integrations Integrations) (*Site, error) {
 	static, err := fs.Sub(embedded, "static")
 	if err != nil {
 		return nil, fmt.Errorf("open static assets: %w", err)
@@ -189,7 +229,7 @@ func build(publicURL *url.URL, blogFiles fs.FS) (*Site, error) {
 	}
 	plans := plansFor(planCatalog.INR)
 	base := page{
-		OGImage: origin + ogImage, SignUp: signUpPath, Support: SupportEmail, Updated: policyUpdated,
+		OGImage: origin + ogImage, SignUp: signUpPath, ProductHunt: productHuntURL, Support: SupportEmail, Updated: policyUpdated,
 		Operator: operatorName, Address: operatorAddress, Phone: supportPhone,
 		Currency: planCatalog.INR, Plans: plans, Packs: packOffers(planCatalog.INR), Compare: comparison(planCatalog.INR),
 	}
@@ -269,6 +309,7 @@ func build(publicURL *url.URL, blogFiles fs.FS) (*Site, error) {
 		landing.Description = "Track brand mentions and citations in ChatGPT, Gemini and Perplexity. Measure AI referral traffic, monitor Google rankings and audit your site. Start free."
 		landing.Canonical = origin + "/"
 		landing.FAQ = landingFAQ()
+		landing.Integrations = integrations
 		landing.JSONLD = jsonLD(origin, landing.Description, data.Plans, currency, faqLD(landing.Canonical, landing.FAQ))
 		if s.landing[currency], err = render(tmpl, "landing.html", landing); err != nil {
 			return nil, err
@@ -908,6 +949,7 @@ func jsonLD(origin, description string, plans []Plan, currency string, extra ...
 			"url":         origin + "/",
 			"logo":        origin + AssetsPrefix + "logo.svg",
 			"description": organizationDescription,
+			"sameAs":      []string{productHuntURL},
 		},
 		{
 			"@type":      "WebSite",

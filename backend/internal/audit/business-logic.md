@@ -5,6 +5,10 @@
   `lighthouse_total`. The free plan's allowance adds these up; it used to add
   the page limit (50) even for a 10-page site. Migration `00081` gave back what
   older audits over-counted.
+- **The page limit buys pages.** Photos, PDFs and other files are not
+  fetched as pages, and redirects do not use the limit (they are capped at
+  the same number again). A 50-page audit of a gallery site used to spend
+  half its limit on JPGs.
 - **No paid call without a click.** The crawl, the redirect probes and every
   check are free. The off-page card reads the cache only on open
   (`X-Cached-Only`), and buys only after a click that shows the cost from
@@ -21,6 +25,10 @@
   critical issue, not dozens of duplicate titles; missing HSTS and missing
   canonical are one site-wide issue each; a broken URL is reported once with
   the pages that link to it.
+- **One refusing site does not void a check.** External links on sites that
+  block bots are left out; the check is called incomplete only when it ran out
+  of time or verified fewer than half of the links. Before this, every audit
+  showed "external checks incomplete" and never listed a broken external link.
 - **A status is not an issue.** "External link checks are queued" means the
   audit is still working: the results screen shows it as a notice, and it
   is left out of every issue count, the GrowMy brief and reports

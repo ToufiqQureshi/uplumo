@@ -3,7 +3,9 @@
 1. You enter your site and a page limit (50 by default) and start the audit.
 2. We visit your pages the way a search engine does, following links from
    page to page and reading your sitemap. A 10-page site uses 10 pages of your
-   allowance, not 50.
+   allowance, not 50. Photos and PDFs your pages link to are not counted as
+   pages, and an old address that redirects does not use your limit: we
+   follow it to the real page and tell you which links to update.
 3. We also check two addresses of your site you may not think about: the one
    with or without "www", and plain "http://". Both should redirect to your
    real address; if they show the page instead, search engines see two copies

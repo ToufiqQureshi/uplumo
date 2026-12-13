@@ -11,6 +11,10 @@ Audit screen -> `POST .../audit/start` -> the job crawls from the start URL:
 1. Every crawled page goes to `siteGraph.addPage`. Links to the other host
    (www or not) are moved onto the start host, so the page limit is not spent
    on copies.
+   Links to files (photos, PDFs, documents, media: `isFileURL` in
+   `urlpolicy.go`) are not fetched as pages. A page that redirects is saved
+   and its target is queued; redirects do not use the page limit, and the
+   crawl stops after 2 x the limit in requests (`maxFetches` in `runner.go`).
 2. The crawl is complete (`crawlComplete = true`) only when the queue ran
    out and every page found was read and expanded. The page limit, the rate
    limit, a fetch that failed or was blocked, a page robots.txt keeps out, or
@@ -19,10 +23,20 @@ Audit screen -> `POST .../audit/start` -> the job crawls from the start URL:
    A 2xx HTML answer with the start page's own title, instead of a redirect,
    is one site-wide issue; a parked page on the other host is not.
 4. `siteGraph.issues` adds: broken links with the pages that link to them,
+   internal links that point to a redirect (`internal-link-redirect`, one
+   issue per redirecting URL with the pages that link to it and its target),
    orphan sitemap pages (only when complete and no page needs JavaScript; a
    link to a URL that redirects counts for its target), and one site-wide
    issue each for HSTS, canonical and links to the other host.
-5. `CompleteAudit` stores `pages_total = pages_crawled`: the free plan's audit
+5. External links and images (at most 200 + 30) are checked in a separate
+   job with free HEAD requests (GET when the server refuses HEAD), following
+   up to 5 redirects, within 60 s. The check is incomplete only when it ran
+   out of time or verified fewer than half of the links; a site that refuses
+   bots (401, 403, 429, robots.txt) is left out, not reported.
+6. Lighthouse (PageSpeed, free) samples only HTML pages, never file URLs.
+   When the lab run has no INP, the stored INP is real visitors' 75th
+   percentile from Chrome field data.
+7. `CompleteAudit` stores `pages_total = pages_crawled`: the free plan's audit
    allowance counts the pages the audit used, not the limit picked.
 
 ## Off-page card (backlinks)

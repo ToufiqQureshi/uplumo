@@ -17,6 +17,30 @@ const (
 	PlatformShopify = "shopify"
 )
 
+// Platforms returns the platforms fix-it supports, in the order screens
+// show them.
+func Platforms() []string { return []string{PlatformWebflow, PlatformWix, PlatformShopify} }
+
+// PlatformName is the platform's name as customers write it.
+func PlatformName(platform string) string {
+	switch platform {
+	case PlatformWebflow:
+		return "Webflow"
+	case PlatformWix:
+		return "Wix"
+	case PlatformShopify:
+		return "Shopify"
+	}
+	return platform
+}
+
+// OpenToCustomers reports whether any customer may connect the platform:
+// Webflow needs no app review; an app platform once its app is approved and
+// listed in live (SITE_FIX_LIVE_PLATFORMS).
+func OpenToCustomers(platform string, live map[string]bool) bool {
+	return platform == PlatformWebflow || live[platform]
+}
+
 // Fields a fix can change.
 const (
 	FieldTitle       = "title"

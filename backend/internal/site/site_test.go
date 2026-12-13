@@ -21,7 +21,7 @@ import (
 
 func newSite(t *testing.T, publicURL *url.URL) *Site {
 	t.Helper()
-	s, err := New(publicURL)
+	s, err := New(publicURL, nil)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -407,6 +407,8 @@ func TestPagesHaveNoDeadLinks(t *testing.T) {
 	// where a user removes our access. Any other outside link is a mistake.
 	known["https://developers.google.com/terms/api-services-user-data-policy"] = true
 	known["https://myaccount.google.com/permissions"] = true
+	// The footer links Uplumo's own Product Hunt profile.
+	known[productHuntURL] = true
 	pages := map[string]http.HandlerFunc{"/": s.ServeLanding, "/pricing": s.ServePricing, "/blog": s.ServeBlog}
 	for _, path := range InfoPaths() {
 		known[path] = true
@@ -919,4 +921,59 @@ func TestPricingDescribesTheRifzaAddOn(t *testing.T) {
 		return
 	}
 	t.Fatal("the pricing page lists no GrowMy add-on")
+}
+
+func TestLandingNamesIntegrations(t *testing.T) {
+	origin := &url.URL{Scheme: "https", Host: "uplumo.com"}
+	tests := []struct {
+		name         string
+		integrations Integrations
+		want, absent []string
+	}{
+		{
+			name:         "apps waiting for review are coming soon",
+			integrations: Integrations{{Name: "Webflow"}, {Name: "Wix", Soon: true}, {Name: "Shopify", Soon: true}},
+			want:         []string{"Works with and integrates with", "<li>Webflow</li>", `<li>Wix <span class="sticker sm">Soon</span></li>`, "Works with Webflow:", "Wix and Shopify coming soon."},
+		},
+		{
+			name:         "every app live",
+			integrations: Integrations{{Name: "Webflow"}, {Name: "Wix"}, {Name: "Shopify"}},
+			want:         []string{"<li>Shopify</li>", "Works with Webflow, Wix and Shopify:"},
+			absent:       []string{"Soon</span>", "coming soon."},
+		},
+		{
+			name:   "no integrations hides the strip",
+			absent: []string{"Works with and integrates with"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s, err := New(origin, tt.integrations)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body := get(s.ServeLanding, "/", nil).Body.String()
+			for _, w := range tt.want {
+				if !strings.Contains(body, w) {
+					t.Errorf("landing lacks %q", w)
+				}
+			}
+			for _, a := range tt.absent {
+				if strings.Contains(body, a) {
+					t.Errorf("landing shows %q", a)
+				}
+			}
+		})
+	}
+}
+
+func TestFooterLinksProductHunt(t *testing.T) {
+	s := newSite(t, &url.URL{Scheme: "https", Host: "uplumo.com"})
+	body := get(s.ServeLanding, "/", nil).Body.String()
+	if !strings.Contains(body, `href="https://www.producthunt.com/@uplumo"`) {
+		t.Error("footer lacks the Product Hunt link")
+	}
+	if !strings.Contains(body, `"sameAs":["https://www.producthunt.com/@uplumo"]`) {
+		t.Error("Organization JSON-LD lacks sameAs Product Hunt")
+	}
 }

@@ -46,6 +46,7 @@ var roleMap = map[IssueType][]Role{
 	IssueHTTPNotRedirected:            {RoleDeveloper, RoleSEO},
 	IssueMissingCanonical:             {RoleDeveloper, RoleSEO},
 	IssueLinksToOtherHost:             {RoleDeveloper},
+	IssueInternalLinkRedirect:         {RoleSEO, RoleContent},
 	IssueHeadingOrderSkip:             {RoleDeveloper},
 
 	// SEO issues: rankings/indexing/AI-readiness work

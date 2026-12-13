@@ -468,3 +468,45 @@ func TestRegressionRetryNeedsItsOwnQuotaSlot(t *testing.T) {
 		t.Fatalf("%d requests sent with one quota slot; the retry must not go out without a slot", requests)
 	}
 }
+
+// A gallery photo or a brochure answers 200 but is not a page: PageSpeed
+// fails on it (NOT_HTML) and the check is wasted.
+func TestSelectLighthouseSampleSkipsFiles(t *testing.T) {
+	pages := []LighthouseSamplePage{
+		{URL: "https://example.com/", StatusCode: 200, FetchClass: FetchOK},
+		{URL: "https://example.com/cafe.JPG", StatusCode: 200, FetchClass: FetchOK},
+		{URL: "https://example.com/menu.pdf", StatusCode: 200, FetchClass: FetchOK},
+		{URL: "https://example.com/rooms", StatusCode: 200, FetchClass: FetchOK},
+	}
+	got := SelectLighthouseSample(pages, "https://example.com/", LighthouseAuto)
+	for _, url := range got {
+		if isFileURL(url) {
+			t.Fatalf("sample %v includes the file %s", got, url)
+		}
+	}
+	if len(got) != 2 {
+		t.Fatalf("sample = %v, want the two pages", got)
+	}
+}
+
+// A lab run makes no clicks, so INP comes from real visitors when Chrome has it.
+func TestInpMsFallsBackToFieldData(t *testing.T) {
+	lab := 150.0
+	for _, tc := range []struct {
+		name string
+		data StoredLighthousePayload
+		want *float64
+	}{
+		{"lab value wins", StoredLighthousePayload{Metrics: StoredLighthouseMetrics{InteractionToNextPaint: StoredLighthouseMetric{NumericValue: &lab}}, FieldData: &StoredFieldData{Metrics: []StoredFieldMetric{{Key: "inp", Percentile: 900}}}}, &lab},
+		{"field value", StoredLighthousePayload{FieldData: &StoredFieldData{Metrics: []StoredFieldMetric{{Key: "lcp", Percentile: 3000}, {Key: "inp", Percentile: 420}}}}, new(420.0)},
+		{"no field inp", StoredLighthousePayload{FieldData: &StoredFieldData{Metrics: []StoredFieldMetric{{Key: "lcp", Percentile: 3000}}}}, nil},
+		{"no field data", StoredLighthousePayload{}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := inpMs(tc.data)
+			if (got == nil) != (tc.want == nil) || got != nil && *got != *tc.want {
+				t.Fatalf("inpMs = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

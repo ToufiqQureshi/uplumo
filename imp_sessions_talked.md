@@ -82,7 +82,9 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 - **Fix-it live test**: no connection in production yet (11 Dec). Test a
   Webflow token and a Wix install on a real site; Shopify needs app review,
   Wix needs an App Market listing to be public. When one goes live, add it
-  to `SITE_FIX_LIVE_PLATFORMS` on Railway and update the homepage copy.
+  to `SITE_FIX_LIVE_PLATFORMS` on Railway; the homepage strip and Fix-it card
+  follow on the next deploy (pricing line `plans.FixItHighlight` still names
+  Webflow only and must be edited by hand).
 - **Cloudflare**: managed robots.txt blocks ChatGPT-User, GPTBot, ClaudeBot,
   Perplexity and others while the app allows them; no HSTS header (11 Dec).
 - **AI visibility**: source types by data rules (default) or one DeepSeek
@@ -117,6 +119,16 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 - Open asks: Railway vars not set (GOOGLE_TOKEN_ENCRYPTION_KEY,
   TURNSTILE_SECRET_KEY, RIFZA_MODEL); keep or delete staging services?
 
+### 13 Dec 2026: homepage "Works with" strip, Shopify/Wix/Webflow blog
+
+- Owner: "home page pe dikhna chahiye ... works and integrate with daal na,
+  partnered nai". Also: Uplumo is on Product Hunt (`producthunt.com/@uplumo`).
+- Built: hero strip "Works with and integrates with Webflow · Wix · Shopify",
+  driven by `SITE_FIX_LIVE_PLATFORMS` (Wix/Shopify show **Soon** until
+  listed); blog `/blog/shopify-wix-webflow-seo`; Product Hunt in footer and
+  `sameAs`. Owner sees Wix/Shopify connect because he is staff; customers
+  don't until the variable lists them.
+
 ### 13 Dec 2026: content editor reads Google's AI Overview
 
 - Owner: "content editor me seo and aeo score bhohat strong and advance bana
@@ -144,14 +156,3 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   new report order (Summary, AI, Rankings vs competitors, then detail),
   red/green competitor grid, cleaner cards and table headers.
 - Open (owner): spendguard per-workspace daily cap: keep or remove?
-
-### 13 Dec 2026: open PRs reviewed, fixed, merged
-
-- Owner: "jo PR ha sab review, bugs fix and merge and deploy".
-- #445 (AI search: search results vs citations): fixed Prettier, a lint
-  error and 4 tests still expecting the old copy. #419: main already had
-  the tour video, so only the "Dental services in Pune" sample title
-  changed. #418: QA skill + CLAUDE.md line; its spend.go fix was already
-  on main.
-- Open (owner): `billing/spendguard.go` `checkWorkspaceDaily` still has a
-  per-workspace daily cap while CLAUDE.md says there is none: keep or remove?

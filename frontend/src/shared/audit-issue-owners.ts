@@ -34,6 +34,7 @@ export const AUDIT_ISSUE_OWNERS: Record<string, readonly AuditIssueOwner[]> = {
   "http-not-redirected": ["developer", "seo"],
   "missing-canonical": ["developer", "seo"],
   "links-to-other-host": ["developer"],
+  "internal-link-redirect": ["seo", "content"],
   "heading-order-skip": ["developer"],
   "sitemap-noindex": ["seo"],
   "sitemap-blocked": ["seo"],

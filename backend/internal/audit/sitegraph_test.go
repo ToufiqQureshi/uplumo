@@ -299,3 +299,114 @@ func TestSiteGraphErrorPages(t *testing.T) {
 		t.Fatalf("sitemap-only = %+v", only)
 	}
 }
+
+// gallerySite links its photos and brochure straight from the menu and still
+// links two old addresses that now redirect, like a hotel site after a
+// rename. Only /, /rooms-new, /about-us and /contact are web pages.
+func gallerySite(t *testing.T, requests *sync.Map) *httptest.Server {
+	t.Helper()
+	page := func(title, body string) string {
+		return `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width">
+<title>` + title + `</title><meta name="description" content="A meta description that is comfortably longer than the minimum length the audit checks for.">
+</head><body><h1>` + title + `</h1>` + body + `<p>` + auditFiller + `</p></body></html>`
+	}
+	menu := `<a href="/rooms">Rooms</a> <a href="/about">About</a> <a href="/contact">Contact</a>
+<a href="/photos/Pool.JPG">Pool</a> <a href="/brochure.pdf?v=2">Brochure</a> <a href="/menu.png">Menu</a>`
+	pages := map[string]string{
+		"/":          page("Home of the example lake hotel", menu),
+		"/rooms-new": page("Rooms at the example lake hotel", menu),
+		"/about-us":  page("About the example lake hotel", menu),
+		"/contact":   page("Contact the example lake hotel", menu),
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if requests != nil {
+			requests.Store(r.URL.Path, true)
+		}
+		switch r.URL.Path {
+		case "/robots.txt", "/sitemap.xml":
+			http.NotFound(w, r)
+			return
+		case "/rooms":
+			http.Redirect(w, r, "/rooms-new", http.StatusMovedPermanently)
+			return
+		case "/about":
+			http.Redirect(w, r, "/about-us", http.StatusMovedPermanently)
+			return
+		}
+		body, ok := pages[r.URL.Path]
+		if !ok {
+			w.Header().Set("Content-Type", "image/jpeg")
+			_, _ = w.Write([]byte("binary"))
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(server.Close)
+	return server
+}
+
+func TestCrawlSkipsFilesAndFollowsRedirectsWithoutSpendingThePageLimit(t *testing.T) {
+	var requests sync.Map
+	store, found := runShopAudit(t, gallerySite(t, &requests), 4)
+
+	for _, file := range []string{"/photos/Pool.JPG", "/brochure.pdf", "/menu.png"} {
+		if _, fetched := requests.Load(file); fetched {
+			t.Errorf("fetched the file %s as a page", file)
+		}
+	}
+	crawled := map[string]bool{}
+	for _, page := range store.pages["audit-1"] {
+		crawled[strings.TrimPrefix(page.URL, "http://audit.test")] = true
+	}
+	// The limit of 4 covers the four real pages; the two redirects are saved
+	// too but do not use it.
+	for _, path := range []string{"/", "/rooms-new", "/about-us", "/contact", "/rooms", "/about"} {
+		if !crawled[path] {
+			t.Errorf("did not crawl %s; crawled %v", path, crawled)
+		}
+	}
+	audit, _ := store.GetAuditForProject(context.Background(), "audit-1", "proj-1")
+	if audit.PagesCrawled != 4 || audit.PagesTotal != 4 {
+		t.Fatalf("pages crawled %d, total %d; want 4 (redirects are free)", audit.PagesCrawled, audit.PagesTotal)
+	}
+
+	got := found[IssueInternalLinkRedirect]
+	if len(got) != 2 {
+		t.Fatalf("internal-link-redirect = %+v, want /about and /rooms", got)
+	}
+	if got[0].PageURL != "http://audit.test/about" || got[0].Details["redirectsTo"] != "http://audit.test/about-us" || got[0].PageID == nil || *got[0].PageID == "" {
+		t.Fatalf("first redirect issue = %+v", got[0])
+	}
+	if got[0].Details["linkCount"] != 4 {
+		t.Fatalf("linkCount = %v, want all 4 pages", got[0].Details["linkCount"])
+	}
+}
+
+func TestCrawlRedirectsStopAtTwiceThePageLimit(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/robots.txt", "/sitemap.xml":
+			http.NotFound(w, r)
+		case "/":
+			w.Header().Set("Content-Type", "text/html")
+			links := ""
+			for i := range 40 {
+				links += fmt.Sprintf(`<a href="/old%d">Old %d</a>`, i, i)
+			}
+			_, _ = w.Write([]byte(`<html><head><title>Home</title></head><body>` + links + `</body></html>`))
+		default:
+			// Every old address redirects to another redirect.
+			http.Redirect(w, r, r.URL.Path+"x", http.StatusMovedPermanently) //nolint:gosec // test server: a path on the same test host
+		}
+	}))
+	t.Cleanup(server.Close)
+	store, _ := runShopAudit(t, server, 10)
+	if fetched := len(store.pages["audit-1"]); fetched > 20 {
+		t.Fatalf("fetched %d URLs for a 10-page audit; the cap is 20", fetched)
+	}
+	audit, _ := store.GetAuditForProject(context.Background(), "audit-1", "proj-1")
+	if audit.CrawlComplete == nil || *audit.CrawlComplete {
+		t.Fatalf("a crawl stopped by the cap claims to be complete")
+	}
+}
