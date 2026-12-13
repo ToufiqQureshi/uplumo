@@ -85,6 +85,10 @@ em{font-style:italic;color:var(--pink)}
 .hero h1{max-width:68rem}
 .lead{font-size:clamp(1.0625rem,2vw,1.25rem);color:var(--muted);max-width:41rem}
 .cta-row{display:flex;flex-wrap:wrap;gap:.75rem;justify-content:center}
+.works-with{display:flex;flex-direction:column;align-items:center;gap:.75rem;margin-top:2.5rem}
+.works-with ul{display:flex;flex-wrap:wrap;justify-content:center;gap:.75rem;margin:0;padding:0;list-style:none}
+.works-with li{display:inline-flex;align-items:center;gap:.5rem;padding:.6rem 1.25rem;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:1.0625rem;font-weight:600}
+.works-with a{font-size:.875rem;color:var(--muted)}
 .note{font-family:var(--mono);font-size:.8125rem;color:var(--faint)}
 .note a{color:var(--muted)}
 .center{text-align:center}
@@ -384,7 +388,7 @@ a[href]::after{content:none!important}
 </div>
 <nav aria-label="Product"><h2>Product</h2><a href="/pricing" data-uplumo-event="pricing_open">Pricing</a><a href="/sign-in">Log in</a><a href="{{.SignUp}}" data-uplumo-event="signup_click">Start free</a></nav>
 <nav aria-label="Features"><h2>Features</h2><a href="/free-seo-audit">Free SEO audit</a><a href="/free-aeo-audit">Free AEO audit</a><a href="/ai-visibility-tracker">AI visibility tracker</a><a href="/ai-referral-tracking">AI referral tracking</a><a href="/seo-audit-tool">Website SEO audit tool</a><a href="/keyword-rank-tracker">Google keyword rank tracker</a><a href="/keyword-research-tool">Keyword research tool</a><a href="/local-seo-tools">Local SEO tools</a><a href="/ai-overview-tracker">Google AI Overview tracker</a><a href="/white-label-seo-reports">White label SEO reports</a></nav>
-<nav aria-label="Company"><h2>Company</h2><a href="/blog">Blog</a><a href="/about">About</a><a href="/contact">Contact</a></nav>
+<nav aria-label="Company"><h2>Company</h2><a href="/blog">Blog</a><a href="/about">About</a><a href="/contact">Contact</a><a href="{{.ProductHunt}}" rel="noopener" target="_blank">Product Hunt</a></nav>
 <nav aria-label="Legal"><h2>Legal</h2><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refunds">Refunds</a><a href="/shipping">Delivery</a></nav>
 </div>
 <p class="legal"><span>&copy; Uplumo</span><span>SEO and AI visibility for websites of all kinds · made in India</span></p>

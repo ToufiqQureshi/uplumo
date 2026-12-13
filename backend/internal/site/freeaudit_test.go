@@ -108,7 +108,7 @@ func TestGradeBandsMatchTheReportLabels(t *testing.T) {
 }
 
 func TestAuditReportFragmentSaysWhatTheScoreIs(t *testing.T) {
-	pages, err := New(&url.URL{Scheme: "https", Host: "uplumo.com"})
+	pages, err := New(&url.URL{Scheme: "https", Host: "uplumo.com"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestAuditReportFragmentSaysWhatTheScoreIs(t *testing.T) {
 }
 
 func TestAEOReportFragmentSaysItsOwnThing(t *testing.T) {
-	pages, err := New(&url.URL{Scheme: "https", Host: "uplumo.com"})
+	pages, err := New(&url.URL{Scheme: "https", Host: "uplumo.com"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -119,7 +119,7 @@ func run(logger *slog.Logger) (err error) {
 	}
 	logger = slog.New(reporter.Handler(logger.Handler()))
 
-	pages, err := site.New(cfg.PublicURL)
+	pages, err := site.New(cfg.PublicURL, siteIntegrations(cfg.SiteFixLivePlatforms))
 	if err != nil {
 		return err
 	}
@@ -637,6 +637,20 @@ func buildSitePublish(cfg config.Config, db *pgxpool.Pool) (*sitepublish.Service
 // buildSiteFix wires fixing page titles and descriptions on Webflow, Wix and
 // Shopify. Tokens are encrypted like site passwords, under their own derived
 // key.
+// siteIntegrations lists fix-it's platforms for the landing page, marking
+// those customers cannot connect yet as coming soon.
+func siteIntegrations(livePlatforms []string) site.Integrations {
+	live := map[string]bool{}
+	for _, p := range livePlatforms {
+		live[p] = true
+	}
+	var out site.Integrations
+	for _, p := range sitefix.Platforms() {
+		out = append(out, site.Integration{Name: sitefix.PlatformName(p), Soon: !sitefix.OpenToCustomers(p, live)})
+	}
+	return out
+}
+
 func buildSiteFix(cfg config.Config, db *pgxpool.Pool) (*sitefix.Service, error) {
 	derived := sha256.Sum256([]byte("uplumo-site-fix-v1:" + cfg.BetterAuthSecret))
 	cipher, err := google.NewTokenCipher("site-fix-v1", base64.StdEncoding.EncodeToString(derived[:]))

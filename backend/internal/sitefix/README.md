@@ -46,6 +46,9 @@ carries `{PUBLIC_URL}/api/v1/site-fix/oauth/wix/callback` as `postInstallationUr
 A set-up Wix or Shopify app shows as coming soon, and its install is
 refused, until it is listed in `SITE_FIX_LIVE_PLATFORMS`. Staff
 (`STAFF_EMAILS`) can always install, to test before the review passes.
+The same rule (`OpenToCustomers`) marks it **Soon** on the landing page's
+"Works with" strip, so adding a platform to the variable updates the
+homepage on the next deploy.
 
 ## Tables
 

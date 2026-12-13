@@ -82,7 +82,9 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 - **Fix-it live test**: no connection in production yet (11 Dec). Test a
   Webflow token and a Wix install on a real site; Shopify needs app review,
   Wix needs an App Market listing to be public. When one goes live, add it
-  to `SITE_FIX_LIVE_PLATFORMS` on Railway and update the homepage copy.
+  to `SITE_FIX_LIVE_PLATFORMS` on Railway; the homepage strip and Fix-it card
+  follow on the next deploy (pricing line `plans.FixItHighlight` still names
+  Webflow only and must be edited by hand).
 - **Cloudflare**: managed robots.txt blocks ChatGPT-User, GPTBot, ClaudeBot,
   Perplexity and others while the app allows them; no HSTS header (11 Dec).
 - **AI visibility**: source types by data rules (default) or one DeepSeek
@@ -104,6 +106,16 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   receipts (Paddle sends its own invoice).
 
 ## Recent sessions
+
+### 13 Dec 2026: homepage "Works with" strip, Shopify/Wix/Webflow blog
+
+- Owner: "home page pe dikhna chahiye ... works and integrate with daal na,
+  partnered nai". Also: Uplumo is on Product Hunt (`producthunt.com/@uplumo`).
+- Built: hero strip "Works with and integrates with Webflow · Wix · Shopify",
+  driven by `SITE_FIX_LIVE_PLATFORMS` (Wix/Shopify show **Soon** until
+  listed); blog `/blog/shopify-wix-webflow-seo`; Product Hunt in footer and
+  `sameAs`. Owner sees Wix/Shopify connect because he is staff; customers
+  don't until the variable lists them.
 
 ### 13 Dec 2026: content editor reads Google's AI Overview
 
@@ -143,13 +155,3 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   on main.
 - Open (owner): `billing/spendguard.go` `checkWorkspaceDaily` still has a
   per-workspace daily cap while CLAUDE.md says there is none: keep or remove?
-
-### 12 Dec 2026: homepage tour video, Fix-it "coming soon"
-
-- Owner wanted a sales and marketing video "home page pe aya to dekh sakey
-  fir buy karey". A 40-second Remotion video (16:9 and 9:16, sample data)
-  replaces the sample dashboard under the homepage hero. Its source is in
-  `D:/upl/uplumo-video`, outside the repo; it has no music yet.
-- Owner confirmed only Webflow is live for Fix-it; Wix and Shopify wait
-  on review. Homepage and video say so; the app shows them as "soon" until
-  `SITE_FIX_LIVE_PLATFORMS` lists them (staff can still install to test).

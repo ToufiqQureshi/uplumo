@@ -37,7 +37,7 @@ func TestNextActionsAreSharedByTheTeamAndScopedToTheProjectOrganization(t *testi
 	exec(ctx, t, pool, `INSERT INTO projects (id,organization_id,name) VALUES ($1,$2,'Own'),($3,$4,'Other')`, ownProject, ownOrg, otherProject, otherOrg)
 	exec(ctx, t, pool, `INSERT INTO session (id,token,user_id,expires_at,updated_at) VALUES ($1,$2,$3,now()+interval '1 hour',now()),($4,$5,$6,now()+interval '1 hour',now())`, "na-s1-"+id, ashaToken, asha, "na-s2-"+id, raviToken, ravi)
 
-	pages, err := site.New(&url.URL{Scheme: "https", Host: "uplumo.com"})
+	pages, err := site.New(&url.URL{Scheme: "https", Host: "uplumo.com"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
