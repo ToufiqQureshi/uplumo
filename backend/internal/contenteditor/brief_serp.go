@@ -174,6 +174,9 @@ func readAIOverview(item serpItem, keyword string) *BriefAIOverview {
 	seen := map[string]bool{}
 	for _, ref := range refs {
 		host := hostFromURL(ref.URL)
+		if isGoogleRedirect(host, ref.URL) {
+			continue // An unresolved redirect would name google.com, not the cited site.
+		}
 		key := pageKey(ref.URL)
 		if host == "" || seen[key] || len(overview.References) == briefMaxReferences {
 			continue
@@ -335,4 +338,13 @@ func validateSERPExtras(result ContentBrief) bool {
 		}
 	}
 	return true
+}
+
+// isGoogleRedirect reports a google.com/goto or /url link DataForSEO could
+// not resolve to the real page.
+func isGoogleRedirect(host, link string) bool {
+	if host != "google.com" && !strings.HasPrefix(host, "google.") {
+		return false
+	}
+	return strings.Contains(link, "/goto?") || strings.Contains(link, "/url?")
 }

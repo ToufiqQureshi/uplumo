@@ -272,7 +272,14 @@ func (p DataForSEOBriefProvider) Fetch(ctx context.Context, organizationID strin
 	err := p.Client.DoBudgeted(ctx, organizationID, spend.KeywordResearch, billing.ContentBriefMaxUSD(), func(request dataforseo.DoBudgetedRequest) error {
 		serpBody, err := json.Marshal([]map[string]any{{"keyword": input.Keyword, "location_code": input.LocationCode, "language_code": input.LanguageCode, "depth": briefDepth,
 			// Priced in billing.ContentBriefMaxUSD; refunded when Google shows none.
-			"load_async_ai_overview": true}})
+			"load_async_ai_overview": true,
+			// Google serves many AI Overview sources as google.com/goto
+			// redirects; resolving them names the real site. No extra charge,
+			// up to 40 s slower (briefRequestTimeout allows for it).
+			"resolve_goto_urls": true,
+			// DataForSEO turns this on by default from 21 Dec 2026, and it adds
+			// a SERP page to the price. Pinned off so the quote stays true.
+			"resolve_poisoned_results": false}})
 		if err != nil {
 			return fmt.Errorf("encode SERP brief request: %w", err)
 		}

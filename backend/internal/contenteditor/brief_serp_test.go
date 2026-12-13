@@ -29,6 +29,7 @@ func serpWithExtras(t *testing.T) []byte {
 				map[string]any{"type": "ai_overview_expanded_component", "markdown": "Duplicate pages waste crawl budget.", "references": []any{
 					map[string]any{"url": "https://site1.test/page", "title": "Duplicate of the first reference"},
 					map[string]any{"url": "javascript:alert(1)", "title": "Not a web page"},
+					map[string]any{"url": "https://www.google.com/goto?url=CAESbA", "domain": "google.com", "title": "Unresolved redirect"},
 				}},
 			}},
 		}},

@@ -143,7 +143,8 @@ func (c *fakeBudgetClient) DoBudgeted(_ context.Context, organizationID string, 
 		}
 		switch path {
 		case "/v3/serp/google/organic/live/advanced":
-			if tasks[0]["depth"] != float64(30) || tasks[0]["load_async_ai_overview"] != true {
+			if tasks[0]["depth"] != float64(30) || tasks[0]["load_async_ai_overview"] != true ||
+				tasks[0]["resolve_goto_urls"] != true || tasks[0]["resolve_poisoned_results"] != false {
 				return nil, fmt.Errorf("unexpected SERP request %s", body)
 			}
 			return c.serp, nil
