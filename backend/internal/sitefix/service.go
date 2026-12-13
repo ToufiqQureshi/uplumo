@@ -134,11 +134,11 @@ type PlatformInfo struct {
 	CanConnect bool `json:"canConnect"`
 }
 
-// canConnect reports whether this person may connect the platform: Webflow needs
-// no app review; an app platform once its app is live; staff always, so
-// they can test an install before the review passes.
+// canConnect reports whether this person may connect the platform: anyone
+// once it is open to customers; staff always, so they can test an install
+// before the review passes.
 func (s *Service) canConnect(platform string, staff bool) bool {
-	return platform == PlatformWebflow || staff || s.Live[platform]
+	return staff || OpenToCustomers(platform, s.Live)
 }
 
 // StatusView is what the fix-it screen opens with.
@@ -164,7 +164,7 @@ func (s *Service) Status(ctx context.Context, org, projectID string, staff bool)
 		return StatusView{}, err
 	}
 	out := StatusView{Ranges: ranges, Allowed: allowed, Platforms: []PlatformInfo{}}
-	for _, id := range []string{PlatformWebflow, PlatformWix, PlatformShopify} {
+	for _, id := range Platforms() {
 		p, err := s.provider(id)
 		if err != nil {
 			continue

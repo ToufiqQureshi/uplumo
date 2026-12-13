@@ -1,10 +1,12 @@
 package main
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/billing"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/dataforseo"
+	"github.com/toufiqqureshi/uplumo/backend/internal/site"
 )
 
 func TestWriteTimeoutOutlastsTwoSlowProviderCalls(t *testing.T) {
@@ -30,5 +32,24 @@ func TestLivePlanGatesRemainActiveWithoutCheckout(t *testing.T) {
 func TestDashboardOverviewHasNoBacklinkProviderWithoutDataForSEO(t *testing.T) {
 	if svc := newDashboardOverview(nil, nil); svc.Backlinks != nil {
 		t.Fatal("a nil *backlinks.Service must leave the interface nil, or the dashboard refresh panics")
+	}
+}
+
+func TestSiteIntegrations(t *testing.T) {
+	tests := []struct {
+		name string
+		live []string
+		want site.Integrations
+	}{
+		{"only webflow without app review", nil, site.Integrations{{Name: "Webflow"}, {Name: "Wix", Soon: true}, {Name: "Shopify", Soon: true}}},
+		{"wix listed", []string{"wix"}, site.Integrations{{Name: "Webflow"}, {Name: "Wix"}, {Name: "Shopify", Soon: true}}},
+		{"all listed", []string{"wix", "shopify"}, site.Integrations{{Name: "Webflow"}, {Name: "Wix"}, {Name: "Shopify"}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := siteIntegrations(tt.live); !slices.Equal(got, tt.want) {
+				t.Errorf("siteIntegrations(%v) = %v, want %v", tt.live, got, tt.want)
+			}
+		})
 	}
 }

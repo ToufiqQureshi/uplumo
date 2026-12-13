@@ -27,3 +27,9 @@ templates and served with ETags. No page makes a paid provider call.
   into the text.
 - `llms.txt` shows dollar prices only after `ShowUSD`, the same rule as the
   landing and pricing pages.
+- The landing page's "Works with" strip and Fix-it card take their platforms
+  from `New`'s `Integrations` (built in `cmd/server` from `sitefix.Platforms`
+  and `SITE_FIX_LIVE_PLATFORMS`): a platform customers cannot connect yet
+  shows **Soon**. Never type a platform list into the template.
+- The footer and the Organization JSON-LD (`sameAs`) link Uplumo's Product
+  Hunt profile (`productHuntURL`).
