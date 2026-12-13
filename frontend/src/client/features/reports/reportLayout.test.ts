@@ -31,11 +31,11 @@ describe("report layout", () => {
     });
     expect(layout.pages.map((p) => p.title)).toEqual([
       "Summary",
+      "AI visibility",
+      "Rankings vs competitors",
       "Google Search",
       "Website traffic",
       "Uplumo Analytics",
-      "AI visibility",
-      "Rankings",
       "Local visibility",
       "Site health and links",
     ]);

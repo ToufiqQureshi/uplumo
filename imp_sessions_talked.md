@@ -113,7 +113,10 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 - Fixed: past-month reports showed later AI/local checks; "not connected"
   stuck 30 min in builder; New/Lost keywords cut from movers; www vs bare
   competitor shown twice.
-- Open (owner): redesign needs "haan" + style (light vs dark), 2 PRs?
+- #446 merged. Owner then: "sab kar, wait mat kar" → light style chosen;
+  new report order (Summary, AI, Rankings vs competitors, then detail),
+  red/green competitor grid, cleaner cards and table headers.
+- Open (owner): spendguard per-workspace daily cap: keep or remove?
 
 ### 13 Dec 2026: open PRs reviewed, fixed, merged
 
