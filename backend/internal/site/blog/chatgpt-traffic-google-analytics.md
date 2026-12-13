@@ -1,5 +1,5 @@
 ---
-title: "ChatGPT Traffic Analysis in GA4: Track Referrals and Leads"
+title: "ChatGPT Traffic in GA4: How to Track AI Referrals and Leads"
 description: "ChatGPT traffic analysis in GA4: identify AI referral sessions, inspect landing pages, explain missing visits and measure verified leads."
 date: 2026-10-15
 updated: 2026-12-05

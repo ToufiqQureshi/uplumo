@@ -1,5 +1,5 @@
 ---
-title: "Full Website SEO Audit Checklist: What to Fix First"
+title: "SEO Audit Checklist: Full Website Audit in 7 Steps (2027)"
 description: "Run a full website SEO audit in a practical order: check access and indexing, inspect key pages, prioritize fixes, and verify search outcomes."
 date: 2026-12-05
 author: James

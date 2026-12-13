@@ -1,6 +1,6 @@
 ---
-title: "How to Check Google Keyword Rankings and Track Changes"
-description: "Check a keyword's Google position, then track it by page, country and device. Learn why Search Console and rank trackers can show different numbers."
+title: "How to Check Google Keyword Rankings for Free (and Track Them)"
+description: "Check any keyword's Google position for free with Search Console, then track rankings by page, country and device, and see why tools show different numbers."
 date: 2026-12-05
 author: James
 image: /site/blog/how-to-check-google-keyword-rankings-cover.webp

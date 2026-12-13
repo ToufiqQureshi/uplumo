@@ -17,6 +17,14 @@ Rules that protect money, written from `service.go`.
   goes through `Service.Status` (limits, features, packs). A later
   `subscription.charged` with a new period end makes it paid again.
 - A subscription with no period end yet (just authenticated) is not lapsed.
+- A lapsed workspace can subscribe again. Checkout first cancels a renewing
+  lapsed subscription at Razorpay or Paddle (`endLapsed`), so the old and
+  new subscription can never both charge; if the provider refuses, no new
+  subscription is made. One cancelled at period end is not asked again.
+- Staff console and customer reports use `billing.PaidNowSQL`, the same
+  rule in SQL, so a lapsed plan is not counted as paying or in MRR.
+- Deleting a user from the staff console still refuses any subscription in
+  a paying state, lapsed or not: Razorpay may still charge it.
 
 Why: before this rule a missed cancellation or expiry webhook left a paid
 plan running for free with no end (found 13 Dec 2026 on two workspaces).
