@@ -102,14 +102,16 @@ type AISource struct {
 // AITracking reads evidence from completed AI visibility checks.
 type AITracking struct{ Service *aisearch.Tracking }
 
-func (a AITracking) Read(ctx context.Context, org, projectID string) (*AIVisibility, error) {
+// Read returns the newest check finished before asOf (zero: the newest), with
+// the check before it, so a September report never shows an October answer.
+func (a AITracking) Read(ctx context.Context, org, projectID string, asOf time.Time) (*AIVisibility, error) {
 	state, err := a.Service.State(ctx, org, projectID)
 	if err != nil {
 		return nil, err
 	}
 	var latest *AIVisibility
 	for _, run := range state.Runs {
-		if (run.Status != "completed" && run.Status != "partial") || run.Answered == 0 {
+		if (run.Status != "completed" && run.Status != "partial") || run.Answered == 0 || !checkedBy(runTime(run), asOf) {
 			continue
 		}
 		if latest != nil {
@@ -123,6 +125,12 @@ func (a AITracking) Read(ctx context.Context, org, projectID string) (*AIVisibil
 		latest = citationEvidence(run, answers)
 	}
 	return latest, nil
+}
+
+// checkedBy reports whether a check made at "at" belongs to a report whose
+// checks are limited to before asOf; a zero asOf takes every check.
+func checkedBy(at, asOf time.Time) bool {
+	return asOf.IsZero() || at.Before(asOf)
 }
 
 func runTime(run aisearch.TrackingRun) time.Time {

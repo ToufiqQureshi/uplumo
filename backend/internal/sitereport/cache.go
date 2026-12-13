@@ -10,7 +10,11 @@ import (
 // most daily, so each source is read once per project and period and reused
 // for 30 minutes: editing a layout costs no extra Google reads.
 const (
-	dataCacheTTL     = 30 * time.Minute
+	dataCacheTTL = 30 * time.Minute
+	// emptyCacheTTL is how long "not connected" or "nothing saved yet" is
+	// reused: a source the user connects, or a first check they run, shows
+	// in the builder within minutes instead of half an hour.
+	emptyCacheTTL    = 2 * time.Minute
 	dataCacheMaxKeys = 500
 )
 
@@ -21,10 +25,17 @@ type cacheEntry struct {
 }
 
 // dataCache holds recent source reads. Errors are not cached, so a Google
-// hiccup is retried on the next edit, not served for five minutes.
+// hiccup is retried on the next edit, not served for half an hour.
 type dataCache struct {
 	mu    sync.Mutex
 	items map[string]cacheEntry
+}
+
+func (e cacheEntry) ttl() time.Duration {
+	if e.reason != "" {
+		return emptyCacheTTL
+	}
+	return dataCacheTTL
 }
 
 func cacheKey(organizationID, projectID, source string, p Period) string {
@@ -35,7 +46,7 @@ func (s *Service) cached(key string, load func() (any, string)) (any, string) {
 	now := s.now()
 	c := &s.cache
 	c.mu.Lock()
-	if hit, ok := c.items[key]; ok && now.Sub(hit.at) < dataCacheTTL {
+	if hit, ok := c.items[key]; ok && now.Sub(hit.at) < hit.ttl() {
 		c.mu.Unlock()
 		return hit.value, hit.reason
 	}

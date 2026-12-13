@@ -45,7 +45,7 @@ func TestGenerateIncludesDashboardEvidenceInSharedReport(t *testing.T) {
 			AILandings:  []analytics.AILanding{{Source: "ChatGPT", Path: "/comparison", Visitors: 8}},
 		}, nil
 	}
-	service.AI = func(context.Context, string, string) (*AIVisibility, error) {
+	service.AI = func(context.Context, string, string, time.Time) (*AIVisibility, error) {
 		return testCitations(), nil
 	}
 	service.Local = func(context.Context, string, string, time.Time) (*LocalVisibility, error) {

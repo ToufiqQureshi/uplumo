@@ -105,6 +105,16 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 
 ## Recent sessions
 
+### 13 Dec 2026: reports bug hunt
+
+- Owner: "Reports bekkar ha, UI bekkar" → asked for a redesign (exec
+  summary first, AI visibility + competitor pages, inline edit). Then:
+  "Reports me bugs dhundh and sab fix kar, upgradations laa".
+- Fixed: past-month reports showed later AI/local checks; "not connected"
+  stuck 30 min in builder; New/Lost keywords cut from movers; www vs bare
+  competitor shown twice.
+- Open (owner): redesign needs "haan" + style (light vs dark), 2 PRs?
+
 ### 13 Dec 2026: open PRs reviewed, fixed, merged
 
 - Owner: "jo PR ha sab review, bugs fix and merge and deploy".
@@ -143,29 +153,3 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   hint is hidden only on staff workspaces (not charged).
 - Staff project "Default" now has uplumo.com, one AI tracker (automatic
   checks off) and two 10-page audits from the QA.
-
-### 11 Dec 2026 (evening): AI visibility PRs, open-seo comparison
-
-- Owner: use the DataForSEO MCP freely, take ideas from open-seo, and be
-  better at showing data and giving value, not at feature count. "PR bana
-  sab kar … aaj raat tak pura complete": separate branch per PR allowed.
-- open-seo leaves the insight work to an agent (MCP and skills). Uplumo
-  explains the data on its own screens.
-- Stack, merge in this order: #426 (AI traffic) → #427 (source groups plus
-  "page AI read" links) → #428 (Prompt Explorer "pages AI read but did not
-  cite", Brand Lookup "Sites ChatGPT checked"). #429 (GrowMy brief reads the
-  AI check: named share ±5 points, top site citing others) is separate,
-  on main. All of them add 0 paid calls.
-- Inner-page competitors fixed in #427: a site whose page title carries its
-  name, and which most answers name, is a competitor. Words AI quoted
-  (`#:~:text=`) mark directories (IndiaMART, Grotal) as listings. Checked on
-  the latest production run.
-- Not built: Search Console's AI performance (a `generativeAi` scope,
-  reported 9 Dec). Google's docs were unreachable from the cloud session, so
-  test it locally first.
-- Owner answered "haan … jo sahi lagey kar achhe se": Search Console AI is
-  tested on his machine on 12 Dec, then built; GrowMy AI thresholds stay
-  5 points / 5 answers; fact delete gets Undo (#432). Sentiment kept as is:
-  a click, at most 15 credits, each answer classified once. Not removed,
-  because he asked for AI Sentiment. Not run with every check, because
-  nothing paid fires without a click.

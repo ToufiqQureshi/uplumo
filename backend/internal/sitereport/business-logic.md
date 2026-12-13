@@ -14,6 +14,8 @@
 - **Editing costs no extra reads.** Each source is read once per workspace,
   project and period and reused for 30 minutes, so dragging widgets around
   does not hammer Google. A failed read is not cached: the next edit retries.
+  "Not connected" or "nothing saved yet" is reused for 2 minutes only, so a
+  source the author connects, or a first check they run, shows up quickly.
   The cache key starts with the workspace, so one workspace never sees
   another's data.
 - **Limits keep reports fast and inside the 500 KB report size.** Up to 12
@@ -72,14 +74,18 @@
   month needs a range up to one month (or whole months); a longer range is
   refused because it would overlap itself. Search Console keeps 16 months: when
   the window is older, Search says so and shows no comparison.
-- **Saved checks follow the report's dates.** Rank positions, the audit and
-  the backlink snapshot are the newest check taken by the period's end (a
+- **Saved checks follow the report's dates.** Rank positions, the audit,
+  the backlink snapshot, the AI visibility check and the local checks are
+  the newest check taken by the period's end (a
   past month never shows a check run after it; a period that runs to the
   latest day with search data uses the newest check). Their "before" is the
   newest check by the end of the comparison window. A keyword not checked by
   then has no earlier position instead of borrowing a later first check, so
-  "before" is never newer than the window it claims. AI visibility keeps its
-  previous saved check and says so.
+  "before" is never newer than the window it claims. AI visibility compares
+  with the check before the one it shows, and says so.
+- **Biggest moves first.** Keyword movers count a keyword that entered or
+  left the top 100 from position 101, so it is never cut for a 1-place move.
+  Competitor columns count www.rival.com and rival.com as one site.
 - **Search Console comparison dates are bounded.** A caller-supplied base may
   be at most three days longer than the period (calendar months differ by
   that much), so the public Search Console route cannot be used to read a
