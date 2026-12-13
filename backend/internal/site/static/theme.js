@@ -1,20 +1,21 @@
 // Public pages share the app's saved preference; no account or API is needed.
 (() => {
   const key = "theme-preference";
-  const media = window.matchMedia("(prefers-color-scheme: light)");
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
   let unsaved = null;
   function preference() {
     if (unsaved) return unsaved;
     try {
       const value = window.localStorage.getItem(key);
-      return value === "light" || value === "dark" ? value : "system";
+      // New visitors get light; dark or "system" only when they chose it.
+      return value === "dark" || value === "system" ? value : "light";
     } catch {
-      return "system";
+      return "light";
     }
   }
   function apply() {
     const value = preference();
-    const light = value === "light" || (value === "system" && media.matches);
+    const light = value === "light" || (value === "system" && !media.matches);
     document.documentElement.setAttribute(
       "data-theme",
       light ? "uplumo" : "uplumo-dark",
@@ -42,7 +43,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     const control = document.getElementById("site-theme");
     control.hidden = false;
-    // One click flips what is on screen; "system" stays until the first click.
+    // One click flips what is on screen and saves it.
     control.addEventListener("click", () => {
       const value = apply() ? "dark" : "light";
       try {

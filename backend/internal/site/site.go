@@ -17,6 +17,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -72,16 +73,28 @@ type Plan struct {
 	Amount int
 	Price  string
 	// Period follows the price, e.g. "/month".
-	Period        string
-	Summary       string
-	Highlights    []string
-	Limits        []string
-	IncludedTools []string
-	Credits       int64
-	CreditLabel   string
-	CTA           string
+	Period     string
+	Summary    string
+	Highlights []string
+	// Stats are the plan's headline limits (websites, team, keywords),
+	// shown as tiles on the pricing page.
+	Stats []PlanStat
+	// Previous names the plan below this one; Adds is what this plan has
+	// that Previous lacks (every tool, for the first plan).
+	Previous string
+	Adds     []string
+	// AddOns are what a customer on this plan can buy on top.
+	AddOns      []string
+	Credits     int64
+	CreditLabel string
+	CTA         string
 	// Featured highlights the plan most visitors should pick.
 	Featured bool
+}
+
+// PlanStat is one headline limit, e.g. {"3", "websites"}.
+type PlanStat struct {
+	Value, Label string
 }
 
 // QA is one FAQ entry.
@@ -681,49 +694,59 @@ var infoPages = []infoPage{
 func plansFor(currency string) []Plan {
 	catalog := planCatalog.Catalog()
 	result := make([]Plan, 0, len(catalog))
-	for _, item := range catalog {
+	var previous []string
+	for i, item := range catalog {
 		period, cta := "/month"+taxNote(currency), "Choose "+item.Name
 		if item.ID == planCatalog.Free {
 			period, cta = "forever", "Start free"
 		}
-		result = append(result, Plan{
+		offers := planOffers(item)
+		plan := Plan{
 			ID: item.ID, Name: item.Name, Amount: item.Price(currency), Price: formatMoney(int64(item.Price(currency)), currency),
 			Period: period, Summary: item.Summary, Highlights: item.HighlightsIn(currency),
-			Limits: planLimits(item, currency), IncludedTools: includedTools(item),
+			Stats: planStats(item), AddOns: planAddOns(item, currency), Adds: offers,
 			Credits: item.MonthlyCredits, CreditLabel: formatNumber(item.MonthlyCredits),
 			CTA: cta, Featured: item.ID == planCatalog.Pro,
-		})
+		}
+		if i > 0 {
+			plan.Previous = catalog[i-1].Name
+			plan.Adds = slices.DeleteFunc(slices.Clone(offers), func(o string) bool { return slices.Contains(previous, o) })
+		}
+		previous = offers
+		result = append(result, plan)
 	}
 	return result
 }
 
-func planLimits(plan planCatalog.Definition, currency string) []string {
-	limits := []string{
-		fmt.Sprintf("%d %s", plan.Sites, plural(plan.Sites, "website", "websites")),
-		fmt.Sprintf("%d %s", plan.Members, plural(plan.Members, "team member", "team members")),
+func planStats(plan planCatalog.Definition) []PlanStat {
+	stats := []PlanStat{
+		{strconv.Itoa(plan.Sites), plural(plan.Sites, "website", "websites")},
+		{strconv.Itoa(plan.Members), plural(plan.Members, "team member", "team members")},
 	}
+	if plan.TrackedKeywords > 0 {
+		stats = append(stats, PlanStat{formatNumber(int64(plan.TrackedKeywords)), "tracked keywords"})
+	}
+	return stats
+}
+
+func planAddOns(plan planCatalog.Definition, currency string) []string {
+	var addOns []string
 	if plan.Allows(planCatalog.SiteAddOn) {
 		for _, pack := range planCatalog.Packs() {
 			if pack.Feature == planCatalog.SiteAddOn {
-				limits = append(limits, fmt.Sprintf("Add more websites for %s a month each", formatMoney(pack.Price(currency), currency)))
+				addOns = append(addOns, fmt.Sprintf("Add more websites for %s a month each", formatMoney(pack.Price(currency), currency)))
 			}
 		}
 	}
 	if plan.Allows(planCatalog.RifzaAddOn) {
 		if pack, ok := planCatalog.GetPack(planCatalog.RifzaPackID); ok {
-			limits = append(limits, fmt.Sprintf("Add GrowMy, your AI SEO analyst, for %s%s per %d days", formatMoney(pack.Price(currency), currency), taxNote(currency), pack.RifzaDays))
+			addOns = append(addOns, fmt.Sprintf("Add GrowMy, your AI SEO analyst, for %s%s per %d days", formatMoney(pack.Price(currency), currency), taxNote(currency), pack.RifzaDays))
 		}
 	}
-	if plan.TrackedKeywords > 0 {
-		limits = append(limits, fmt.Sprintf("%s tracked keywords, checked %s", formatNumber(int64(plan.TrackedKeywords)), plan.RankSchedule))
+	if plan.Allows(planCatalog.CreditPacks) {
+		addOns = append(addOns, "Extra credit packs")
 	}
-	if plan.MaxSerpDepth > 0 {
-		limits = append(limits, fmt.Sprintf("Rank checks cover the top %d results", plan.MaxSerpDepth))
-	}
-	if plan.WeeklyOpportunities > 0 {
-		limits = append(limits, planCatalog.OpportunitiesHighlight(plan.WeeklyOpportunities))
-	}
-	return limits
+	return addOns
 }
 
 func plural(n int, singular, plural string) string {
@@ -733,12 +756,15 @@ func plural(n int, singular, plural string) string {
 	return plural
 }
 
-func includedTools(plan planCatalog.Definition) []string {
-	tools := []string{"Uplumo Analytics with AI traffic detection", "Content editor with SEO and AI-answer scores"}
+// planOffers is every tool and capability the plan includes, in the order
+// the pricing page lists them. Rank depth and weekly opportunities are
+// worded per plan, so a higher plan lists its better number as new.
+func planOffers(plan planCatalog.Definition) []string {
+	offers := []string{"Uplumo Analytics with AI traffic detection", "Content editor with SEO and AI-answer scores"}
 	if plan.Allows(planCatalog.FullAudit) {
-		tools = append(tools, "Full site audit")
+		offers = append(offers, "Full site audit")
 	} else {
-		tools = append(tools, "Starter site audit")
+		offers = append(offers, "Starter site audit")
 	}
 	for _, item := range []struct {
 		feature planCatalog.Feature
@@ -748,21 +774,27 @@ func includedTools(plan planCatalog.Definition) []string {
 		{planCatalog.Keywords, "Keyword research and SERP analysis"},
 		{planCatalog.Keywords, "Search briefs from Google's top pages for every article"},
 		{planCatalog.RankTracking, "Rank tracking"},
+		{planCatalog.Publishing, planCatalog.FixItHighlight},
 		{planCatalog.Publishing, "Publish articles to WordPress"},
 		{planCatalog.IndexNow, "IndexNow submissions to Bing and other engines"},
+		{planCatalog.AIWriting, "AI writing assistant"},
+		{planCatalog.AIVisibility, "AI Visibility across ChatGPT, Perplexity, Gemini and more"},
 		{planCatalog.Backlinks, "Backlink research"},
 		{planCatalog.DomainResearch, "Competitor and domain research"},
-		{planCatalog.AIVisibility, "AI Visibility"},
-		{planCatalog.AIWriting, "AI writing assistant"},
-		{planCatalog.WhiteLabel, "White-label reports"},
-		{planCatalog.CreditPacks, "Extra credit packs"},
-		{planCatalog.SiteAddOn, "Extra websites add-on"},
+		{planCatalog.LocalVisibility, "Local Visibility on Google Maps"},
+		{planCatalog.WhiteLabel, "White-label reports with your logo"},
 	} {
 		if plan.Allows(item.feature) {
-			tools = append(tools, item.label)
+			offers = append(offers, item.label)
 		}
 	}
-	return tools
+	if plan.MaxSerpDepth > 0 {
+		offers = append(offers, fmt.Sprintf("Rank checks cover the top %d results", plan.MaxSerpDepth))
+	}
+	if plan.WeeklyOpportunities > 0 {
+		offers = append(offers, planCatalog.OpportunitiesHighlight(plan.WeeklyOpportunities))
+	}
+	return offers
 }
 
 // taxNote follows a dollar price: Paddle adds the sales tax or VAT of the
@@ -825,6 +857,12 @@ func comparison(currency string) []CompareRow {
 			}
 			return fmt.Sprintf("%s keywords, %s checks", strings.TrimPrefix(formatINR(plan.TrackedKeywords), "₹"), plan.RankSchedule)
 		}),
+		row("Weekly SEO opportunities per website", func(plan planCatalog.Definition) string {
+			if plan.WeeklyOpportunities == 0 {
+				return "—"
+			}
+			return strconv.Itoa(plan.WeeklyOpportunities)
+		}),
 		row("Rank check depth", func(plan planCatalog.Definition) string {
 			if plan.MaxSerpDepth == 0 {
 				return "—"
@@ -833,6 +871,8 @@ func comparison(currency string) []CompareRow {
 		}),
 		row("Backlink and competitor research", included(planCatalog.Backlinks)),
 		row("AI Visibility", included(planCatalog.AIVisibility)),
+		row("Local Visibility on Google Maps", included(planCatalog.LocalVisibility)),
+		row(planCatalog.FixItHighlight, included(planCatalog.Publishing)),
 		row("Publish articles to your WordPress site", included(planCatalog.Publishing)),
 		row("IndexNow: tell Bing and other engines about new pages (not Google)", included(planCatalog.IndexNow)),
 		row("AI writing assistant", included(planCatalog.AIWriting)),

@@ -137,6 +137,11 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   main at his ask ("PR nai, direct"). Owner: "Wix, Shopify, Webflow sab live
   ha": `SITE_FIX_LIVE_PLATFORMS=wix,shopify` set on Railway; pricing line now
   names all three.
+- Owner (14 Dec): pricing cards were "pura list ... bore hojayega", and "new
+  user ko site black kyu dikhti ha? First white ho, user khud black karega".
+  Cards now show stat tiles and "Everything in X, plus" only; the full list
+  is the comparison table. Site and app default to light; dark or "system"
+  only when the visitor picks it.
 
 ### 13 Dec 2026: content editor reads Google's AI Overview
 

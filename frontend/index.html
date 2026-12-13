@@ -11,7 +11,7 @@
       name="description"
       content="Uplumo: SEO and AI search tools that show you what to fix next."
     />
-    <meta name="theme-color" content="#07090a" />
+    <meta name="theme-color" content="#fafcf9" />
     <!-- Browser auto-translate rewrites text nodes into <font> wrappers, which React then cannot remove, crashing render. -->
     <meta name="google" content="notranslate" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -30,17 +30,18 @@
     <script>
       (() => {
         try {
+          // New visitors get light; dark or "system" only when they chose it.
           var p = window.localStorage.getItem("theme-preference");
-          var t;
-          if (p === "light") t = "uplumo";
-          else if (p === "dark") t = "uplumo-dark";
-          else
-            t = window.matchMedia("(prefers-color-scheme: light)").matches
-              ? "uplumo"
-              : "uplumo-dark";
+          var t = "uplumo";
+          if (p === "dark") t = "uplumo-dark";
+          else if (
+            p === "system" &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches
+          )
+            t = "uplumo-dark";
           document.documentElement.setAttribute("data-theme", t);
         } catch {
-          document.documentElement.setAttribute("data-theme", "uplumo-dark");
+          document.documentElement.setAttribute("data-theme", "uplumo");
         }
       })();
     </script>

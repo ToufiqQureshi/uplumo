@@ -6,7 +6,11 @@ const source = readFileSync(
   new URL("../../backend/internal/site/static/theme.js", import.meta.url),
   "utf8",
 );
-function browser(stored: string | null = null, light = false, blocked = false) {
+function browser(
+  stored: string | null = null,
+  deviceDark = false,
+  blocked = false,
+) {
   const listeners: Record<string, (event?: { key: string | null }) => void> =
     {};
   const attributes: Record<string, string> = {};
@@ -22,7 +26,7 @@ function browser(stored: string | null = null, light = false, blocked = false) {
     },
   };
   const media = {
-    matches: light,
+    matches: deviceDark,
     addEventListener: (_name: string, fn: () => void) => {
       listeners.media = fn;
     },
@@ -86,7 +90,7 @@ function browser(stored: string | null = null, light = false, blocked = false) {
 
 describe("public page appearance", () => {
   it("shares the app preference across page loads", () => {
-    const b = browser("dark", true);
+    const b = browser("dark", false);
     expect(b.attributes["data-theme"]).toBe("uplumo-dark");
     expect(b.control.hidden).toBe(false);
     expect(b.control.label).toBe("Switch to light theme");
@@ -100,16 +104,18 @@ describe("public page appearance", () => {
     expect(b.stored()).toBe("dark");
     expect(b.attributes["data-theme"]).toBe("uplumo-dark");
   });
-  it("follows the OS until the first click, then flips what is shown", () => {
+  it("shows a new visitor light on a dark device, until they pick dark", () => {
     const b = browser(null, true);
     expect(b.attributes["data-theme"]).toBe("uplumo");
-    b.media.matches = false;
     b.listeners.media();
-    expect(b.attributes["data-theme"]).toBe("uplumo-dark");
+    expect(b.attributes["data-theme"]).toBe("uplumo");
     b.toggle();
-    expect(b.stored()).toBe("light");
-    b.media.matches = true;
-    b.listeners.media();
+    expect(b.stored()).toBe("dark");
+    expect(b.attributes["data-theme"]).toBe("uplumo-dark");
+  });
+  it("follows the device only for a visitor who chose system", () => {
+    const b = browser("system", true);
+    expect(b.attributes["data-theme"]).toBe("uplumo-dark");
     b.media.matches = false;
     b.listeners.media();
     expect(b.attributes["data-theme"]).toBe("uplumo");
@@ -122,11 +128,12 @@ describe("public page appearance", () => {
     expect(b.control.label).toBe("Switch to dark theme");
   });
   it("keeps an in-page choice working when storage is blocked", () => {
-    const b = browser(null, false, true);
-    b.toggle();
-    b.listeners.media();
+    const b = browser(null, true, true);
     expect(b.attributes["data-theme"]).toBe("uplumo");
     b.toggle();
+    b.listeners.media();
     expect(b.attributes["data-theme"]).toBe("uplumo-dark");
+    b.toggle();
+    expect(b.attributes["data-theme"]).toBe("uplumo");
   });
 });

@@ -150,7 +150,7 @@ func TestPagesCarryTheirMetadata(t *testing.T) {
 
 			body := rec.Body.String()
 			for _, want := range []string{
-				`<html lang="en-IN">`,
+				`<html lang="en-IN" data-theme="uplumo">`,
 				`<link rel="canonical" href="` + tt.canonical + `">`,
 				`<meta property="og:url" content="` + tt.canonical + `">`,
 				`<meta property="og:image" content="https://uplumo.com/site/social-card.png?v=` + s.versions["social-card.png"] + `">`,
@@ -573,13 +573,18 @@ func TestPricingPageShowsWhatThePlanCatalogEnforces(t *testing.T) {
 			t.Errorf("pricing page lacks the row %s", want)
 		}
 	}
+	// Each card shows its headline numbers and only what it adds to the plan
+	// below (owner, 14 Dec 2026: a full list per card is boring); the
+	// comparison table lists every feature.
+	stat := func(value, label string) string { return "<div><dt>" + label + "</dt><dd>" + value + "</dd></div>" }
 	for _, tc := range []struct {
-		plan string
-		want []string
+		plan         string
+		want, absent []string
 	}{
-		{"Basic", []string{"4,000 credits / month", "1 website", "1 team member", "100 tracked keywords, checked weekly", "2 weekly SEO opportunities per website", "Rank checks cover the top 30 results", "Uplumo Analytics with AI traffic detection", "Keyword research and SERP analysis", "Publish articles to WordPress"}},
-		{"Pro", []string{"10,000 credits / month", "3 websites", "Add more websites for ₹999 a month each", "3 team members", "500 tracked keywords, checked weekly", "5 weekly SEO opportunities per website", "Rank checks cover the top 40 results", "Publish articles to WordPress", "Backlink research", "AI Visibility"}},
-		{"Business", []string{"15,000 credits / month", "10 websites", "5 team members", "1,000 tracked keywords, checked weekly", "10 weekly SEO opportunities per website", "AI Visibility", "Backlink research", "White-label reports", "Add more websites for ₹999 a month each"}},
+		{"Free", []string{"No paid credits", stat("1", "website"), "What you get", "Uplumo Analytics with AI traffic detection", "Starter site audit"}, []string{"Everything in", "Add-ons:"}},
+		{"Basic", []string{"4,000 credits / month", stat("1", "website"), stat("1", "team member"), stat("100", "tracked keywords"), "Everything in Free, plus", "2 weekly SEO opportunities per website", "Rank checks cover the top 30 results", "Keyword research and SERP analysis", "Publish articles to WordPress", planCatalog.FixItHighlight, "Add more websites for ₹999 a month each", "Add GrowMy, your AI SEO analyst, for ₹5,499 per 30 days"}, []string{"Uplumo Analytics with AI traffic detection", "Backlink research"}},
+		{"Pro", []string{"10,000 credits / month", stat("3", "websites"), stat("3", "team members"), stat("500", "tracked keywords"), "Everything in Basic, plus", "5 weekly SEO opportunities per website", "Rank checks cover the top 40 results", "Backlink research", "AI Visibility", "Extra credit packs"}, []string{"Publish articles to WordPress", "Keyword research and SERP analysis", "White-label"}},
+		{"Business", []string{"15,000 credits / month", stat("10", "websites"), stat("5", "team members"), stat("1,000", "tracked keywords"), "Everything in Pro, plus", "10 weekly SEO opportunities per website", "White-label reports with your logo", "Add more websites for ₹999 a month each"}, []string{"Backlink research", "AI Visibility across"}},
 	} {
 		start := strings.Index(body, `<h3 id="plan-`+tc.plan+`">`)
 		if start < 0 {
@@ -597,8 +602,15 @@ func TestPricingPageShowsWhatThePlanCatalogEnforces(t *testing.T) {
 				t.Errorf("%s card lacks %q", tc.plan, want)
 			}
 		}
-		if strings.Contains(card, "Everything in") {
-			t.Errorf("%s card hides inherited features", tc.plan)
+		for _, absent := range tc.absent {
+			if strings.Contains(card, absent) {
+				t.Errorf("%s card repeats %q", tc.plan, absent)
+			}
+		}
+	}
+	for _, row := range []string{planCatalog.FixItHighlight, "Local Visibility on Google Maps", "Weekly SEO opportunities per website", "Backlink and competitor research", "White-label reports"} {
+		if !strings.Contains(body, `<th scope="row">`+row+`</th>`) {
+			t.Errorf("comparison table lacks %q", row)
 		}
 	}
 }

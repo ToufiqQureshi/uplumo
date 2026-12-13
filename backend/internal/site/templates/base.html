@@ -1,12 +1,12 @@
 {{define "head"}}<!doctype html>
-<html lang="en-IN">
+<html lang="en-IN" data-theme="uplumo">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}}</title>
 <meta name="description" content="{{.Description}}">
 <link rel="canonical" href="{{.Canonical}}">
-<meta name="theme-color" content="#07090a">
+<meta name="theme-color" content="#fafcf9">
 <meta property="og:type" content="{{if .Post}}article{{else}}website{{end}}">
 <meta property="og:site_name" content="Uplumo">
 <meta property="og:locale" content="en_IN">
@@ -139,7 +139,18 @@ section.band{border-top:1px solid var(--border);padding:clamp(3.5rem,8vw,6rem) 0
 .plan-credit strong{display:block;font-size:1.25rem;line-height:1.3;color:var(--fg)}
 .plan-credit span{display:block;margin-top:.25rem;font-size:.8125rem;color:var(--muted)}
 .plan-detail-title{font-family:var(--mono);font-size:.75rem;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
-.plan ul.plan-detail-list{gap:.375rem}
+.plan-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin:0}
+.plan-stats div{padding:.625rem .5rem;border:1px solid var(--line);border-radius:10px;text-align:center}
+.plan-stats dd{margin:0;font-family:var(--serif);font-size:1.75rem;line-height:1.1;color:var(--fg)}
+.plan-stats dt{font-size:.75rem;line-height:1.3;color:var(--muted)}
+.plan-stats div{display:flex;flex-direction:column;justify-content:center}
+.plan-stats dd{order:-1}
+.plan ul.plan-checks{list-style:none;padding:0;gap:.625rem}
+.plan-checks li{position:relative;padding-left:1.625rem}
+.plan-checks li::before{content:"";position:absolute;left:0;top:.2rem;width:1.0625rem;height:1.0625rem;border-radius:50%;background:var(--lime) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='%2307090a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/80% no-repeat}
+.plan-addons{font-size:.8125rem;line-height:1.5;color:var(--muted)}
+.plan-addons span{font-weight:600;color:var(--fg)}
+.plan-all{font-size:.8125rem;text-align:center;color:var(--muted)}
 table{width:100%;border-collapse:collapse;background:var(--card)}
 th,td{padding:.9rem 1rem;text-align:left;border-bottom:1px solid var(--border);vertical-align:top}
 tr:last-child th,tr:last-child td{border-bottom:0}
@@ -356,14 +367,15 @@ a[href]::after{content:none!important}
 <p>{{.Summary}}</p>
 {{if eq $.Path "/pricing"}}
 <div class="plan-credit"><strong>{{if .Credits}}{{.CreditLabel}} credits / month{{else}}No paid credits{{end}}</strong><span>{{if .Credits}}For paid tools included in this plan{{else}}Analytics and the starter audit need no credits{{end}}</span></div>
-<h4 class="plan-detail-title">Plan limits</h4>
-<ul class="plan-detail-list">{{range .Limits}}<li>{{.}}</li>{{end}}</ul>
-<h4 class="plan-detail-title">Tools included</h4>
-<ul class="plan-detail-list">{{range .IncludedTools}}<li>{{.}}</li>{{end}}</ul>
+<dl class="plan-stats">{{range .Stats}}<div><dt>{{.Label}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl>
+<h4 class="plan-detail-title">{{if .Previous}}Everything in {{.Previous}}, plus{{else}}What you get{{end}}</h4>
+<ul class="plan-checks">{{range .Adds}}<li>{{.}}</li>{{end}}</ul>
+{{with .AddOns}}<p class="plan-addons"><span>Add-ons:</span> {{range $i, $a := .}}{{if $i}} · {{end}}{{$a}}{{end}}</p>{{end}}
 {{else}}
 <ul>{{range .Highlights}}<li>{{.}}</li>{{end}}</ul>
 {{end}}
 <a class="btn btn-md{{if not .Featured}} btn-ghost{{end}}" href="{{$.SignUp}}" data-uplumo-event="plan_select_{{.ID}}">{{.CTA}}</a>
+{{if eq $.Path "/pricing"}}<a class="plan-all" href="#compare">Compare every feature ↓</a>{{end}}
 </article>
 {{end}}
 </div>
