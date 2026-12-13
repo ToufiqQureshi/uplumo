@@ -169,6 +169,12 @@ func validatePerformanceInput(input *PerformanceInput) error {
 	if input.QueryFilter != nil && input.SearchType != "" && !SearchTypeHasQueries(input.SearchType) {
 		return validationError("This search type has no keyword data, so a keyword filter cannot be used.")
 	}
+	if input.Brand != "" && input.Brand != "BRANDED" && input.Brand != "NON_BRANDED" {
+		return validationError("brand must be BRANDED or NON_BRANDED.")
+	}
+	if input.Brand != "" && (input.QueryFilter != nil || (input.SearchType != "" && !SearchTypeHasQueries(input.SearchType))) {
+		return validationError("The brand filter cannot be combined with a keyword filter or used for this search type.")
+	}
 	if input.Device != "" && input.Device != "DESKTOP" && input.Device != "MOBILE" && input.Device != "TABLET" {
 		return validationError("device must be DESKTOP, MOBILE, or TABLET.")
 	}

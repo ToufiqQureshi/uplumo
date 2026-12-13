@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { QueryClient } from "@tanstack/react-query";
+import { searchPerformanceSearchSchema } from "@/types/schemas/search-performance";
 import { getSearchPerformanceReport } from "./searchPerformanceApi";
 import {
   buildFilterInput,
@@ -194,5 +195,33 @@ describe("report from an older server", () => {
       min: 8,
       max: 20,
     });
+  });
+});
+
+describe("brand filter", () => {
+  const now = new Date("2026-12-01T10:00:00Z");
+
+  it("sends Google's brand filter only where Google accepts it", () => {
+    expect(buildFilterInput({ brand: "NON_BRANDED" }, now)).toMatchObject({
+      brand: "NON_BRANDED",
+    });
+    // Google refuses brand together with a keyword filter.
+    expect(
+      buildFilterInput({ brand: "BRANDED", queryText: "shoes" }, now),
+    ).not.toHaveProperty("brand");
+    // Discover and Google News have no searches to split.
+    expect(
+      buildFilterInput({ brand: "BRANDED", searchType: "discover" }, now),
+    ).not.toHaveProperty("brand");
+    expect(buildFilterInput({}, now)).not.toHaveProperty("brand");
+  });
+
+  it("drops a brand value the URL made up", () => {
+    expect(
+      searchPerformanceSearchSchema.parse({ brand: "maybe" }).brand,
+    ).toBeUndefined();
+    expect(
+      searchPerformanceSearchSchema.parse({ brand: "BRANDED" }).brand,
+    ).toBe("BRANDED");
   });
 });

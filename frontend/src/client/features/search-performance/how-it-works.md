@@ -42,7 +42,11 @@
      before. Google decides what counts as your brand. Google gives it only
      for domain properties with enough searches and only from 21 Feb 2026,
      and not together with a keyword filter; the tab says so instead of
-     guessing.
+     guessing. The **All / Brand / Non-brand searches** filter next to the
+     search type narrows the whole page (totals, chart, keywords, pages) to
+     one side. It is off while a keyword filter is set, because Google
+     refuses both together; when Google has no brand split for the site, the
+     page says so with a button back to all searches.
    - **Search appearance**: clicks from rich results, video, FAQ, AMP and
      other special results, in Google's own words made readable. Empty when
      Google recorded none.

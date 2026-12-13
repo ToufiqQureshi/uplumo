@@ -33,7 +33,7 @@ func newFakeWebflow(t *testing.T, pages int) (*fakeWebflow, Webflow) {
 	f := &fakeWebflow{pages: map[string]*webflowPage{}}
 	for i := range pages {
 		id := fmt.Sprintf("page%03d", i)
-		f.pages[id] = &webflowPage{ID: id, Title: fmt.Sprintf("Page %d", i), Slug: fmt.Sprintf("p-%d", i), PublishedPath: fmt.Sprintf("/p-%d", i)}
+		f.pages[id] = &webflowPage{ID: id, SiteID: "site1", Title: fmt.Sprintf("Page %d", i), Slug: fmt.Sprintf("p-%d", i), PublishedPath: fmt.Sprintf("/p-%d", i)}
 		f.order = append(f.order, id)
 	}
 	srv := httptest.NewServer(f)

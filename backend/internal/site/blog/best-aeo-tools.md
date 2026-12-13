@@ -141,6 +141,8 @@ For a more detailed measurement setup, see [how to track competitors in AI searc
 - **An agency with many brands.** Rankscale's credit model and brand dashboards, or SE Ranking's add-on on top of rank tracking, keep per-client costs predictable.
 - **A business that wants one workflow from diagnosis to leads.** Uplumo is our first choice. Start with one page, one customer question and one confirmed outcome. Expand when the workflow helps you make better decisions.
 
+For a client delivery workflow, see [the SEO and AEO tool for agencies and freelancers](/blog/seo-aeo-tool-for-agencies-freelancers): separate projects, AI answer evidence and shareable reports.
+
 ## Frequently asked questions
 
 ### What is the cheapest AEO tool?

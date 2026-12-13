@@ -88,6 +88,8 @@ If nearby customers drive the business, compare [local SEO tools](/local-seo-too
 
 A one-site business can begin with Google Search Console, free analytics, and a starter crawl. Consider a paid plan when you need recurring rank checks, competitor research, or several people working from the same report. If you are replacing a paid suite, use the [Semrush alternatives comparison](/blog/best-semrush-alternatives) to match your current reports and export needs before switching.
 
+If you manage websites for clients, see [the SEO and AEO tool for agencies and freelancers](/blog/seo-aeo-tool-for-agencies-freelancers) for project separation, AI visibility and report links.
+
 ## Frequently asked questions
 
 ### Which free SEO tools should a small business start with?

@@ -29,7 +29,7 @@ export const AUDIT_TECHNICAL_ISSUE_TYPES = {
     explanation:
       "Without a valid language, browsers and search engines cannot reliably identify the language of the page.",
     howToFix:
-      'Add a valid language tag such as lang="en" or lang="hi" on the html element.',
+      'Add a valid language tag for the page\'s language, such as lang="en", on the html element.',
   },
   "missing-viewport": {
     severity: "warning",
@@ -167,11 +167,11 @@ export const AUDIT_TECHNICAL_ISSUE_TYPES = {
   },
   "missing-hsts": {
     severity: "warning",
-    title: "HTTPS page has no active HSTS",
+    title: "The site sends no HSTS header",
     explanation:
-      "Without HSTS, a browser may allow an insecure HTTP connection to the site.",
+      "Without HSTS, a browser may still open the insecure http:// version of the site.",
     howToFix:
-      "Configure Strict-Transport-Security with a positive max-age after confirming HTTPS works across the intended domain.",
+      "This is one server setting, not a per-page fix: send Strict-Transport-Security with a positive max-age on every HTTPS response, after confirming HTTPS works across the domain.",
   },
   "broken-external-link": {
     severity: "warning",
@@ -180,5 +180,37 @@ export const AUDIT_TECHNICAL_ISSUE_TYPES = {
       "A link to an unavailable external page can frustrate readers.",
     howToFix:
       "Check the destination and update or remove the link if it is no longer valid.",
+  },
+  "host-not-redirected": {
+    severity: "critical",
+    title: "The site opens with and without www",
+    explanation:
+      "Both addresses show the site, so search engines see two copies of every page. Links and rankings are split between them, and every page shows up as a duplicate.",
+    howToFix:
+      "Pick one address for the site and permanently (301) redirect the other one to it, page for page (/about on the other address goes to /about on the main one). Most hosts, CDNs and website builders have a setting for this. Then give every page a canonical tag on the main address. One fix: it also clears the duplicate titles, descriptions and pages this causes.",
+  },
+  "http-not-redirected": {
+    severity: "critical",
+    title: "HTTP does not redirect to HTTPS",
+    explanation:
+      "The insecure http:// address shows the site instead of sending visitors to https://. Search engines can index both copies and visitors can stay on the insecure one.",
+    howToFix:
+      'Permanently (301) redirect every http:// address to the same https:// address. Most hosts, CDNs and website builders have an "always use HTTPS" setting for this. After that, add the HSTS header.',
+  },
+  "missing-canonical": {
+    severity: "info",
+    title: "Pages have no canonical tag",
+    explanation:
+      "A canonical tag tells search engines which address is the real one when a page can be reached in more than one way (with parameters, with or without www, /index.html).",
+    howToFix:
+      'Add <link rel="canonical" href="..."> to each page\'s head, pointing at the page\'s own full address on the main host. Most CMS and SEO plugins can add it to every page at once.',
+  },
+  "links-to-other-host": {
+    severity: "warning",
+    title: "Internal links use the other address (www or not)",
+    explanation:
+      "Your own pages link to the other address of the site. Each click goes through a redirect, or opens a duplicate copy when there is no redirect.",
+    howToFix:
+      "Change these links to the site's main address. In most sites they come from the menu, footer or a hard-coded link in the template, so one edit fixes every page.",
   },
 } as const;

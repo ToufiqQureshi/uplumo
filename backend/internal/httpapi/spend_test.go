@@ -140,8 +140,8 @@ func TestPaidLookupsSpendTheWorkspacesCreditsEndToEnd(t *testing.T) {
 		t.Fatalf("usage = %+v, want %d credits left and %d spent on domain_research", usage, balance, spentCredits)
 	}
 	// Site Audit's page speed test is free; only opt-in JavaScript rendering has a cost.
-	if len(usage.Costs) != 11 { // AI visibility lists brand lookup and prompt explorer apart; rendering, the search brief and the weekly opportunities run add rows
-		t.Fatalf("usage lists %d action costs, want 11", len(usage.Costs))
+	if len(usage.Costs) != 12 { // AI visibility lists brand lookup and prompt explorer apart; rendering, the search brief, the weekly opportunities run and the backlink overview add rows
+		t.Fatalf("usage lists %d action costs, want 12", len(usage.Costs))
 	}
 	for _, cost := range usage.Costs {
 		if cost.Feature == "site_audit" && cost.Action == "" {

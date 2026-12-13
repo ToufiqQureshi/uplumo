@@ -39,6 +39,15 @@ type ProjectContext struct {
 	KeyPages        []ContextKeyPage    `json:"keyPages"`
 	ResearchLog     []ContextResearch   `json:"researchLog"`
 	ReportTemplates []ContextTemplate   `json:"reportTemplates"`
+	// GrowMyFacts are what the owner told GrowMy, Uplumo's analyst, about the
+	// business. Read-only here: they are edited on the GrowMy screen.
+	GrowMyFacts []GrowMyFact `json:"growmyFacts"`
+}
+
+// GrowMyFact is one thing GrowMy knows about the business.
+type GrowMyFact struct {
+	Topic string `json:"topic"`
+	Fact  string `json:"fact"`
 }
 
 // ContextSection is a named project context section.
@@ -117,6 +126,10 @@ func Load(ctx context.Context, db querier, projectID string) (ProjectContext, er
 	if err != nil {
 		return ProjectContext{}, err
 	}
+	growmy, err := listGrowMyFacts(ctx, db, projectID)
+	if err != nil {
+		return ProjectContext{}, err
+	}
 
 	stored := make(map[string]contextSectionRow, len(sections))
 	for _, s := range sections {
@@ -165,7 +178,26 @@ func Load(ctx context.Context, db querier, projectID string) (ProjectContext, er
 		KeyPages:        keyPages,
 		ResearchLog:     researchLog,
 		ReportTemplates: templates,
+		GrowMyFacts:     growmy,
 	}, nil
+}
+
+// listGrowMyFacts reads the facts saved on the GrowMy screen, in the order
+// they were saved. The project id is unique across workspaces, and callers
+// have already checked the project belongs to theirs.
+func listGrowMyFacts(ctx context.Context, db querier, projectID string) ([]GrowMyFact, error) {
+	rows, err := db.Query(ctx, `SELECT topic, fact FROM go_rifza_facts WHERE project_id = $1 ORDER BY seq LIMIT 30`, projectID)
+	if err != nil {
+		return nil, fmt.Errorf("read growmy facts: %w", err)
+	}
+	facts, err := pgx.CollectRows(rows, pgx.RowToStructByPos[GrowMyFact])
+	if err != nil {
+		return nil, fmt.Errorf("read growmy facts: %w", err)
+	}
+	if facts == nil {
+		facts = []GrowMyFact{} // a list, never null, in the JSON
+	}
+	return facts, nil
 }
 
 type contextSectionRow struct {

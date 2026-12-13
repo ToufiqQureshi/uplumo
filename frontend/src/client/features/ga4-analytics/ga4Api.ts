@@ -123,6 +123,60 @@ export function checkGa4Compatibility(
   );
 }
 
+const searchPagesSchema = z.object({
+  range: dateRange,
+  pages: z.array(
+    z.object({
+      page: z.string(),
+      clicks: z.number(),
+      impressions: z.number(),
+      position: z.number(),
+      topQueries: z.array(z.object({ query: z.string(), clicks: z.number() })),
+      visits: z
+        .object({
+          sessions: z.number(),
+          engagementRate: z.number(),
+          keyEvents: z.number(),
+          sessionKeyEventRate: z.number(),
+        })
+        .nullable(),
+    }),
+  ),
+  matched: z.number(),
+});
+export type Ga4SearchPages = z.infer<typeof searchPagesSchema>;
+export type Ga4SearchPage = Ga4SearchPages["pages"][number];
+
+/** Search Console keywords and pages joined with what their organic
+ *  visitors did: 3 free Google reads, never retried on their own. */
+export function ga4SearchPagesQueryOptions(projectId: string, dates: Ga4Dates) {
+  // The comparison period is not part of this read.
+  const period = {
+    ...(dates.startDate ? { startDate: dates.startDate } : {}),
+    ...(dates.endDate ? { endDate: dates.endDate } : {}),
+  };
+  return {
+    queryKey: ["ga4SearchPages", projectId, period] as const,
+    queryFn: () =>
+      apiRequest(
+        path(projectId, "search-pages"),
+        searchPagesSchema,
+        "POST",
+        period,
+      ),
+    staleTime: 5 * 60_000,
+    retry: false,
+  };
+}
+
+/** Codes that mean Search Console or Analytics is missing for the join. */
+export const SEARCH_PAGES_HIDDEN_CODES = [
+  "gsc_not_connected",
+  "gsc_reconnect_required",
+  "gsc_property_access",
+  "gsc_unavailable",
+];
+
 /** Codes that mean the project has no usable Google Analytics property. */
 export const GA4_DISCONNECTED_CODES = [
   "ga4_not_connected",

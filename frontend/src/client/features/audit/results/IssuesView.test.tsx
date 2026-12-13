@@ -141,3 +141,34 @@ it("opens the page's draft in the editor in one click", async () => {
     }),
   );
 });
+
+it("offers no editor for a site-wide setting", () => {
+  act(() =>
+    root.render(
+      createElement(
+        QueryClientProvider,
+        { client: new QueryClient() },
+        createElement(IssuesView, {
+          issues: [
+            {
+              id: "hsts",
+              pageId: live,
+              pageUrl: live,
+              issueType: "missing-hsts",
+              severity: "warning" as const,
+              detailsJson: JSON.stringify({ siteWide: true, pagesSeen: 1 }),
+            },
+          ],
+          pages,
+          tabs: null,
+        }),
+      ),
+    ),
+  );
+  const group = [...host.querySelectorAll("button")].find((b) =>
+    b.textContent?.includes("no HSTS header"),
+  );
+  act(() => group?.click());
+  expect(host.textContent).toContain(live);
+  expect(editButtons()).toEqual([]);
+});

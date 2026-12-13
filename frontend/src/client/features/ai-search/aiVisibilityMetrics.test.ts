@@ -2,12 +2,25 @@ import { describe, expect, it } from "vitest";
 import {
   checkDay,
   checkFreshness,
-  citedSources,
   engineBreakdown,
+  ownCitedPaths,
   promptMatrix,
   shareOfVoice,
+  shortList,
   visibilityVerdict,
 } from "./aiVisibilityMetrics";
+
+describe("shortList", () => {
+  it("says how many more were named instead of dropping them", () => {
+    // Seen live 12 Dec 2026: five recommended, four shown, Scrunch AI gone.
+    expect(shortList(["A", "B", "C", "D", "Scrunch AI"])).toBe(
+      "A, B, C, D +1 more",
+    );
+    expect(shortList(["A", "B", "C", "D"])).toBe("A, B, C, D");
+    expect(shortList([])).toBe("");
+    expect(shortList(["दिल्ली होटल", "B"], 1)).toBe("दिल्ली होटल +1 more");
+  });
+});
 import type { TrackingAnswer } from "./trackingApi";
 
 type Brands = [own: boolean, rivalA?: boolean, rivalB?: boolean];
@@ -200,55 +213,46 @@ const cite = (url: string, domain: string | null = null) => ({
   matchedBrand: false,
 });
 
-describe("citedSources", () => {
-  it("counts each domain once per answer and flags the customer's site", () => {
-    const rows = citedSources(
+describe("ownCitedPaths", () => {
+  it("counts own pages once per answer, ignoring other sites and bad URLs", () => {
+    const paths = ownCitedPaths(
       [
-        answer("q1", "chat_gpt", [false], {
+        answer("q1", "chat_gpt", [true], {
           citations: [
-            cite("https://www.review.example/a"),
-            cite("https://review.example/b"),
-            cite("https://blog.ownco.example/post"),
-          ],
-        }),
-        answer("q2", "gemini", [false], {
-          citations: [
-            cite("https://x.example/1", "review.example"),
+            cite("https://www.ownco.example/guide/"),
+            cite("https://ownco.example/guide?utm_source=chatgpt.com"),
+            cite("https://blog.ownco.example/"),
+            cite("https://rival.example/guide"),
             cite("not a url"),
           ],
+        }),
+        answer("q2", "gemini", [true], {
+          citations: [cite("https://ownco.example/guide")],
+        }),
+        answer("q3", "claude", [true], {
+          status: "failed",
+          citations: [cite("https://ownco.example/guide")],
         }),
       ],
       "www.ownco.example",
     );
-    expect(rows).toEqual([
-      { domain: "review.example", answers: 2, own: false },
-      { domain: "ownco.example", answers: 1, own: true },
+    expect([...paths.entries()]).toEqual([
+      ["/guide", 2],
+      ["/", 1],
     ]);
   });
 
-  it("counts two hosts of one site as one source", () => {
-    const rows = citedSources(
-      [
-        answer("q1", "chat_gpt", [false], {
-          citations: [
-            cite("https://uslugirozwojowe.parp.gov.pl/a"),
-            cite("https://gr-prod-bur-proxy.parp.gov.pl/b"),
-          ],
-        }),
-        answer("q2", "gemini", [false], {
-          citations: [
-            cite("https://gr-prod-bur-proxy.parp.gov.pl/c"),
-            cite("https://shop.example.co.uk/x"),
-            cite("https://www.example.co.uk/y"),
-          ],
-        }),
-      ],
-      "ownco.example",
-    );
-    expect(rows).toEqual([
-      { domain: "parp.gov.pl", answers: 2, own: false },
-      { domain: "example.co.uk", answers: 1, own: false },
-    ]);
+  it("is empty without a domain", () => {
+    expect(
+      ownCitedPaths(
+        [
+          answer("q1", "chat_gpt", [true], {
+            citations: [cite("https://ownco.example/guide")],
+          }),
+        ],
+        "",
+      ).size,
+    ).toBe(0);
   });
 });
 

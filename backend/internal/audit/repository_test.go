@@ -121,7 +121,7 @@ func TestRepositoryAuditLifecycle(t *testing.T) {
 		t.Fatalf("cross-project read error = %v, want ErrAuditNotFound", err)
 	}
 	// And can never change it.
-	if err := repo.CompleteAudit(ctx, auditID, auditID, 3, 50); err != nil {
+	if err := repo.CompleteAudit(ctx, auditID, auditID, 3, true); err != nil {
 		t.Fatalf("complete: %v", err)
 	}
 	if _, err := repo.GetAuditForProject(ctx, auditID, otherProject); !errors.Is(err, ErrAuditNotFound) {
@@ -130,6 +130,11 @@ func TestRepositoryAuditLifecycle(t *testing.T) {
 	audit, err := repo.GetAuditForProject(ctx, auditID, projectID)
 	if err != nil || audit.Status != "completed" {
 		t.Fatalf("audit = %+v err = %v", audit, err)
+	}
+	// The site had 3 pages: the audit uses 3 pages of the allowance, not the
+	// limit reserved at the start, and says the whole site was checked.
+	if audit.PagesTotal != 3 || audit.CrawlComplete == nil || !*audit.CrawlComplete {
+		t.Fatalf("pages total = %d, crawl complete = %v; want 3, true", audit.PagesTotal, audit.CrawlComplete)
 	}
 	// A completed audit cannot be failed afterwards.
 	if err := repo.FailAudit(ctx, auditID, auditID, ErrorInfo{ErrorCode: ErrorUnknown}, ""); !errors.Is(err, ErrAuditNotFound) {
@@ -161,7 +166,7 @@ func TestResultsRequestRescanWhenSignalsWereNotMeasured(t *testing.T) {
 	if err := repo.InsertCrawledBatch(ctx, auditID, []CrawledPageResult{page}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := repo.CompleteAudit(ctx, auditID, auditID, 1, 1); err != nil {
+	if err := repo.CompleteAudit(ctx, auditID, auditID, 1, true); err != nil {
 		t.Fatal(err)
 	}
 	service := NewService(ServiceConfig{Repository: repo})
@@ -447,5 +452,53 @@ func TestRepositoryIgnoredIssuesAreScopedToProject(t *testing.T) {
 	}
 	if got, _ = repo.ListIgnoredIssues(ctx, first); len(got) != 0 {
 		t.Fatalf("restore left %+v", got)
+	}
+}
+
+// A finished audit uses the plan's audit allowance for the pages and page
+// speed checks it actually ran, not the limit reserved when it started: a
+// 3-page site must not use 50 pages and 20 checks of the free allowance.
+func TestFinishedAuditsUseOnlyWhatTheyRan(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	pool := auditTestPool(ctx, t)
+	repo := NewRepository(pool)
+	for _, tc := range []struct {
+		name   string
+		finish func(auditID string) error
+		want   int
+	}{
+		{"completed", func(auditID string) error {
+			completed, failed := 1, 1
+			if err := repo.UpdateAuditProgress(ctx, auditID, auditID, ProgressUpdate{LighthouseCompleted: &completed, LighthouseFailed: &failed}); err != nil {
+				return err
+			}
+			return repo.CompleteAudit(ctx, auditID, auditID, 3, true)
+		}, 3 + 2},
+		{"failed", func(auditID string) error {
+			crawled := 4
+			if err := repo.UpdateAuditProgress(ctx, auditID, auditID, ProgressUpdate{PagesCrawled: &crawled}); err != nil {
+				return err
+			}
+			return repo.FailAudit(ctx, auditID, auditID, ErrorInfo{ErrorCode: ErrorUnknown}, "")
+		}, 4},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			org := "org-" + suffix(t)
+			project := seedProject(ctx, t, pool, org)
+			auditID := "audit-" + suffix(t)
+			seedRepositoryAudit(ctx, t, repo, auditID, project)
+			running, err := repo.AuditUsageForOrganization(ctx, org)
+			if err != nil || running.CapacityUnits != 70 {
+				t.Fatalf("running usage = %+v err = %v; want the 70 reserved", running, err)
+			}
+			if err := tc.finish(auditID); err != nil {
+				t.Fatal(err)
+			}
+			usage, err := repo.AuditUsageForOrganization(ctx, org)
+			if err != nil || usage.CapacityUnits != tc.want {
+				t.Fatalf("usage = %+v err = %v; want %d", usage, err, tc.want)
+			}
+		})
 	}
 }

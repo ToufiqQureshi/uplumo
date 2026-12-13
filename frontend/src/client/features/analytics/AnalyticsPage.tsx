@@ -176,7 +176,7 @@ export function AnalyticsPage({
   );
 }
 
-function SetupState({
+export function SetupState({
   projectId,
   days,
   onCheckAgain,
@@ -187,6 +187,9 @@ function SetupState({
   onCheckAgain: () => void;
   isChecking: boolean;
 }) {
+  // The page switches to the report once a visit arrives, so a finished
+  // check that leaves this screen up found none: say so.
+  const [checkedAt, setCheckedAt] = useState<Date | null>(null);
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
@@ -195,9 +198,26 @@ function SetupState({
         assistants.
       </p>
       <TrackingCodeCard key={projectId} projectId={projectId} />
-      <Button variant="outline" onClick={onCheckAgain} disabled={isChecking}>
+      <Button
+        variant="outline"
+        onClick={() => {
+          onCheckAgain();
+          setCheckedAt(new Date());
+        }}
+        disabled={isChecking}
+      >
         {isChecking ? "Checking…" : "I've installed it, check again"}
       </Button>
+      {checkedAt && !isChecking ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          Still no visits at{" "}
+          {checkedAt.toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          })}
+          . Open your site in a new tab, wait a minute, then check again.
+        </p>
+      ) : null}
     </div>
   );
 }

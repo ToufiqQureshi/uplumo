@@ -49,11 +49,15 @@ type Shopify struct {
 	// the old one from the database reuse the rotated pair.
 	mu     *sync.Mutex
 	latest map[string]shopifySecret
+	// unsaved holds a rotated pair the database has not taken yet; each
+	// request tries again, so a brief database error cannot strand a store
+	// on a spent refresh token.
+	unsaved map[string]string
 }
 
 // NewShopify is a Shopify provider for the app's client ID and secret.
 func NewShopify(clientID, clientSecret string, client *http.Client) *Shopify {
-	return &Shopify{ClientID: clientID, ClientSecret: clientSecret, HTTP: client, Scheme: "https", mu: &sync.Mutex{}, latest: map[string]shopifySecret{}}
+	return &Shopify{ClientID: clientID, ClientSecret: clientSecret, HTTP: client, Scheme: "https", mu: &sync.Mutex{}, latest: map[string]shopifySecret{}, unsaved: map[string]string{}}
 }
 
 var _ OAuthProvider = (*Shopify)(nil)
@@ -188,7 +192,7 @@ func (s *Shopify) access(ctx context.Context, c Credentials) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if l, ok := s.latest[c.SiteID]; ok && s.now().Add(shopifyRefreshEarly).Unix() < l.Expires {
-		return l.Access, nil
+		return l.Access, s.persist(ctx, c)
 	}
 	next, err := s.token(ctx, c.SiteID, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {secret.Refresh}})
 	if err != nil {
@@ -199,14 +203,23 @@ func (s *Shopify) access(ctx context.Context, c Credentials) (string, error) {
 		return "", fmt.Errorf("encode shopify token: %w", err)
 	}
 	s.latest[c.SiteID] = next
-	if c.Save != nil {
-		// The old refresh token no longer works: storing the new one
-		// matters more than this request.
-		if err := c.Save(context.WithoutCancel(ctx), string(raw)); err != nil {
-			return "", err
-		}
+	s.unsaved[c.SiteID] = string(raw)
+	return next.Access, s.persist(ctx, c)
+}
+
+// persist stores a rotated pair that is not in the database yet. The old
+// refresh token no longer works, so storing the new one matters more than
+// this request. Callers hold s.mu.
+func (s *Shopify) persist(ctx context.Context, c Credentials) error {
+	raw, ok := s.unsaved[c.SiteID]
+	if !ok || c.Save == nil {
+		return nil
 	}
-	return next.Access, nil
+	if err := c.Save(context.WithoutCancel(ctx), raw); err != nil {
+		return err
+	}
+	delete(s.unsaved, c.SiteID)
+	return nil
 }
 
 // Sites is not used: Shopify connects by installing the app.

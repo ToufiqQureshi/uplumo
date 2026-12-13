@@ -53,6 +53,7 @@ type webflowSEO struct {
 
 type webflowPage struct {
 	ID            string     `json:"id"`
+	SiteID        string     `json:"siteId"`
 	Title         string     `json:"title"`
 	Slug          string     `json:"slug"`
 	CollectionID  *string    `json:"collectionId"`
@@ -134,7 +135,9 @@ func (w Webflow) Page(ctx context.Context, c Credentials, pageID string) (Page, 
 	if err := w.do(ctx, c.Secret, http.MethodGet, "/v2/pages/"+url.PathEscape(pageID), nil, &p); err != nil {
 		return Page{}, err
 	}
-	if p.Archived {
+	// A token can reach several sites; only pages of the connected one may be
+	// read or changed from this project.
+	if p.Archived || p.SiteID != c.SiteID {
 		return Page{}, ErrPageGone
 	}
 	return webflowToPage(p, ""), nil

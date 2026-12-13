@@ -2,6 +2,7 @@ import { EngineLogo } from "@/client/components/BrandLogo";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/client/components/ui/button";
+import { projectsQueryOptions } from "@/client/features/projects/projectQueries";
 import { TrackingForm } from "./TrackingForm";
 import { MarkdownAnswer } from "./components/MarkdownAnswer";
 import { VisibilityInsights } from "./components/VisibilityInsights";
@@ -25,6 +26,9 @@ export function PromptTrackingPage({ projectId }: { projectId: string }) {
         ? 15000
         : false,
   });
+  // A new tracker starts from the project's site and market.
+  const projects = useQuery(projectsQueryOptions());
+  const project = projects.data?.find((p) => p.id === projectId);
   const runId = selected ?? state.data?.runs[0]?.id;
   const answers = useQuery({
     queryKey: [...trackingKey(projectId), "answers", runId],
@@ -74,7 +78,7 @@ export function PromptTrackingPage({ projectId }: { projectId: string }) {
     link.click();
     URL.revokeObjectURL(url);
   }
-  if (state.isPending)
+  if (state.isPending || (!state.data?.configuration && projects.isPending))
     return (
       <p role="status" className="p-6">
         Loading tracking…
@@ -111,6 +115,7 @@ export function PromptTrackingPage({ projectId }: { projectId: string }) {
         saved={state.data.configuration}
         providerConfigured={state.data.providerConfigured}
         maxPrompts={state.data.maxPrompts}
+        project={project}
         checkRunning={state.data.runs.some(
           (r) => r.status === "queued" || r.status === "running",
         )}

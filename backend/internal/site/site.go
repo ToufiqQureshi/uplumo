@@ -52,7 +52,7 @@ const (
 	// submit only to this site (the free audit form).
 	contentSecurityPolicy = "default-src 'none'; script-src 'self' https://www.googletagmanager.com; " +
 		"connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; " +
-		"style-src 'unsafe-inline'; img-src 'self' https://*.google-analytics.com; font-src 'self'; " +
+		"style-src 'unsafe-inline'; img-src 'self' https://*.google-analytics.com; font-src 'self'; media-src 'self'; " +
 		"base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 )
 

@@ -322,8 +322,20 @@ export function LeadPagesCard({ summary }: { summary: AnalyticsSummary }) {
   );
 }
 
-/** Visitors sent by AI assistants and where they landed; hidden with none. */
-export function AiVisitorsCard({ summary }: { summary: AnalyticsSummary }) {
+/**
+ * Visitors sent by AI assistants and where they landed; hidden with none.
+ * citedAnswers, when given, says how many tracked AI answers cite a landing
+ * page, so a visit can be read next to the citation that likely caused it.
+ */
+export function AiVisitorsCard({
+  summary,
+  period,
+  citedAnswers,
+}: {
+  summary: AnalyticsSummary;
+  period?: string;
+  citedAnswers?: (path: string) => number;
+}) {
   const total = summary.aiSources.reduce((sum, row) => sum + row.visitors, 0);
   const configured = summary.leads.configured;
   const leads = summary.aiLandings.reduce(
@@ -337,7 +349,7 @@ export function AiVisitorsCard({ summary }: { summary: AnalyticsSummary }) {
       className="space-y-3 rounded-2xl border bg-card p-5"
     >
       <h2 id="ai-visitors" className="font-serif text-2xl">
-        Visitors from AI assistants
+        Visitors from AI assistants{period ? ` ${period}` : ""}
       </h2>
       <p className="font-serif text-5xl leading-none tabular-nums">
         {formatCount(total)}
@@ -356,6 +368,12 @@ export function AiVisitorsCard({ summary }: { summary: AnalyticsSummary }) {
             <span className="min-w-0 truncate">
               {aiSourceLabel(row.source)} →{" "}
               <span className="font-mono">{displayPath(row.path)}</span>
+              {citedAnswers && citedAnswers(row.path) > 0 ? (
+                <span className="ml-2 text-xs text-success">
+                  AI cites this page in{" "}
+                  {countOf(citedAnswers(row.path), "answer", "answers")}
+                </span>
+              ) : null}
             </span>
             <span className="shrink-0 text-muted-foreground tabular-nums">
               {formatCount(row.visitors)}

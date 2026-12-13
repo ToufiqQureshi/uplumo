@@ -106,6 +106,13 @@ function ModelResultCard({
         />
       ) : null}
 
+      {modelResult.pagesRead.length > 0 ? (
+        <PagesReadList
+          pages={modelResult.pagesRead}
+          highlightBrand={highlightBrand}
+        />
+      ) : null}
+
       {modelResult.fanOutQueries.length > 0 ? (
         <div className="border-t border-border px-5 py-3">
           <p className="mb-2 text-xs font-medium tracking-wider text-muted-foreground uppercase">
@@ -164,6 +171,66 @@ function CitationsList({
             </a>
             {citation.matchedBrand && highlightBrand ? (
               <Badge size="sm">{highlightBrand}</Badge>
+            ) : null}
+          </li>
+        )}
+      />
+    </div>
+  );
+}
+
+type PageRead = Extract<
+  PromptExplorerModelResult,
+  { status: "success" }
+>["pagesRead"][number];
+
+/** Same rule as cited sources: the brand appears in the URL or the title. */
+function isBrandPage(page: PageRead, brand: string | null): boolean {
+  if (!brand) return false;
+  return `${page.url} ${page.title}`
+    .toLowerCase()
+    .includes(brand.toLowerCase());
+}
+
+function PagesReadList({
+  pages,
+  highlightBrand,
+}: {
+  pages: PageRead[];
+  highlightBrand: string | null;
+}) {
+  const ownRead = pages.some((page) => isBrandPage(page, highlightBrand));
+  return (
+    <div className="border-t border-border px-5 py-3">
+      <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
+        Pages AI read but did not cite ({pages.length})
+      </p>
+      <p className="mt-1 mb-2 text-xs text-muted-foreground">
+        {ownRead
+          ? `AI read a page about ${highlightBrand} and still quoted other pages. Put a clear answer to this question near the top of that page.`
+          : "AI found these while searching and quoted other pages instead."}
+      </p>
+      <ExpandableList
+        items={pages}
+        className="space-y-1.5"
+        renderItem={(page) => (
+          <li key={page.url} className="flex items-start gap-2 text-sm">
+            <span className="mt-1 size-1 shrink-0 rounded-full bg-foreground/30" />
+            <a
+              href={page.url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-start gap-1 text-muted-foreground underline underline-offset-2"
+            >
+              <span className="break-all">
+                {page.title || formatUrlForDisplay(page.url)}
+              </span>
+              <ExternalLink className="mt-1 size-3 shrink-0" />
+            </a>
+            {isBrandPage(page, highlightBrand) ? (
+              <Badge size="sm" variant="secondary">
+                {highlightBrand}
+              </Badge>
             ) : null}
           </li>
         )}

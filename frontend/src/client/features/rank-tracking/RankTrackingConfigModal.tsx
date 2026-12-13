@@ -99,9 +99,8 @@ export function RankTrackingConfigModal({
     ...projectsQueryOptions(),
     enabled: !existingConfig,
   });
-  const initialMarket =
-    existingConfig ??
-    projectsQuery.data?.find((project) => project.id === projectId);
+  const project = projectsQuery.data?.find((p) => p.id === projectId);
+  const initialMarket = existingConfig ?? project;
 
   if (!initialMarket) {
     return (
@@ -137,6 +136,7 @@ export function RankTrackingConfigModal({
       projectId={projectId}
       existingConfig={existingConfig}
       initialMarket={initialMarket}
+      initialDomain={project?.domain ?? ""}
       onClose={onClose}
       onSaved={onSaved}
       onConfigCreated={onConfigCreated}
@@ -148,10 +148,15 @@ function RankTrackingConfigModalContent({
   projectId,
   existingConfig,
   initialMarket,
+  initialDomain,
   onClose,
   onSaved,
   onConfigCreated,
-}: Props & { initialMarket: ProjectMarket }) {
+}: Props & {
+  initialMarket: ProjectMarket;
+  /** A new domain starts as the project's own site. */
+  initialDomain: string;
+}) {
   const countryId = useId();
   const isEdit = !!existingConfig;
   const [createdConfigId, setCreatedConfigId] = useState<string>();
@@ -172,7 +177,7 @@ function RankTrackingConfigModalContent({
   // Built once: the schedule default is random, and new default values would
   // reset the form on every render.
   const [defaultValues] = useState<ConfigFormValues>(() => ({
-    domain: existingConfig?.domain ?? "",
+    domain: existingConfig?.domain ?? initialDomain,
     locationCode: existingConfig?.locationCode ?? initialMarket.locationCode,
     languageCode: existingConfig?.languageCode ?? initialMarket.languageCode,
     targetingMode: existingConfig?.locationName ? "local" : "national",

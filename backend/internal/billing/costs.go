@@ -53,6 +53,10 @@ var typicalUSD = []struct {
 	{spend.DomainResearch, "", "domain report tab", 0.031, 0},
 	// Summary $0.024 + history $0.024 + the first 1,000 table rows $0.06.
 	{spend.Backlinks, "", "backlink report", 0.108, 0},
+	// The audit's off-page check buys only the overview: the summary and its
+	// one-year history ($0.024036 + $0.024432 billed on 21 Oct); held at their
+	// list ceilings.
+	{spend.Backlinks, ActionBacklinksOverview, "backlink summary (totals and 1-year trend)", 0.0485, BacklinksOverviewMaxUSD()},
 	{spend.AIVisibility, ActionPromptExplorer, "prompt on 4 AI models", 0.1, dataforseo.PromptExplorerCeilingUSD(4)},
 	{spend.AIVisibility, ActionBrandLookup, "brand lookup (less when AI has no data, more with competitors)", 0.29, dataforseo.BrandLookupCeilingUSD(2, true)},
 	{spend.AIAssistant, "", "AI assistant reply", 0.03, 0},
@@ -67,7 +71,16 @@ const (
 	ActionContentBrief     = "content_brief"
 	// ActionWeeklyOpportunities is one weekly SEO opportunities run.
 	ActionWeeklyOpportunities = "weekly_opportunities"
+	// ActionBacklinksOverview is the backlink totals and trend, without rows.
+	ActionBacklinksOverview = "overview"
 )
+
+// BacklinksOverviewMaxUSD is the most the backlinks overview (summary plus
+// history, two tasks) can be held at before it is sent.
+func BacklinksOverviewMaxUSD() float64 {
+	return dataforseo.EstimateUSD("/v3/backlinks/summary/live", []byte(`[{}]`)) +
+		dataforseo.EstimateUSD("/v3/backlinks/history/live", []byte(`[{}]`))
+}
 
 const (
 	// OpportunityCompetitorPages is how many competitor pages one opportunity

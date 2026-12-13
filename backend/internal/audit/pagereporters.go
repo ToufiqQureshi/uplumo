@@ -1,7 +1,9 @@
 package audit
 
 import (
+	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -56,12 +58,9 @@ func runPageReporters(page CrawledPageResult) []DetectedIssue {
 		return issues
 	}
 
-	if page.StatusCode >= 500 {
-		report(IssueServerError, map[string]any{"statusCode": page.StatusCode})
-		return issues
-	}
+	// Error pages are reported once the crawl knows which pages link to them
+	// (siteGraph.errorIssue), because the fix is usually on those pages.
 	if page.StatusCode >= 400 {
-		report(IssueBrokenPage, map[string]any{"statusCode": page.StatusCode})
 		return issues
 	}
 	// Redirects are normal on their own; chains and loops are flagged in the
@@ -104,9 +103,7 @@ func runPageReporters(page CrawledPageResult) []DetectedIssue {
 	if canonicalIsRelative(page.CanonicalURL) {
 		report(IssueRelativeCanonical, map[string]any{"canonicalUrl": page.CanonicalURL})
 	}
-	if strings.HasPrefix(strings.ToLower(page.URL), "https://") && page.AI.HSTS != nil && !*page.AI.HSTS {
-		report(IssueMissingHSTS, nil)
-	}
+	// HSTS is a server setting, so siteGraph reports it once for the site.
 
 	if page.CrawlDepth != nil && *page.CrawlDepth >= deepPageDepth {
 		report(IssueDeepPage, map[string]any{"crawlDepth": *page.CrawlDepth})
@@ -185,9 +182,9 @@ func runPageReporters(page CrawledPageResult) []DetectedIssue {
 	case page.Title == "":
 		report(IssueMissingTitle, nil)
 	case titleChars > TitleMaxChars:
-		report(IssueTitleTooLong, map[string]any{"length": titleChars})
+		report(IssueTitleTooLong, map[string]any{"length": titleChars, "title": page.Title})
 	case titleChars < TitleMinChars:
-		report(IssueTitleTooShort, map[string]any{"length": titleChars})
+		report(IssueTitleTooShort, map[string]any{"length": titleChars, "title": page.Title})
 	}
 
 	descriptionChars := utf8.RuneCountInString(page.MetaDescription)
@@ -195,9 +192,9 @@ func runPageReporters(page CrawledPageResult) []DetectedIssue {
 	case page.MetaDescription == "":
 		report(IssueMissingMetaDescription, nil)
 	case descriptionChars > MetaDescriptionMaxChars:
-		report(IssueMetaDescriptionTooLong, map[string]any{"length": descriptionChars})
+		report(IssueMetaDescriptionTooLong, map[string]any{"length": descriptionChars, "description": page.MetaDescription})
 	case descriptionChars < MetaDescriptionMinChars:
-		report(IssueMetaDescriptionTooShort, map[string]any{"length": descriptionChars})
+		report(IssueMetaDescriptionTooShort, map[string]any{"length": descriptionChars, "description": page.MetaDescription})
 	}
 
 	switch {
@@ -206,15 +203,15 @@ func runPageReporters(page CrawledPageResult) []DetectedIssue {
 	case page.H1Count > 1:
 		report(IssueMultipleH1, map[string]any{"h1Count": page.H1Count})
 	}
-	if hasHeadingLevelSkip(page.HeadingOrder) {
-		report(IssueHeadingOrderSkip, nil)
+	if from, to, ok := headingLevelSkip(page.HeadingOrder); ok {
+		report(IssueHeadingOrderSkip, map[string]any{"jump": fmt.Sprintf("H%d → H%d", from, to)})
 	}
 
 	if page.IsIndexable && page.WordCount < thinContentWords {
 		report(IssueThinContent, map[string]any{"wordCount": page.WordCount})
 	}
 	if page.ImagesMissingAlt > 0 {
-		report(IssueImagesMissingAlt, map[string]any{"imagesMissingAlt": page.ImagesMissingAlt, "imagesTotal": page.ImagesTotal})
+		report(IssueImagesMissingAlt, map[string]any{"imagesMissingAlt": page.ImagesMissingAlt, "imagesTotal": page.ImagesTotal, "images": imagesWithoutAlt(page.Images)})
 	}
 
 	if page.IsIndexable && len(page.Links) == 0 {
@@ -224,14 +221,35 @@ func runPageReporters(page CrawledPageResult) []DetectedIssue {
 	return issues
 }
 
-// hasHeadingLevelSkip reports whether the heading order skips a level.
-func hasHeadingLevelSkip(headingOrder []int) bool {
+// headingLevelSkip returns the first place the heading order skips a level,
+// such as an H2 followed by an H4.
+func headingLevelSkip(headingOrder []int) (from, to int, ok bool) {
 	for i := 1; i < len(headingOrder); i++ {
 		if headingOrder[i] > headingOrder[i-1]+1 {
-			return true
+			return headingOrder[i-1], headingOrder[i], true
 		}
 	}
-	return false
+	return 0, 0, false
+}
+
+// imagesWithoutAlt lists the images counted as missing alt text (the same
+// rules as applyAnalysis), so the writer knows which ones to describe.
+func imagesWithoutAlt(images []ImageRef) []string {
+	sources := []string{}
+	for _, image := range images {
+		role := strings.ToLower(image.Role)
+		if image.AltPresent || role == "presentation" || role == "none" ||
+			strings.EqualFold(image.AriaHidden, "true") || isTrackingPixel(image.Width, image.Height) || image.Src == "" {
+			continue
+		}
+		if !slices.Contains(sources, image.Src) {
+			sources = append(sources, image.Src)
+		}
+		if len(sources) == siteIssueSample {
+			break
+		}
+	}
+	return sources
 }
 
 // nullable returns nil for an empty string so the JSON details omit it, mirroring

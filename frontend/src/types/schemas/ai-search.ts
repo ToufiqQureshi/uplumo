@@ -268,6 +268,16 @@ export const promptExplorerModelResultSchema = z.discriminatedUnion("status", [
     text: z.string(),
     citations: z.array(promptExplorerCitationSchema),
     fanOutQueries: z.array(z.string()),
+    // Pages the model found while searching but did not cite.
+    pagesRead: z
+      .array(
+        z.object({
+          url: z.string().regex(/^https?:\/\//),
+          domain: z.string(),
+          title: z.string(),
+        }),
+      )
+      .default([]),
     brandMentioned: z.boolean().nullable(),
     outputTokens: z.number().int().nonnegative().nullable(),
     webSearch: z.boolean(),

@@ -121,6 +121,8 @@ export const auditResultsSchema = z.object({
     status: z.enum(["running", "completed", "failed"]),
     pagesCrawled: z.number(),
     pagesTotal: z.number(),
+    /** The crawl reached every page it found (null on older audits). */
+    crawlComplete: z.boolean().nullish(),
     startedAt: z.string(),
     completedAt: nullableString,
     config: auditConfigSchema,

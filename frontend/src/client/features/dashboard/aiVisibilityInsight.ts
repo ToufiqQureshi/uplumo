@@ -22,6 +22,25 @@ export function latestChecks<T extends Run>(runs: T[]): [T?, T?] {
   return [usable[0], usable[1]];
 }
 
+/** A check is queued or running, so its result is on the way. */
+export function checkPending(runs: { status: string }[]): boolean {
+  return runs.some((r) => r.status === "queued" || r.status === "running");
+}
+
+/**
+ * Why there is no check with answers yet: nothing saved ("setup"), questions
+ * saved but never checked ("saved"), a check on its way ("running"), or the
+ * last check got no answers ("failed").
+ */
+export function noCheckYet(
+  configuration: { prompts: unknown[] } | null,
+  runs: { status: string }[],
+): "setup" | "saved" | "running" | "failed" {
+  if (!configuration || configuration.prompts.length === 0) return "setup";
+  if (checkPending(runs)) return "running";
+  return runs.length > 0 ? "failed" : "saved";
+}
+
 /** The domains AI cited instead of you, most cited first. */
 export function citedInstead(answers: TrackingAnswer[], limit = 3) {
   const counts = new Map<string, number>();

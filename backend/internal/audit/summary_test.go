@@ -33,7 +33,8 @@ func TestLatestIssueSummaryCountsPagesAndLeavesOutIgnored(t *testing.T) {
 			($1||'-4', $1, 'https://example.com/c', 'missing_title', 'critical'),
 			($1||'-5', $1, 'https://example.com/a', 'thin_content', 'warning'),
 			($1||'-6', $1, 'https://example.com/b', 'thin_content', 'warning'),
-			($1||'-7', $1, 'https://example.com/c', 'thin_content', 'warning')`, []any{latest}},
+			($1||'-7', $1, 'https://example.com/c', 'thin_content', 'warning'),
+			($1||'-8', $1, 'https://example.com/', 'external-checks-pending', 'info')`, []any{latest}},
 		{`INSERT INTO go_audit_issues (id, audit_id, page_url, issue_type, severity) VALUES ($1||'-1', $1, 'https://example.com/z', 'broken_link', 'critical')`, []any{older}},
 		{`INSERT INTO go_audit_issues_ignored (id, project_id, issue_type, page_url) VALUES ($1, $2, 'missing_title', 'https://example.com/c')`, []any{"ign-" + suffix(t), projectID}},
 	} {
@@ -48,8 +49,9 @@ func TestLatestIssueSummaryCountsPagesAndLeavesOutIgnored(t *testing.T) {
 	if got.AuditID != latest || got.Pages != 42 || len(got.Issues) != 2 {
 		t.Fatalf("summary = %+v", got)
 	}
-	// Critical comes first even with fewer pages; the ignored page and the
-	// duplicate row on page a are not counted.
+	// Critical comes first even with fewer pages; the ignored page, the
+	// duplicate row on page a and the "checks still queued" status row are
+	// not counted.
 	if got.Issues[0].IssueType != "missing_title" || got.Issues[0].Pages != 2 || got.Issues[1].IssueType != "thin_content" || got.Issues[1].Pages != 3 {
 		t.Fatalf("issues = %+v", got.Issues)
 	}

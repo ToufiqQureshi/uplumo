@@ -2,6 +2,11 @@
 
 - **No credits, no Uplumo cost.** Only the customer's own platform API is
   called. Nothing runs on a timer.
+- **No promise before the review.** Wix and Shopify apps need the
+  platform's review before real customers can install them, so until a
+  platform is in `SITE_FIX_LIVE_PLATFORMS` the screen calls it coming soon
+  and the server refuses to start its install. Staff can still install, to
+  test. Webflow needs no review.
 - **Paid plans only.** Starting an install, finishing it and every read and
   write of a website need the `Publishing` feature.
 - **Nothing is lost.** Each changed field stores the value it replaced.
@@ -20,9 +25,13 @@
   an exact `myshopify.com` host are required; Wix's instance is trusted only
   inside a fresh `signedInstance` signed with the app secret.
 - **A spent refresh token never locks a store out.** Shopify refresh tokens
-  work once, so rotation is serialized and the new pair stored at once.
+  work once, so rotation is serialized and the new pair stored at once; if
+  storing fails, the next request stores it before using it.
 - **Secrets stay on the server.** Encrypted at rest, never returned, never
   logged; platform error bodies are drained and never shown.
 - **Same ranges as the audit.** Lengths are counted in characters so
   non-Latin titles are judged fairly.
 - **Workspace scope.** Every query is keyed by organization and project.
+- **Only the connected site.** A Webflow token can reach several sites, so
+  every page read checks the page's `siteId` against the connected site
+  before anything is written.

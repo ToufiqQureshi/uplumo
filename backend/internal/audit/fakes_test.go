@@ -93,7 +93,7 @@ func (m *memoryStore) UpdateAuditProgress(_ context.Context, auditID, workflowIn
 	return nil
 }
 
-func (m *memoryStore) CompleteAudit(_ context.Context, auditID, _ string, pagesCrawled, pagesTotal int) error {
+func (m *memoryStore) CompleteAudit(_ context.Context, auditID, _ string, pagesCrawled int, crawlComplete bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	audit, ok := m.audits[auditID]
@@ -103,7 +103,9 @@ func (m *memoryStore) CompleteAudit(_ context.Context, auditID, _ string, pagesC
 	completed := time.Unix(1, 0)
 	audit.Status = "completed"
 	audit.PagesCrawled = pagesCrawled
-	audit.PagesTotal = pagesTotal
+	audit.PagesTotal = pagesCrawled
+	audit.CrawlComplete = &crawlComplete
+	audit.LighthouseTotal = audit.LighthouseCompleted + audit.LighthouseFailed
 	audit.CompletedAt = &completed
 	m.audits[auditID] = audit
 	m.completedCalls++

@@ -44,6 +44,7 @@ var (
 	ErrNoPublish       = errors.New("this platform publishes changes by itself")
 	ErrNotEditable     = errors.New("this page's title and description come from a template")
 	ErrPlatformMissing = errors.New("this platform is not set up on this server")
+	ErrComingSoon      = errors.New("this platform's app is not open to customers yet")
 )
 
 // ValidationError is input the customer must correct.

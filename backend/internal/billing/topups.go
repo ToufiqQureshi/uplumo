@@ -50,11 +50,22 @@ var errTopUpPending = errors.New("a checkout is already being prepared; try agai
 var errTopUpUnavailable = errors.New("this pack is unavailable")
 var errTopUpPlan = errors.New("your plan does not include this pack")
 
+// errTopUpUnlimited: a staff workspace already has everything without
+// limits, so a pack would take money for nothing.
+var errTopUpUnlimited = errors.New("this workspace has no limits, so it needs no pack")
+
 // TopUpOffers lists the packs orgID's plan may buy, and none while payments
-// are not configured.
+// are not configured or for a staff workspace, which has no limits.
 func (s *Service) TopUpOffers(ctx context.Context, orgID string) ([]plans.Pack, error) {
 	offers := []plans.Pack{}
 	if !s.PaymentsConfigured() {
+		return offers, nil
+	}
+	status, err := s.Status(ctx, orgID)
+	if err != nil {
+		return nil, err
+	}
+	if status.Unlimited {
 		return offers, nil
 	}
 	definition, err := s.entitlement(ctx, orgID)
@@ -81,6 +92,13 @@ func (s *Service) CheckoutTopUp(ctx context.Context, org, packID, currency strin
 	p, ok := plans.GetPack(packID)
 	if !ok || p.Price(currency) <= 0 || (currency == plans.USD && !s.sellsUSD) {
 		return TopUpCheckout{}, errTopUpUnavailable
+	}
+	status, err := s.Status(ctx, org)
+	if err != nil {
+		return TopUpCheckout{}, err
+	}
+	if status.Unlimited {
+		return TopUpCheckout{}, errTopUpUnlimited
 	}
 	allowed, err := s.Allows(ctx, org, p.Feature)
 	if err != nil {

@@ -141,6 +141,7 @@ export const googleProviders: Record<GoogleProvider, ProviderConfig> = {
       ["searchSitemaps", projectId],
       ["dashboardActivation", projectId],
       ["dashboardGscReport", projectId],
+      ["ga4SearchPages", projectId],
     ],
   },
   ga4: {
@@ -174,6 +175,7 @@ export const googleProviders: Record<GoogleProvider, ProviderConfig> = {
       ["ga4Report", projectId],
       ["ga4Metadata", projectId],
       ["ga4Compatibility", projectId],
+      ["ga4SearchPages", projectId],
     ],
   },
 };

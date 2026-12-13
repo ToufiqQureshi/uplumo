@@ -80,6 +80,11 @@ type Config struct {
 	WixShareURLID       string
 	ShopifyClientID     string
 	ShopifyClientSecret string
+	// SiteFixLivePlatforms are the app-install platforms (wix, shopify)
+	// whose app is approved and listed, so customers may connect them.
+	// Until then the screen shows them as coming soon; staff can still
+	// install, to test.
+	SiteFixLivePlatforms []string
 	// Loops templates for the sign-up verification and password reset emails.
 	LoopsVerifyEmailTemplateID   string
 	LoopsResetPasswordTemplateID string
@@ -211,6 +216,13 @@ func Load(getenv func(string) string) (Config, error) {
 		port = parsed
 	}
 
+	var siteFixLive []string
+	for p := range strings.SplitSeq(getenv("SITE_FIX_LIVE_PLATFORMS"), ",") {
+		if p = strings.ToLower(strings.TrimSpace(p)); p != "" {
+			siteFixLive = append(siteFixLive, p)
+		}
+	}
+
 	var staffEmails []string
 	for email := range strings.SplitSeq(getenv("STAFF_EMAILS"), ",") {
 		if email = strings.ToLower(strings.TrimSpace(email)); email != "" {
@@ -278,6 +290,7 @@ func Load(getenv func(string) string) (Config, error) {
 		WixShareURLID:                strings.TrimSpace(getenv("WIX_SHARE_URL_ID")),
 		ShopifyClientID:              strings.TrimSpace(getenv("SHOPIFY_CLIENT_ID")),
 		ShopifyClientSecret:          strings.TrimSpace(getenv("SHOPIFY_CLIENT_SECRET")),
+		SiteFixLivePlatforms:         siteFixLive,
 		LoopsVerifyEmailTemplateID:   strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_VERIFY_EMAIL_ID")),
 		LoopsResetPasswordTemplateID: strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_RESET_PASSWORD_ID")),
 		TurnstileSecretKey:           strings.TrimSpace(getenv("TURNSTILE_SECRET_KEY")),

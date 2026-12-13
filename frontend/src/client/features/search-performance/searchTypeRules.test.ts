@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  emptyReportReason,
   hasNoDataForSearchType,
   noDataForSearchTypeMessage,
   resolveTab,
@@ -118,5 +119,21 @@ describe("search types with no data", () => {
     expect(noDataForSearchTypeMessage("webMultimodal")).toBe(
       "Google has no Google Lens data for this site in this period.",
     );
+  });
+});
+
+describe("why a report is empty", () => {
+  it("blames the brand filter first, then the search type, never other filters", () => {
+    expect(emptyReportReason("web", 0, 0, { brand: "BRANDED" })).toBe("brand");
+    expect(
+      emptyReportReason("image", 0, 0, {
+        brand: "NON_BRANDED",
+        country: "ind",
+      }),
+    ).toBe("brand");
+    expect(emptyReportReason("discover", 0, 0, {})).toBe("type");
+    expect(emptyReportReason("discover", 0, 0, { country: "ind" })).toBeNull();
+    expect(emptyReportReason("web", 0, 0, {})).toBeNull();
+    expect(emptyReportReason("web", 0, 3, { brand: "BRANDED" })).toBeNull();
   });
 });

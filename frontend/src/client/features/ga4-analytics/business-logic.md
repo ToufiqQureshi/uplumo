@@ -32,3 +32,9 @@
   Empty cards are hidden.
 - **Honest numbers.** When Google samples, thresholds or restricts data
   (`limitedData`), the screen says so; restricted metrics show "—", not 0.
+- **Search pages are judged per page, not per keyword.** Analytics never
+  says which search a visitor typed, so the card never claims a keyword
+  brought a lead. A page is judged only with 10+ search clicks and 10+
+  organic visits; "no key events" is said only when the site records key
+  events at all; "converts well" needs twice the site's organic rate. Both
+  sources read the same days, so clicks and visits are comparable.

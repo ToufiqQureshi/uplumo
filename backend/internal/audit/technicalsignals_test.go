@@ -45,7 +45,6 @@ func TestTechnicalPageChecks(t *testing.T) {
 		{"internal nofollow", func(p *CrawledPageResult) {
 			p.Links = []PageLink{{TargetURL: "https://hotel.example/a", IsInternal: true, IsNofollow: true}}
 		}, IssueInternalNofollow},
-		{"missing HSTS", func(p *CrawledPageResult) { p.AI.HSTS = new(false) }, IssueMissingHSTS},
 		{"hreflang self", func(p *CrawledPageResult) {
 			p.Technical.Hreflangs = []HreflangTarget{{Language: "x-default", URL: "https://hotel.example/other"}}
 		}, IssueHreflangNoSelf},

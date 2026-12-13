@@ -368,3 +368,46 @@ describe("questionInsights", () => {
     expect(q.engines.every((e) => e.excerpt === "")).toBe(true);
   });
 });
+
+describe("questionInsights pages", () => {
+  it("counts a cited page once though ChatGPT spells its link two ways", () => {
+    // Seen live 12 Dec 2026: the cited link carries utm_source and only the
+    // domain as its title; the search result has the bare link and the title.
+    const [q] = questionInsights(
+      [
+        answer("chat_gpt", false, {
+          citations: [
+            cite("https://otterly.ai/?utm_source=chatgpt.com", "otterly.ai"),
+            cite("https://www.rival.example/best-tools?utm_source=chatgpt.com"),
+          ],
+          details: {
+            searchResults: [
+              {
+                url: "https://otterly.ai/",
+                domain: "otterly.ai",
+                title: "Otterly AI: AI Search Monitoring",
+              },
+              {
+                url: "https://rival.example/best-tools/",
+                domain: "rival.example",
+                title: "Best tools 2026",
+              },
+              {
+                url: "https://rival.example/best-tools?page=2",
+                domain: "rival.example",
+                title: "Best tools 2026, page 2",
+              },
+            ],
+          },
+        }),
+      ],
+      config,
+    );
+    expect(q.pages.map((p) => [p.domain, p.title, p.cited])).toEqual([
+      ["otterly.ai", "Otterly AI: AI Search Monitoring", true],
+      ["rival.example", "Best tools 2026", true],
+      ["rival.example", "Best tools 2026, page 2", false],
+    ]);
+    expect(q.reasons[1]?.text).toContain("none of the 3 pages");
+  });
+});

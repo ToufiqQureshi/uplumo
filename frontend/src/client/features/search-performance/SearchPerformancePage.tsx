@@ -19,6 +19,7 @@ import { GoogleConnectionCard } from "@/client/features/integrations/GoogleConne
 import {
   ChangePropertyButton,
   isPropertyAccessError,
+  NoBrandDataCard,
   NoDataForTypeCard,
 } from "@/client/features/search-performance/SearchPerformanceNotices";
 import { SearchPerformanceLoadingState } from "@/client/features/search-performance/SearchPerformanceLoadingState";
@@ -45,7 +46,7 @@ import {
 } from "@/client/features/search-performance/searchPerformanceQueries";
 import { buildSearchInsights } from "@/client/features/search-performance/searchInsights";
 import {
-  hasNoDataForSearchType,
+  emptyReportReason,
   resolveTab,
   searchTypeHasPosition,
   searchTypeHasQueries,
@@ -68,6 +69,7 @@ function activeFilterCount(
     Number(Boolean(filters.queryFilter)) +
     Number(Boolean(country)) +
     Number(Boolean(device)) +
+    Number(Boolean(search.brand && !search.queryText)) +
     Number(Boolean(searchType && searchType !== "web")) +
     Number(
       Boolean(startDate && endDate) ||
@@ -180,6 +182,7 @@ export function SearchPerformancePage({
       queryMatch: undefined,
       country: undefined,
       device: undefined,
+      brand: undefined,
       range: undefined,
       startDate: undefined,
       endDate: undefined,
@@ -225,19 +228,14 @@ export function SearchPerformancePage({
     </section>
   );
 
-  const noDataForType =
-    report?.connected === true &&
-    hasNoDataForSearchType(
-      searchType,
-      report.totals.impressions,
-      report.prevTotals.impressions,
-      Boolean(
-        textFilters.pageFilter ||
-        textFilters.queryFilter ||
-        search.country ||
-        filterInput.device,
-      ),
-    );
+  const emptyReason = report?.connected
+    ? emptyReportReason(
+        searchType,
+        report.totals.impressions,
+        report.prevTotals.impressions,
+        filterInput,
+      )
+    : null;
 
   const insights = report?.connected
     ? buildSearchInsights(report, {
@@ -342,7 +340,13 @@ export function SearchPerformancePage({
 
             {reportQuery.isPlaceholderData ? (
               <SearchPerformanceLoadingState />
-            ) : noDataForType ? (
+            ) : emptyReason === "brand" ? (
+              <NoBrandDataCard
+                onShowAll={() =>
+                  onSearchChange({ page: undefined, brand: undefined })
+                }
+              />
+            ) : emptyReason === "type" ? (
               <NoDataForTypeCard
                 searchType={searchType}
                 onBackToWeb={() =>

@@ -1,5 +1,7 @@
 import {
+  GSC_BRANDS,
   GSC_DEVICES,
+  type GscBrand,
   GSC_SEARCH_TYPES,
   type SearchPerformanceDevice,
   type SearchPerformanceSearch,
@@ -25,6 +27,7 @@ import { countryName } from "@/client/lib/countryNames";
 import {
   SEARCH_TYPE_LABELS,
   searchTypeHasDevices,
+  searchTypeHasQueries,
 } from "@/client/features/search-performance/searchTypeRules";
 
 const DEVICE_LABELS: Record<SearchPerformanceDevice, string> = {
@@ -44,6 +47,61 @@ const SEARCH_TYPE_OPTIONS = GSC_SEARCH_TYPES.map((value) => ({
 // Sentinel for "no filter" in the selects; never written to the URL.
 const ALL = "ALL";
 const DEVICE_ITEMS = [{ value: ALL, label: "All devices" }, ...DEVICE_OPTIONS];
+const BRAND_ITEMS = [
+  { value: ALL, label: "All searches" },
+  { value: "BRANDED", label: "Brand searches" },
+  { value: "NON_BRANDED", label: "Non-brand searches" },
+];
+
+function isBrand(value: string): value is GscBrand {
+  return GSC_BRANDS.some((option) => option === value);
+}
+
+/** Google's brand split of searches. Google refuses it together with a
+ *  keyword filter, so it is off while one is set. */
+function BrandSelect({
+  search,
+  onSearchChange,
+}: {
+  search: SearchPerformanceSearch;
+  onSearchChange: (update: Partial<SearchPerformanceSearch>) => void;
+}) {
+  const blocked = Boolean(search.queryText);
+  return (
+    <Select
+      items={BRAND_ITEMS}
+      value={blocked ? ALL : (search.brand ?? ALL)}
+      disabled={blocked}
+      onValueChange={(value) => {
+        if (value == null) return;
+        onSearchChange({
+          page: undefined,
+          brand: isBrand(value) ? value : undefined,
+        });
+      }}
+    >
+      <SelectTrigger
+        size="sm"
+        className="w-44"
+        aria-label="Brand filter"
+        title={
+          blocked
+            ? "Google can't split brand searches while a keyword filter is set"
+            : "Searches for your brand name, or everything else, as Google sorts them"
+        }
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {BRAND_ITEMS.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
 
 function isDevice(value: string): value is SearchPerformanceDevice {
   return GSC_DEVICES.some((option) => option === value);
@@ -123,6 +181,9 @@ export function SearchPerformanceSelects({
           ))}
         </SelectContent>
       </Select>
+      {searchTypeHasQueries(searchType) ? (
+        <BrandSelect search={search} onSearchChange={onSearchChange} />
+      ) : null}
       {searchTypeHasDevices(searchType) ? (
         <Select
           items={DEVICE_ITEMS}

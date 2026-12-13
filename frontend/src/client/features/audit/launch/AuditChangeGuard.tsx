@@ -49,6 +49,8 @@ export function AuditChangeGuard({
   const older = results[1]?.data;
   const newer = results[0]?.data;
   const diff = older && newer ? compareAuditResults(older, newer) : null;
+  // Nothing to compare until two crawls of the same start URL exist.
+  if (pair.length < 2) return null;
 
   return (
     <Card>
@@ -62,30 +64,23 @@ export function AuditChangeGuard({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {pair.length < 2 ? (
+        <div className="flex flex-wrap items-center gap-3">
           <p className="text-sm text-muted-foreground">
-            Run two completed audits with the same start URL to see SEO changes
-            here.
+            {formatDate(pair[1].startedAt)} → {formatDate(pair[0].startedAt)}
           </p>
-        ) : (
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="text-sm text-muted-foreground">
-              {formatDate(pair[1].startedAt)} → {formatDate(pair[0].startedAt)}
-            </p>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setComparing(true)}
-              disabled={isLoading}
-            >
-              {isLoading
-                ? "Comparing…"
-                : comparing
-                  ? "Refresh comparison"
-                  : "Compare audits"}
-            </Button>
-          </div>
-        )}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setComparing(true)}
+            disabled={isLoading}
+          >
+            {isLoading
+              ? "Comparing…"
+              : comparing
+                ? "Refresh comparison"
+                : "Compare audits"}
+          </Button>
+        </div>
         {hasError ? (
           <p role="alert" className="text-sm text-destructive">
             Could not load both audits. Try again; your saved audit data is

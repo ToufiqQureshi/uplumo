@@ -266,10 +266,11 @@ func TestAssets(t *testing.T) {
 	s := newSite(t, &url.URL{Scheme: "https", Host: "uplumo.com"})
 	page := get(s.ServeLanding, "/", nil).Body.String() + get(s.ServePricing, "/pricing", nil).Body.String()
 	refs := assetURL.FindAllString(page, -1)
+	videos := 0
 	if len(refs) < 3 {
 		t.Fatalf("pages reference %d assets, want the logo, the font and the social card", len(refs))
 	}
-	wantType := map[string]string{".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".js": "text/javascript; charset=utf-8"}
+	wantType := map[string]string{".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".js": "text/javascript; charset=utf-8", ".mp4": "video/mp4", ".webp": "image/webp"}
 	for _, ref := range refs {
 		rec := get(s.ServeAsset, ref, nil)
 		ext := ref[strings.LastIndex(ref, "."):strings.Index(ref, "?")]
@@ -282,6 +283,23 @@ func TestAssets(t *testing.T) {
 		if got := rec.Header().Get("Cache-Control"); got != "public, max-age=31536000, immutable" {
 			t.Errorf("%s: Cache-Control = %q", ref, got)
 		}
+		// Safari plays a video only when the server answers byte ranges.
+		if ext == ".mp4" {
+			videos++
+			part := get(s.ServeAsset, ref, http.Header{"Range": {"bytes=0-1"}})
+			if part.Code != http.StatusPartialContent || part.Body.Len() != 2 {
+				t.Errorf("%s: range request = %d, %d bytes", ref, part.Code, part.Body.Len())
+			}
+		}
+	}
+	if !strings.Contains(contentSecurityPolicy, "media-src 'self'") {
+		t.Error("the page policy blocks the tour video")
+	}
+	if !strings.Contains(page, `poster="/site/product/tour-poster.webp?v=`) {
+		t.Error("the tour video has no poster, so a phone that blocks autoplay shows a black box")
+	}
+	if videos != 2 {
+		t.Errorf("landing references %d tour videos, want the wide and the tall one", videos)
 	}
 
 	stale := get(s.ServeAsset, "/site/logo.svg?v=0000000000000000", nil)

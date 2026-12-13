@@ -7,7 +7,10 @@ import {
   getSearchSitemaps,
 } from "@/client/features/search-performance/searchPerformanceApi";
 import { compareDatesFromSearch } from "@/client/features/search-performance/searchDateRange";
-import { searchTypeHasDevices } from "@/client/features/search-performance/searchTypeRules";
+import {
+  searchTypeHasDevices,
+  searchTypeHasQueries,
+} from "@/client/features/search-performance/searchTypeRules";
 import type {
   searchPerformanceInputSchema,
   SearchPerformanceBreakdown,
@@ -40,6 +43,11 @@ export function buildFilterInput(
       ? { device: search.device }
       : {}),
     ...(search.country ? { country: search.country } : {}),
+    // Google has no brand split without keywords, and refuses it together
+    // with a keyword filter: the brand is not sent then.
+    ...(search.brand && searchTypeHasQueries(searchType) && !search.queryText
+      ? { brand: search.brand }
+      : {}),
   };
 }
 
