@@ -853,7 +853,9 @@ func rankCompetitors(r *Rankings, o WidgetOptions) *tableView {
 		seen := map[string]int{}
 		for _, row := range r.Rows {
 			for _, c := range row.Competitors {
-				seen[c.Domain]++
+				if d := evidenceDomain(c.Domain); d != "" {
+					seen[d]++
+				}
 			}
 		}
 		for d := range seen {
@@ -916,10 +918,24 @@ func rankGroups(r *Rankings) *tableView {
 	return out
 }
 
+// moveSize is how far a keyword moved; one that entered or left the top 100
+// counts from position 101, so it ranks with the biggest moves.
+func moveSize(r RankRow) int {
+	const outside = 101
+	now, before := outside, outside
+	if r.Position != nil {
+		now = *r.Position
+	}
+	if r.Previous != nil {
+		before = *r.Previous
+	}
+	return abs(before - now)
+}
+
 func rankMovers(r *Rankings, limit int) *tableView {
 	rows := slices.Clone(r.Rows)
 	rows = slices.DeleteFunc(rows, func(row RankRow) bool { return rankMove(row).Text == "" || rankMove(row).Tone == "flat" })
-	slices.SortStableFunc(rows, func(a, b RankRow) int { return abs(b.Change()) - abs(a.Change()) })
+	slices.SortStableFunc(rows, func(a, b RankRow) int { return moveSize(b) - moveSize(a) })
 	out := &tableView{Head: []colView{{Label: "Keyword"}, {Label: "Position", Num: true}, {Label: "Change", Num: true}}}
 	for _, row := range firstN(rows, limit) {
 		out.Rows = append(out.Rows, rowView{Cells: []cellView{{Text: row.Keyword}, {Text: positionText(row.Position), Num: true}, {Badge: rankMove(row), Num: true}}})

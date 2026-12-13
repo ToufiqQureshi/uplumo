@@ -62,14 +62,15 @@ type Service struct {
 	Site      SiteSource
 	Rankings  RankSource
 	Analytics func(context.Context, string, Period) (*AnalyticsSnapshot, error)
-	AI        func(context.Context, string, string) (*AIVisibility, error)
-	Local     func(context.Context, string, string, time.Time) (*LocalVisibility, error)
-	Reports   ReportSaver
-	Branding  func(ctx context.Context, organizationID string) (branding.Branding, bool, error)
-	Logger    *slog.Logger
-	Now       func() time.Time
-	flight    singleflight.Group
-	cache     dataCache
+	// AI reads the newest AI visibility check finished before asOf (zero: the newest).
+	AI       func(ctx context.Context, organizationID, projectID string, asOf time.Time) (*AIVisibility, error)
+	Local    func(context.Context, string, string, time.Time) (*LocalVisibility, error)
+	Reports  ReportSaver
+	Branding func(ctx context.Context, organizationID string) (branding.Branding, bool, error)
+	Logger   *slog.Logger
+	Now      func() time.Time
+	flight   singleflight.Group
+	cache    dataCache
 }
 
 // Author is the signed-in member who clicked "Create report".
@@ -321,14 +322,18 @@ func (s *Service) loadSection(ctx context.Context, organizationID, projectID str
 		if s.AI == nil {
 			return nil, empty
 		}
-		data, err := s.AI(ctx, organizationID, projectID)
+		data, err := s.AI(ctx, organizationID, projectID, s.checksAsOf(p))
 		return s.outcome(ctx, data, err, "AI Visibility", empty)
 	case SectionLocal:
 		const empty = "No Google Maps, profile or reviews checks have been saved yet."
 		if s.Local == nil {
 			return nil, empty
 		}
-		data, err := s.Local(ctx, organizationID, projectID, s.now().UTC())
+		before := s.checksAsOf(p)
+		if before.IsZero() {
+			before = s.now().UTC()
+		}
+		data, err := s.Local(ctx, organizationID, projectID, before)
 		return s.outcome(ctx, data, err, "Local Visibility", empty)
 	case SectionRankings, SectionCompetitors:
 		const empty = "No keyword has a saved rank check yet. Add keywords in Rank Tracking first."
@@ -654,7 +659,7 @@ func (s *Service) Options(ctx context.Context, organizationID, projectID string,
 	return out, nil
 }
 
-// checksAsOf limits saved audits, backlink snapshots and rank checks to those taken by the
+// checksAsOf limits saved audits, backlink snapshots, rank, AI and local checks to those taken by the
 // end of a past period, so an October report never shows a November audit. A
 // period that runs to the latest day with search data uses the newest check
 // (zero time), because a check run in the last few days is still current.

@@ -640,7 +640,7 @@ func (f *failingShare) Share(context.Context, string, string) (reports.Metadata,
 func TestOptionsListTheProjectsOwnChoices(t *testing.T) {
 	svc := newService(&fakeSearch{data: fullSearch()}, &fakeSaver{})
 	svc.Site = &fakeSite{data: fullSite()}
-	svc.AI = func(context.Context, string, string) (*AIVisibility, error) { return fullAI(), nil }
+	svc.AI = func(context.Context, string, string, time.Time) (*AIVisibility, error) { return fullAI(), nil }
 	got, err := svc.Options(t.Context(), "org", "proj", Input{PeriodDays: 28})
 	if err != nil {
 		t.Fatal(err)
