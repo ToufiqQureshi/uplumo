@@ -153,21 +153,3 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 - Owner confirmed only Webflow is live for Fix-it; Wix and Shopify wait
   on review. Homepage and video say so; the app shows them as "soon" until
   `SITE_FIX_LIVE_PLATFORMS` lists them (staff can still install to test).
-
-### 12 Dec 2026: merged the stack, live QA in Chrome
-
-- Owner: "tu merge kar de, and sab quality ui button data business logic
-  sab kuch test kar"; then "time nai rehta ha ci pe … kaam jaldi karna ha"
-  and "ek baar me ek cheez bugs dundh fix kar … fir aagey jaa". He wants
-  speed: targeted checks, merge, test live; no polling CI to the end.
-- Merged #426–#432, then live-QA fixes: #433 one page counted once (ChatGPT
-  adds utm_source to cited links), #434 dashboard AI card while a check
-  runs, tracker starts from the project's market (was India), no hidden
-  names, #435/#436 analytics "check again" says what it found, #437 one
-  business memory (GrowMy reads the Context page, Context shows GrowMy
-  facts), #438 rank tracking starts with the project's domain, #439 test
-  schema for #437.
-- Not bugs: answer images show as titles on purpose (privacy); the cost
-  hint is hidden only on staff workspaces (not charged).
-- Staff project "Default" now has uplumo.com, one AI tracker (automatic
-  checks off) and two 10-page audits from the QA.
