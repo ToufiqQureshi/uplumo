@@ -1,5 +1,5 @@
 ---
-title: "How to Create a White-Label SEO Report for Clients"
+title: "White-Label SEO Report: How to Build One Clients Understand"
 description: "Build a white-label SEO report clients can understand: choose Search Console and Analytics evidence, explain your work, and share a branded link."
 date: 2026-12-05
 author: James

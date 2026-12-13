@@ -107,6 +107,19 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 
 ## Recent sessions
 
+### 13 Dec 2026: paid plan never ended (billing bug), GSC-led SEO fixes
+
+- Owner: "bug fix kar abhi ke abhi warna me loss me dub jaunga"; then "sab
+  ek PR me daal de, jo tuje lagta ha sab kar". PR #453.
+- Bug: plan stayed Pro forever when the cancel/expiry webhook was missed
+  (2 workspaces, ₹0 paid). Now ends at period end (+3 days if renewing);
+  lapsed workspace can re-subscribe (old sub cancelled first); staff stats
+  use the same rule.
+- GSC (28 days): 21.5k impressions, 18 clicks, avg position ~50; most from
+  rank-tracker and white-label queries. Titles, descriptions, links fixed.
+- Open asks: merge #453? zero the two lapsed workspaces' plan credits?
+  Friend's test account: cancel its Razorpay sub, then delete it.
+
 ### 13 Dec 2026: site audit fixes, top-5 SEO and AEO blogs
 
 - Owner: site audit "kyu achhe se nai karra", reports to SEO/content/dev
@@ -116,8 +129,8 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   and broken JSON-LD checks, PageSpeed table in the dev report).
 - Blogs: new `/blog/best-seo-tools` (3,600/mo US, KD 40) and refreshed
   `best-aeo-tools` with a top-5 table; prices checked 13 Dec.
-- Open asks: Railway vars not set (GOOGLE_TOKEN_ENCRYPTION_KEY,
-  TURNSTILE_SECRET_KEY, RIFZA_MODEL); keep or delete staging services?
+- Railway: staging, Compare-it, Toonframe deleted; Turnstile keys set
+  (owner rotates the secret, then clicks Deploy); OPENROUTER_MODEL removed.
 
 ### 13 Dec 2026: homepage "Works with" strip, Shopify/Wix/Webflow blog
 
@@ -143,16 +156,3 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   the same PR: `/blog/ai-content-optimization` (210/mo US, KD 20). PR #447.
 - Open: merge #447 needs his yes. Before 21 Dec, 6 other SERP callers must
   pin `resolve_poisoned_results: false` or their cost passes the ceilings.
-
-### 13 Dec 2026: reports bug hunt
-
-- Owner: "Reports bekkar ha, UI bekkar" → asked for a redesign (exec
-  summary first, AI visibility + competitor pages, inline edit). Then:
-  "Reports me bugs dhundh and sab fix kar, upgradations laa".
-- Fixed: past-month reports showed later AI/local checks; "not connected"
-  stuck 30 min in builder; New/Lost keywords cut from movers; www vs bare
-  competitor shown twice.
-- #446 merged. Owner then: "sab kar, wait mat kar" → light style chosen;
-  new report order (Summary, AI, Rankings vs competitors, then detail),
-  red/green competitor grid, cleaner cards and table headers.
-- Open (owner): spendguard per-workspace daily cap: keep or remove?

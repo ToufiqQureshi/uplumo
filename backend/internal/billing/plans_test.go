@@ -17,6 +17,7 @@ var tierPlanIDs = map[string]string{PlanBasic: "plan_tier_basic", PlanPro: "plan
 // sellTiers makes the fixture sell all three plans.
 func (f *fixture) sellTiers() {
 	f.svc = NewPlanService(f.pool, f.svc.razorpay, tierPlanIDs, testWebhookSecret)
+	f.svc.now = func() time.Time { return f.clock }
 }
 
 // eventOnPlan is f.event for a subscription to plan.
@@ -112,6 +113,7 @@ func TestCheckoutRefusesAPlanThatIsNotSold(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(ctx, t)
 	f.svc = NewPlanService(f.pool, f.svc.razorpay, map[string]string{PlanPro: "plan_tier_pro", plans.Business: ""}, testWebhookSecret)
+	f.svc.now = func() time.Time { return f.clock }
 
 	for _, plan := range []string{PlanBasic, plans.Business, PlanFree, "agency", "enterprise", ""} {
 		if _, err := f.svc.CheckoutPlan(ctx, f.org, plan, plans.INR); !errors.Is(err, ErrPlanUnavailable) {

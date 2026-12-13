@@ -66,6 +66,12 @@ const orgNote = "organization_id"
 // customer; a new checkout must not replace one.
 var liveStatuses = []string{"authenticated", "active", "pending", "halted", "paused"}
 
+// renewalGrace is how long a renewing plan stays paid past its period end
+// while the renewal's webhook has not arrived: Razorpay redelivers a failed
+// webhook for 24 hours. After it the plan reads as Free, so a missed
+// cancellation or expiry never leaves a paid plan running for free.
+const renewalGrace = 3 * 24 * time.Hour
+
 // proStatuses are the states that grant the paid plan. "pending" is
 // Razorpay retrying a failed charge, a grace period; "halted" is retries
 // exhausted.
@@ -156,6 +162,8 @@ type Service struct {
 	webhookSecret string
 	staffEmails   []string
 	Forecast      func(context.Context, string, time.Time) (int64, error)
+	// now is the clock that ends a plan at its period end; nil is time.Now.
+	now func() time.Time
 }
 
 // NewService returns a Service that sells only Pro, as the Razorpay plan
@@ -281,8 +289,13 @@ func (s *Service) subscribedStatus(ctx context.Context, orgID string) (Status, e
 	if !found {
 		return Status{Plan: PlanFree, Status: "none"}, nil
 	}
+	status := sub.Status
+	if s.lapsed(sub) {
+		// The provider never told us the plan ended; it ended all the same.
+		status = "expired"
+	}
 	plan := PlanFree
-	if _, sold := plans.Get(sub.Plan); sold && slices.Contains(proStatuses, sub.Status) {
+	if _, sold := plans.Get(sub.Plan); sold && slices.Contains(proStatuses, status) {
 		// A plan that left the catalog (Agency) reads as Free, as it unlocks.
 		plan = sub.Plan
 	}
@@ -292,9 +305,40 @@ func (s *Service) subscribedStatus(ctx context.Context, orgID string) (Status, e
 		periodEnd = &utc
 	}
 	return Status{
-		Plan: plan, Status: sub.Status, Currency: sub.Currency, CurrentPeriodEnd: periodEnd,
-		CancelAtPeriodEnd: sub.CancelAtPeriodEnd && slices.Contains(liveStatuses, sub.Status),
+		Plan: plan, Status: status, Currency: sub.Currency, CurrentPeriodEnd: periodEnd,
+		CancelAtPeriodEnd: sub.CancelAtPeriodEnd && slices.Contains(liveStatuses, status),
 	}, nil
+}
+
+// PaidNowSQL is the SQL condition that the go_billing_subscriptions row
+// named alias pays for its plan now, the same rule as Status and lapsed, for
+// reports that count paying workspaces in SQL.
+func PaidNowSQL(alias string) string {
+	quoted := make([]string, len(proStatuses))
+	for i, status := range proStatuses {
+		quoted[i] = "'" + status + "'"
+	}
+	return fmt.Sprintf(`(%[1]s.status IN (%[2]s) AND (%[1]s.current_period_end IS NULL
+		OR now() < %[1]s.current_period_end + CASE WHEN %[1]s.cancel_at_period_end THEN interval '0' ELSE interval '%[3]d seconds' END))`,
+		alias, strings.Join(quoted, ","), int(renewalGrace.Seconds()))
+}
+
+// lapsed reports whether sub's paid period is over though its stored state
+// still grants the plan: a cancelled plan ends at its period end, a renewing
+// one renewalGrace later when no renewal arrived.
+func (s *Service) lapsed(sub subscription) bool {
+	if sub.CurrentPeriodEnd == nil || !slices.Contains(proStatuses, sub.Status) {
+		return false
+	}
+	end := *sub.CurrentPeriodEnd
+	if !sub.CancelAtPeriodEnd {
+		end = end.Add(renewalGrace)
+	}
+	now := time.Now
+	if s.now != nil {
+		now = s.now
+	}
+	return !now().Before(end)
 }
 
 // IsUnlimited reports whether orgID is a staff workspace.
@@ -502,7 +546,13 @@ func (s *Service) CheckoutPlan(ctx context.Context, orgID, plan, currency string
 		return Checkout{}, fmt.Errorf("checkout for organization %s: %w", orgID, err)
 	}
 	if found && slices.Contains(liveStatuses, current.Status) {
-		return Checkout{}, ErrAlreadySubscribed
+		if !s.lapsed(current) {
+			return Checkout{}, ErrAlreadySubscribed
+		}
+		if err := s.endLapsed(ctx, orgID, current); err != nil {
+			return Checkout{}, fmt.Errorf("checkout for organization %s: %w", orgID, err)
+		}
+		current.Status = "expired"
 	}
 	provider := providerRazorpay
 	if currency == plans.USD {
@@ -556,6 +606,29 @@ func (s *Service) checkoutFor(provider, id string) Checkout {
 		return Checkout{Provider: providerPaddle, TransactionID: id, ClientToken: s.paddle.clientToken}
 	}
 	return Checkout{Provider: providerRazorpay, SubscriptionID: id, KeyID: s.razorpay.KeyID()}
+}
+
+// endLapsed ends a subscription whose paid period is over (see lapsed) before
+// a new checkout replaces it. A renewing one is cancelled at its provider
+// first, so the old and the new subscription can never both charge; one
+// cancelled at period end has already stopped charging.
+func (s *Service) endLapsed(ctx context.Context, orgID string, lapsed subscription) error {
+	if !lapsed.CancelAtPeriodEnd {
+		var stopper subscriptionStopper = razorpayStopper{s.razorpay}
+		if lapsed.Provider == providerPaddle {
+			if s.paddle == nil {
+				return ErrPaymentUnavailable
+			}
+			stopper = paddleStopper{s.paddle.client}
+		}
+		if err := stopper.cancelNow(ctx, lapsed.ID); err != nil {
+			return fmt.Errorf("end lapsed subscription %s: %w: %w", lapsed.ID, ErrPaymentProvider, err)
+		}
+	}
+	if _, err := s.repo.markCancelled(ctx, orgID, lapsed.ID, "expired", false); err != nil {
+		return fmt.Errorf("end lapsed subscription %s: %w", lapsed.ID, err)
+	}
+	return nil
 }
 
 // dropUnpaid cancels an unpaid checkout that a new one replaces.

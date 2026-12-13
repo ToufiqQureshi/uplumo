@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/toufiqqureshi/uplumo/backend/internal/auth"
+	"github.com/toufiqqureshi/uplumo/backend/internal/billing"
 )
 
 // ErrForbidden means the caller is not verified staff.
@@ -73,7 +74,7 @@ func (s *Service) List(ctx context.Context, user auth.User) ([]Customer, error) 
 	rows, err := s.DB.Query(ctx, `
 		SELECT u.id, u.email, coalesce(u.name,''), u.email_verified, EXISTS(SELECT 1 FROM go_user_blocks b WHERE b.user_id=u.id), u.created_at,
 		       coalesce(o.name,''), coalesce(m.role,''),
-		       coalesce(CASE WHEN bs.status IN ('authenticated','active','pending') THEN bs.plan END,'free'),
+		       coalesce(CASE WHEN `+billing.PaidNowSQL("bs")+` THEN bs.plan END,'free'),
 		       coalesce(bs.status,''),
 		       coalesce(sites.n,0), coalesce(sites.domains,'{}'),
 		       EXISTS(SELECT 1 FROM gsc_connections g WHERE g.organization_id=m.organization_id),
