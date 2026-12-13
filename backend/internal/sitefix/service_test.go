@@ -119,7 +119,7 @@ func TestConnectStoresOnlyAnAcceptedTokenEncrypted(t *testing.T) {
 			t.Errorf("%s: err = %v", tc.name, err)
 		}
 	}
-	if st, err := e.svc.Status(t.Context(), e.org, e.proj); err != nil || st.Connection != nil {
+	if st, err := e.svc.Status(t.Context(), e.org, e.proj, false); err != nil || st.Connection != nil {
 		t.Fatalf("a refused connect was stored: %+v %v", st, err)
 	}
 	e.connect(t)
@@ -127,11 +127,11 @@ func TestConnectStoresOnlyAnAcceptedTokenEncrypted(t *testing.T) {
 	if err := e.svc.Repo.DB.QueryRow(t.Context(), `SELECT secret_ciphertext FROM go_site_fix_connections WHERE project_id=$1`, e.proj).Scan(&secret); err != nil || secret != "enc:"+fakeToken {
 		t.Fatalf("stored secret = %q %v", secret, err)
 	}
-	st, err := e.svc.Status(t.Context(), e.org, e.proj)
+	st, err := e.svc.Status(t.Context(), e.org, e.proj, false)
 	if err != nil || st.Connection == nil || st.Connection.SiteURL != "https://acme.com" || !st.Connection.CanPublish || len(st.Platforms) != 1 {
 		t.Fatalf("status = %+v %v", st, err)
 	}
-	if _, err := e.svc.Status(t.Context(), e.otherOrg, e.proj); !errors.Is(err, ErrNotFound) {
+	if _, err := e.svc.Status(t.Context(), e.otherOrg, e.proj, false); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("other workspace status err = %v", err)
 	}
 	if _, err := e.svc.Pages(t.Context(), e.otherOrg, e.proj); !errors.Is(err, ErrNotConnected) {
@@ -262,7 +262,7 @@ func TestPlanGateAndPublish(t *testing.T) {
 	if err := e.svc.Disconnect(t.Context(), e.org, e.proj); err != nil {
 		t.Fatal(err)
 	}
-	if st, _ := e.svc.Status(t.Context(), e.org, e.proj); st.Connection != nil || st.Allowed {
+	if st, _ := e.svc.Status(t.Context(), e.org, e.proj, false); st.Connection != nil || st.Allowed {
 		t.Fatalf("status after disconnect = %+v", st)
 	}
 }

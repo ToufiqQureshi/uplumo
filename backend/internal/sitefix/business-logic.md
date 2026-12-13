@@ -2,6 +2,11 @@
 
 - **No credits, no Uplumo cost.** Only the customer's own platform API is
   called. Nothing runs on a timer.
+- **No promise before the review.** Wix and Shopify apps need the
+  platform's review before real customers can install them, so until a
+  platform is in `SITE_FIX_LIVE_PLATFORMS` the screen calls it coming soon
+  and the server refuses to start its install. Staff can still install, to
+  test. Webflow needs no review.
 - **Paid plans only.** Starting an install, finishing it and every read and
   write of a website need the `Publishing` feature.
 - **Nothing is lost.** Each changed field stores the value it replaced.

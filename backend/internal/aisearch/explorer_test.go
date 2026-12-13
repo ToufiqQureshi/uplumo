@@ -336,3 +336,56 @@ func TestLLMResponseNeverSendsACountryWithoutWebSearch(t *testing.T) {
 		t.Errorf("request %s carries a country with web search off, which every model rejects", body)
 	}
 }
+
+func TestExplorePromptListsPagesReadButNotCited(t *testing.T) {
+	api := newFakeAPI(t)
+	// ChatGPT adds utm_source to the links it cites; its search results
+	// carry the bare address (seen live 12 Dec 2026).
+	reply := answer(true, "Use Acme.", "https://acme.com/review/", "https://acme.com/pricing",
+		"https://www.acme.com/guide?utm_source=chatgpt.com#top", "https://shop.example/item?id=1&utm_source=chatgpt.com")
+	reply["search_results"] = []any{
+		map[string]any{"url": "https://acme.com/review", "title": "Cited with a slash"},
+		map[string]any{"url": "https://acme.com/pricing/", "title": "Cited without one"},
+		map[string]any{"url": "https://ACME.com/guide", "title": "Cited with utm_source and www"},
+		map[string]any{"url": "https://shop.example/item?id=1", "title": "Cited with its own query kept"},
+		map[string]any{"url": "https://shop.example/item?id=2", "title": "Another item"},
+		map[string]any{"url": "https://rival.com/blog", "title": "Rival blog"},
+		map[string]any{"url": "https://rival.com/blog", "title": "Repeated"},
+		map[string]any{"url": "javascript:alert(1)", "title": "Unsafe"},
+		map[string]any{"url": "https://docs.example/गाइड", "title": "मार्गदर्शिका"},
+	}
+	api.on(chatGPTResponsePath, func(int, string) taskReply { return okReply(reply) })
+	svc := newTestService(t, api)
+	ctx, org := context.Background(), newOrg()
+
+	for range 2 { // the second read comes from the cache
+		result, err := svc.ExplorePrompt(ctx, org, "p", promptInput(modelChatGPT))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var urls []string
+		for _, p := range firstSuccess(t, result, 0).PagesRead {
+			urls = append(urls, p.URL)
+		}
+		if len(urls) != 3 || urls[0] != "https://shop.example/item?id=2" || urls[1] != "https://rival.com/blog" || !strings.HasPrefix(urls[2], "https://docs.example/") {
+			t.Errorf("pages read = %v, want item 2, rival.com/blog, then the unicode page", urls)
+		}
+	}
+	if calls := len(api.requestsTo(chatGPTResponsePath)); calls != 1 {
+		t.Errorf("model calls = %d, want 1: pages read come with the answer", calls)
+	}
+}
+
+func TestExplorePromptSendsAnEmptyPagesListWithoutSearchResults(t *testing.T) {
+	result, err := newTestService(t, newFakeAPI(t)).ExplorePrompt(context.Background(), newOrg(), "p", promptInput(modelChatGPT))
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(firstSuccess(t, result, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(encoded), `"pagesRead":[]`) {
+		t.Errorf("answer = %s, want pagesRead as an empty list", encoded)
+	}
+}

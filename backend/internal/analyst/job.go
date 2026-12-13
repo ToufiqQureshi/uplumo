@@ -37,6 +37,9 @@ func (s *Service) Run(ctx context.Context) {
 		if _, err := s.RunDue(ctx); err != nil && ctx.Err() == nil {
 			s.logger().ErrorContext(ctx, "seo analyst briefs failed", "err", err)
 		}
+		if _, err := s.RunReports(ctx); err != nil && ctx.Err() == nil {
+			s.logger().ErrorContext(ctx, "growmy weekly reports failed", "err", err)
+		}
 		if _, err := s.RemindRenewals(ctx); err != nil && ctx.Err() == nil {
 			s.logger().ErrorContext(ctx, "rifza renewal reminders failed", "err", err)
 		}

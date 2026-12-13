@@ -15,6 +15,8 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/gsc"
 	"github.com/toufiqqureshi/uplumo/backend/internal/opportunities"
 	"github.com/toufiqqureshi/uplumo/backend/internal/ranktracking"
+	"github.com/toufiqqureshi/uplumo/backend/internal/sitereport"
+	"golang.org/x/net/publicsuffix"
 )
 
 // Limits on what one brief reads.
@@ -35,6 +37,8 @@ type Services struct {
 	Ranks  *ranktracking.Service
 	Opps   *opportunities.Store
 	Audits *audit.Repository
+	// AI reads the latest saved AI visibility check (sitereport.AITracking).
+	AI func(ctx context.Context, org, projectID string) (*sitereport.AIVisibility, error)
 }
 
 var _ Reader = Services{}
@@ -56,10 +60,11 @@ func (s Services) Search(ctx context.Context, org, projectID string, brand []str
 	if err != nil {
 		return nil, fmt.Errorf("read search insights: %w", err)
 	}
-	now, err := s.GSC.GetTotals(ctx, org, projectID, w.Start, w.End)
+	days, err := s.GSC.GetDailyRows(ctx, org, projectID, w.Start, w.End)
 	if err != nil {
 		return nil, fmt.Errorf("read search totals: %w", err)
 	}
+	now := gsc.SumRows(days)
 	before, err := s.GSC.GetTotals(ctx, org, projectID, w.PrevStart, w.PrevEnd)
 	if err != nil {
 		return nil, fmt.Errorf("read earlier search totals: %w", err)
@@ -87,6 +92,7 @@ func (s Services) Search(ctx context.Context, org, projectID string, brand []str
 		return nil, fmt.Errorf("read search pages: %w", err)
 	}
 	out.TopPages = topPages(pages, maxTopPages)
+	out.Trend = dailyTrend(days)
 	return out, nil
 }
 
@@ -298,4 +304,65 @@ func topPages(rows []gsc.SearchRow, n int) []PageClicks {
 	}
 	slices.SortStableFunc(out, func(a, b PageClicks) int { return cmp.Compare(b.Clicks, a.Clicks) })
 	return out[:min(n, len(out))]
+}
+
+// dailyTrend keeps the dated rows, oldest first.
+func dailyTrend(rows []gsc.SearchRow) []DayPoint {
+	out := make([]DayPoint, 0, len(rows))
+	for _, r := range rows {
+		if len(r.Keys) == 0 {
+			continue
+		}
+		out = append(out, DayPoint{Date: r.Keys[0], Clicks: r.Clicks, Impressions: r.Impressions})
+	}
+	slices.SortFunc(out, func(a, b DayPoint) int { return strings.Compare(a.Date, b.Date) })
+	return out
+}
+
+// AIVisibility reads the latest saved AI visibility check: how many answers
+// named the brand, the check before, and the sites AI cited in the answers
+// that left the brand out. It reads stored answers only; no check is run.
+func (s Services) AIVisibility(ctx context.Context, org, projectID string) (*AIData, error) {
+	if s.AI == nil {
+		return nil, nil
+	}
+	v, err := s.AI(ctx, org, projectID)
+	if err != nil || v == nil {
+		return nil, err
+	}
+	out := &AIData{Answered: v.Answered, Named: v.Mentioned}
+	if v.Previous != nil {
+		out.Before = &AICount{Answered: v.Previous.Answered, Named: v.Previous.Mentioned}
+	}
+	counts := map[string]int{}
+	for _, answer := range v.Evidence {
+		if answer.Mentioned {
+			continue
+		}
+		seen := map[string]bool{}
+		for _, source := range answer.Sources {
+			site := siteOf(source.Domain)
+			if source.Owned || site == "" || seen[site] {
+				continue
+			}
+			seen[site] = true
+			counts[site]++
+		}
+	}
+	for site, n := range counts {
+		out.Gaps = append(out.Gaps, AIGap{Site: site, Answers: n})
+	}
+	slices.SortFunc(out.Gaps, func(a, b AIGap) int {
+		return cmp.Or(b.Answers-a.Answers, strings.Compare(a.Site, b.Site))
+	})
+	out.Gaps = out.Gaps[:min(len(out.Gaps), maxAIDomains)]
+	return out, nil
+}
+
+// siteOf is a host's registrable site, so blog.x.com and x.com count once.
+func siteOf(host string) string {
+	if site, err := publicsuffix.EffectiveTLDPlusOne(host); err == nil {
+		return site
+	}
+	return host
 }

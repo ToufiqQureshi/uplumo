@@ -55,7 +55,7 @@ func mountTopUps(mux *http.ServeMux, d Deps) {
 			httpx.WriteJSON(w, 200, out)
 		case errors.Is(err, errTopUpPending):
 			httpx.WriteError(w, 409, "checkout_pending", err.Error())
-		case errors.Is(err, errTopUpUnavailable):
+		case errors.Is(err, errTopUpUnavailable), errors.Is(err, errTopUpUnlimited):
 			httpx.WriteError(w, 400, "pack_unavailable", err.Error())
 		case errors.Is(err, errTopUpPlan):
 			httpx.WriteError(w, 402, "payment_required", err.Error())

@@ -25,8 +25,10 @@ import {
 import { whyNotCited } from "@/client/features/ai-search/whyNotCited";
 import {
   aiNextStep,
+  checkPending,
   citedInstead,
   latestChecks,
+  noCheckYet,
   shareChange,
 } from "@/client/features/dashboard/aiVisibilityInsight";
 import { aiLeadVisitors } from "@/client/features/dashboard/aiTrafficStats";
@@ -155,6 +157,9 @@ export function AiVisibilityCard({ projectId }: { projectId: string }) {
     queryKey: trackingKey(projectId),
     queryFn: () => trackingApi.state(projectId),
     staleTime: 30_000,
+    // Reading saved checks is free; poll only while one is on its way.
+    refetchInterval: (q) =>
+      checkPending(q.state.data?.runs ?? []) ? 15_000 : false,
   });
   const state = query.data;
   const [latest, previous] = latestChecks(state?.runs ?? []);
@@ -191,23 +196,48 @@ export function AiVisibilityCard({ projectId }: { projectId: string }) {
     );
   }
   if (!latest) {
+    const why = noCheckYet(state.configuration, state.runs);
+    const empty = {
+      setup: {
+        message:
+          "Save the questions your customers ask ChatGPT and Gemini, and see whether AI recommends you or a competitor.",
+        cta: "Set up AI tracking",
+      },
+      saved: {
+        message:
+          "Your questions are saved. Run the first check to see whether AI recommends you or a competitor.",
+        cta: "Run the first check",
+      },
+      running: {
+        message:
+          "Your check is running. The results show here when AI has answered, usually within a few minutes.",
+        cta: null,
+      },
+      failed: {
+        message:
+          "The last check got no answers from AI, so there is nothing to show yet. You are not charged for answers AI never returned.",
+        cta: "Open setup",
+      },
+    }[why];
     return (
       <CardShell title="AI visibility">
         <EmptyCardBody
-          message="Save the questions your customers ask ChatGPT and Gemini, and see whether AI recommends you or a competitor."
+          message={empty.message}
           cta={
-            <Button
-              size="lg"
-              nativeButton={false}
-              render={
-                <Link
-                  to="/p/$projectId/ai-visibility/setup"
-                  params={{ projectId }}
-                />
-              }
-            >
-              Set up AI tracking
-            </Button>
+            empty.cta ? (
+              <Button
+                size="lg"
+                nativeButton={false}
+                render={
+                  <Link
+                    to="/p/$projectId/ai-visibility/setup"
+                    params={{ projectId }}
+                  />
+                }
+              >
+                {empty.cta}
+              </Button>
+            ) : undefined
           }
         />
       </CardShell>

@@ -192,7 +192,7 @@ func headingOrderCheck(page CrawledPageResult) PageCheck {
 	c := newCheck("heading-order", seoOnPage, sevLow, "Heading structure",
 		"Headings in order (H1, then H2, then H3) make the page easy to scan for people and machines.")
 	c.set(CheckPass, fmt.Sprintf("%d H2 and %d H3 headings, in order.", page.H2Count, page.H3Count), "")
-	if hasHeadingLevelSkip(page.HeadingOrder) {
+	if _, _, skip := headingLevelSkip(page.HeadingOrder); skip {
 		c.set(CheckWarn, "Heading levels skip a step (for example H1 to H3).", "Change heading levels so they go down one step at a time.")
 	}
 	return c

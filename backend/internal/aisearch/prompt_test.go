@@ -129,6 +129,10 @@ func TestWithHighlightBrand(t *testing.T) {
 	if answer.Citations[0].MatchedBrand || answer.BrandMentioned != nil {
 		t.Error("withHighlightBrand changed the receiver's citations")
 	}
+	// Answers cached before pages were kept have none: send a list, not null.
+	if got := (ModelSuccess{}).withHighlightBrand("acme"); got.PagesRead == nil {
+		t.Error("PagesRead = nil, want an empty list")
+	}
 }
 
 func derefBool(b *bool) any {

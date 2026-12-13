@@ -64,6 +64,15 @@ type SearchData struct {
 	Actions     []SearchAction
 	Gains       []QueryGain
 	TopPages    []PageClicks
+	// Trend is the window's clicks and impressions per day, oldest first.
+	Trend []DayPoint
+}
+
+// DayPoint is one day of Search Console traffic.
+type DayPoint struct {
+	Date        string  `json:"date"`
+	Clicks      float64 `json:"clicks"`
+	Impressions float64 `json:"impressions"`
 }
 
 // PageClicks is one page's Google search traffic in the window.
@@ -99,6 +108,25 @@ type RankData struct {
 	Up, Down []RankMove
 	AIMissed []AIOverviewMiss
 	AICited  []string
+}
+
+// AIData is the latest AI visibility check, against the one before.
+type AIData struct {
+	Answered, Named int
+	// Before is the check before; nil after the first check.
+	Before *AICount
+	// Gaps are the sites AI cited in answers that left the brand out, most
+	// answers first.
+	Gaps []AIGap
+}
+
+// AICount is one check's answers and how many of them named the brand.
+type AICount struct{ Answered, Named int }
+
+// AIGap is a site AI cited in answers that did not name the brand.
+type AIGap struct {
+	Site    string
+	Answers int
 }
 
 // OpportunityItem is one open card from the website's latest weekly
@@ -141,6 +169,7 @@ type Inputs struct {
 	Opportunities []OpportunityItem
 	HasOppRun     bool
 	Audit         *AuditData
+	AI            *AIData
 }
 
 // Reader reads one source each. Each returns nil data and a nil error when
@@ -152,4 +181,5 @@ type Reader interface {
 	Rankings(ctx context.Context, projectID string) (*RankData, error)
 	Opportunities(ctx context.Context, org, projectID string, now time.Time) ([]OpportunityItem, bool, error)
 	Audit(ctx context.Context, projectID string) (*AuditData, error)
+	AIVisibility(ctx context.Context, org, projectID string) (*AIData, error)
 }

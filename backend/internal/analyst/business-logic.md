@@ -4,6 +4,11 @@
   stored data. It never starts a rank check, audit, keyword lookup or model
   call, so no credits are charged and no provider is billed. Tests assert
   the reader is called once per week per website.
+- **AI visibility lines need real numbers.** The brief calls the share of AI
+  answers naming you up or down only when both checks have at least 5
+  answers and it moved 5 points or more (`aiShareStep`, `minAIAnswers`). The
+  site it names is the one cited most in answers that left you out, counted
+  once per answer, with blog.x.com and x.com as one site.
 - **Preview reuse.** A preview made in the last hour is shown again, so
   repeated clicks do not use up the website's Google API quota.
 - **A paid add-on, not part of any plan** (owner, 9 Dec 2026). Preview and
@@ -29,10 +34,32 @@
 - **Staff questions are free.** Uplumo staff workspaces test GrowMy on
   Uplumo's money (owner, 10 Dec 2026): their questions are sponsored, take
   no credits, and still count toward the global daily brake.
+- **The weekly report runs without a click** (owner's exception, 10 Dec
+  2026): one model call per website per ISO week, only on GrowMy credits, only
+  while the add-on runs with credits left. A failed week is not retried by the
+  job, so a broken provider cannot drain credits; the owner can retry.
+- **Nothing GrowMy proposes runs by itself.** A proposal waits for the owner's
+  Approve; it is approved once (a conditional update), and an audit started
+  this way follows the same plan limits as the Site Audit screen and costs no
+  credits.
+- **The report says only what the data says.** The model explains findings
+  computed by rules; it cannot add findings, pages or numbers, and anything
+  that is not the JSON asked for is dropped.
 - **GrowMy's memory is the owner's.** Every fact is shown under What GrowMy
   knows; the owner edits or deletes any of them. GrowMy only adds (at most
   3 per answer) and never changes or deletes a fact by itself. Facts are
   passed to the model as data, not instructions.
+- **A mistaken delete can be undone.** Undo saves the last deleted fact again
+  through `memory/add`, so the 30-fact limit and the duplicate check still
+  hold and a double click saves it once. It comes back as the owner's fact,
+  at the end of the list. Undo is offered until something else is added.
+- **One business, one memory.** GrowMy also reads the project's Context page
+  (business overview, goal, positioning, competitors, key pages: at most five
+  lines of 300 characters, so a bounded part of every prompt), never asks
+  what it already answers, and shows those lines read-only with a link to
+  edit them there. The Context page and connected agents get GrowMy's facts
+  as `growmyFacts`, read-only. Why: the same business was written twice and
+  the two copies disagreed.
 - **Memory is bounded** (30 facts, 300 characters each, per website), because
   it is sent with every model step and so costs credits on every answer.
 - **One question at a time.** GrowMy asks the owner at most one question per

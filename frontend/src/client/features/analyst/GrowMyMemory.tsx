@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { Pencil, Trash2 } from "lucide-react";
 import { Badge } from "@/client/components/ui/badge";
 import { Button } from "@/client/components/ui/button";
@@ -60,7 +61,10 @@ export function GrowMyMemory({ projectId }: { projectId: string }) {
     meta: { errorToast: false },
     mutationFn: (input: { topic: Topic; fact: string }) =>
       addFact(projectId, input),
-    onSuccess: save,
+    onSuccess: (next) => {
+      save(next);
+      setDeleted(null);
+    },
   });
   const update = useMutation({
     retry: false,
@@ -72,10 +76,15 @@ export function GrowMyMemory({ projectId }: { projectId: string }) {
   const remove = useMutation({
     retry: false,
     meta: { errorToast: false },
-    mutationFn: (id: string) => deleteFact(projectId, id),
-    onSuccess: save,
+    mutationFn: (fact: Fact) => deleteFact(projectId, fact.id),
+    onSuccess: (next, fact) => {
+      save(next);
+      setDeleted(fact);
+    },
   });
   const [later, setLater] = useState<Topic[]>([]);
+  // The last fact deleted, until it is restored or anything is added.
+  const [deleted, setDeleted] = useState<Fact | null>(null);
 
   if (memory.isError) {
     return (
@@ -86,7 +95,9 @@ export function GrowMyMemory({ projectId }: { projectId: string }) {
   }
   const data = memory.data;
   if (!data) return null;
-  const full = data.facts.length >= data.max;
+  // Facts from the Context page do not count toward GrowMy's own limit.
+  const saved = data.facts.filter((f) => f.source !== "context").length;
+  const full = saved >= data.max;
   const open = data.questions.filter((q) => !later.includes(q.topic));
   const question = open[0];
   const failed = add.error ?? update.error ?? remove.error;
@@ -97,7 +108,7 @@ export function GrowMyMemory({ projectId }: { projectId: string }) {
         <CardTitle>What GrowMy knows</CardTitle>
         <CardDescription>
           GrowMy reads this before every answer. Edit or delete anything that is
-          wrong. {data.facts.length} of {data.max}.
+          wrong. {saved} of {data.max}.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -117,13 +128,40 @@ export function GrowMyMemory({ projectId }: { projectId: string }) {
             {data.facts.map((f) => (
               <FactRow
                 key={f.id}
+                projectId={projectId}
                 fact={f}
                 busy={update.isPending || remove.isPending}
                 onSave={(fact) => update.mutateAsync({ id: f.id, fact })}
-                onDelete={() => remove.mutate(f.id)}
+                onDelete={() => remove.mutate(f)}
               />
             ))}
           </ul>
+        ) : null}
+        {deleted ? (
+          <p
+            role="status"
+            className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
+          >
+            <span className="min-w-0 flex-1 break-words">
+              Deleted: {deleted.fact}
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={add.isPending}
+              onClick={() => {
+                // Hidden at once so a second click cannot save it twice;
+                // shown again if saving fails.
+                setDeleted(null);
+                add.mutate(
+                  { topic: deleted.topic, fact: deleted.fact },
+                  { onError: () => setDeleted(deleted) },
+                );
+              }}
+            >
+              Undo
+            </Button>
+          </p>
         ) : null}
         {full ? (
           <p className="text-sm text-muted-foreground">
@@ -189,6 +227,7 @@ function AnswerForm(props: {
 }
 
 function FactRow(props: {
+  projectId: string;
   fact: Fact;
   busy: boolean;
   onSave: (fact: string) => Promise<unknown>;
@@ -196,6 +235,26 @@ function FactRow(props: {
 }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(props.fact.fact);
+  const cancel = () => {
+    setValue(props.fact.fact);
+    setEditing(false);
+  };
+  if (props.fact.source === "context") {
+    // One business, one memory: this line lives on the Context page.
+    return (
+      <li className="flex flex-wrap items-center gap-2 p-3 text-sm">
+        <Badge variant="outline">{TOPIC_LABELS[props.fact.topic]}</Badge>
+        <span className="min-w-0 flex-1 break-words">{props.fact.fact}</span>
+        <Link
+          to="/p/$projectId/context"
+          params={{ projectId: props.projectId }}
+          className="text-xs text-muted-foreground underline underline-offset-2"
+        >
+          Edit on the Context page
+        </Link>
+      </li>
+    );
+  }
   return (
     <li className="flex flex-wrap items-center gap-2 p-3 text-sm">
       <Badge variant="outline">{TOPIC_LABELS[props.fact.topic]}</Badge>
@@ -217,9 +276,15 @@ function FactRow(props: {
             value={value}
             maxLength={MAX_FACT}
             onChange={(event) => setValue(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") cancel();
+            }}
           />
           <Button type="submit" size="sm" disabled={!value.trim()}>
             Save
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={cancel}>
+            Cancel
           </Button>
         </form>
       ) : (

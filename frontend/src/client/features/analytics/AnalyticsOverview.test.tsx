@@ -290,6 +290,38 @@ describe("AI visitors", () => {
     expect(html).toContain("1 became a lead");
     expect(html).toContain("3 · 1 lead<");
   });
+
+  it("names the period and marks landing pages AI cites", () => {
+    const html = renderToStaticMarkup(
+      <AiVisitorsCard
+        summary={withLeads(
+          {},
+          {
+            aiSources: [{ source: "chatgpt", visitors: 5 }],
+            aiLandings: [
+              {
+                source: "chatgpt",
+                path: "/guide",
+                visitors: 3,
+                leadVisitors: 0,
+              },
+              {
+                source: "chatgpt",
+                path: "/about",
+                visitors: 2,
+                leadVisitors: 0,
+              },
+            ],
+          },
+        )}
+        period="in the last 30 days"
+        citedAnswers={(path) => (path === "/guide" ? 4 : 0)}
+      />,
+    );
+    expect(html).toContain("Visitors from AI assistants in the last 30 days");
+    expect(html).toContain("AI cites this page in 4 answers");
+    expect(html.match(/AI cites this page/g)).toHaveLength(1);
+  });
 });
 
 describe("leadOptions", () => {

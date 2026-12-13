@@ -8,6 +8,10 @@ import type * as MemoryApi from "./growmyMemoryApi";
 import { addFact, deleteFact, getMemory, type Memory } from "./growmyMemoryApi";
 import { GrowMyMemory } from "./GrowMyMemory";
 
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
+}));
+
 vi.mock("./growmyMemoryApi", async (importOriginal) => ({
   ...(await importOriginal<typeof MemoryApi>()),
   getMemory: vi.fn(),
@@ -49,6 +53,15 @@ const known: Memory = {
   questions: [],
   max: 30,
 };
+
+/** A promise the test settles by hand. */
+function later<T>() {
+  const hand: { resolve?: (value: T) => void } = {};
+  const promise = new Promise<T>((done) => {
+    hand.resolve = done;
+  });
+  return { promise, resolve: (value: T) => hand.resolve?.(value) };
+}
 
 let host: HTMLDivElement;
 let root: Root;
@@ -160,7 +173,95 @@ it("deletes a fact", async () => {
   await act(async () => button("Delete: Leather bags").click());
   await settle();
   expect(deleteFact).toHaveBeenCalledWith("p1", "f1");
-  expect(host.textContent).not.toContain("Leather bags");
+  expect(host.querySelector('[aria-label="Delete: Leather bags"]')).toBeNull();
+});
+
+it("brings a deleted fact back once on Undo, under its topic", async () => {
+  vi.mocked(getMemory).mockResolvedValue(known);
+  vi.mocked(deleteFact).mockResolvedValue({
+    ...known,
+    facts: [known.facts[1]],
+  });
+  const saving = later<Memory>();
+  vi.mocked(addFact).mockReturnValue(saving.promise);
+  await show();
+  await act(async () => button("Delete: Leather bags").click());
+  await settle();
+  expect(host.textContent).toContain("Deleted: Leather bags");
+  // A second click while the first is saving sends nothing more.
+  const undo = button("Undo");
+  await act(async () => undo.click());
+  await act(async () => undo.click());
+  expect(addFact).toHaveBeenCalledTimes(1);
+  expect(addFact).toHaveBeenCalledWith("p1", {
+    topic: "business",
+    fact: "Leather bags",
+  });
+  await act(async () => saving.resolve(known));
+  await settle();
+  expect(host.textContent).not.toContain("Deleted:");
+  expect(button("Delete: Leather bags")).toBeTruthy();
+});
+
+it("offers Undo again when bringing the fact back fails", async () => {
+  vi.mocked(getMemory).mockResolvedValue(known);
+  vi.mocked(deleteFact).mockResolvedValue({
+    ...known,
+    facts: [known.facts[1]],
+  });
+  vi.mocked(addFact).mockRejectedValue(
+    new ApiError(400, "invalid_request", "Delete one first."),
+  );
+  await show();
+  await act(async () => button("Delete: Leather bags").click());
+  await settle();
+  await act(async () => button("Undo").click());
+  await settle();
+  expect(host.textContent).toContain("Delete one first.");
+  expect(host.textContent).toContain("Deleted: Leather bags");
+});
+
+it("stops offering Undo once something else is added", async () => {
+  vi.mocked(getMemory).mockResolvedValue(known);
+  vi.mocked(deleteFact).mockResolvedValue({
+    ...known,
+    facts: [known.facts[1]],
+  });
+  vi.mocked(addFact).mockResolvedValue(known);
+  await show();
+  await act(async () => button("Delete: Leather bags").click());
+  await settle();
+  await type(
+    host.querySelector<HTMLInputElement>(
+      'input[aria-label="Something GrowMy should know"]',
+    )!,
+    "Ships worldwide",
+  );
+  await act(async () => button("Add").click());
+  await settle();
+  expect(host.textContent).not.toContain("Deleted:");
+});
+
+it("cancels an edit without saving, by button or Escape", async () => {
+  vi.mocked(getMemory).mockResolvedValue(known);
+  await show();
+  for (const leave of ["button", "escape"]) {
+    await act(async () => button("Edit: Leather bags").click());
+    const input = host.querySelector<HTMLInputElement>(
+      'input[aria-label="Edit fact"]',
+    )!;
+    await type(input, "Changed");
+    await act(async () => {
+      if (leave === "button") button("Cancel").click();
+      else
+        input.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        );
+    });
+    expect(host.querySelector('input[aria-label="Edit fact"]')).toBeNull();
+    expect(host.textContent).toContain("Leather bags");
+    expect(host.textContent).not.toContain("Changed");
+  }
 });
 
 it("keeps what was typed when GrowMy refuses it", async () => {
@@ -177,6 +278,33 @@ it("keeps what was typed when GrowMy refuses it", async () => {
   await settle();
   expect(host.textContent).toContain("GrowMy already knows this.");
   expect(box.value).toBe("Leather bags");
+});
+
+it("shows Context page facts read-only, outside GrowMy's own limit", async () => {
+  vi.mocked(getMemory).mockResolvedValue({
+    ...known,
+    max: 2,
+    facts: [
+      ...known.facts,
+      {
+        id: "ctx_business_overview",
+        topic: "business",
+        fact: "Boutique hotel in Jaipur",
+        source: "context",
+        createdAt: "0001-01-01T00:00:00Z",
+      },
+    ],
+  });
+  await show();
+  expect(host.textContent).toContain("Boutique hotel in Jaipur");
+  expect(host.textContent).toContain("Edit on the Context page");
+  expect(host.textContent).toContain("2 of 2.");
+  expect(
+    host.querySelector('[aria-label="Delete: Boutique hotel in Jaipur"]'),
+  ).toBeNull();
+  expect(
+    host.querySelector('[aria-label="Edit: Boutique hotel in Jaipur"]'),
+  ).toBeNull();
 });
 
 it("stops offering to add once the memory is full", async () => {

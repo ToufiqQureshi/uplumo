@@ -409,6 +409,30 @@ func TestLoadStaffEmails(t *testing.T) {
 	}
 }
 
+func TestLoadSiteFixLivePlatforms(t *testing.T) {
+	env := map[string]string{
+		"DATABASE_URL":       "postgres://localhost/uplumo",
+		"REDIS_URL":          "redis://localhost:6379/0",
+		"BETTER_AUTH_SECRET": secret,
+		"PUBLIC_URL":         "http://localhost:8080",
+	}
+	load := func() []string {
+		t.Helper()
+		cfg, err := Load(func(key string) string { return env[key] })
+		if err != nil {
+			t.Fatalf("Load() error = %v", err)
+		}
+		return cfg.SiteFixLivePlatforms
+	}
+	if got := load(); len(got) != 0 {
+		t.Errorf("without SITE_FIX_LIVE_PLATFORMS = %v, want none live", got)
+	}
+	env["SITE_FIX_LIVE_PLATFORMS"] = " Wix ,, shopify "
+	if got := load(); !slices.Equal(got, []string{"wix", "shopify"}) {
+		t.Errorf("SITE_FIX_LIVE_PLATFORMS = %v, want both trimmed and lower case", got)
+	}
+}
+
 func TestLoadProviderDailyLimit(t *testing.T) {
 	env := map[string]string{
 		"DATABASE_URL":       "postgres://localhost/uplumo",

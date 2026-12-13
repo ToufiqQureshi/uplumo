@@ -57,7 +57,10 @@ function BillingPage() {
       <TopUpsCard
         canManageBilling={canManageBilling}
         enabled={
-          usageQuery.data.chargesCredits && usageQuery.data.plan !== "free"
+          // A staff workspace has no limits, so it is offered no packs.
+          usageQuery.data.chargesCredits &&
+          usageQuery.data.plan !== "free" &&
+          !usageQuery.data.unlimited
         }
       />
       <RifzaAddOnCard canManageBilling={canManageBilling} />

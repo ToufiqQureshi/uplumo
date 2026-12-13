@@ -1,3 +1,4 @@
+import { sort } from "remeda";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle } from "lucide-react";
 import { Badge } from "@/client/components/ui/badge";
@@ -19,7 +20,7 @@ import {
   formatDate,
   SeverityBadge,
 } from "@/client/features/audit/shared";
-import { formatIssueDetail } from "@/client/features/audit/results/AffectedUrlList";
+import { formatIssueDetails } from "@/client/features/audit/results/AffectedUrlList";
 import { ApiError } from "@/client/lib/uplumoApi";
 
 /** One page's details, worded the same way as the issues screen. */
@@ -27,14 +28,29 @@ export function evidenceLine(item: {
   pageUrl: string;
   details: Record<string, unknown>;
 }): string {
-  const entries = Object.entries(item.details).filter(
-    ([, value]) => value !== null && value !== undefined,
+  const sorted = Object.fromEntries(
+    sort(Object.entries(item.details), ([a], [b]) => a.localeCompare(b)),
   );
-  entries.sort(([a], [b]) => a.localeCompare(b));
-  const details = entries
-    .map(([key, value]) => formatIssueDetail(key, value))
-    .join(" · ");
+  const details = formatIssueDetails(sorted).join(" · ");
+  if (!details) return item.pageUrl;
   return item.pageUrl ? `${item.pageUrl} - ${details}` : details;
+}
+
+/** "Whole site", "3 groups" or "12 pages" for one issue of the report. */
+export function reportScope(issue: {
+  affectedUrlCount: number;
+  evidence: Array<{ details: Record<string, unknown> }>;
+}): string {
+  if (issue.evidence.some((item) => item.details.siteWide === true)) {
+    return "Whole site";
+  }
+  const count = issue.affectedUrlCount;
+  if (
+    issue.evidence.some((item) => typeof item.details.groupSize === "number")
+  ) {
+    return `${count} ${count === 1 ? "group" : "groups"}`;
+  }
+  return `${count} ${count === 1 ? "page" : "pages"}`;
 }
 
 /** The message shown when the report could not be loaded. */
@@ -132,10 +148,7 @@ function ReportBody({ report }: { report: RoleReport }) {
                   {issue.severity}
                 </SeverityBadge>
                 <CardTitle>{issue.title}</CardTitle>
-                <Badge variant="outline">
-                  {issue.affectedUrlCount}{" "}
-                  {issue.affectedUrlCount === 1 ? "page" : "pages"}
-                </Badge>
+                <Badge variant="outline">{reportScope(issue)}</Badge>
               </div>
               {issue.explanation ? (
                 <CardDescription>{issue.explanation}</CardDescription>

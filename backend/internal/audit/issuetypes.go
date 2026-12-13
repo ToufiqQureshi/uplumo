@@ -77,6 +77,10 @@ const (
 	IssueLargestContentfulPaint       IssueType = "poor-largest-contentful-paint"
 	IssueCumulativeLayoutShift        IssueType = "poor-cumulative-layout-shift"
 	IssueTotalBlockingTime            IssueType = "poor-total-blocking-time"
+	IssueHostNotRedirected            IssueType = "host-not-redirected"
+	IssueHTTPNotRedirected            IssueType = "http-not-redirected"
+	IssueMissingCanonical             IssueType = "missing-canonical"
+	IssueLinksToOtherHost             IssueType = "links-to-other-host"
 )
 
 // issueDescriptor is the server-side part of an issue descriptor: the severity
@@ -110,7 +114,7 @@ var issueRegistry = map[IssueType]issueDescriptor{
 	IssueInternalNofollow:             {SeverityInfo, "Internal links use nofollow"},
 	IssueImagesMissingSize:            {SeverityWarning, "Images lack width or height"},
 	IssueLargeImage:                   {SeverityWarning, "Large image"},
-	IssueMissingHSTS:                  {SeverityWarning, "HTTPS page has no active HSTS"},
+	IssueMissingHSTS:                  {SeverityWarning, "The site sends no HSTS header"},
 	IssueBrokenExternalLink:           {SeverityWarning, "External link returns an error"},
 	IssueBlockedPage:                  {SeverityCritical, "Crawler was blocked"},
 	IssueJavaScriptRenderingSuspected: {SeverityWarning, "Content may require JavaScript"},
@@ -151,6 +155,10 @@ var issueRegistry = map[IssueType]issueDescriptor{
 	IssueLargestContentfulPaint:       {SeverityWarning, "Largest Contentful Paint is slow"},
 	IssueCumulativeLayoutShift:        {SeverityWarning, "Cumulative Layout Shift is high"},
 	IssueTotalBlockingTime:            {SeverityWarning, "Interaction to Next Paint is slow"},
+	IssueHostNotRedirected:            {SeverityCritical, "The site opens with and without www"},
+	IssueHTTPNotRedirected:            {SeverityCritical, "HTTP does not redirect to HTTPS"},
+	IssueMissingCanonical:             {SeverityInfo, "Pages have no canonical tag"},
+	IssueLinksToOtherHost:             {SeverityWarning, "Internal links use the other address (www or not)"},
 }
 
 // severityOf returns the severity for an issue type, defaulting to warning so a
@@ -174,7 +182,7 @@ var issueRemediation = map[IssueType]string{
 	IssueAITrainingBotsBlocked:    "Review these robots.txt rules only if you want to permit training use; blocking them does not lower the score.",
 	IssueExternalChecksPending:    "Refresh this audit after the queued checks finish.",
 	IssueExternalChecksIncomplete: "Review unverified destinations manually; some sites block automated checks or did not respond in time.",
-	IssueInvalidHTMLLanguage:      "Add a valid language tag such as lang=\"en\" or lang=\"hi\" on the html element.",
+	IssueInvalidHTMLLanguage:      "Add a valid language tag for the page's language, such as lang=\"en\", on the html element.",
 	IssueMissingViewport:          "Add a viewport meta tag with width=device-width and an appropriate initial scale.",
 	IssueMultipleTitles:           "Keep one descriptive title element in the page head.",
 	IssueMultipleDescriptions:     "Keep one relevant meta description in the page head.",
@@ -193,7 +201,7 @@ var issueRemediation = map[IssueType]string{
 	IssueInternalNofollow:         "Remove nofollow from ordinary internal links when those pages should be crawled.",
 	IssueImagesMissingSize:        "Set appropriate width and height attributes or reserve space with an aspect ratio.",
 	IssueLargeImage:               "Resize or compress the image and use an efficient format appropriate for its content.",
-	IssueMissingHSTS:              "Configure Strict-Transport-Security with a positive max-age after confirming HTTPS works across the intended domain.",
+	IssueMissingHSTS:              "This is one server setting, not a per-page fix: send Strict-Transport-Security with a positive max-age on every HTTPS response, after confirming HTTPS works across the domain.",
 	IssueBrokenExternalLink:       "Check the destination and update or remove the link if it is no longer valid.",
 
 	IssueType("blocked-page"):                   "If you own this site, allowlist the \"Uplumo-Audit\" user agent in your WAF/bot-protection settings (on Cloudflare: a WAF custom rule that skips bot protection when the user agent contains \"Uplumo-Audit\"; on some free tiers you may need to relax bot protection). Then re-run the audit. On Shopify, use Crawler access instead (Online Store → Preferences → Crawler access) and paste the signature into Uplumo under Settings → Crawler access.",
@@ -201,7 +209,7 @@ var issueRemediation = map[IssueType]string{
 	IssueType("rate-limited-page"):              "Raise the rate limit for crawlers, or allowlist the \"Uplumo-Audit\" user agent in your rate-limiting rules (on Cloudflare: a rate-limiting rule exception matching that user agent). Then re-run the audit. Re-running with fewer pages also helps if the limit is strict. On Shopify, use Crawler access instead (Online Store → Preferences → Crawler access) and paste the signature into Uplumo under Settings → Crawler access.",
 	IssueType("crawl-rate-limited"):             "Re-run the audit after the site's rate limit resets, or ask the site owner to allow the Uplumo-Audit crawler. On Shopify, use Crawler access instead (Online Store → Preferences → Crawler access) and paste the signature into Uplumo under Settings → Crawler access.",
 	IssueType("server-error"):                   "Check the server logs for this URL and fix the underlying error. If the page is gone, return a 404/410 or redirect it to a relevant page instead of erroring.",
-	IssueType("broken-internal-link"):           "Update the link to point at the correct live URL, or remove it. If the target was moved, prefer linking directly to the new URL rather than relying on a redirect.",
+	IssueType("broken-internal-link"):           "Open each page listed under \"Linked from\" and change the link to the correct live URL, or remove it. If the target moved, link straight to its new URL instead of relying on a redirect. A link written without http:// or mailto: (for example an email address) also ends up here.",
 	IssueType("missing-title"):                  "Add a unique, descriptive <title> of roughly 50–60 characters that includes the page's primary topic.",
 	IssueType("broken-page"):                    "If the page should exist, restore it. If it is intentionally gone, remove it from the sitemap and internal links, and consider a 301 redirect to the closest live page.",
 	IssueType("duplicate-title"):                "Write a unique title for each page describing its specific content. For templated pages, include the distinguishing attribute (name, category, location) in the template.",
@@ -230,10 +238,14 @@ var issueRemediation = map[IssueType]string{
 	IssueMissingLLMsTxt:                         "Add a plain-text /llms.txt that lists your most important pages with one line each (what the page answers). It is optional and few assistants read it yet, so do this after the AI crawler and content fixes.",
 	IssueMissingBusinessSchema:                  "Add Organization or LocalBusiness JSON-LD to the home page with your exact business name, address, phone, opening hours, price range and links to your Google Business Profile and social profiles (sameAs). Use one schema.org subtype that fits, such as Hotel, Restaurant or Dentist. Check it with Google's Rich Results Test.",
 	IssueNoQuestionAnswers:                      "Add a short FAQ to your main service pages: real customer questions as H2 or H3 headings, each answered in the first one or two sentences below it (price, location, timing, who it is for). Use the questions from Search Console and the AI Visibility Tracker. FAQPage schema is optional.",
-	IssueSeveralPhoneNumbers:                    "If these are the same business, use one main number everywhere: website, Google Business Profile and listings such as Justdial. AI and Google trust details that match. If they are different departments, label each one clearly.",
+	IssueSeveralPhoneNumbers:                    "If these are the same business, use one main number everywhere: website, Google Business Profile and local directory listings. AI and Google trust details that match. If they are different departments, label each one clearly.",
 	IssueLargestContentfulPaint:                 "Optimize how the largest element paints: minimize render-blocking resources, reduce JavaScript execution time, improve server response time, or use lazy-loading for images below the fold.",
 	IssueCumulativeLayoutShift:                  "Avoid layout shifts by reserving space for images and ads (use aspect-ratio or width/height), avoiding unsized DOM elements, and not inserting content above existing content.",
 	IssueTotalBlockingTime:                      "Reduce JavaScript execution time: break up long tasks (over 50ms), defer non-critical JavaScript, and use web workers for background processing.",
+	IssueHostNotRedirected:                      "Pick one address for the site and permanently (301) redirect the other one to it, page for page (/about on the other address goes to /about on the main one). Most hosts, CDNs and website builders have a setting for this. Then give every page a canonical tag on the main address. One fix: it also clears the duplicate titles, descriptions and pages this causes.",
+	IssueHTTPNotRedirected:                      "Permanently (301) redirect every http:// address to the same https:// address. Most hosts, CDNs and website builders have an \"always use HTTPS\" setting for this. After that, add the HSTS header.",
+	IssueMissingCanonical:                       "Add <link rel=\"canonical\" href=\"...\"> to each page's head, pointing at the page's own full address on the main host. Most CMS and SEO plugins can add it to every page at once.",
+	IssueLinksToOtherHost:                       "Change these links to the site's main address. In most sites they come from the menu, footer or a hard-coded link in the template, so one edit fixes every page.",
 }
 
 var issueExplanations = map[IssueType]string{
@@ -262,10 +274,10 @@ var issueExplanations = map[IssueType]string{
 	IssueInternalNofollow:             "Nofollow can prevent crawlers from following links to useful pages.",
 	IssueImagesMissingSize:            "Without dimensions the browser may shift content while images load.",
 	IssueLargeImage:                   "Large image files can slow page loading, especially on mobile connections.",
-	IssueMissingHSTS:                  "Without HSTS, a browser may allow an insecure HTTP connection to the site.",
+	IssueMissingHSTS:                  "Without HSTS, a browser may still open the insecure http:// version of the site.",
 	IssueBrokenExternalLink:           "A link to an unavailable external page can frustrate readers.",
 	IssueBlockedPage:                  "The crawler was refused, so the page could not be checked and search engines or customers behind similar protection may also be refused.",
-	IssueBrokenInternalLink:           "Visitors and search engines hit a dead end when a link on your own site points to a missing page.",
+	IssueBrokenInternalLink:           "Pages of your site link to this URL and it returns an error, so visitors and search engines hit a dead end.",
 	IssueBrokenPage:                   "A page that returns an error cannot be indexed and sends visitors away.",
 	IssueCanonicalizedPage:            "This page tells search engines another URL is the preferred version, so it is unlikely to rank itself.",
 	IssueCrawlRateLimited:             "The site slowed or refused the crawl, so part of the site may be missing from this report.",
@@ -286,7 +298,7 @@ var issueExplanations = map[IssueType]string{
 	IssueNoindexPage:                  "A noindex page is kept out of search results, which is only right if that is intended.",
 	IssueNoOutgoingLinks:              "A page with no links leads nowhere, so visitors and crawlers stop there.",
 	IssueNoQuestionAnswers:            "AI assistants quote pages that answer a question directly; without such answers there is little to cite.",
-	IssueOrphanPage:                   "A page nothing links to is hard for visitors and search engines to find.",
+	IssueOrphanPage:                   "No page of the site links here; it was only found in the sitemap, so visitors cannot reach it and search engines give it little weight.",
 	IssueRateLimitedPage:              "The site refused the crawler's request for this page, so it could not be checked.",
 	IssueRedirectChain:                "Each extra redirect slows the page and can lose some of the ranking value passed along.",
 	IssueRedirectLoop:                 "The URL redirects in a circle and never loads, for visitors and search engines alike.",
@@ -296,6 +308,10 @@ var issueExplanations = map[IssueType]string{
 	IssueLargestContentfulPaint:       "The main content appears late, so visitors wait and Google counts the page as slow in Core Web Vitals.",
 	IssueCumulativeLayoutShift:        "Content jumps while the page loads, so visitors click the wrong thing and Google counts it against Core Web Vitals.",
 	IssueTotalBlockingTime:            "The page reacts slowly to taps and clicks, so it feels broken and Google counts it against Core Web Vitals.",
+	IssueHostNotRedirected:            "Both addresses show the site, so search engines see two copies of every page. Links and rankings are split between them, and every page shows up as a duplicate.",
+	IssueHTTPNotRedirected:            "The insecure http:// address shows the site instead of sending visitors to https://. Search engines can index both copies and visitors can stay on the insecure one.",
+	IssueMissingCanonical:             "A canonical tag tells search engines which address is the real one when a page can be reached in more than one way (with parameters, with or without www, /index.html).",
+	IssueLinksToOtherHost:             "Your own pages link to the other address of the site. Each click goes through a redirect, or opens a duplicate copy when there is no redirect.",
 	IssueThinContent:                  "Pages with very little text rarely satisfy a searcher's question and may rank poorly.",
 	IssueTitleTooLong:                 "Search engines cut long titles short, which can hide the key words.",
 	IssueTitleTooShort:                "A very short title wastes space that could describe what the page offers.",

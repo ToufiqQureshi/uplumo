@@ -22,9 +22,17 @@
      showed, your Google rank next to an AI Overview), what to do (write a
      page, fix the page AI found but ignored, get mentioned on a site AI
      cited), and every page AI cited or found;
-   - share of voice (only with competitors), a bar per engine and the sites
-     AI cites most. Hosts of one site (www., blog., a proxy subdomain) count
-     as one site.
+   - visitors AI assistants sent in the last 30 days (from Uplumo
+     Analytics) and the pages they landed on; a page AI also cites in the
+     saved answers says "AI cites this page in N answers". Hidden when AI
+     sent nobody;
+   - where AI gets its answers: every site AI cited, in three groups.
+     **Competitor websites** (a business's own site), **Listings and
+     profiles** (a directory, review or profile page about one business,
+     saying whether AI read a page about you there) and **Articles and
+     other pages**. Each site shows how many answers cite it and how many of
+     those leave you out, with a link to the page AI read most there. Hosts of one site (www., blog.) count as one;
+   - share of voice (only with competitors) and a bar per engine.
 4. **Answers.** A grid of questions × engines. Each cell says Named, Linked
    only, Not named or No answer. Click it to read what the engine actually
    said, who it recommended and which sources it trusted. Filter to "AI
@@ -32,4 +40,7 @@
    you** reads the tone of the answers that name the brand (paid, on click).
 5. **Research.** **Test a question** asks one question live before tracking
    it. **Look up any brand** shows how often AI already mentions any brand
-   or domain. Both show the cost first and run only when you submit.
+   or domain. Both show the cost first and run only when you submit. A test
+   answer also lists the pages AI read but did not quote, and says so when
+   one of them is about your brand. A lookup adds the sites ChatGPT checked
+   that it did not quote as often.

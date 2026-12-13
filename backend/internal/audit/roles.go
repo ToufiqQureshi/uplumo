@@ -42,6 +42,10 @@ var roleMap = map[IssueType][]Role{
 	IssueRedirectChain:                {RoleDeveloper, RoleSEO},
 	IssueRedirectLoop:                 {RoleDeveloper, RoleSEO},
 	IssueBrokenPage:                   {RoleDeveloper},
+	IssueHostNotRedirected:            {RoleDeveloper, RoleSEO},
+	IssueHTTPNotRedirected:            {RoleDeveloper, RoleSEO},
+	IssueMissingCanonical:             {RoleDeveloper, RoleSEO},
+	IssueLinksToOtherHost:             {RoleDeveloper},
 	IssueHeadingOrderSkip:             {RoleDeveloper},
 
 	// SEO issues: rankings/indexing/AI-readiness work
@@ -54,7 +58,7 @@ var roleMap = map[IssueType][]Role{
 	IssueHreflangBadTarget:        {RoleSEO},
 	IssueInternalNofollow:         {RoleSEO},
 	IssueCanonicalConflict:        {RoleSEO},
-	IssueOrphanPage:               {RoleSEO},
+	IssueOrphanPage:               {RoleSEO, RoleContent},
 	IssueNoOutgoingLinks:          {RoleSEO},
 	IssueDeepPage:                 {RoleSEO},
 	IssueNoindexPage:              {RoleSEO},

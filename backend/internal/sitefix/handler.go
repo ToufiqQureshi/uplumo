@@ -31,6 +31,9 @@ type Deps struct {
 	// AuthorizeProject returns the organization owning a project the user
 	// can open; the install callback carries no project in its path.
 	AuthorizeProject func(ctx context.Context, userID, projectID string) (string, error)
+	// IsStaff lets staff connect a platform still in app review; nil means
+	// nobody is staff.
+	IsStaff func(context.Context, auth.User) (bool, error)
 }
 
 type request struct {
@@ -40,6 +43,15 @@ type request struct {
 	org     string
 	project string
 	user    string
+	who     auth.User
+	isStaff func(context.Context, auth.User) (bool, error)
+}
+
+func (q request) staff() (bool, error) {
+	if q.isStaff == nil {
+		return false, nil
+	}
+	return q.isStaff(q.ctx, q.who)
 }
 
 func (q request) decode(dst any) error {
@@ -62,7 +74,11 @@ func Mount(mux *http.ServeMux, d Deps) {
 		if err := q.decode(&struct{}{}); err != nil {
 			return nil, err
 		}
-		return q.svc.Status(q.ctx, q.org, q.project)
+		staff, err := q.staff()
+		if err != nil {
+			return nil, err
+		}
+		return q.svc.Status(q.ctx, q.org, q.project, staff)
 	})
 	route("sites", callTimeout, func(q request) (any, error) {
 		var in ConnectInput
@@ -122,7 +138,11 @@ func Mount(mux *http.ServeMux, d Deps) {
 		if err := q.decode(&in); err != nil {
 			return nil, err
 		}
-		u, err := q.svc.StartOAuth(q.ctx, q.org, q.project, q.user, in.Platform, in.Shop)
+		staff, err := q.staff()
+		if err != nil {
+			return nil, err
+		}
+		u, err := q.svc.StartOAuth(q.ctx, q.org, q.project, q.user, in.Platform, in.Shop, staff)
 		return map[string]string{"url": u}, err
 	})
 	mux.Handle("GET /api/v1/site-fix/oauth/{platform}/callback", d.WithSession(callback(d)))
@@ -151,7 +171,7 @@ func handle(d Deps, timeout time.Duration, fn func(request) (any, error)) http.H
 		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
 		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(timeout + 10*time.Second))
-		result, err := fn(request{ctx: ctx, r: r, svc: d.Service, org: org, project: r.PathValue("projectId"), user: user.ID})
+		result, err := fn(request{ctx: ctx, r: r, svc: d.Service, org: org, project: r.PathValue("projectId"), user: user.ID, who: user, isStaff: d.IsStaff})
 		writeResult(d.Logger, w, r, result, err)
 	}
 }
@@ -208,6 +228,7 @@ var answers = []struct {
 	{ErrPlanRequired, http.StatusPaymentRequired, "plan_required", "Upgrade to a paid plan to fix pages from Uplumo."},
 	{ErrNotConnected, http.StatusConflict, "not_connected", "Connect your website first."},
 	{ErrPlatformMissing, http.StatusServiceUnavailable, "platform_unavailable", "This platform is not set up on Uplumo yet."},
+	{ErrComingSoon, http.StatusConflict, "coming_soon", "Connecting this platform is coming soon."},
 	{ErrNotFound, http.StatusNotFound, "not_found", "Not found."},
 	{ErrBadToken, http.StatusBadRequest, "bad_token", "The platform did not accept this token. Create a new one and connect again."},
 	{ErrMissingScope, http.StatusBadRequest, "missing_scope", "The token is missing a permission. Give it read and write access to pages and sites."},

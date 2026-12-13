@@ -7,7 +7,7 @@ import "context"
 type Store interface {
 	CreateAudit(ctx context.Context, input CreateAuditInput) error
 	UpdateAuditProgress(ctx context.Context, auditID, workflowInstanceID string, update ProgressUpdate) error
-	CompleteAudit(ctx context.Context, auditID, workflowInstanceID string, pagesCrawled, pagesTotal int) error
+	CompleteAudit(ctx context.Context, auditID, workflowInstanceID string, pagesCrawled int, crawlComplete bool) error
 	FailAudit(ctx context.Context, auditID, workflowInstanceID string, info ErrorInfo, failedPhase string) error
 	GetAuditForProject(ctx context.Context, auditID, projectID string) (Record, error)
 	GetAuditResultsForProject(ctx context.Context, auditID, projectID string) (Results, error)

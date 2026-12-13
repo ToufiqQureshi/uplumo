@@ -8,7 +8,7 @@ everything in the browser from
 those answers (`aiVisibilityMetrics.ts`, `insights/*.ts`). Share of voice
 comes from the tracked brands in those answers, not from a provider call.
 
-Test a question and Market research read their search from the URL but buy
+Test a question and Look up any brand read their search from the URL but buy
 nothing until the customer submits the form in this page load
 (`userRequestedRun.ts`). A reload, bookmark, shared link, redirect from an
 old URL or a "recent searches" link only fills the form.
@@ -20,6 +20,22 @@ from the saved answers and their `details`. The data arrives with the
 answer the check already bought (DataForSEO returns it in the same
 `task_get`), so keeping it costs nothing; buttons only open the Content
 Editor, the page in the editor or an external site.
+
+## Where AI gets its answers: 0 paid calls
+
+`classifySources` (`sourceTypes.ts`) sorts every site the saved answers cite
+(the customer's own site left out) into competitor websites, listings and
+profiles, and articles and other pages, and counts for each the answers that
+cite it and those that do not name the customer. Browser only; no request.
+
+## Visitors from AI: 0 paid calls
+
+Overview also reads `GET /api/v1/projects/{id}/analytics/summary` for the
+last 30 days (Uplumo's own analytics, no provider) and shows
+`AiVisitorsCard`: visitors per AI assistant and the pages they landed on.
+`ownCitedPaths` (`aiVisibilityMetrics.ts`) counts the saved answers that cite
+each page of the customer's site, so a landing page AI also cites says so.
+The card is hidden when AI sent no visitors.
 
 ## Changes since the previous check: 0 paid calls
 
@@ -58,13 +74,20 @@ sets `go_ai_tracking_runs.refunded_credits`. Setup's history shows it.
 Form → `POST .../ai-search/prompt-explorer` → one `llm_responses/live` per
 chosen model (ceiling `PromptExplorerCeilingUSD`). Answers are cached per
 workspace, prompt, models and country for 7 days; a repeat is free.
+Each answer also lists **Pages AI read but did not cite**: the provider's
+`search_results` minus the cited URLs (compared without utm\_\* tags, the hash,
+www. or a trailing slash: ChatGPT adds utm_source to cited links), from the same
+response, so 0 extra calls. Answers cached before this show none.
 
-## Market research: 1 submit = up to 7 LLM Mentions tasks
+## Look up any brand: 1 submit = up to 7 LLM Mentions tasks
 
 Form → cost dialog (about the action's credits) → `POST .../brand-lookup` →
 `llm_mentions/target_metrics`, then per platform a mentions sample and top
 pages, plus one comparison per platform with competitors. $0.10 per task +
 $0.001 per row. Cached 24 h per workspace and inputs; one flight per key.
+**Sites ChatGPT checked** reads `search_results_domain` from the same
+`target_metrics` task, minus the brand's own site and the sites already
+listed as quoted: 0 extra calls.
 
 ## AI buttons: up to 15 credits per click
 

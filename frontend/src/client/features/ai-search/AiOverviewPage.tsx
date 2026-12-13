@@ -8,8 +8,9 @@ import { trackingApi, trackingKey } from "./trackingApi";
 import {
   checkDay,
   checkFreshness,
-  citedSources,
   engineBreakdown,
+  ownCitedPaths,
+  pagePath,
   shareOfVoice,
   visibilityVerdict,
 } from "./aiVisibilityMetrics";
@@ -17,6 +18,13 @@ import { EngineName } from "./EngineName";
 import { QuestionCard } from "./components/QuestionCard";
 import { engineLabel } from "./platformLabels";
 import { questionInsights } from "./questionInsights";
+import { classifySources } from "./sourceTypes";
+import { SourceTypes } from "./components/SourceTypes";
+import {
+  analyticsSummaryQueryOptions,
+  rangeForDays,
+} from "@/client/features/analytics/analyticsApi";
+import { AiVisitorsCard } from "@/client/features/analytics/AnalyticsOverview";
 
 const pct = (n: number, d: number) => (d ? Math.round((100 * n) / d) : 0);
 
@@ -32,6 +40,10 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
     queryFn: () => trackingApi.state(projectId),
     staleTime: 60_000,
   });
+  // Visits AI assistants sent, from Uplumo's own analytics: a free read.
+  const traffic = useQuery(
+    analyticsSummaryQueryOptions(projectId, rangeForDays(30, new Date())),
+  );
 
   if (ai.isPending) {
     return (
@@ -54,7 +66,8 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
   const verdict = visibilityVerdict(ai.answers);
   const shares = shareOfVoice(ai.answers);
   const engines = engineBreakdown(ai.answers);
-  const sources = citedSources(ai.answers, ai.configuration.domain).slice(0, 6);
+  const sources = classifySources(ai.answers, ai.configuration);
+  const cited = ownCitedPaths(ai.answers, ai.configuration.domain);
   const answered = engines.reduce((s, e) => s + e.answered, 0);
   const latest = ai.run;
   const freshness = checkFreshness(
@@ -185,6 +198,16 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
         </ol>
       </section>
 
+      {traffic.data ? (
+        <AiVisitorsCard
+          summary={traffic.data}
+          period="in the last 30 days"
+          citedAnswers={(path) => cited.get(pagePath(path)) ?? 0}
+        />
+      ) : null}
+
+      <SourceTypes sources={sources} />
+
       <div className="grid gap-4 lg:grid-cols-2">
         {shares.length > 1 ? (
           <Panel
@@ -221,33 +244,6 @@ export function AiOverviewPage({ projectId }: { projectId: string }) {
             ))}
           </ul>
         </Panel>
-        {sources.length ? (
-          <Panel
-            title="Sites AI cites most"
-            hint="Being listed or linked on these makes AI more likely to name you."
-          >
-            <ol className="flex flex-col divide-y text-sm">
-              {sources.map((s) => (
-                <li
-                  key={s.domain}
-                  className="flex items-center justify-between gap-3 py-2"
-                >
-                  <span className="min-w-0 truncate font-medium">
-                    {s.domain}
-                    {s.own ? (
-                      <span className="ml-2 text-xs text-success">
-                        your site
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="shrink-0 tabular-nums text-muted-foreground">
-                    {s.answers} answer{s.answers === 1 ? "" : "s"}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </Panel>
-        ) : null}
       </div>
     </div>
   );
