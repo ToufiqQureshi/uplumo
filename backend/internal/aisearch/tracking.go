@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/toufiqqureshi/uplumo/backend/internal/plans"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/toufiqqureshi/uplumo/backend/internal/billing"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/dataforseo"
@@ -140,7 +142,7 @@ type TrackingState struct {
 }
 
 // MaxTrackedPrompts is how many questions one project may track.
-const MaxTrackedPrompts = 30
+const MaxTrackedPrompts = plans.AIVisibilityQuestions
 
 // Tracking reuses the existing project middleware, paid provider and jobs queue.
 type Tracking struct {

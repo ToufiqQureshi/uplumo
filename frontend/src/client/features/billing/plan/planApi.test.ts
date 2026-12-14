@@ -214,7 +214,12 @@ describe("billing plans", () => {
     priceInr: 999,
     priceUsd: 15,
     summary: "For one site.",
-    highlights: ["1 website"],
+    sites: 1,
+    members: 1,
+    trackedKeywords: 50,
+    monthlyCredits: 4000,
+    previous: "Free",
+    adds: [{ title: "Full site audit", detail: "Up to 10,000 pages." }],
   };
 
   it("returns the catalog the Go API sends", async () => {
@@ -228,6 +233,8 @@ describe("billing plans", () => {
     { plans: [{ ...plan, priceInr: "999" }] },
     { plans: [{ ...plan, priceInr: -1 }] },
     { plans: [{ ...plan, priceUsd: undefined }] },
+    { plans: [{ ...plan, adds: [{ title: "", detail: "x" }] }] },
+    { plans: [{ ...plan, trackedKeywords: -1 }] },
     {},
   ])("rejects a catalog it cannot trust: %j", async (body) => {
     respondWith(body);

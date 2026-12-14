@@ -66,12 +66,19 @@ func Mount(mux *http.ServeMux, d Deps) {
 
 // planInfo is a plan as the billing screens show it.
 type planInfo struct {
-	ID         string   `json:"id"`
-	Name       string   `json:"name"`
-	PriceINR   int      `json:"priceInr"`
-	PriceUSD   int      `json:"priceUsd"`
-	Summary    string   `json:"summary"`
-	Highlights []string `json:"highlights"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	PriceINR int    `json:"priceInr"`
+	PriceUSD int    `json:"priceUsd"`
+	Summary  string `json:"summary"`
+	// The headline limits and what this plan adds to the one before it,
+	// the same card the public pricing page shows.
+	Sites           int           `json:"sites"`
+	Members         int           `json:"members"`
+	TrackedKeywords int           `json:"trackedKeywords"`
+	MonthlyCredits  int64         `json:"monthlyCredits"`
+	Previous        string        `json:"previous"`
+	Adds            []plans.Offer `json:"adds"`
 }
 
 // plansHandler returns the plan catalog, so the app shows the same prices
@@ -82,9 +89,14 @@ func plansHandler(svc *Service, country func(*http.Request) string) http.Handler
 	return func(w http.ResponseWriter, r *http.Request) {
 		currency := checkoutCurrency(svc, country, r)
 		catalog := plans.Catalog()
+		cards := plans.Cards(catalog)
 		out := make([]planInfo, len(catalog))
 		for i, plan := range catalog {
-			out[i] = planInfo{ID: plan.ID, Name: plan.Name, PriceINR: plan.PriceINR, PriceUSD: plan.PriceUSD, Summary: plan.Summary, Highlights: plan.HighlightsIn(currency)}
+			out[i] = planInfo{
+				ID: plan.ID, Name: plan.Name, PriceINR: plan.PriceINR, PriceUSD: plan.PriceUSD, Summary: plan.Summary,
+				Sites: plan.Sites, Members: plan.Members, TrackedKeywords: plan.TrackedKeywords, MonthlyCredits: plan.MonthlyCredits,
+				Previous: cards[i].Previous, Adds: cards[i].Adds,
+			}
 		}
 		httpx.WriteJSON(w, http.StatusOK, map[string]any{"plans": out, "currency": currency})
 	}

@@ -141,7 +141,14 @@ const planSchema = z.object({
   priceInr: z.number().int().nonnegative(),
   priceUsd: z.number().int().nonnegative(),
   summary: z.string(),
-  highlights: z.array(z.string()),
+  sites: z.number().int().nonnegative(),
+  members: z.number().int().nonnegative(),
+  trackedKeywords: z.number().int().nonnegative(),
+  monthlyCredits: z.number().int().nonnegative(),
+  // The plan below this one ("" for the first) and only what this plan adds
+  // to it, the same card the public pricing page shows.
+  previous: z.string(),
+  adds: z.array(z.object({ title: z.string().min(1), detail: z.string() })),
 });
 export type BillingPlan = z.infer<typeof planSchema>;
 

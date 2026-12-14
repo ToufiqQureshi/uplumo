@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/toufiqqureshi/uplumo/backend/internal/plans"
+
 	"github.com/toufiqqureshi/uplumo/backend/internal/auth"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/dataforseo"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/httpx"
@@ -19,7 +21,7 @@ const (
 
 	maxQueryChars = 250
 	// MaxCompetitors is how many rival brands one AI visibility setup tracks.
-	MaxCompetitors      = 5
+	MaxCompetitors      = plans.AIVisibilityCompetitors
 	maxPromptChars      = 500
 	defaultLocationCode = 2840
 	defaultLanguageCode = "en"

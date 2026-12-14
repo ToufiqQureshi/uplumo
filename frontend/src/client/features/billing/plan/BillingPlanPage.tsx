@@ -279,12 +279,35 @@ function PlanOption({
           </span>
         </p>
       </CardHeader>
-      <CardContent>
-        <ul className="space-y-2 text-sm">
-          {plan.highlights.map((feature) => (
-            <li key={feature} className="flex gap-2">
+      <CardContent className="space-y-4">
+        <dl className="grid grid-cols-2 gap-2 text-center">
+          {[
+            [plan.monthlyCredits, "credits / month"],
+            [plan.sites, plan.sites === 1 ? "website" : "websites"],
+            [plan.members, plan.members === 1 ? "team member" : "team members"],
+            [plan.trackedKeywords, "tracked keywords"],
+          ].map(([value, label]) => (
+            <div key={label} className="rounded-md border px-2 py-2">
+              <dd className="text-lg font-semibold">
+                {value.toLocaleString("en-US")}
+              </dd>
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+            </div>
+          ))}
+        </dl>
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          {plan.previous
+            ? `Everything in ${plan.previous}, plus`
+            : "What you get"}
+        </p>
+        <ul className="space-y-3 text-sm">
+          {plan.adds.map((offer) => (
+            <li key={offer.title} className="flex gap-2">
               <Check className="mt-0.5 size-4 shrink-0 text-primary" />
-              <span>{feature}</span>
+              <div>
+                <p className="font-medium">{offer.title}</p>
+                <p className="text-xs text-muted-foreground">{offer.detail}</p>
+              </div>
             </li>
           ))}
         </ul>

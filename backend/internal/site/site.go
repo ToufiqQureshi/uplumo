@@ -17,13 +17,10 @@ import (
 	"io/fs"
 	"net/http"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/toufiqqureshi/uplumo/backend/internal/aisearch"
-	"github.com/toufiqqureshi/uplumo/backend/internal/audit"
 	planCatalog "github.com/toufiqqureshi/uplumo/backend/internal/plans"
 )
 
@@ -75,16 +72,15 @@ type Plan struct {
 	Amount int
 	Price  string
 	// Period follows the price, e.g. "/month".
-	Period     string
-	Summary    string
-	Highlights []string
+	Period  string
+	Summary string
 	// Stats are the plan's headline limits (websites, team, keywords),
 	// shown as tiles on the pricing page.
 	Stats []PlanStat
 	// Previous names the plan below this one; Adds is what this plan has
 	// that Previous lacks (every tool, for the first plan).
 	Previous string
-	Adds     []Offer
+	Adds     []planCatalog.Offer
 	// AddOns are what a customer on this plan can buy on top.
 	AddOns      []string
 	Credits     int64
@@ -92,12 +88,6 @@ type Plan struct {
 	CTA         string
 	// Featured highlights the plan most visitors should pick.
 	Featured bool
-}
-
-// Offer is one thing a plan includes: a short title and one line on what
-// the customer gets from it.
-type Offer struct {
-	Title, Detail string
 }
 
 // PlanStat is one headline limit, e.g. {"3", "websites"}.
@@ -702,25 +692,19 @@ var infoPages = []infoPage{
 func plansFor(currency string) []Plan {
 	catalog := planCatalog.Catalog()
 	result := make([]Plan, 0, len(catalog))
-	var previous []Offer
+	cards := planCatalog.Cards(catalog)
 	for i, item := range catalog {
 		period, cta := "/month"+taxNote(currency), "Choose "+item.Name
 		if item.ID == planCatalog.Free {
 			period, cta = "forever", "Start free"
 		}
-		offers := planOffers(item)
 		plan := Plan{
 			ID: item.ID, Name: item.Name, Amount: item.Price(currency), Price: formatMoney(int64(item.Price(currency)), currency),
-			Period: period, Summary: item.Summary, Highlights: item.HighlightsIn(currency),
-			Stats: planStats(item), AddOns: planAddOns(item, currency), Adds: offers,
+			Period: period, Summary: item.Summary,
+			Stats: planStats(item), AddOns: planAddOns(item, currency), Previous: cards[i].Previous, Adds: cards[i].Adds,
 			Credits: item.MonthlyCredits, CreditLabel: formatNumber(item.MonthlyCredits),
 			CTA: cta, Featured: item.ID == planCatalog.Pro,
 		}
-		if i > 0 {
-			plan.Previous = catalog[i-1].Name
-			plan.Adds = slices.DeleteFunc(slices.Clone(offers), func(o Offer) bool { return slices.Contains(previous, o) })
-		}
-		previous = offers
 		result = append(result, plan)
 	}
 	return result
@@ -762,65 +746,6 @@ func plural(n int, singular, plural string) string {
 		return singular
 	}
 	return plural
-}
-
-// planOffers is every tool and capability the plan includes, in the order
-// the pricing page lists them. A detail carrying the plan's own numbers
-// (rank tracking, opportunities) differs per plan, so a higher plan lists
-// its bigger numbers as new.
-func planOffers(plan planCatalog.Definition) []Offer {
-	offers := []Offer{
-		{"Uplumo Analytics with AI traffic detection", "Visitors, leads and the visits ChatGPT, Perplexity and other AI assistants send you."},
-		{"Content editor with SEO and AI-answer scores", "Score each draft for Google and for AI answers while you write."},
-	}
-	if plan.Allows(planCatalog.FullAudit) {
-		offers = append(offers, Offer{"Full site audit", fmt.Sprintf("Up to %s pages per audit: broken links, duplicate titles, redirects and missing alt text, with what to fix first.", formatNumber(audit.PaidMaxAuditPages))})
-	} else {
-		offers = append(offers, Offer{"Starter site audit", fmt.Sprintf("Up to %d pages, with what to fix first.", audit.FreeMaxAuditPages)})
-	}
-	for _, item := range []struct {
-		feature planCatalog.Feature
-		offer   Offer
-	}{
-		{planCatalog.GoogleData, Offer{"Google Search Console and Google Analytics", "Clicks, impressions and positions for every keyword and page, and what changed since the last period."}},
-		{planCatalog.Keywords, Offer{"Keyword research and SERP analysis", "Search volume, difficulty and keyword ideas for any country, with Google's top 20 results."}},
-		{planCatalog.Keywords, Offer{"Search briefs for every article", "The headings, topics and questions Google's top pages cover, before you write."}},
-	} {
-		if plan.Allows(item.feature) {
-			offers = append(offers, item.offer)
-		}
-	}
-	if plan.Allows(planCatalog.RankTracking) {
-		offers = append(offers, Offer{
-			fmt.Sprintf("Rank tracking for %s keywords", formatNumber(int64(plan.TrackedKeywords))),
-			fmt.Sprintf("Checked %s down to the top %d. See your position, who ranks above you, the competitor sites that beat you most, and AI Overview citations.", plan.RankSchedule, plan.MaxSerpDepth),
-		})
-	}
-	if plan.WeeklyOpportunities > 0 {
-		offers = append(offers, Offer{
-			planCatalog.OpportunitiesHighlight(plan.WeeklyOpportunities),
-			"Picked from your Search Console data: pages close to page one, titles nobody clicks, pages losing clicks.",
-		})
-	}
-	for _, item := range []struct {
-		feature planCatalog.Feature
-		offer   Offer
-	}{
-		{planCatalog.Publishing, Offer{planCatalog.FixItHighlight, "Connect your site once; every change keeps the old text so you can undo it."}},
-		{planCatalog.Publishing, Offer{"Publish articles to WordPress", "Send a finished draft from the editor straight to your WordPress site."}},
-		{planCatalog.IndexNow, Offer{"IndexNow submissions", "Tell Bing and other IndexNow engines about new or changed pages at once (not Google)."}},
-		{planCatalog.AIWriting, Offer{"AI writing assistant", "Outlines, section drafts, FAQ answers, titles and tone or language changes, inside the editor."}},
-		{planCatalog.AIVisibility, Offer{"AI Visibility", fmt.Sprintf("Track up to %d questions and %d competitors in ChatGPT, Gemini, Perplexity, Google AI Overviews, AI Mode and Claude: who AI recommends and which sources it cites.", aisearch.MaxTrackedPrompts, aisearch.MaxCompetitors)}},
-		{planCatalog.Backlinks, Offer{"Backlink research", "Referring domains, new and lost links, top pages and spam score, for your site or any competitor's."}},
-		{planCatalog.DomainResearch, Offer{"Competitor and domain research", "For any domain: the keywords it ranks for, its estimated traffic over 12 months and its competitors."}},
-		{planCatalog.LocalVisibility, Offer{"Local Visibility on Google Maps", "Your Business Profile against the top 3: map rank grid, reviews, and a weekly watch on competitors."}},
-		{planCatalog.WhiteLabel, Offer{"White-label reports", "Client reports under your own name, logo and colours."}},
-	} {
-		if plan.Allows(item.feature) {
-			offers = append(offers, item.offer)
-		}
-	}
-	return offers
 }
 
 // taxNote follows a dollar price: Paddle adds the sales tax or VAT of the

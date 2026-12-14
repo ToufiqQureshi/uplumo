@@ -1,5 +1,7 @@
 package audit
 
+import "github.com/toufiqqureshi/uplumo/backend/internal/plans"
+
 // Per-audit page bounds, shared with the launch form and the tier gate so the
 // UI and the server cannot drift apart. Mirrors src/shared/audit-limits.ts.
 const (
@@ -8,9 +10,9 @@ const (
 	// DefaultAuditPages is used when the request omits maxPages.
 	DefaultAuditPages = 50
 	// FreeMaxAuditPages caps a free-plan crawl.
-	FreeMaxAuditPages = 50
+	FreeMaxAuditPages = plans.FreeAuditPages
 	// PaidMaxAuditPages caps a paid crawl.
-	PaidMaxAuditPages = 10_000
+	PaidMaxAuditPages = plans.PaidAuditPages
 	// RenderedMaxAuditPages caps a crawl that renders JavaScript (page [dot])
 	// rendering holds credits for at most 24 hours.
 	RenderedMaxAuditPages = 1_000
