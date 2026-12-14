@@ -112,22 +112,35 @@ func RefundCreditsTx(ctx context.Context, tx pgx.Tx, orgID string, amount int64,
 	return grantCreditsTx(ctx, tx, orgID, amount, reason)
 }
 
-// grantUpToTx grants amount, but never past a balance of ceiling, inside the
-// caller's transaction. It grants nothing when the balance is already there.
-func grantUpToTx(ctx context.Context, tx pgx.Tx, orgID string, amount, ceiling int64, reason string) error {
-	var balance int64
-	err := tx.QueryRow(ctx, `SELECT balance_credits FROM go_billing_credits WHERE organization_id = $1 FOR UPDATE`, orgID).Scan(&balance)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return fmt.Errorf("lock balance for grant: %w", err)
+// resetPlanCreditsTx ends every live plan grant inside the caller's
+// transaction, so a paid month starts at exactly the plan's monthly credits:
+// unused plan credits do not roll over. Bought top-ups are extra to the plan
+// and kept. An ended grant also takes no refund of credits held from it.
+func resetPlanCreditsTx(ctx context.Context, tx pgx.Tx, orgID string) error {
+	if err := lockBalanceTx(ctx, tx, orgID); err != nil {
+		return err
 	}
-	// Bought top-ups are extra to the plan: they never count toward the plan's
-	// rollover ceiling, or buying one would shrink the next month's grant.
-	var topUp int64
-	if err := tx.QueryRow(ctx, `SELECT COALESCE(sum(remaining_credits), 0) FROM go_billing_credit_grants WHERE organization_id = $1 AND top_up AND expires_at > now()`, orgID).Scan(&topUp); err != nil {
-		return fmt.Errorf("sum top-up credits: %w", err)
+	var left int64
+	err := tx.QueryRow(ctx, `
+		WITH old AS (
+			SELECT id, remaining_credits FROM go_billing_credit_grants
+			WHERE organization_id = $1 AND NOT top_up AND expires_at > now() FOR UPDATE
+		), ended AS (
+			UPDATE go_billing_credit_grants g SET remaining_credits = 0, expires_at = now()
+			FROM old WHERE g.id = old.id RETURNING old.remaining_credits
+		)
+		SELECT COALESCE(sum(remaining_credits), 0) FROM ended`, orgID).Scan(&left)
+	if err != nil {
+		return fmt.Errorf("end previous plan credits: %w", err)
 	}
-	if grant := min(amount, ceiling-max(balance-topUp, 0)); grant > 0 {
-		return grantCreditsTx(ctx, tx, orgID, grant, reason)
+	if left == 0 {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, `UPDATE go_billing_credits SET balance_credits = balance_credits - $1, updated_at = now() WHERE organization_id = $2`, left, orgID); err != nil {
+		return fmt.Errorf("remove previous plan credits: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO go_billing_credit_ledger (id, organization_id, amount_credits, type, reason, feature, status) VALUES ($1, $2, $3, 'expire', 'monthly plan credits reset', 'billing', 'expired')`, generateID("led"), orgID, -left); err != nil {
+		return fmt.Errorf("record plan credits reset: %w", err)
 	}
 	return nil
 }

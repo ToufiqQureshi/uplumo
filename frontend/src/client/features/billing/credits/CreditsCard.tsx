@@ -40,8 +40,8 @@ export function CreditsCard({
       <CardHeader>
         <CardTitle>Credits</CardTitle>
         <CardDescription>
-          Every live data lookup and AI answer uses credits. Your plan refills
-          them every billing month.
+          Every live data lookup and AI answer uses credits. Your plan resets
+          them every billing month; unused plan credits do not carry over.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -67,7 +67,7 @@ export function CreditsCard({
               ) : null}
               <p className="mt-2 text-xs text-muted-foreground">
                 {usage.monthlyCredits > 0
-                  ? `Your plan adds ${formatCredits(usage.monthlyCredits)} credits every month`
+                  ? `Your plan resets to ${formatCredits(usage.monthlyCredits)} credits every month`
                   : "The Free plan has no credits. Upgrade to use live data and AI."}
                 {usage.periodEnd
                   ? ` · next refill ${refillDate.format(new Date(usage.periodEnd))}`

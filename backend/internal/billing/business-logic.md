@@ -28,3 +28,20 @@ Rules that protect money, written from `service.go`.
 
 Why: before this rule a missed cancellation or expiry webhook left a paid
 plan running for free with no end (found 13 Dec 2026 on two workspaces).
+
+## Monthly credits reset
+
+- Each paid month (`subscription.charged`, or a Paddle subscription
+  payment) first ends every live plan grant (`resetPlanCreditsTx`), then
+  grants exactly the plan's `MonthlyCredits`. Unused plan credits do not
+  carry over. The removed amount is a ledger `expire` row,
+  `monthly plan credits reset`.
+- Bought credit packs (`top_up` grants) are kept; they end with the plan.
+- An ended grant takes no refund: credits held from last month by a job
+  that fails after the reset are not given back on top of the new month.
+- A replayed or duplicate charge is dropped by its event and payment
+  identities before the reset, so it cannot refill spent credits.
+
+Why: the owner wants a plan to give one month of credits per month (14 Dec
+2026). The earlier rule rolled unused credits over up to two months, so a
+Pro customer saw 16,584 credits after their second payment.

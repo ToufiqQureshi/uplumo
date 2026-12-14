@@ -414,31 +414,71 @@ func TestChargedBodyReplayCannotRefillSpentCredits(t *testing.T) {
 	}
 }
 
-func TestChargeAtRolloverCapCannotGrantOnReplayAfterSpending(t *testing.T) {
+// Unused plan credits do not roll over: every paid month starts at exactly
+// the plan's monthly credits, and a replay of that month's charge cannot
+// reset the balance again after spending.
+func TestEachPaidMonthResetsPlanCredits(t *testing.T) {
 	ctx := t.Context()
 	f := newFixture(ctx, t)
-	for _, at := range []time.Time{t1, t1.Add(time.Second)} {
-		f.deliver(ctx, t, f.event("subscription.charged", "sub_1", "active", at))
-	}
-	body := f.event("subscription.charged", "sub_1", "active", t1.Add(2*time.Second))
-	f.deliver(ctx, t, body)
 	ledger := NewCreditLedgerService(f.pool)
 	amount := f.svc.MonthlyGrantFor(PlanPro)
-	if got, err := ledger.GetBalance(ctx, f.org); err != nil || got != 2*amount {
-		t.Fatalf("balance = %d, %v; want two-month rollover cap", got, err)
+	balance := func(want int64, why string) {
+		t.Helper()
+		if got, err := ledger.GetBalance(ctx, f.org); err != nil || got != want {
+			t.Fatalf("balance = %d, %v; want %d: %s", got, err, want, why)
+		}
 	}
-	reservation, err := ledger.Reserve(ctx, f.org, amount, "spend-"+rand.Text())
+	spend := func(credits int64) {
+		t.Helper()
+		reservation, err := ledger.Reserve(ctx, f.org, credits, "spend-"+rand.Text())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := ledger.Settle(ctx, reservation.ID, credits); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	f.deliver(ctx, t, f.event("subscription.charged", "sub_1", "active", t1))
+	spend(3416)
+	body := f.event("subscription.charged", "sub_1", "active", t1.Add(time.Second))
+	f.deliver(ctx, t, body)
+	balance(amount, "the 6,584 left of last month must not roll over")
+	f.deliver(ctx, t, f.event("subscription.charged", "sub_1", "active", t1.Add(2*time.Second)))
+	balance(amount, "an unspent month must not stack on the next")
+
+	spend(amount)
+	if got := f.deliverAs(ctx, t, "evt_replayed_charge-"+f.org, body); got != WebhookDuplicate {
+		t.Fatalf("replayed charge = %s, want duplicate", got)
+	}
+	balance(0, "a replayed charge must not reset spent credits")
+}
+
+// Credits held when the month resets belong to the old month: releasing
+// them afterwards must not add them on top of the new month's credits.
+func TestHeldCreditsReleasedAfterResetDoNotRollOver(t *testing.T) {
+	ctx := t.Context()
+	f := newFixture(ctx, t)
+	ledger := NewCreditLedgerService(f.pool)
+	amount := f.svc.MonthlyGrantFor(PlanPro)
+	f.deliver(ctx, t, f.event("subscription.charged", "sub_1", "active", t1))
+	held, err := ledger.Reserve(ctx, f.org, 2000, "held-"+rand.Text())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := ledger.Settle(ctx, reservation.ID, amount); err != nil {
+	f.deliver(ctx, t, f.event("subscription.charged", "sub_1", "active", t1.Add(time.Second)))
+	if err := ledger.Refund(ctx, held.ID, "job failed"); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.deliverAs(ctx, t, "evt_replayed_capped_charge-"+f.org, body); got != WebhookDuplicate {
-		t.Fatalf("replayed capped charge = %s, want duplicate", got)
-	}
 	if got, err := ledger.GetBalance(ctx, f.org); err != nil || got != amount {
-		t.Fatalf("balance = %d, %v; capped charge replay must not refill credits", got, err)
+		t.Fatalf("balance = %d, %v; want only the new month's %d credits", got, err, amount)
+	}
+	spend, err := ledger.Reserve(ctx, f.org, amount, "spend-"+rand.Text())
+	if err != nil {
+		t.Fatalf("the full balance must be spendable: %v", err)
+	}
+	if err := ledger.Settle(ctx, spend.ID, amount); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -32,7 +32,7 @@ describe("CreditsCard", () => {
     const html = render(pro);
     expect(html).toContain("7,420");
     expect(html).toContain("credits left");
-    expect(html).toContain("adds 10,000 credits every month");
+    expect(html).toContain("resets to 10,000 credits every month");
     // The viewer's own date format, on the UTC billing date.
     const refill = new Intl.DateTimeFormat(undefined, {
       day: "numeric",
