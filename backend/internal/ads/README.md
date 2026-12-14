@@ -111,7 +111,7 @@ allows the tiers: no credits, no sites, days > 0). Amounts are micros (1,000,000
 
 | Variable | Meaning |
 | --- | --- |
-| `GOOGLE_ADS_ENABLED` | `true` turns Uplumo Ads on (needs the Google OAuth client) |
+| `GOOGLE_ADS_ENABLED` | `true` turns Uplumo Ads on (needs the Google OAuth client). `GET /api/v1/organization/context` returns it as `adsEnabled`; the sidebar shows the Ads link only when it is true |
 | `GOOGLE_ADS_LIVE_ENABLED` | `true` allows real (non-test) accounts |
 | `PADDLE_PRICE_ID_ADS_STARTER_30`, `_ADS_GROWTH_30`, `_ADS_SCALE_30` | One-time dollar prices |
 

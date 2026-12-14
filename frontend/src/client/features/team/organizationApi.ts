@@ -12,6 +12,7 @@ const organizationContextSchema = z.object({
   organizationName: z.string(),
   role: z.string(),
   organizations: z.array(membershipSchema),
+  adsEnabled: z.boolean().optional().default(false),
 });
 
 export async function getOrganizationContext() {

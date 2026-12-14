@@ -124,6 +124,9 @@ export function Sidebar({
       ? getProjectNavGroups(projectId ?? "")
       : [connectNavGroup];
   const { setOpenMobile } = useSidebar();
+  const adsEnabled =
+    useQuery({ ...organizationContextQueryOptions(), enabled: ready }).data
+      ?.adsEnabled ?? false;
 
   return (
     <UiSidebar collapsible="offcanvas">
@@ -168,7 +171,7 @@ export function Sidebar({
               </SidebarGroupContent>
             </SidebarGroup>
           ))}
-          {projectId ? (
+          {projectId && adsEnabled ? (
             <SidebarGroup className="px-3 py-1.5">
               <SidebarGroupContent>
                 <SidebarMenu>

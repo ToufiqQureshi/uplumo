@@ -285,7 +285,7 @@ func NewHandler(d Deps) http.Handler {
 		_, _ = io.WriteString(w, d.OpenAIAppsChallenge)
 	})
 	withSession := func(next http.Handler) http.Handler { return requireSession(d.Logger, d.Auth, next) }
-	auth.MountOrganization(mux, d.Auth, withSession)
+	auth.MountOrganization(mux, d.Auth, withSession, d.Ads != nil)
 	auth.MountCurrentSession(mux, d.Auth, d.Logger)
 	auth.MountSession(mux, d.Auth, d.Logger)
 	auth.MountBetterAuthOrganization(mux, d.Auth, d.Logger)
