@@ -17,8 +17,9 @@ import (
 const (
 	maxBody = 8 << 10
 
-	maxQueryChars       = 250
-	maxCompetitors      = 5
+	maxQueryChars = 250
+	// MaxCompetitors is how many rival brands one AI visibility setup tracks.
+	MaxCompetitors      = 5
 	maxPromptChars      = 500
 	defaultLocationCode = 2840
 	defaultLanguageCode = "en"
@@ -75,7 +76,7 @@ func (r brandLookupRequest) validate() (BrandLookupInput, string) {
 	if n := utf16Len(in.Query); n < 1 || n > maxQueryChars {
 		return in, "query must be 1 to 250 characters."
 	}
-	if len(r.Competitors) > maxCompetitors {
+	if len(r.Competitors) > MaxCompetitors {
 		return in, "competitors must have at most 5 entries."
 	}
 	for _, c := range r.Competitors {
