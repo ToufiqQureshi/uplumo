@@ -149,6 +149,7 @@ it("offers no editor for a site-wide setting", () => {
         QueryClientProvider,
         { client: new QueryClient() },
         createElement(IssuesView, {
+          checksComplete: true,
           issues: [
             {
               id: "hsts",
