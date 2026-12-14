@@ -118,6 +118,7 @@ type page struct {
 	Compare  []CompareRow
 	Plans    []Plan
 	Packs    []PackOffer
+	AdsTiers []AdsTier
 	FAQ      []QA
 	JSONLD   any
 	// Posts is the blog index; Post is the post on a post page.
@@ -327,6 +328,7 @@ func build(publicURL *url.URL, blogFiles fs.FS, integrations Integrations) (*Sit
 		data.Currency = currency
 		data.Plans = plansFor(currency)
 		data.Packs = packOffers(currency)
+		data.AdsTiers = adsTiers(currency)
 		data.Compare = comparison(currency)
 		basic, pro, business := priceOf(planCatalog.Basic, currency), priceOf(planCatalog.Pro, currency), priceOf(planCatalog.Business, currency)
 
@@ -903,6 +905,9 @@ type PackOffer struct {
 func packOffers(currency string) []PackOffer {
 	var offers []PackOffer
 	for _, pack := range planCatalog.Packs() {
+		if pack.IsAds() {
+			continue // Uplumo Ads has its own section
+		}
 		var who []string
 		for _, plan := range planCatalog.Catalog() {
 			if plan.Allows(pack.Feature) {
@@ -923,6 +928,26 @@ func packOffers(currency string) []PackOffer {
 		})
 	}
 	return offers
+}
+
+// AdsTier is one Uplumo Ads tier as the pricing page shows it.
+type AdsTier struct {
+	Name, Price, Limit, Accounts string
+}
+
+// adsTiers describes the Uplumo Ads tiers from the catalog. The ad budget
+// limit is in the currency of the visitor's prices.
+func adsTiers(currency string) []AdsTier {
+	var tiers []AdsTier
+	for _, pack := range planCatalog.AdsPacks() {
+		tiers = append(tiers, AdsTier{
+			Name:     pack.Name,
+			Price:    formatMoney(pack.Price(currency), currency) + taxNote(currency),
+			Limit:    formatMoney(pack.AdSpendLimit(currency), currency),
+			Accounts: strconv.Itoa(pack.AdAccounts),
+		})
+	}
+	return tiers
 }
 
 // joinNames lists plan names as "A", "A and B" or "A, B and C".

@@ -22,7 +22,8 @@ type OAuthDeps struct {
 	WithSession func(http.Handler) http.Handler
 	// Plans reports whether a workspace's plan includes Google data. Nil
 	// leaves it open, as on a server without billing.
-	Plans PaidPlans
+	Plans      PaidPlans
+	AdsEnabled bool
 }
 
 // PaidPlans reports whether an organization's plan includes this feature.
@@ -40,7 +41,7 @@ type startRequest struct {
 // MountOAuth registers consent-start and Google callback routes.
 func MountOAuth(mux *http.ServeMux, deps OAuthDeps) {
 	mux.Handle("POST /api/v1/google/oauth/{provider}/start", deps.WithSession(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if _, err := integrationFor(r.PathValue("provider")); err != nil {
+		if _, err := integrationFor(r.PathValue("provider")); err != nil || r.PathValue("provider") == "ads" {
 			httpx.WriteError(w, http.StatusBadRequest, "invalid_request", "Choose a valid Google integration.")
 			return
 		}
@@ -90,7 +91,10 @@ func MountOAuth(mux *http.ServeMux, deps OAuthDeps) {
 		}
 		httpx.WriteJSON(w, http.StatusOK, map[string]string{"url": authorizationURL})
 	})))
-	for _, provider := range []string{"gsc", "ga4"} {
+	for _, provider := range []string{"gsc", "ga4", "ads"} {
+		if provider == "ads" && !deps.AdsEnabled {
+			continue
+		}
 		in, _ := integrationFor(provider)
 		mux.HandleFunc("GET "+in.callbackPath, func(w http.ResponseWriter, r *http.Request) {
 			if deps.Service == nil || deps.Auth == nil {

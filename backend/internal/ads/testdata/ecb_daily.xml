@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01" xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref">
+  <gesmes:subject>Reference rates</gesmes:subject>
+  <Cube>
+    <Cube time="2026-12-14">
+      <Cube currency="USD" rate="1.1000"/>
+      <Cube currency="GBP" rate="0.8800"/>
+      <Cube currency="INR" rate="95.0000"/>
+    </Cube>
+  </Cube>
+</gesmes:Envelope>

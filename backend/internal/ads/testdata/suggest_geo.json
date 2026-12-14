@@ -1,0 +1,19 @@
+{
+  "geoTargetConstantSuggestions": [
+    {
+      "locale": "en",
+      "reach": "4900000",
+      "searchTerm": "Berlin",
+      "geoTargetConstant": {
+        "resourceName": "geoTargetConstants/1003854",
+        "id": "1003854",
+        "name": "Berlin",
+        "countryCode": "DE",
+        "targetType": "City",
+        "status": "ENABLED",
+        "canonicalName": "Berlin,Berlin,Germany"
+      },
+      "geoTargetConstantParentNames": ["Berlin", "Germany"]
+    }
+  ]
+}

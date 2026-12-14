@@ -10,7 +10,9 @@ import (
 )
 
 // MountOrganization registers active-organization context and switching APIs.
-func MountOrganization(mux *http.ServeMux, service *Service, withSession func(http.Handler) http.Handler) {
+// adsEnabled tells the app whether Uplumo Ads runs on this server, so the
+// sidebar hides its link where it cannot work.
+func MountOrganization(mux *http.ServeMux, service *Service, withSession func(http.Handler) http.Handler, adsEnabled bool) {
 	mux.Handle("GET /api/v1/organization/context", withSession(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, ok := UserFromContext(r.Context())
 		if !ok {
@@ -34,6 +36,7 @@ func MountOrganization(mux *http.ServeMux, service *Service, withSession func(ht
 			"organizationName": name,
 			"role":             user.Role,
 			"organizations":    memberships,
+			"adsEnabled":       adsEnabled,
 		})
 	})))
 	mux.Handle("GET /api/v1/organization/team", withSession(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

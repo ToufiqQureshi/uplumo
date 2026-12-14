@@ -1,0 +1,6 @@
+{
+  "mutateOperationResponses": [
+    {"campaignBudgetResult": {"resourceName": "customers/1234567890/campaignBudgets/111"}},
+    {"campaignResult": {"resourceName": "customers/1234567890/campaigns/123"}}
+  ]
+}

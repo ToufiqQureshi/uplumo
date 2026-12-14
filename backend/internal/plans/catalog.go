@@ -61,6 +61,9 @@ const (
 	// RifzaAddOn is buying GrowMy, the AI SEO analyst, 30 days at a time
 	// (owner, 9 Dec 2026: an add-on on every paid plan, not part of a plan).
 	RifzaAddOn Feature = "rifza_add_on"
+	// AdsAddOn is buying Uplumo Ads, the Google Ads dashboard, 30 days at a
+	// time (owner, 14 Dec 2026: an add-on on every paid plan, never credits).
+	AdsAddOn Feature = "ads_add_on"
 )
 
 // Definition is one plan. A limit of zero means the plan has none of that
@@ -148,6 +151,15 @@ type Pack struct {
 	// own credits for that time, kept apart from the workspace's credits.
 	RifzaDays    int   `json:"rifzaDays,omitempty"`
 	RifzaCredits int64 `json:"rifzaCredits,omitempty"`
+	// AdsDays is how long an Uplumo Ads tier lasts. AdSpendINR and
+	// AdSpendUSD are the most ad budget (whole units) a workspace may launch
+	// per AdsDays; AdAccounts is how many ad accounts it may connect. Ad money
+	// goes from the customer's own ad account to the ad platform, never
+	// through Uplumo or workspace credits.
+	AdsDays    int   `json:"adsDays,omitempty"`
+	AdSpendINR int64 `json:"adSpendInr,omitempty"`
+	AdSpendUSD int64 `json:"adSpendUsd,omitempty"`
+	AdAccounts int   `json:"adAccounts,omitempty"`
 	// Feature is what the workspace's plan must include to buy the pack.
 	Feature Feature `json:"-"`
 }
@@ -174,11 +186,48 @@ const (
 	RifzaAddOnCredits = 15000
 )
 
+// IsAds reports whether the pack is an Uplumo Ads tier.
+func (p Pack) IsAds() bool { return p.AdsDays > 0 }
+
+// AdSpendLimit is the ad budget a tier allows per period in currency's whole
+// units; 0 when the tier has no limit in that currency (the caller converts).
+func (p Pack) AdSpendLimit(currency string) int64 {
+	switch currency {
+	case INR:
+		return p.AdSpendINR
+	case USD:
+		return p.AdSpendUSD
+	}
+	return 0
+}
+
+// Uplumo Ads tiers (owner, 14 Dec 2026).
+const (
+	AdsStarterPackID = "ads_starter_30"
+	AdsGrowthPackID  = "ads_growth_30"
+	AdsScalePackID   = "ads_scale_30"
+	// AdsAddOnDays is how long one Uplumo Ads purchase lasts.
+	AdsAddOnDays = 30
+	// AdsGoogleDailyOpsPerWorkspace and AdsGoogleDailyOpsTotal cap the Google
+	// Ads API operations per UTC day. Explorer access allows 2,880 a day for
+	// the whole Google Cloud project of the OAuth client; the total keeps a margin below it.
+	AdsGoogleDailyOpsPerWorkspace = 300
+	AdsGoogleDailyOpsTotal        = 2700
+)
+
 var packs = []Pack{
 	{ID: "credits_5000", Name: "5,000 credits", PriceINR: 1499, PriceUSD: 19, Credits: 5000, Feature: CreditPacks},
 	{ID: "credits_15000", Name: "15,000 credits", PriceINR: 3999, PriceUSD: 59, Credits: 15000, Feature: CreditPacks},
 	{ID: SiteAddOnPackID, Name: "1 more website", PriceINR: 999, PriceUSD: 12, Sites: 1, Feature: SiteAddOn},
 	{ID: RifzaPackID, Name: "GrowMy, AI SEO analyst (30 days)", PriceINR: 5499, PriceUSD: 69, RifzaDays: RifzaAddOnDays, RifzaCredits: RifzaAddOnCredits, Feature: RifzaAddOn},
+	{ID: AdsStarterPackID, Name: "Uplumo Ads Starter (30 days)", PriceINR: 1499, PriceUSD: 29, AdsDays: AdsAddOnDays, AdSpendINR: 25000, AdSpendUSD: 500, AdAccounts: 1, Feature: AdsAddOn},
+	{ID: AdsGrowthPackID, Name: "Uplumo Ads Growth (30 days)", PriceINR: 4999, PriceUSD: 99, AdsDays: AdsAddOnDays, AdSpendINR: 100000, AdSpendUSD: 2000, AdAccounts: 3, Feature: AdsAddOn},
+	{ID: AdsScalePackID, Name: "Uplumo Ads Scale (30 days)", PriceINR: 14999, PriceUSD: 299, AdsDays: AdsAddOnDays, AdSpendINR: 500000, AdSpendUSD: 10000, AdAccounts: 10, Feature: AdsAddOn},
+}
+
+// AdsPacks lists the Uplumo Ads tiers, smallest first.
+func AdsPacks() []Pack {
+	return slices.DeleteFunc(Packs(), func(p Pack) bool { return !p.IsAds() })
 }
 
 // Packs lists every one-time purchase, credit packs first. The caller owns
@@ -209,7 +258,7 @@ func GetPack(id string) (Pack, bool) {
 }
 
 var (
-	basicFeatures    = []Feature{GoogleData, Keywords, RankTracking, FullAudit, Publishing, AIWriting, IndexNow, SiteAddOn, RifzaAddOn}
+	basicFeatures    = []Feature{GoogleData, Keywords, RankTracking, FullAudit, Publishing, AIWriting, IndexNow, SiteAddOn, RifzaAddOn, AdsAddOn}
 	proFeatures      = append(slices.Clone(basicFeatures), Backlinks, DomainResearch, AIVisibility, LocalVisibility, CreditPacks)
 	businessFeatures = append(slices.Clone(proFeatures), WhiteLabel)
 )

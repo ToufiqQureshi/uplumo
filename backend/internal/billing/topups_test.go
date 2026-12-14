@@ -62,11 +62,11 @@ func TestPacksFollowThePlan(t *testing.T) {
 			if !slices.Equal(got, tc.want) {
 				t.Fatalf("offers = %v, want %v", got, tc.want)
 			}
-			// GrowMy has its own card, not a place in the packs list, but every
-			// paid plan can buy it.
+			// GrowMy and Uplumo Ads have their own cards, not a place in the
+			// packs list, but every paid plan can buy them.
 			buyable := slices.Clone(tc.want)
 			if tc.plan != PlanFree {
-				buyable = append(buyable, plans.RifzaPackID)
+				buyable = append(buyable, plans.RifzaPackID, plans.AdsStarterPackID, plans.AdsGrowthPackID, plans.AdsScalePackID)
 			}
 			for _, pack := range plans.Packs() {
 				_, err := f.svc.CheckoutTopUp(ctx, f.org, pack.ID, plans.INR)

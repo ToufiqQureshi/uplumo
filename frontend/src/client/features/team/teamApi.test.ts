@@ -70,4 +70,22 @@ describe("team and organization API", () => {
       "/api/v1/organization/switch",
     ]);
   });
+
+  it("reads whether Uplumo Ads runs on this server, off when absent", async () => {
+    const context = {
+      organizationId: "o1",
+      organizationName: "Acme",
+      role: "owner",
+      organizations: [],
+    };
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json(context))
+      .mockResolvedValueOnce(Response.json({ ...context, adsEnabled: true }));
+    await expect(getOrganizationContext()).resolves.toMatchObject({
+      adsEnabled: false,
+    });
+    await expect(getOrganizationContext()).resolves.toMatchObject({
+      adsEnabled: true,
+    });
+  });
 });

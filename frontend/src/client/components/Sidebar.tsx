@@ -8,6 +8,7 @@ import {
   ChevronsUpDown,
   CreditCard,
   LogOut,
+  Megaphone,
   Settings,
 } from "lucide-react";
 import { organizationContextQueryOptions } from "@/client/features/team/organizationQueries";
@@ -123,6 +124,9 @@ export function Sidebar({
       ? getProjectNavGroups(projectId ?? "")
       : [connectNavGroup];
   const { setOpenMobile } = useSidebar();
+  const adsEnabled =
+    useQuery({ ...organizationContextQueryOptions(), enabled: ready }).data
+      ?.adsEnabled ?? false;
 
   return (
     <UiSidebar collapsible="offcanvas">
@@ -167,6 +171,25 @@ export function Sidebar({
               </SidebarGroupContent>
             </SidebarGroup>
           ))}
+          {projectId && adsEnabled ? (
+            <SidebarGroup className="px-3 py-1.5">
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      render={
+                        <a href={"/ads/" + encodeURIComponent(projectId)} />
+                      }
+                      className={navButtonClass}
+                    >
+                      <Megaphone className="size-4" />
+                      <span>Ads</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ) : null}
         </nav>
       </SidebarContent>
       <AccountFooter ready={ready} />
