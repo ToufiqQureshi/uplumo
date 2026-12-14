@@ -57,7 +57,7 @@ export function BillingPlanPage() {
       <div className="mx-auto max-w-6xl space-y-6">
         <PageHeader
           title="Plan and billing"
-          description="Compare what each plan includes and manage your workspace subscription."
+          description="See your current plan and renewal details before comparing plans."
         />
         {statusQuery.isPending || plansQuery.isPending ? (
           <SkeletonCard />
@@ -75,8 +75,8 @@ export function BillingPlanPage() {
           />
         ) : (
           <>
-            <PlanLimitWarning status={statusQuery.data} />
             <CurrentPlanCard status={statusQuery.data} plans={paidPlans} />
+            <PlanLimitWarning status={statusQuery.data} />
             <section aria-labelledby="available-plans" className="space-y-4">
               <div>
                 <h2 id="available-plans" className="text-xl font-semibold">

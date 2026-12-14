@@ -46,7 +46,7 @@ func TestTrainingOnlyBotsAreInformation(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			robots := tc.robots
-			if got := aiCrawlerCheck("http://shop.test", &robots); got.Status != tc.want {
+			if got := aiCrawlerCheck("http://shop.test", "http://shop.test/", &robots); got.Status != tc.want {
 				t.Fatalf("status = %q (%s), want %q", got.Status, got.Found, tc.want)
 			}
 		})
@@ -327,5 +327,25 @@ func TestAEOEngineScoresOnlyItsOwnCategories(t *testing.T) {
 	}
 	if aeo.Kind != KindAEO {
 		t.Fatalf("kind = %q", aeo.Kind)
+	}
+}
+
+func TestAEOUsesRulesForTheAuditedURL(t *testing.T) {
+	const origin = "https://shop.test"
+	robots := "User-agent: OAI-SearchBot\nDisallow: /private/\n"
+	for _, tc := range []struct {
+		name, path string
+		robots     *string
+		want       CheckStatus
+	}{
+		{"home", "/", &robots, CheckPass},
+		{"private", "/private/offer", &robots, CheckFail},
+		{"unavailable", "/", nil, CheckInfo},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := aiCrawlerCheck(origin, origin+tc.path, tc.robots); got.Status != tc.want {
+				t.Fatalf("got %s (%s), want %s", got.Status, got.Found, tc.want)
+			}
+		})
 	}
 }

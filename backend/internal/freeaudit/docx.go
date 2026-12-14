@@ -22,7 +22,7 @@ const (
 	docxMargin      = 1134
 	docxTextWidth   = docxPageWidth - 2*docxMargin
 	docxLogoEMU     = 548640 // 0.6 inch square
-	docxMaxPriority = 10
+	docxMaxPriority = 3
 )
 
 // docxColumns are the widths of the check table, in twips; they sum to the
@@ -34,7 +34,7 @@ var docxStatus = map[audit.CheckStatus]struct{ label, color string }{
 	audit.CheckFail: {"Fix", "B42318"},
 	audit.CheckWarn: {"Improve", "9A6700"},
 	audit.CheckPass: {"Good", "1E7B34"},
-	audit.CheckInfo: {"Note", "555555"},
+	audit.CheckInfo: {"Not scored", "555555"},
 }
 
 // BuildDocx renders report as a .docx file. logo is a PNG shown at the top;
@@ -51,22 +51,30 @@ func BuildDocx(report audit.PageReport, logo []byte) ([]byte, error) {
 		return writeDocx(document, logo)
 	}
 	document.heading2(fmt.Sprintf("%s score: %d/100 (%s)", audit.KindName(report.Kind), report.Score, audit.GradeLabel(report.Score)))
+	document.paragraph(run{text: "1 URL checked; this is not a site-wide grade."})
 	document.paragraph(run{text: audit.KindHonest(report.Kind)})
+	for _, check := range report.Checks {
+		if check.ID == "core-web-vitals" {
+			document.paragraph(run{text: "Real-visitor speed: " + check.Found})
+		}
+	}
 	for _, cap := range report.Caps {
 		document.bullet(cap)
 	}
-	document.heading2("Category scores")
-	document.categoryTable(report.Categories)
 	document.heading2("Fix these first")
 	priorities := docxPriorities(report.Checks)
 	if len(priorities) == 0 {
-		document.paragraph(run{text: "Nothing to fix: every check passed or is only a note."})
+		document.paragraph(run{text: "No fixes were recorded among the checks we could score."})
 	}
 	for _, check := range priorities {
 		document.bullet(check.Title + ": " + check.Found + " " + check.Fix)
 	}
 	for _, category := range report.Categories {
-		document.heading2(fmt.Sprintf("%s (%d/100)", category.Name, category.Score))
+		if category.ID == audit.CategoryPerformance {
+			document.heading2("Page speed and mobile checks")
+		} else {
+			document.heading2(category.Name)
+		}
 		document.checkTable(report.Checks, category.ID)
 	}
 	page := "/free-seo-audit"
@@ -140,15 +148,6 @@ func (b *docxBody) paragraph(runs ...run) {
 // needs no numbering part.
 func (b *docxBody) bullet(text string) {
 	b.paragraph(run{text: "•  " + text})
-}
-
-func (b *docxBody) categoryTable(categories []audit.CategoryScore) {
-	rows := [][]string{{"Category", "Score", "Passed", "To fix or improve"}}
-	for _, category := range categories {
-		rows = append(rows, []string{category.Name, fmt.Sprintf("%d/100", category.Score),
-			fmt.Sprint(category.Passed), fmt.Sprint(category.Issues)})
-	}
-	b.table([]int{3600, 1800, 1800, 2400}, rows)
 }
 
 func (b *docxBody) checkTable(checks []audit.PageCheck, category string) {

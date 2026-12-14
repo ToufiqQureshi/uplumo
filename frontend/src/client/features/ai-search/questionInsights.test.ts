@@ -109,7 +109,7 @@ describe("questionInsights", () => {
     ]);
     expect(q.reasons.map((r) => r.text)).toEqual([
       "ChatGPT and Gemini recommended Arte Bianca LAB instead.",
-      "ChatGPT searched the web for this question, and none of the 3 pages it found was on caliwmace.pl.",
+      "ChatGPT reported a web search for this question. None of the 3 pages returned was on caliwmace.pl.",
     ]);
     expect(q.actions).toEqual([
       expect.objectContaining({
@@ -167,7 +167,7 @@ describe("questionInsights", () => {
     );
     expect(q.pages[0]).toMatchObject({ own: true, foundOnly: true });
     expect(q.reasons[1]?.text).toBe(
-      "AI found your page “Szkolenia” while searching but did not use it in the answer.",
+      "“Szkolenia” appeared in the returned search results but was not cited in the saved answers.",
     );
     expect(q.actions[0]).toMatchObject({
       kind: "improve",
@@ -408,6 +408,6 @@ describe("questionInsights pages", () => {
       ["rival.example", "Best tools 2026", true],
       ["rival.example", "Best tools 2026, page 2", false],
     ]);
-    expect(q.reasons[1]?.text).toContain("none of the 3 pages");
+    expect(q.reasons[1]?.text).toContain("None of the 3 pages");
   });
 });

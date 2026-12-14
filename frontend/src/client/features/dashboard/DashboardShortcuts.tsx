@@ -2,37 +2,32 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { getProjectNavItem } from "@/client/navigation/items";
 
-// The four jobs most people open Uplumo for, each with a plain-language
+// The three starter jobs people open Uplumo for, each with a plain-language
 // line on what the page answers.
 const SHORTCUTS = [
   {
-    path: "/p/$projectId/analytics",
-    description: "Who visits, and how many come from AI chats",
+    path: "/p/$projectId/audit",
+    label: "Check my site",
+    description: "See what is broken and what to fix first.",
   },
   {
     path: "/p/$projectId/ai-visibility",
-    description: "What ChatGPT and Google AI say about your brand",
+    label: "See where AI mentions me",
+    description: "See which saved answers name or link to your site.",
   },
   {
-    path: "/p/$projectId/rank-tracking",
-    description: "Your Google positions, checked on a schedule",
-  },
-  {
-    path: "/p/$projectId/audit",
-    description: "Problems on your pages, with steps to fix them",
+    path: "/p/$projectId/search-performance",
+    label: "Open Google search data",
+    description: "Connect Search Console or see which searches bring clicks.",
   },
 ] as const;
 
 export function DashboardShortcuts({ projectId }: { projectId: string }) {
   return (
     <nav aria-label="Shortcuts">
-      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {SHORTCUTS.map(({ path, description }) => {
-          const {
-            label,
-            icon: Icon,
-            link,
-          } = getProjectNavItem(projectId, path);
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {SHORTCUTS.map(({ path, label, description }) => {
+          const { icon: Icon, link } = getProjectNavItem(projectId, path);
           return (
             <li key={path}>
               <Link

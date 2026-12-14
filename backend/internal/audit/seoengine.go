@@ -23,7 +23,9 @@ const (
 	seoCrawl       = "crawl"
 	seoOnPage      = "onpage"
 	seoPerformance = "performance"
-	seoContent     = "content"
+	// CategoryPerformance identifies the page speed and mobile group in reports.
+	CategoryPerformance = seoPerformance
+	seoContent          = "content"
 )
 
 // seoCategories are the SEO engine's categories, in the order the report
@@ -374,14 +376,16 @@ func indexableCheck(page CrawledPageResult) PageCheck {
 // be crawled or ranked. It reads the rules that apply to Googlebot.
 func googlebotCheck(origin string, robots *string, pageURL string) PageCheck {
 	c := newCheck("googlebot", seoCrawl, sevCritical, "Googlebot may read the page",
-		"robots.txt decides whether Google can crawl this page. A page it blocks cannot rank.")
-	if robots != nil {
-		groups, _ := parseRobotsGroups(*robots, origin)
-		if !robotsAllowed(pageURL, selectRobotsRules(groups, "Googlebot")) {
-			c.set(CheckFail, "robots.txt blocks Googlebot from this page.",
-				"Remove the Disallow rule that matches this page for Googlebot or for *, then test the file in Search Console.")
-			return c
-		}
+		"robots.txt decides whether Google can crawl this page. A blocked page cannot be crawled, but its address can still appear in search.")
+	if robots == nil {
+		c.set(CheckInfo, "Not checked: we could not read robots.txt.", "")
+		return c
+	}
+	groups, _ := parseRobotsGroups(*robots, origin)
+	if !robotsAllowed(pageURL, selectRobotsRules(groups, "Googlebot")) {
+		c.set(CheckFail, "robots.txt blocks Googlebot from this page.",
+			"Review the Disallow rule that matches this page for Googlebot or for *, then test the file in Search Console.")
+		return c
 	}
 	c.set(CheckPass, "robots.txt lets Googlebot read this page.", "")
 	return c
@@ -506,7 +510,7 @@ func robotsCheck(origin string, robots *string) PageCheck {
 	c := newCheck("robots-txt", seoCrawl, sevLow, "robots.txt",
 		"robots.txt tells crawlers what they may read and where your sitemap is.")
 	if robots == nil {
-		c.set(CheckWarn, "No robots.txt found.", "Add a robots.txt that allows crawling and links your sitemap.")
+		c.set(CheckInfo, "Not checked: no readable robots.txt was returned. A missing file is not itself an SEO problem.", "")
 		return c
 	}
 	c.set(CheckPass, origin+"/robots.txt exists.", "")

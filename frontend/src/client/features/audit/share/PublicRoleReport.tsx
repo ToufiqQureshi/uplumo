@@ -119,7 +119,7 @@ export function PublicRoleReportPage({ token }: { token: string }) {
 function ReportBody({ report }: { report: RoleReport }) {
   const { audit, summary } = report;
   const counts = [
-    ["Issues", summary.total],
+    ["Findings", summary.total],
     ["Critical", summary.critical],
     ["Warnings", summary.warning],
     ["Notices", summary.info],
@@ -134,8 +134,8 @@ function ReportBody({ report }: { report: RoleReport }) {
           {extractHostname(audit.startUrl)}
         </h1>
         <p className="text-sm text-muted-foreground">
-          {audit.pagesCrawled} {audit.pagesCrawled === 1 ? "page" : "pages"}{" "}
-          checked
+          {audit.pagesCrawled} {audit.pagesCrawled === 1 ? "URL" : "URLs"}{" "}
+          crawled
           {audit.completedAt ? ` on ${formatDate(audit.completedAt)}` : ""}
         </p>
       </header>
@@ -156,7 +156,8 @@ function ReportBody({ report }: { report: RoleReport }) {
           <CardHeader>
             <CardTitle>No issues found for this role</CardTitle>
             <CardDescription>
-              The checks that ran for this role found nothing to fix.
+              No findings for this role were included in this report. This does
+              not cover every URL or possible check.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -209,9 +210,9 @@ function ReportBody({ report }: { report: RoleReport }) {
       {report.passed.length > 0 ? (
         <Card>
           <CardHeader>
-            <CardTitle>No problems found</CardTitle>
+            <CardTitle>Checks with no findings</CardTitle>
             <CardDescription>
-              We checked for these and found none:
+              These checks reported no findings in the saved crawl.
             </CardDescription>
           </CardHeader>
           <CardContent>

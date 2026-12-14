@@ -76,30 +76,7 @@ export function AnalyticsSummaryCard({ projectId }: { projectId: string }) {
       </CardShell>
     );
   }
-  if (summary.pageviews === 0) {
-    return (
-      <CardShell title="AI traffic and leads">
-        <EmptyCardBody
-          message="No visits recorded yet. Add the Uplumo tracking code to your site to see who visits and which AI assistants send them."
-          cta={
-            <Button
-              size="lg"
-              nativeButton={false}
-              render={
-                <Link
-                  to="/p/$projectId/analytics"
-                  params={{ projectId }}
-                  search={{ days: 30 }}
-                />
-              }
-            >
-              Get the tracking code
-            </Button>
-          }
-        />
-      </CardShell>
-    );
-  }
+  if (summary.pageviews === 0) return null;
 
   const aiRows = aiSourceRows(summary.aiSources);
   const aiVisitors = aiRows.reduce((total, row) => total + row.count, 0);

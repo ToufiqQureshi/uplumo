@@ -193,11 +193,18 @@ export function SetupState({
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        No visits in the last {days} days. Install the tracking code to see who
-        visits your site, which pages they read, and how many arrive from AI
-        assistants.
+        Uplumo recorded no visits in the last {days} days. That does not tell us
+        whether the tracking code is installed or whether people visited. This
+        tracker is separate from Google Analytics.
       </p>
-      <TrackingCodeCard key={projectId} projectId={projectId} />
+      <details className="rounded-lg border p-3">
+        <summary className="cursor-pointer font-medium">
+          Install or check the tracking code
+        </summary>
+        <div className="mt-3">
+          <TrackingCodeCard key={projectId} projectId={projectId} />
+        </div>
+      </details>
       <Button
         variant="outline"
         onClick={() => {

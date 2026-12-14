@@ -85,7 +85,7 @@ export function ResultsView({
 
   const tabs = (
     <ResultsHeader
-      issueCount={issues.length}
+      issueTypeCount={new Set(issues.map((issue) => issue.issueType)).size}
       pageCount={pages.length}
       lighthouseCount={lighthouse.length}
       hasPerformanceTab={hasPerformanceTab}
@@ -168,7 +168,7 @@ export function ResultsView({
       ) : (
         <AiReadinessCard
           issueTypes={issues.map((issue) => issue.issueType)}
-          startedAt={audit.startedAt}
+          urlsCrawled={audit.pagesCrawled}
         />
       )}
 
@@ -183,16 +183,15 @@ export function ResultsView({
       />
 
       {activeTab === "issues" && (
-        <OffPageCard projectId={projectId} startUrl={audit.startUrl} />
-      )}
-
-      {activeTab === "issues" && (
         <IssuesView
           issues={issues}
           ignoredIssues={ignoredIssues}
           pages={pages}
           tabs={tabs}
         />
+      )}
+      {activeTab === "issues" && (
+        <OffPageCard projectId={projectId} startUrl={audit.startUrl} />
       )}
       {activeTab === "pages" && (
         <PagesTable
@@ -220,13 +219,13 @@ function useResultStats(
   lighthouse: AuditResultsData["lighthouse"],
 ) {
   const averageResponseMs = useMemo(() => {
-    if (pages.length === 0) return 0;
-    const total = pages.reduce(
-      (sum: number, page: AuditResultsData["pages"][number]) =>
-        sum + (page.responseTimeMs ?? 0),
-      0,
+    const times = pages.flatMap(({ responseTimeMs }) =>
+      responseTimeMs == null ? [] : [responseTimeMs],
     );
-    return Math.round(total / pages.length);
+    if (times.length === 0) return null;
+    return Math.round(
+      times.reduce((sum, time) => sum + time, 0) / times.length,
+    );
   }, [pages]);
 
   const lighthouseSummary = useMemo(() => {
@@ -260,7 +259,7 @@ function useResultStats(
 }
 
 function ResultsHeader({
-  issueCount,
+  issueTypeCount,
   pageCount,
   lighthouseCount,
   hasPerformanceTab,
@@ -268,7 +267,7 @@ function ResultsHeader({
   onTabChange,
   onExport,
 }: {
-  issueCount: number;
+  issueTypeCount: number;
   pageCount: number;
   lighthouseCount: number;
   hasPerformanceTab: boolean;
@@ -277,7 +276,7 @@ function ResultsHeader({
   onExport: (format: "csv" | "json" | "sheets") => void;
 }) {
   const tabs: Array<{ tab: ResultsTab; label: string }> = [
-    { tab: "issues", label: `Issues (${issueCount})` },
+    { tab: "issues", label: `Issues (${issueTypeCount})` },
     { tab: "pages", label: `Pages (${pageCount})` },
     ...(hasPerformanceTab
       ? [

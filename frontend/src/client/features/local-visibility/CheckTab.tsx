@@ -39,8 +39,9 @@ export function CheckTab({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          One Google Maps search for “{term}” at your address, then your profile
-          and the top 3 profiles side by side.
+          See where your profile appears for “{term}” in Google Maps near your
+          saved address, alongside the top three results. This is one search
+          from that location, not a city-wide ranking.
         </p>
         <PaidButton
           label="Run profile check"

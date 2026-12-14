@@ -36,8 +36,8 @@ export function ActionPlan({
           Fix these first
         </h2>
         <p className="text-xs text-muted-foreground">
-          Ordered by how much each fix is worth: how serious it is times how
-          many pages it reaches.
+          Start with crawler blocks and serious problems. The number of affected
+          pages helps break down what to tackle next.
         </p>
       </div>
       <ol className="divide-y divide-border">
@@ -58,7 +58,9 @@ export function ActionPlan({
                   </Badge>
                 ))}
                 <span className="text-xs text-muted-foreground">
-                  {scopeLabel(item)}
+                  {item.issueType === "ai-crawlers-blocked"
+                    ? "robots.txt"
+                    : scopeLabel(item)}
                 </span>
               </div>
               <p className="text-sm text-foreground/80 max-w-prose">

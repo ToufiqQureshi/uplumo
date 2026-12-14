@@ -181,8 +181,8 @@ function Why({ insight }: { insight: QuestionInsight }) {
   if (!insight.reasons.length) return null;
   return (
     <Section
-      title={insight.won ? "Why AI picked you" : "Why AI picked others"}
-      hint="Read from the saved answers; nothing here is guessed."
+      title="What the saved answers show"
+      hint="Shows mentions, links and results we received. It does not tell us why a model chose them."
     >
       <ul className="flex flex-col gap-2.5">
         {insight.reasons.map((r) => {

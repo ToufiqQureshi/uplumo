@@ -347,6 +347,10 @@ export function ContentEditorPage({
               }
               onPublish={() => showPublishTab(setTab)}
             />
+            <p className="text-sm text-muted-foreground">
+              Write for one question or search. The score checks this draft, not
+              whether it will rank. Saving a draft does not publish it.
+            </p>
             <WriterReminder key={projectId} projectId={projectId} />
             <ArticleComposer
               draft={draft}

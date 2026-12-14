@@ -2,7 +2,7 @@ import { sortBy } from "remeda";
 import type { TrackingAnswer } from "./trackingApi";
 
 /**
- * Why AI does not cite the customer, worked out only from answers a check
+ * Citation gaps observed in answers a check
  * already paid for: no provider call, no credits. Each reason names its
  * evidence (sites, pages, businesses) and one action.
  */
@@ -129,8 +129,8 @@ export function whyNotCited(
     const prompt = top(namedPrompts, 1)[0];
     gaps.push({
       kind: "named_not_linked",
-      title: "AI knows your name but has no page of yours to link",
-      detail: `In ${answersText(namedNotLinked)} AI named you without linking your site. Give it a page to cite: a clear answer to "${prompt}" on your own site.`,
+      title: "AI mentioned your brand without linking your site",
+      detail: `In ${answersText(namedNotLinked)} AI named you without linking your site. Check whether an existing page answers "${prompt}" clearly before writing a new one.`,
       evidence: top(namedPrompts, 3),
       answers: namedNotLinked,
       action: {

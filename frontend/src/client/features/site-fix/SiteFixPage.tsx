@@ -13,6 +13,8 @@ import {
   CardTitle,
 } from "@/client/components/ui/card";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
+import { projectsQueryOptions } from "@/client/features/projects/projectQueries";
+import { siteFixTarget } from "./writeTarget";
 import { ConnectCard } from "./ConnectCard";
 import { FixHistory, PageEditor } from "./SiteFixParts";
 import {
@@ -38,6 +40,10 @@ export function SiteFixPage({
     queryFn: () => siteFixApi.status(projectId),
     retry: false,
   });
+  const projects = useQuery(projectsQueryOptions());
+  const domain = projects.data?.find(
+    (project) => project.id === projectId,
+  )?.domain;
   const data = status.data;
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6 p-4 md:p-6">
@@ -74,7 +80,17 @@ export function SiteFixPage({
         <ConnectCard projectId={projectId} status={data} />
       ) : null}
       {data?.allowed && data.connection ? (
-        <Connected projectId={projectId} status={data} />
+        <Connected
+          key={JSON.stringify([
+            projectId,
+            data.connection.platform,
+            data.connection.siteId,
+            data.connection.connectedAt,
+          ])}
+          projectId={projectId}
+          projectDomain={domain}
+          status={data}
+        />
       ) : null}
     </div>
   );
@@ -82,14 +98,30 @@ export function SiteFixPage({
 
 function Connected({
   projectId,
+  projectDomain,
   status,
 }: {
   projectId: string;
+  projectDomain: string | null | undefined;
   status: SiteFixStatus;
 }) {
   const client = useQueryClient();
   const connection = status.connection!;
   const name = PLATFORM_NAMES[connection.platform];
+  const target = siteFixTarget(
+    projectDomain,
+    connection.siteUrl,
+    connection.siteName,
+    connection.siteId,
+  );
+  const confirmWrite = (action: string) =>
+    window.confirm(
+      `${action} on ${target.label} (${name})?${
+        target.matches
+          ? ""
+          : "\nThis is not confirmed to be the same address as the project. Continue only if this is your intended site."
+      }`,
+    );
   const pages = useQuery({
     queryKey: siteFixKeys.pages(projectId),
     queryFn: () => siteFixApi.pages(projectId),
@@ -122,17 +154,28 @@ function Connected({
               on {name}
             </span>
           </CardTitle>
-          <CardDescription>{connection.siteUrl}</CardDescription>
+          <CardDescription>
+            Project website: {projectDomain || "not available"}
+            <br />
+            Connected website: {target.label}
+          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-3">
+          {!target.matches ? (
+            <p role="status" className="w-full rounded-md border p-3 text-sm">
+              The project address and the connected website could not be
+              matched. Changes go to the connected website, not necessarily the
+              project above.
+            </p>
+          ) : null}
           {connection.canPublish ? (
             <>
               <Button
                 disabled={publish.isPending}
                 onClick={() => {
                   if (
-                    window.confirm(
-                      `This publishes everything waiting in ${name}, including design changes made there. Publish now?`,
+                    confirmWrite(
+                      "Publish all pending changes, including design changes",
                     )
                   )
                     publish.mutate();
@@ -146,7 +189,7 @@ function Connected({
             </>
           ) : (
             <span className="text-xs text-muted-foreground">
-              Each fix you save goes live on {name} at once.
+              A confirmed save goes live on {target.label} immediately.
             </span>
           )}
           <Button
@@ -203,6 +246,13 @@ function Connected({
                     page={page}
                     ranges={status.ranges}
                     platformName={name}
+                    confirmSave={() =>
+                      confirmWrite(
+                        connection.canPublish
+                          ? "Save this draft change"
+                          : "Save and make this change live",
+                      )
+                    }
                   />
                 ) : null}
               </li>
@@ -210,7 +260,10 @@ function Connected({
           </ul>
         </CardContent>
       </Card>
-      <FixHistory projectId={projectId} />
+      <FixHistory
+        projectId={projectId}
+        confirmUndo={() => confirmWrite("Undo this change")}
+      />
     </>
   );
 }

@@ -47,7 +47,7 @@ func TestGooglebotRulesAreReadForGooglebotOnly(t *testing.T) {
 		robots string
 		want   CheckStatus
 	}{
-		"no robots":          {"", CheckPass},
+		"no robots":          {"", CheckInfo},
 		"all allowed":        {"User-agent: *\nAllow: /\n", CheckPass},
 		"disallow everyone":  {"User-agent: *\nDisallow: /\n", CheckFail},
 		"disallow googlebot": {googlebotBlockedSite, CheckFail},

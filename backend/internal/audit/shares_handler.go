@@ -262,7 +262,6 @@ func publicReportHandler(d Deps) http.HandlerFunc {
 			httpx.WriteError(w, http.StatusInternalServerError, "internal", "Something went wrong.")
 			return
 		}
-		results.Issues = withoutIgnored(results.Issues, ignored)
-		httpx.WriteJSON(w, http.StatusOK, BuildRoleReport(results, share.Role))
+		httpx.WriteJSON(w, http.StatusOK, buildRoleReport(results, share.Role, ignored))
 	}
 }

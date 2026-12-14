@@ -1,8 +1,8 @@
 // The free SEO and AEO audit page. The form and the two tabs run the check
 // for ?url= (set by this page's form, or by the landing page's buttons) and
 // show the server-rendered report. Switching tabs after a report is shown
-// loads the other engine's report from the cache (cached=1): it never runs a
-// fresh check of the site.
+// loads the other engine's report from the cache (cached=1). Only a form
+// submit or the initial audit link can run a fresh check.
 (function () {
   // Download PDF prints the report. Every check is opened first so the
   // printed page has the details, and closed again afterwards.
@@ -43,6 +43,7 @@
   var address = "";
   // The HTML of each report shown for the current address, by kind.
   var reports = {};
+  var view = 0;
 
   function currentKind() {
     var selected = document.querySelector(".fa-tab[aria-selected='true']");
@@ -55,12 +56,25 @@
       tab.setAttribute("aria-selected", tab.getAttribute("data-kind") === next ? "true" : "false");
     });
     form.setAttribute("action", next === "aeo" ? "/free-aeo-audit" : "/free-seo-audit");
-    button.textContent = "Run " + (next === "aeo" ? "AEO" : "SEO") + " audit →";
+    var label = (next === "aeo" ? "AEO" : "SEO") + " audit";
+    button.textContent = "Run " + label + " →";
+    var heading = document.getElementById("audit-heading-kind");
+    var seoIntro = document.getElementById("audit-intro-seo");
+    var aeoIntro = document.getElementById("audit-intro-aeo");
+    if (heading) heading.textContent = label;
+    if (seoIntro) seoIntro.hidden = next !== "seo";
+    if (aeoIntro) aeoIntro.hidden = next !== "aeo";
+    var note = document.getElementById("audit-tab-note");
+    if (note) note.textContent = next === "aeo"
+      ? "AEO checks AI crawler access and whether this page has clear, citable answers."
+      : "SEO checks how easily Google can crawl and read this page.";
   }
 
   function showURL(replace) {
     var url = new URL(window.location.href);
+    url.pathname = form.getAttribute("action");
     if (address) url.searchParams.set("url", address);
+    else url.searchParams.delete("url");
     url.searchParams.set("type", kind);
     if (replace) {
       window.history.replaceState(null, "", url);
@@ -111,50 +125,56 @@
     });
   }
 
+  function setRunning(value) {
+    running = value;
+    button.disabled = value;
+    tabs.forEach(function (tab) {
+      tab.setAttribute("aria-disabled", value ? "true" : "false");
+    });
+  }
+
+  function networkError() {
+    return '<div class="fa-card fa-error" role="alert"><p>Could not reach Uplumo. Check your connection and try again.</p></div>';
+  }
+
   function run(target) {
     if (!address || running) return;
-    running = true;
-    button.disabled = true;
+    var requestView = ++view;
+    setRunning(true);
     result.innerHTML = "";
     showProgress(address.replace(/^https?:\/\//i, "").split("/")[0]);
     progress.scrollIntoView({ behavior: "smooth", block: "center" });
     fetchReport(target, false)
       .catch(function () {
-        return { status: 0, html: '<div class="fa-card fa-error" role="alert"><p>Could not reach Uplumo. Check your connection and try again.</p></div>' };
+        return { status: 0, html: networkError() };
       })
       .then(function (reply) {
+        if (requestView !== view) return;
         stopProgress();
-        reports[target] = reply.html;
+        if (reply.status >= 200 && reply.status < 300) reports[target] = reply.html;
         show(reply.html);
-        running = false;
-        button.disabled = false;
+        setRunning(false);
       });
   }
 
-  // selectTab switches the engine. With a report already shown for this
-  // address, the other engine's report comes from the cache (no fresh check).
-  function selectTab(target) {
-    setTab(target);
-    if (!address) return;
-    showURL(true);
-    if (reports[target]) {
+  function showCached(target) {
+    var requestView = ++view;
+    if (Object.prototype.hasOwnProperty.call(reports, target)) {
       show(reports[target]);
       return;
     }
-    if (!Object.keys(reports).length) return;
+    result.innerHTML = '<p role="status">Looking for the saved audit…</p>';
     fetchReport(target, true)
       .catch(function () {
-        return { status: 0, html: "" };
+        return { status: 0, html: networkError() };
       })
       .then(function (reply) {
+        if (requestView !== view) return;
         if (reply.status === 404) {
-          // The cache no longer holds the page: the visitor asked to see it,
-          // so check it again.
-          run(target);
+          show('<div class="fa-card"><p>No saved audit for this page. Use the Run audit button to start a new check.</p></div>');
           return;
         }
-        if (reply.status === 0) return;
-        reports[target] = reply.html;
+        if (reply.status >= 200 && reply.status < 300) reports[target] = reply.html;
         show(reply.html);
       });
   }
@@ -163,14 +183,33 @@
     tab.addEventListener("click", function (event) {
       // Without JavaScript the link opens the other page.
       event.preventDefault();
-      selectTab(tab.getAttribute("data-kind"));
+      if (running) return;
+      var target = tab.getAttribute("data-kind");
+      setTab(target);
+      showURL(true);
+      if (address) showCached(target);
     });
+  });
+
+  window.addEventListener("popstate", function () {
+    view++;
+    stopProgress();
+    setRunning(false);
+    var params = new URLSearchParams(window.location.search);
+    var type = params.get("type");
+    address = (params.get("url") || "").trim();
+    input.value = address;
+    reports = {};
+    setTab(type === "seo" || type === "aeo" ? type :
+      window.location.pathname === "/free-aeo-audit" ? "aeo" : "seo");
+    if (address) showCached(kind);
+    else result.innerHTML = "";
   });
 
   form.addEventListener("submit", function (event) {
     event.preventDefault();
     var typed = input.value.trim();
-    if (!typed) return;
+    if (!typed || running) return;
     if (typed !== address) reports = {};
     address = typed;
     kind = currentKind();

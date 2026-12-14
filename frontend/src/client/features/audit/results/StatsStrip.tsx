@@ -29,7 +29,7 @@ export function StatsStrip({
   pageLimit: number;
   issues: AuditResultsData["issues"];
   totalLighthouse: number;
-  averageResponseMs: number;
+  averageResponseMs: number | null;
   lighthouseSummary: {
     failed: number;
     avgPerformance: number | null;
@@ -47,21 +47,21 @@ export function StatsStrip({
 
   const items: StatItem[] = [
     {
-      label: "Pages crawled",
+      label: "URLs crawled",
       value: String(pagesCrawled),
       sub:
         crawlComplete === true
-          ? "Every page we found"
+          ? "All URLs found in this crawl"
           : crawlComplete === false
             ? `Stopped before the end (limit ${pageLimit})`
             : undefined,
     },
     {
-      label: "Issues found",
-      value: String(issues.length),
-      valueClass: issues.length === 0 ? "text-success" : "",
+      label: "Issue types",
+      value: String(new Set(issues.map((issue) => issue.issueType)).size),
       sub: issues.length > 0 && (
         <span className="flex flex-wrap items-center gap-1">
+          <span>{issues.length} findings ·</span>
           {(["critical", "warning", "info"] as const).map((severity) =>
             severityCounts[severity] > 0 ? (
               <SeverityBadge
@@ -76,7 +76,11 @@ export function StatsStrip({
         </span>
       ),
     },
-    { label: "Avg response", value: `${averageResponseMs}ms` },
+    {
+      label: "Avg server response",
+      value:
+        averageResponseMs === null ? "Not measured" : `${averageResponseMs} ms`,
+    },
   ];
 
   if (totalLighthouse > 0) {

@@ -98,7 +98,7 @@ export function GscCard({
               previous: report.prevTotals.impressions,
             }}
           />
-          <StatTile label="CTR" value={formatCtr(report.totals.ctr)} />
+          <StatTile label="Click rate" value={formatCtr(report.totals.ctr)} />
           <StatTile
             label="Avg position"
             value={formatPosition(report.totals.position)}
@@ -165,7 +165,7 @@ export function AuditHealthCard({
         audit.status === "completed" ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Check className="size-4 text-success" />
-            No issues found — your site looks healthy.
+            No issues recorded on the URLs we crawled.
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">

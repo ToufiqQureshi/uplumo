@@ -103,6 +103,14 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 
 ## Recent sessions
 
+### 14 Dec 2026: honest audit reports and simpler first-use UX
+
+- Owner: "audit me hamesha 90 ya 99 % ... compare kar", then asked to use
+  SEO, AEO and the dashboard like a real user. Approved fixes in one PR.
+- Audit reports clarify one URL, unmeasured speed and observed findings.
+  Fix-it shows and confirms the actual connected website. No live writes,
+  charges, Ads changes, or deployment.
+
 ### 14 Dec 2026: plan credits reset every month
 
 - Owner: a Pro customer's second payment showed 16,584 credits (6,584 left
@@ -150,21 +158,3 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   `best-aeo-tools` with a top-5 table; prices checked 13 Dec.
 - Railway: staging, Compare-it, Toonframe deleted; Turnstile keys set
   (owner rotates the secret, then clicks Deploy); OPENROUTER_MODEL removed.
-
-### 13 Dec 2026: homepage "Works with" strip, Shopify/Wix/Webflow blog
-
-- Owner: "home page pe dikhna chahiye ... works and integrate with daal na,
-  partnered nai". Also: Uplumo is on Product Hunt (`producthunt.com/@uplumo`).
-- Built: hero strip "Works with and integrates with Webflow · Wix · Shopify",
-  driven by `SITE_FIX_LIVE_PLATFORMS` (Wix/Shopify show **Soon** until
-  listed); blog `/blog/shopify-wix-webflow-seo`; Product Hunt in footer and
-  `sameAs`. Then logos (Simple Icons, CC0) on the strip, pushed straight to
-  main at his ask ("PR nai, direct"). Owner: "Wix, Shopify, Webflow sab live
-  ha": `SITE_FIX_LIVE_PLATFORMS=wix,shopify` set on Railway; pricing line now
-  names all three.
-- Owner (14 Dec): pricing cards were "pura list ... bore hojayega", and "new
-  user ko site black kyu dikhti ha? First white ho, user khud black karega".
-  Cards now show stat tiles and "Everything in X, plus" only; the full list
-  is the comparison table. Site and app default to light; dark or "system"
-  only when the visitor picks it.
-- Owner (14 Dec): "100, 500, 1000 keywords ... itna jyada nai dena". Rank checks buy the AI Overview, so 500 / 1,000 keywords on two devices ran out of credits mid-month. Limits now Basic 50, Pro 200, Business 400. No paying customers yet (owner), so no grandfathering. Pricing cards now say what each tool does (rank tracking: who ranks above you, competitor sites, AI Overview citations).

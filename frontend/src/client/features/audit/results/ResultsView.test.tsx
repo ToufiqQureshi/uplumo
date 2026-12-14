@@ -93,7 +93,7 @@ it("shows queued external checks as a notice, not as an issue", () => {
   ]);
   expect(text).toContain("still being checked");
   expect(text).not.toContain("External link checks are queued");
-  expect(text).toMatch(/Issues found\s*1/);
+  expect(text).toMatch(/Issue types\s*1/);
 });
 
 it("shows no notice when the checks are done", () => {

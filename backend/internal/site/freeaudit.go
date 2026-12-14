@@ -52,9 +52,8 @@ var scoreRing = 2 * math.Pi * 52
 type auditView struct {
 	Report audit.PageReport
 	Host   string
-	// Kind is "seo" or "aeo"; KindName is its short name and Honest the line
+	// KindName is the short name and Honest the line
 	// that says what the report does and does not measure.
-	Kind     string
 	KindName string
 	Honest   string
 	// Logo is the URL of the logo shown in the printed report.
@@ -68,16 +67,18 @@ type auditView struct {
 	Fails      int
 	Warns      int
 	Passes     int
+	Unscored   int
+	FieldSpeed *audit.PageCheck
 	Priorities []audit.PageCheck
 	Groups     []auditGroup
 	Offers     []auditOffer
-	SignUp     string
 }
 
 type auditGroup struct {
 	audit.CategoryScore
-	Tone   string
-	Checks []audit.PageCheck
+	Tone      string
+	ShowScore bool
+	Checks    []audit.PageCheck
 }
 
 // auditOffer is a paid tool the report suggests because of what it found.
@@ -116,7 +117,7 @@ func (s *Site) serveFragment(w http.ResponseWriter, status int, name string, dat
 }
 
 func auditViewOf(report audit.PageReport, currency string) auditView {
-	view := auditView{Report: report, SignUp: signUpPath, Kind: report.Kind,
+	view := auditView{Report: report,
 		KindName: audit.KindName(report.Kind), Honest: audit.KindHonest(report.Kind)}
 	if parsed, err := url.Parse(report.URL); err == nil {
 		view.Host = parsed.Host
@@ -137,10 +138,14 @@ func auditViewOf(report audit.PageReport, currency string) auditView {
 	for _, category := range report.Categories {
 		scores[category.ID] = category.Score
 		group := auditGroup{CategoryScore: category}
+		if report.Kind == audit.KindSEO && category.ID == audit.CategoryPerformance {
+			group.Name = "Page speed and mobile checks"
+		}
 		_, group.Tone = grade(category.Score)
 		for _, check := range report.Checks {
 			if check.Category == category.ID {
 				group.Checks = append(group.Checks, check)
+				group.ShowScore = group.ShowScore || check.Status != audit.CheckInfo && category.ID != audit.CategoryPerformance
 			}
 		}
 		slices.SortStableFunc(group.Checks, byPriority)
@@ -155,14 +160,19 @@ func auditViewOf(report audit.PageReport, currency string) auditView {
 		case audit.CheckPass:
 			view.Passes++
 		case audit.CheckInfo:
+			view.Unscored++
+		}
+		if check.ID == "core-web-vitals" {
+			view.FieldSpeed = &check
 		}
 		if check.Status == audit.CheckFail || check.Status == audit.CheckWarn {
 			view.Priorities = append(view.Priorities, check)
 		}
 	}
 	slices.SortStableFunc(view.Priorities, byPriority)
-	view.Priorities = view.Priorities[:min(len(view.Priorities), 5)]
-	view.Offers = auditOffers(report.Kind, scores, currency)
+	view.Priorities = view.Priorities[:min(len(view.Priorities), 3)]
+	offers := auditOffers(report.Kind, scores, currency)
+	view.Offers = offers[:min(len(offers), 1)]
 	return view
 }
 
