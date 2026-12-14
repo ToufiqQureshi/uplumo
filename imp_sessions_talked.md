@@ -111,7 +111,11 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 - Built: each paid month ends the old plan grants, then grants one month;
   packs kept; credits held across the reset are not refunded on top.
   Pricing note and Usage card copy now say credits reset. No paid calls.
-- That customer keeps 16,584 until their next payment (~9 Jan), then 10,000.
+- Owner: "jinko pichle mahine ke credits add hue unse hat jana chahiye". The
+  one affected workspace (Pro) had its 6,584 old credits removed in prod
+  (ledger `expire`, 14 Dec): balance 10,000. No other workspace had rollover.
+- Open: a cancelled Basic (ended 7 Dec) still holds 4,000 plan credits
+  until 8 Jan; owner to say whether credits end with the plan.
 
 ### 13 Dec 2026: paid plan never ended (billing bug), GSC-led SEO fixes
 
