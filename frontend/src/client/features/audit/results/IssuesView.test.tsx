@@ -104,7 +104,12 @@ beforeEach(() => {
       createElement(
         QueryClientProvider,
         { client: new QueryClient() },
-        createElement(IssuesView, { issues, pages, tabs: null }),
+        createElement(IssuesView, {
+          checksComplete: true,
+          issues,
+          pages,
+          tabs: null,
+        }),
       ),
     ),
   );
