@@ -17,6 +17,11 @@ the same change.
   checkout, Razorpay (INR) and Paddle (USD, tax on top), receipts and the
   pricing page all read the catalog, so a price cannot differ between them.
 
+- Nothing is sold or advertised while Uplumo Ads does not run: with
+  `GOOGLE_ADS_ENABLED` off, `/pricing` hides the Ads tiers, the Billing card
+  hides, and checkout of an Ads pack is refused (`billing.Service.EnableAds`).
+  Nobody pays for a dashboard they cannot open.
+
 ## The add-on period
 
 - `go_ads_access` holds the tier, `period_start`, `active_until` and `periods`.

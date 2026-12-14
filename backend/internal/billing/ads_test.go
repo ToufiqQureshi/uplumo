@@ -9,6 +9,7 @@ import (
 
 func (f *fixture) buyAds(t *testing.T, packID string) {
 	t.Helper()
+	f.svc.EnableAds()
 	order, err := f.svc.CheckoutTopUp(t.Context(), f.org, packID, plans.INR)
 	if err != nil {
 		t.Fatal(err)
@@ -29,9 +30,25 @@ func (f *fixture) ads(t *testing.T) AdsAccess {
 	return got
 }
 
+func TestAdsTiersAreNotSoldWhileAdsIsOff(t *testing.T) {
+	ctx := t.Context()
+	f := newFixture(ctx, t)
+	f.sellTiers()
+	f.onPlan(ctx, t, PlanPro)
+	if offer, err := f.svc.AdsOffer(ctx, f.org); err != nil || offer.CanBuy {
+		t.Fatalf("offer with Ads off = %+v, %v; want not buyable", offer, err)
+	}
+	for _, pack := range plans.AdsPacks() {
+		if _, err := f.svc.CheckoutTopUp(ctx, f.org, pack.ID, plans.INR); err == nil {
+			t.Fatalf("bought %s while Uplumo Ads is off", pack.ID)
+		}
+	}
+}
+
 func TestFreeWorkspaceCannotBuyAds(t *testing.T) {
 	ctx := t.Context()
 	f := newFixture(ctx, t)
+	f.svc.EnableAds()
 	f.sellTiers()
 	offer, err := f.svc.AdsOffer(ctx, f.org)
 	if err != nil || offer.CanBuy || len(offer.Tiers) != 3 {

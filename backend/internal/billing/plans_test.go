@@ -16,7 +16,9 @@ var tierPlanIDs = map[string]string{PlanBasic: "plan_tier_basic", PlanPro: "plan
 
 // sellTiers makes the fixture sell all three plans.
 func (f *fixture) sellTiers() {
+	adsOn := f.svc.adsOn
 	f.svc = NewPlanService(f.pool, f.svc.razorpay, tierPlanIDs, testWebhookSecret)
+	f.svc.adsOn = adsOn
 	f.svc.now = func() time.Time { return f.clock }
 }
 

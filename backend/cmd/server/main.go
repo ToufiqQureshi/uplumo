@@ -120,7 +120,7 @@ func run(logger *slog.Logger) (err error) {
 	}
 	logger = slog.New(reporter.Handler(logger.Handler()))
 
-	pages, err := site.New(cfg.PublicURL, siteIntegrations(cfg.SiteFixLivePlatforms))
+	pages, err := site.New(cfg.PublicURL, siteIntegrations(cfg.SiteFixLivePlatforms), cfg.GoogleAdsEnabled && cfg.GoogleClientID != "" && cfg.GoogleClientSecret != "")
 	if err != nil {
 		return err
 	}
@@ -331,6 +331,9 @@ func run(logger *slog.Logger) (err error) {
 			Quota:             ads.Quota{DB: db},
 			FX:                ads.FX{Redis: rdb},
 			Billing:           billingRoutes,
+		}
+		if billingSvc != nil {
+			billingSvc.EnableAds()
 		}
 	}
 	var ga4Svc *ga4.Service

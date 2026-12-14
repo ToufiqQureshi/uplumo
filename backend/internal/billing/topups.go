@@ -104,7 +104,7 @@ func (s *Service) CheckoutTopUp(ctx context.Context, org, packID, currency strin
 	if err != nil {
 		return TopUpCheckout{}, err
 	}
-	if !allowed {
+	if !allowed || (p.IsAds() && !s.adsOn) {
 		return TopUpCheckout{}, errTopUpPlan
 	}
 	provider := providerRazorpay
