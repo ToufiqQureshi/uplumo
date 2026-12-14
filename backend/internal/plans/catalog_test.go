@@ -31,8 +31,8 @@ func TestCatalogMatchesTheOwnersPlanTable(t *testing.T) {
 			t.Errorf("plan %d = %s ₹%d $%d, %d sites, %d keywords, %d members, %d credits; want %+v",
 				i, g.ID, g.PriceINR, g.PriceUSD, g.Sites, g.TrackedKeywords, g.Members, g.MonthlyCredits, w)
 		}
-		if g.Name == "" || g.Summary == "" || len(g.Highlights) == 0 {
-			t.Errorf("plan %s has no name, summary or highlights to show a customer", g.ID)
+		if g.Name == "" || g.Summary == "" || len(g.Offers()) == 0 {
+			t.Errorf("plan %s has no name, summary or offers to show a customer", g.ID)
 		}
 		if g.TrackedKeywords > 0 && g.RankSchedule != RankScheduleWeekly {
 			t.Errorf("plan %s rank schedule = %q, want weekly", g.ID, g.RankSchedule)
@@ -80,12 +80,11 @@ func TestUnlimitedAllowsEverythingAndHasNoLimits(t *testing.T) {
 
 func TestCallersCannotChangeTheCatalog(t *testing.T) {
 	first, _ := Get(Pro)
-	first.Highlights[0] = "mutated"
 	first.features[0] = "mutated"
-	Catalog()[2].Highlights[1] = "mutated"
+	Catalog()[2].features[0] = "mutated"
 
 	second, _ := Get(Pro)
-	if second.Highlights[0] == "mutated" || second.Highlights[1] == "mutated" || !second.Allows(GoogleData) {
+	if !second.Allows(GoogleData) {
 		t.Fatal("a caller's change reached the shared catalog")
 	}
 	// Basic's list is the base of Pro's and Business's; they must not share it.
@@ -111,13 +110,18 @@ func TestNoPlanCanCostMoreThanAThirdOfItsPrice(t *testing.T) {
 	}
 }
 
-// The plan line states the keyword limit the plan enforces, so the pricing
-// page never promises more than KeywordLimit allows.
-func TestRankTrackingHighlightMatchesTheLimit(t *testing.T) {
+// hasOffer reports whether the plan's card lists an offer titled title.
+func hasOffer(plan Definition, title string) bool {
+	return slices.ContainsFunc(plan.Offers(), func(o Offer) bool { return o.Title == title })
+}
+
+// The card states the keyword limit the plan enforces, so the pricing page
+// never promises more than KeywordLimit allows.
+func TestRankTrackingOfferMatchesTheLimit(t *testing.T) {
 	for _, plan := range Catalog() {
-		want := rankTrackingHighlight(plan.TrackedKeywords)
-		if got := slices.Contains(plan.Highlights, want); got != (plan.TrackedKeywords > 0) {
-			t.Errorf("%s highlights contain %q = %v, want %v", plan.ID, want, got, plan.TrackedKeywords > 0)
+		want := fmt.Sprintf("Rank tracking for %d keywords", plan.TrackedKeywords)
+		if got := hasOffer(plan, want); got != plan.Allows(RankTracking) {
+			t.Errorf("%s offers %q = %v, want %v", plan.ID, want, got, plan.Allows(RankTracking))
 		}
 	}
 }
@@ -215,35 +219,6 @@ func TestCreditPacksKeepTheMargin(t *testing.T) {
 	}
 }
 
-// Every paid card states the per-website add-on price; it must be the pack's,
-// and each card's website line must match the limit the plan enforces.
-func TestPaidCardsStateTheSiteAddOnPrice(t *testing.T) {
-	addOn, _ := GetPack(SiteAddOnPackID)
-	want := fmt.Sprintf("Add more websites for ₹%d a month each", addOn.PriceINR)
-	usd := fmt.Sprintf("Add more websites for $%d a month each", addOn.PriceUSD)
-	for _, plan := range Catalog() {
-		sites := fmt.Sprintf("%d websites", plan.Sites)
-		if plan.Sites == 1 {
-			sites = "1 website"
-		}
-		if !slices.Contains(plan.Highlights, sites) {
-			t.Errorf("%s highlights do not state %q", plan.ID, sites)
-		}
-		if got := slices.Contains(plan.Highlights, want); got != plan.Allows(SiteAddOn) {
-			t.Errorf("%s highlights contain %q = %v, want %v", plan.ID, want, got, plan.Allows(SiteAddOn))
-		}
-		if !plan.Allows(SiteAddOn) {
-			continue
-		}
-		if got := plan.HighlightsIn(USD); !slices.Contains(got, usd) || slices.Contains(got, want) {
-			t.Errorf("%s highlights in dollars = %q, want %q and no rupee price", plan.ID, got, usd)
-		}
-		if got := plan.HighlightsIn(INR); !slices.Equal(got, plan.Highlights) {
-			t.Errorf("%s highlights in rupees = %q, want the catalog's", plan.ID, got)
-		}
-	}
-}
-
 func TestCurrencyFor(t *testing.T) {
 	for country, want := range map[string]string{"IN": INR, "": INR, "US": USD, "GB": USD, "AE": USD} {
 		if got := CurrencyFor(country); got != want {
@@ -267,13 +242,13 @@ func TestWeeklyOpportunitiesPerPlan(t *testing.T) {
 			t.Errorf("%s weekly opportunities = %d, want %d", id, plan.WeeklyOpportunities, n)
 		}
 		line := OpportunitiesHighlight(n)
-		if got := slices.Contains(plan.Highlights, line); got != (n > 0) {
+		if got := hasOffer(plan, line); got != (n > 0) {
 			t.Errorf("%s card has the opportunities line %q = %v, want %v", id, line, got, n > 0)
 		}
 		if n == 0 {
-			for _, h := range plan.Highlights {
-				if strings.Contains(h, "opportunit") {
-					t.Errorf("%s card promises opportunities: %q", id, h)
+			for _, o := range plan.Offers() {
+				if strings.Contains(o.Title+o.Detail, "opportunit") {
+					t.Errorf("%s card promises opportunities: %+v", id, o)
 				}
 			}
 		}
@@ -287,9 +262,12 @@ func TestWeeklyOpportunitiesPerPlan(t *testing.T) {
 }
 
 func TestEveryPaidPlanOffersMonthlyClientReports(t *testing.T) {
+	if free, _ := Get(Free); hasOffer(free, ClientReportsOffer) {
+		t.Error("Free card offers client reports it cannot build")
+	}
 	for _, id := range Paid() {
 		plan, ok := Get(id)
-		if !ok || !slices.Contains(plan.Highlights, clientReportHighlight) {
+		if !ok || !hasOffer(plan, ClientReportsOffer) {
 			t.Errorf("%s card does not mention monthly client reports", id)
 		}
 		if !plan.Allows(GoogleData) {
@@ -301,7 +279,7 @@ func TestEveryPaidPlanOffersMonthlyClientReports(t *testing.T) {
 // Fix-it is listed on exactly the plans whose Publishing feature lets it run.
 func TestFixItLineMatchesPublishing(t *testing.T) {
 	for _, plan := range Catalog() {
-		if got := slices.Contains(plan.Highlights, FixItHighlight); got != plan.Allows(Publishing) {
+		if got := hasOffer(plan, FixItHighlight); got != plan.Allows(Publishing) {
 			t.Errorf("%s lists Fix-it = %v, but Publishing = %v", plan.ID, got, plan.Allows(Publishing))
 		}
 	}

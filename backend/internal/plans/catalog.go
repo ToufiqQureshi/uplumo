@@ -77,12 +77,6 @@ type Definition struct {
 	// Sites is how many active websites (projects) a workspace may have
 	// before any site add-on.
 	Sites int
-	// PauseAboveSites, when set, is the site count above which paid work
-	// pauses; it is higher than Sites only where Sites was lowered after
-	// customers bought the plan (Pro 10 -> 5, Business 20 -> 10 on 3 Nov
-	// 2026; Pro 5 -> 3 on 6 Nov 2026), so those customers keep every site
-	// working. New sites still stop at Sites.
-	PauseAboveSites int
 	// TrackedKeywords is how many keywords rank tracking may follow across
 	// the whole workspace.
 	TrackedKeywords int
@@ -102,10 +96,7 @@ type Definition struct {
 	// WeeklyOpportunities is how many SEO opportunities Uplumo picks and
 	// enriches per website each week; 0 means the plan has none.
 	WeeklyOpportunities int
-	// Highlights is the plan in the customer's words. Never list here what
-	// Features and the limits do not enforce.
-	Highlights []string
-	features   []Feature
+	features            []Feature
 }
 
 // Currencies a plan is sold in.
@@ -228,108 +219,26 @@ var (
 // (Webflow, and Wix and Shopify in SITE_FIX_LIVE_PLATFORMS since 13 Dec 2026).
 const FixItHighlight = "Fix page titles and descriptions on your Webflow, Wix or Shopify site, with undo"
 
-// sharedHighlights close every paid plan's list.
-var sharedHighlights = []string{
-	"Uplumo Analytics with AI traffic detection",
-	"Keyword research and SERP analysis",
-	"Google Search Console and Google Analytics",
-	"Full site audit",
-	"Content editor with SEO and AI-answer scores",
-	"AI writing assistant",
-	"Publish articles straight to your WordPress site",
-	FixItHighlight,
-	"Tell Bing and other IndexNow search engines about new pages instantly",
-}
-
-var researchHighlights = []string{
-	"AI Visibility across ChatGPT, Perplexity, Gemini, AI Overviews and Claude",
-	"Backlink research",
-	"Competitor and domain research",
-	"Local Visibility: your Google Business Profile against the top 3 on Maps",
-}
-
-const creditPackHighlight = "Buy extra credits any time; they last while your plan is active"
-
-// clientReportHighlight is on every paid plan: the report builder compares
-// with last month or last year and can email each client on the 4th.
-const clientReportHighlight = "Client reports comparing month on month or year on year, emailed to your clients every month"
-
-func highlights(lines ...[]string) []string {
-	return slices.Concat(append(lines, sharedHighlights)...)
-}
-
 var catalog = []Definition{
 	{
 		ID: Free, Name: "Free", PriceINR: 0, Sites: 1, Members: 1,
 		Summary: "See who visits your site, and which AI assistants send them.",
-		Highlights: []string{
-			websites(1),
-			"Uplumo Analytics with AI traffic detection",
-			"A starter site audit",
-		},
 	},
 	{
 		ID: Basic, Name: "Basic", PriceINR: 999, PriceUSD: 15, Sites: 1, TrackedKeywords: 50, Members: 1, MonthlyCredits: 4000, MaxSerpDepth: 30, RankSchedule: RankScheduleWeekly, WeeklyOpportunities: 2,
-		Summary: "For one business website that wants to rank on Google.",
-		Highlights: highlights([]string{
-			websites(1),
-			siteAddOnHighlight(INR),
-			rifzaHighlight(INR),
-			"1 team member",
-			"4,000 credits every month",
-			rankTrackingHighlight(50),
-			clientReportHighlight,
-			OpportunitiesHighlight(2),
-		}),
+		Summary:  "For one business website that wants to rank on Google.",
 		features: basicFeatures,
 	},
 	{
-		ID: Pro, Name: "Pro", PriceINR: 2499, PriceUSD: 39, Sites: 3, PauseAboveSites: 10, TrackedKeywords: 200, Members: 3, MonthlyCredits: 10000, MaxSerpDepth: 40, RankSchedule: RankScheduleWeekly, WeeklyOpportunities: 5,
-		Summary: "For a growing business: beat competitors on Google and in AI answers.",
-		Highlights: highlights([]string{
-			websites(3),
-			siteAddOnHighlight(INR),
-			rifzaHighlight(INR),
-			"3 team members",
-			"10,000 credits every month",
-			creditPackHighlight,
-			rankTrackingHighlight(200),
-			clientReportHighlight,
-			OpportunitiesHighlight(5),
-		}, researchHighlights),
+		ID: Pro, Name: "Pro", PriceINR: 2499, PriceUSD: 39, Sites: 3, TrackedKeywords: 200, Members: 3, MonthlyCredits: 10000, MaxSerpDepth: 40, RankSchedule: RankScheduleWeekly, WeeklyOpportunities: 5,
+		Summary:  "For a growing business: beat competitors on Google and in AI answers.",
 		features: proFeatures,
 	},
 	{
-		ID: Business, Name: "Business", PriceINR: 4999, PriceUSD: 69, Sites: 10, PauseAboveSites: 20, TrackedKeywords: 400, Members: 5, MonthlyCredits: 15000, MaxSerpDepth: 40, RankSchedule: RankScheduleWeekly, WeeklyOpportunities: 10,
-		Summary: "For several brands, freelancers and agencies, with reports under your own brand.",
-		Highlights: highlights([]string{
-			websites(10),
-			siteAddOnHighlight(INR),
-			rifzaHighlight(INR),
-			"5 team members",
-			"15,000 credits every month",
-			creditPackHighlight,
-			rankTrackingHighlight(400),
-			clientReportHighlight,
-			OpportunitiesHighlight(10),
-			"White-label reports with your name, logo and colour",
-		}, researchHighlights),
+		ID: Business, Name: "Business", PriceINR: 4999, PriceUSD: 69, Sites: 10, TrackedKeywords: 400, Members: 5, MonthlyCredits: 15000, MaxSerpDepth: 40, RankSchedule: RankScheduleWeekly, WeeklyOpportunities: 10,
+		Summary:  "For several brands, freelancers and agencies, with reports under your own brand.",
 		features: businessFeatures,
 	},
-}
-
-// websites is a plan card's website line, written from the same number the
-// plan's Sites field holds.
-// rankTrackingHighlight is the plan line for n tracked keywords, checked weekly.
-func rankTrackingHighlight(n int) string {
-	return fmt.Sprintf("Rank tracking for %d keywords, checked weekly", n)
-}
-
-func websites(n int) string {
-	if n == 1 {
-		return "1 website"
-	}
-	return fmt.Sprintf("%d websites", n)
 }
 
 // OpportunitiesHighlight is a plan card's weekly SEO opportunities line,
@@ -339,43 +248,6 @@ func OpportunitiesHighlight(n int) string {
 		return "1 weekly SEO opportunity per website"
 	}
 	return fmt.Sprintf("%d weekly SEO opportunities per website", n)
-}
-
-// siteAddOnHighlight states the site add-on's price in currency on each paid
-// plan card, from the pack itself so the two cannot disagree.
-func siteAddOnHighlight(currency string) string {
-	pack, _ := GetPack(SiteAddOnPackID)
-	symbol := "₹"
-	if currency == USD {
-		symbol = "$"
-	}
-	return fmt.Sprintf("Add more websites for %s%d a month each", symbol, pack.Price(currency))
-}
-
-// rifzaHighlight states the GrowMy add-on's price in currency on each paid
-// plan card, from the pack itself.
-func rifzaHighlight(currency string) string {
-	pack, _ := GetPack(RifzaPackID)
-	symbol := "₹"
-	price := fmt.Sprintf("%d", pack.Price(currency))
-	if currency == USD {
-		symbol = "$"
-	} else if pack.PriceINR >= 1000 {
-		price = fmt.Sprintf("%d,%03d", pack.PriceINR/1000, pack.PriceINR%1000)
-	}
-	return fmt.Sprintf("Add GrowMy, your AI SEO analyst, for %s%s per %d days", symbol, price, pack.RifzaDays)
-}
-
-// HighlightsIn is Highlights with every price in currency.
-func (d Definition) HighlightsIn(currency string) []string {
-	out := slices.Clone(d.Highlights)
-	if i := slices.Index(out, siteAddOnHighlight(INR)); i >= 0 {
-		out[i] = siteAddOnHighlight(currency)
-	}
-	if i := slices.Index(out, rifzaHighlight(INR)); i >= 0 {
-		out[i] = rifzaHighlight(currency)
-	}
-	return out
 }
 
 // Unlimited is what Uplumo's own workspaces get: every feature and no limit.
@@ -407,7 +279,6 @@ func Get(id string) (Definition, bool) {
 }
 
 func (d Definition) clone() Definition {
-	d.Highlights = slices.Clone(d.Highlights)
 	d.features = slices.Clone(d.features)
 	return d
 }

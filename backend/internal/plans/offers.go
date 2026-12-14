@@ -16,6 +16,10 @@ const (
 	AIVisibilityCompetitors = 5
 )
 
+// ClientReportsOffer is the title of the monthly client report line, on every
+// plan that reads Google data (the report builds from it).
+const ClientReportsOffer = "Client reports"
+
 // Offer is one thing a plan includes: a short title and one line on what the
 // customer gets from it.
 type Offer struct {
@@ -54,6 +58,9 @@ func (d Definition) Offers() []Offer {
 			fmt.Sprintf("Rank tracking for %s keywords", groupThousands(d.TrackedKeywords)),
 			fmt.Sprintf("Checked %s down to the top %d. See your position, who ranks above you, the competitor sites that beat you most, and AI Overview citations.", d.RankSchedule, d.MaxSerpDepth),
 		})
+	}
+	if d.Allows(GoogleData) {
+		offers = append(offers, Offer{ClientReportsOffer, "Compare month on month or year on year, and email each client their report every month."})
 	}
 	if d.WeeklyOpportunities > 0 {
 		offers = append(offers, Offer{
