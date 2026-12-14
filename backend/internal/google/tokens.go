@@ -115,9 +115,13 @@ func (s *TokenService) AccessToken(ctx context.Context, userID, provider, accoun
 	if s == nil || s.Pool == nil || s.Cipher == nil || userID == "" {
 		return "", ErrGrantUnavailable
 	}
-	_, providerID, _, err := accountScope(provider)
-	if err != nil {
-		return "", err
+	providerID := "google-ads"
+	if provider != "ads" {
+		var err error
+		_, providerID, _, err = accountScope(provider)
+		if err != nil {
+			return "", err
+		}
 	}
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {

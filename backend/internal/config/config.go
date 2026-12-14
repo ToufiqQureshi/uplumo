@@ -24,8 +24,13 @@ type Config struct {
 	// session cookie.
 	BetterAuthSecret string
 	// GoogleClientID and GoogleClientSecret configure incremental GSC/GA4 consent.
-	GoogleClientID     string
-	GoogleClientSecret string
+	GoogleClientID string
+	// GoogleAdsEnabled turns Uplumo Ads on (GOOGLE_ADS_ENABLED=true). Google's
+	// access level belongs to the Cloud project of the OAuth client; there is
+	// no developer token any more.
+	GoogleAdsEnabled     bool
+	GoogleAdsLiveEnabled bool
+	GoogleClientSecret   string
 	// GoogleTokenEncryptionKey is an optional base64 AES-256 key. When empty,
 	// the server derives a domain-separated key from BETTER_AUTH_SECRET.
 	GoogleTokenEncryptionKey string
@@ -267,6 +272,8 @@ func Load(getenv func(string) string) (Config, error) {
 		RedisURL:                     redisURL,
 		BetterAuthSecret:             secret,
 		GoogleClientID:               strings.TrimSpace(getenv("GOOGLE_CLIENT_ID")),
+		GoogleAdsEnabled:             strings.EqualFold(strings.TrimSpace(getenv("GOOGLE_ADS_ENABLED")), "true"),
+		GoogleAdsLiveEnabled:         strings.EqualFold(strings.TrimSpace(getenv("GOOGLE_ADS_LIVE_ENABLED")), "true"),
 		GoogleClientSecret:           strings.TrimSpace(getenv("GOOGLE_CLIENT_SECRET")),
 		GoogleTokenEncryptionKey:     strings.TrimSpace(getenv("GOOGLE_TOKEN_ENCRYPTION_KEY")),
 		StaticDir:                    staticDir,

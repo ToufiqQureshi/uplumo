@@ -3,6 +3,7 @@ import { PageHeader } from "@/client/components/PageHeader";
 import { QueryError } from "@/client/components/QueryState";
 import { SkeletonPage } from "@/client/components/SkeletonPresets";
 import { RifzaAddOnCard } from "@/client/features/analyst/RifzaAddOnCard";
+import { AdsAddOnCard } from "@/client/features/ads/AdsAddOnCard";
 import { BillingUsageChart } from "@/client/features/billing/BillingUsageChart";
 import { CreditBreakdown } from "@/client/features/billing/credits/CreditBreakdown";
 import { TopUpsCard } from "@/client/features/billing/credits/TopUpsCard";
@@ -64,6 +65,7 @@ function BillingPage() {
         }
       />
       <RifzaAddOnCard canManageBilling={canManageBilling} />
+      <AdsAddOnCard canManageBilling={canManageBilling} />
       {canManageBilling ? <PaymentsCard /> : null}
       <CreditBreakdown usage={usageQuery.data} />
       <BillingUsageChart />

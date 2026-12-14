@@ -28,7 +28,7 @@ func buildDefinition(i ReportInput) (reportDefinition, error) {
 		}
 		d.dimensions = []string{name}
 	case AudienceBreakdown:
-		name := map[string]string{"device": "deviceCategory", "country": "country", "new_vs_returning": "newVsReturning"}[i.effectiveBreakdown()]
+		name := map[string]string{"device": "deviceCategory", "country": "country", "new_vs_returning": "newVsReturning", "age": "userAgeBracket", "gender": "userGender"}[i.effectiveBreakdown()]
 		if name == "" {
 			return reportDefinition{}, fmt.Errorf("invalid audience breakdown")
 		}

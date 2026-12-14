@@ -29,6 +29,8 @@ func integrationFor(provider string) (integration, error) {
 	switch provider {
 	case "gsc":
 		return integration{"google-search-console", "/api/gsc/oauth/callback", []string{"openid", "email", "profile", "https://www.googleapis.com/auth/webmasters.readonly"}}, nil
+	case "ads":
+		return integration{"google-ads", "/api/ads/oauth/callback", []string{"openid", "https://www.googleapis.com/auth/adwords"}}, nil
 	case "ga4":
 		return integration{"google-analytics", "/api/ga4/oauth/callback", []string{"openid", "email", "profile", "https://www.googleapis.com/auth/analytics.readonly"}}, nil
 	default:
@@ -168,10 +170,14 @@ func (s *OAuthService) upsertGrant(ctx context.Context, userID string, in integr
 		scope = strings.Join(strings.Fields(tokens.Scope), ",")
 	}
 	now := s.Tokens.now()
+	conflict := "WHERE provider_id IN ('google-search-console','google-analytics')"
+	if in.providerID == "google-ads" {
+		conflict = "WHERE provider_id = 'google-ads'"
+	}
 	_, err = s.Tokens.Pool.Exec(ctx, `INSERT INTO account
 		(id, account_id, provider_id, user_id, access_token, refresh_token, access_token_expires_at, scope, created_at, updated_at)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)
-		ON CONFLICT (user_id, provider_id, account_id) WHERE provider_id IN ('google-search-console','google-analytics')
+		ON CONFLICT (user_id, provider_id, account_id) `+conflict+`
 		DO UPDATE SET access_token=EXCLUDED.access_token,
 			refresh_token=COALESCE(EXCLUDED.refresh_token, account.refresh_token),
 			access_token_expires_at=EXCLUDED.access_token_expires_at,

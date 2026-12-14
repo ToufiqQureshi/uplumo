@@ -8,6 +8,7 @@ import "strings"
 // TestSPARoutesMatchRouteTree fails when this list and the generated route
 // tree disagree, so a new screen cannot silently start answering 404.
 var spaRoutes = []string{
+	"/ads/$projectId",
 	"/accept-invitation/$id",
 	"/ai",
 	"/auth-error",

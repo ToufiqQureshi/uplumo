@@ -113,6 +113,19 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   Pricing note and Usage card copy now say credits reset. No paid calls.
 - That customer keeps 16,584 until their next payment (~9 Jan), then 10,000.
 
+### 14 Dec 2026: Uplumo Ads approval
+
+- Owner approved ("haa") the end-to-end Google Search feature with a dedicated ads.uplumo.com dashboard and ROI from matched closed sales.
+- Implementation is on feat/google-ads-dashboard. Railway custom-domain entry exists. Google Ads API is enabled at Test access. Explorer access, the OAuth callback, Cloudflare DNS and the live pilot remain rollout work. Tested budget changes, duplicate submission, project archival, and matched-sale loss with local Postgres and a fake Google Ads server.
+- Ads tiers approved (14 Dec, "haan, prices theek hai"): Starter ₹1,499 / $29
+  (₹25,000 / $500 ad budget per 30 days, 1 ad account), Growth ₹4,999 / $99
+  (₹1,00,000 / $2,000, 3), Scale ₹14,999 / $299 (₹5,00,000 / $10,000, 10).
+  Ads is an add-on on paid plans, never credits; the customer's own Google
+  accounts through OAuth; Google 300 operations per workspace per day
+  (2,700 total). Goal is many ad platforms: Meta comes next, after Meta app
+  review; nothing for it is built or promised. Addendum: keyword and landing
+  checks, demographics and leads read the project's own data only.
+
 ### 13 Dec 2026: paid plan never ended (billing bug), GSC-led SEO fixes
 
 - Owner: "bug fix kar abhi ke abhi warna me loss me dub jaunga"; then "sab

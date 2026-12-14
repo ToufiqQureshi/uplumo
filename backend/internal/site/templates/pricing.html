@@ -74,6 +74,26 @@
 </div>
 </section>
 
+<section class="band" aria-labelledby="ads">
+<div class="wrap narrow stack">
+<div class="section-head">
+<p class="eyebrow">Add-on</p>
+<h2 id="ads">Uplumo Ads for Google Ads</h2>
+<p>Create, launch and pause Google Search campaigns from your own Google Ads account, and see what they spend and bring in. Google Ads only. Available on every paid plan. It does not use your credits.</p>
+</div>
+<div class="table-scroll">
+<table>
+<caption class="skip">Uplumo Ads tiers</caption>
+<thead><tr><th scope="col">Tier</th><th scope="col">Price for 30 days</th><th scope="col">Ad budget you can launch in 30 days</th><th scope="col">Ad accounts</th></tr></thead>
+<tbody>
+{{range .AdsTiers}}<tr><th scope="row">{{.Name}}</th><td>{{.Price}}</td><td>{{.Limit}}</td><td>{{.Accounts}}</td></tr>
+{{end}}</tbody>
+</table>
+</div>
+<p class="note">You pay Google directly for your ads from your own Google Ads account; Uplumo only charges the price above, once for 30 days, not a subscription. Buying the same tier again adds 30 days and the same ad budget. Buying a different tier starts 30 days from the payment at the new tier, at its full price. The budget limit counts the total budget of the campaigns you launch. Pausing a campaign is always possible, even after the 30 days end. Prices are not refundable.</p>
+</div>
+</section>
+
 <section class="band" aria-labelledby="faq">
 <div class="wrap narrow stack">
 <div class="section-head">

@@ -168,6 +168,37 @@ record. Paddle needs the Razorpay setup above: it sells the same plans.
 5. Ask for a password reset and finish it.
 6. Invite a teammate and open the invitation email.
 
+## Uplumo Ads (ads.uplumo.com)
+
+Uplumo Ads lets a customer run Google Search campaigns from their own Google
+Ads account. It is off until you set the variables below.
+
+| Variable                                                         | Meaning                                                                                                                              |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `GOOGLE_ADS_ENABLED`                                             | `true` turns Ads on (routes, dashboard host, OAuth callback). Needs the Google OAuth client (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`). |
+| `GOOGLE_ADS_LIVE_ENABLED`                                        | `true` also lets customers connect real (non-test) Google Ads accounts. Leave off until a test account has run end to end.            |
+| `PADDLE_PRICE_ID_ADS_STARTER_30`, `_ADS_GROWTH_30`, `_ADS_SCALE_30` | One-time Paddle prices of $29, $99 and $299, tax added on top. Rupee tiers need nothing: Razorpay orders are made from the catalog. Until a price exists, that tier fails at dollar checkout and the other dollar prices still work. |
+
+- There is no developer token: Google ended developer tokens on 9 Sep 2026.
+  The API access level (Explorer, 2,880 operations a day on production
+  accounts) belongs to the Google Cloud project that owns the OAuth client.
+  Basic access is applied for on the Google Ads API Overview page in Cloud
+  Console and needs brand verification. Until Google approves the project for
+  live accounts it answers `CLOUD_PROJECT_NOT_APPROVED_FOR_PRODUCTION`;
+  Uplumo shows "pending for live accounts" and the customer can use a test
+  account.
+- Google Cloud: enable the Google Ads API, and add the authorised redirect URI
+  `https://uplumo.com/api/ads/oauth/callback` to the OAuth client.
+- Railway: add `ads.uplumo.com` as a custom domain of the `uplumo` service and
+  add the CNAME and the verification TXT record it shows in Cloudflare
+  (SSL mode Full). Check HTTPS and that `ads.uplumo.com/` redirects to
+  `uplumo.com`. Cookies stay on `uplumo.com`; the Ads page calls the API on
+  `uplumo.com` with CORS and credentials.
+- Buying a tier happens on `uplumo.com/billing` (the payment windows open
+  there); the Ads page links to it.
+- The daily Google operation limits (300 per workspace, 2,700 in total, UTC
+  day) are in `backend/internal/plans/catalog.go`.
+
 ## Rolling back
 
 In Railway, open the last good deployment and choose **Redeploy**. Migrations

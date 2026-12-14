@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/activation"
+	"github.com/toufiqqureshi/uplumo/backend/internal/ads"
 	"github.com/toufiqqureshi/uplumo/backend/internal/ahrefs"
 	"github.com/toufiqqureshi/uplumo/backend/internal/aisearch"
 	"github.com/toufiqqureshi/uplumo/backend/internal/analyst"
@@ -152,6 +153,7 @@ type Deps struct {
 	// SitePublish connects a project's website and publishes drafts to it.
 	SitePublish *sitepublish.Service
 	SiteFix     *sitefix.Service
+	Ads         *ads.Service
 	// IndexNow submits a project's new and changed pages to IndexNow
 	// engines; nil answers 503 and publishing does not submit.
 	IndexNow *indexnow.Service
@@ -476,7 +478,19 @@ func NewHandler(d Deps) http.Handler {
 	if d.Billing != nil {
 		googlePlans = d.Billing.Gate(planCatalog.GoogleData)
 	}
-	google.MountOAuth(mux, google.OAuthDeps{Service: d.GoogleOAuth, Auth: d.Auth, Logger: d.Logger, WithSession: withSession, Plans: googlePlans})
+	google.MountOAuth(mux, google.OAuthDeps{Service: d.GoogleOAuth, Auth: d.Auth, Logger: d.Logger, WithSession: withSession, Plans: googlePlans, AdsEnabled: d.Ads != nil})
+	mainOrigin := ""
+	if d.PublicURL != nil {
+		mainOrigin = d.PublicURL.Scheme + "://" + d.PublicURL.Host
+	}
+	adsHandler := ads.Handler{Service: d.Ads, OAuth: d.GoogleOAuth, Logger: d.Logger, Origin: ads.DashboardOrigin, MainOrigin: mainOrigin}
+	if d.BillingRoutes != nil && d.Country != nil {
+		adsHandler.Currency = func(r *http.Request) string { return d.BillingRoutes.CurrencyFor(d.Country(r)) }
+	}
+	adsHandler.Mount(mux, withSession, func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) })
+	if d.Ads != nil && mainOrigin == "https://uplumo.com" {
+		mux.HandleFunc("GET /ads/{projectId}", ads.RedirectDashboard)
+	}
 	ga4.Mount(mux, ga4.Deps{Logger: d.Logger, Service: d.GA4, Setup: d.GA4Setup, WithSession: withSession,
 		SearchConsole:     d.GSC,
 		WithProjectAccess: func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) },
@@ -516,7 +530,7 @@ func NewHandler(d Deps) http.Handler {
 
 	mux.Handle("/", app)
 
-	return httpx.RequestLogging(d.Logger)(httpx.Recover(d.Logger)(mux))
+	return httpx.RequestLogging(d.Logger)(httpx.Recover(d.Logger)(ads.DashboardHost(mux, app, d.Ads != nil)))
 }
 
 // requireSession answers 401 unless the request carries a valid session,
