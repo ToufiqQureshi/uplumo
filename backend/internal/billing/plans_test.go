@@ -368,19 +368,17 @@ func TestARetiredPlanReadsAsFree(t *testing.T) {
 	}
 }
 
-// Pro and Business allowances were lowered on 3 Nov 2026. A paying workspace
-// that already has more sites keeps paid work running up to the old
-// allowance; only adding new sites stops at the new one.
-func TestLoweredSiteAllowanceDoesNotPauseExistingCustomers(t *testing.T) {
-	for _, tc := range []struct {
-		plan             string
-		kept, overOldCap int
-	}{{PlanPro, 8, 11}, {plans.Business, 15, 21}} {
-		t.Run(tc.plan, func(t *testing.T) {
+// A paid workspace keeps paid work running up to its plan's websites and
+// pauses above them; there are no older, larger allowances to honour (no
+// paying customers when they were lowered; owner, 14 Dec 2026).
+func TestSitesAboveThePlanPausePaidWork(t *testing.T) {
+	for _, id := range []string{PlanPro, plans.Business} {
+		t.Run(id, func(t *testing.T) {
 			ctx := t.Context()
 			f := newFixture(ctx, t)
 			f.sellTiers()
-			f.deliver(ctx, t, f.eventOnPlan(tc.plan, "subscription.activated", "sub_1", "active"))
+			f.deliver(ctx, t, f.eventOnPlan(id, "subscription.activated", "sub_1", "active"))
+			plan, _ := plans.Get(id)
 			addSites := func(n int) {
 				t.Helper()
 				for range n {
@@ -389,16 +387,16 @@ func TestLoweredSiteAllowanceDoesNotPauseExistingCustomers(t *testing.T) {
 					}
 				}
 			}
-			addSites(tc.kept)
+			addSites(plan.Sites)
 			if within, err := f.svc.WithinPlanLimits(ctx, f.org); err != nil || !within {
-				t.Fatalf("%d kept sites on %s: WithinPlanLimits = %v, %v; want true", tc.kept, tc.plan, within, err)
+				t.Fatalf("%d sites on %s: WithinPlanLimits = %v, %v; want true", plan.Sites, id, within, err)
 			}
-			if limit, err := f.svc.SiteLimit(ctx, f.org); err != nil || limit >= tc.kept {
-				t.Fatalf("SiteLimit = %d, %v; new sites must stop below %d", limit, err, tc.kept)
+			if limit, err := f.svc.SiteLimit(ctx, f.org); err != nil || limit != plan.Sites {
+				t.Fatalf("SiteLimit = %d, %v; want %d", limit, err, plan.Sites)
 			}
-			addSites(tc.overOldCap - tc.kept)
+			addSites(1)
 			if within, err := f.svc.WithinPlanLimits(ctx, f.org); err != nil || within {
-				t.Fatalf("%d sites on %s: WithinPlanLimits = %v, %v; want false above the old allowance", tc.overOldCap, tc.plan, within, err)
+				t.Fatalf("%d sites on %s: WithinPlanLimits = %v, %v; want false above the plan", plan.Sites+1, id, within, err)
 			}
 		})
 	}

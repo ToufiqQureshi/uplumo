@@ -335,9 +335,9 @@ func TestSiteAddOnRaisesTheBusinessSiteLimit(t *testing.T) {
 			}
 		}
 	}
-	// Business pauses paid work above 20 sites (its allowance before 3 Nov)
-	// plus the most add-on sites ever running at once (5, a retired pack).
-	addSites(24)
+	// Business pauses paid work above its 10 sites plus the most add-on
+	// sites ever running at once (5, a retired pack).
+	addSites(14)
 	// Three add-ons that ran out one after another: at most 5 at a time.
 	if _, err := f.pool.Exec(ctx, `UPDATE go_billing_topups SET sites_until = now() - interval '1 day' WHERE id = $1`, order.ID); err != nil {
 		t.Fatal(err)
@@ -352,19 +352,18 @@ func TestSiteAddOnRaisesTheBusinessSiteLimit(t *testing.T) {
 	}
 	usage, err := f.svc.UsageAgainstPlan(ctx, f.org)
 	if err != nil || usage.Sites.Exceeded {
-		t.Fatalf("24 sites after a 5-site add-on ran out = %+v, %v; want them kept working", usage.Sites, err)
+		t.Fatalf("14 sites after a 5-site add-on ran out = %+v, %v; want them kept working", usage.Sites, err)
 	}
 	addSites(2)
 	usage, err = f.svc.UsageAgainstPlan(ctx, f.org)
 	if err != nil || !usage.Sites.Exceeded {
-		t.Fatalf("26 sites = %+v, %v; want over the limit: expired add-ons must not stack", usage.Sites, err)
+		t.Fatalf("16 sites = %+v, %v; want over the limit: expired add-ons must not stack", usage.Sites, err)
 	}
 }
 
-// Pro includes 3 websites and each add-on adds one for ₹999. Pro workspaces
-// that already run more sites from the 5- and 10-site allowances keep them
-// working; only new sites stop at the limit. Basic may buy the add-on too,
-// Free may not.
+// Pro includes 3 websites and each add-on adds one for ₹999; a Pro
+// workspace with more sites than that pauses paid work until it buys
+// add-ons. Basic may buy the add-on too, Free may not.
 func TestEveryPaidPlanBuysWebsitesOneAtATime(t *testing.T) {
 	ctx := t.Context()
 	f := newFixture(ctx, t)
@@ -386,8 +385,8 @@ func TestEveryPaidPlanBuysWebsitesOneAtATime(t *testing.T) {
 		}
 	}
 	usage, err := f.svc.UsageAgainstPlan(ctx, f.org)
-	if err != nil || usage.Sites.Used != 5 || usage.Sites.Limit != 3 || usage.Sites.Exceeded {
-		t.Fatalf("a Pro workspace with 5 sites = %+v, %v; want its sites kept working", usage.Sites, err)
+	if err != nil || usage.Sites.Used != 5 || usage.Sites.Limit != 3 || !usage.Sites.Exceeded {
+		t.Fatalf("a Pro workspace with 5 sites = %+v, %v; want it over the limit of 3", usage.Sites, err)
 	}
 	for i := range 2 {
 		order, err := f.svc.CheckoutTopUp(ctx, f.org, plans.SiteAddOnPackID, plans.INR)
@@ -401,6 +400,9 @@ func TestEveryPaidPlanBuysWebsitesOneAtATime(t *testing.T) {
 	}
 	if got := limit(); got != 5 {
 		t.Fatalf("Pro site limit after two add-ons = %d, want 5", got)
+	}
+	if usage, err := f.svc.UsageAgainstPlan(ctx, f.org); err != nil || usage.Sites.Exceeded {
+		t.Fatalf("5 sites with two add-ons = %+v, %v; want within the limit", usage.Sites, err)
 	}
 
 	basic := newFixture(ctx, t)
