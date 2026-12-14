@@ -235,9 +235,9 @@ func TestLateAuthorizedPackPaymentIsCaptured(t *testing.T) {
 	}
 }
 
-// A bought pack must not shrink the plan credits a renewal grants: the
-// two-month rollover cap applies to plan credits only.
-func TestTopUpCreditsDoNotReduceTheMonthlyPlanGrant(t *testing.T) {
+// A renewal resets the plan credits only: a bought pack survives it and does
+// not shrink the month's grant.
+func TestTopUpCreditsSurviveTheMonthlyReset(t *testing.T) {
 	ctx := t.Context()
 	f := newFixture(ctx, t)
 	f.sellTiers()
@@ -255,8 +255,8 @@ func TestTopUpCreditsDoNotReduceTheMonthlyPlanGrant(t *testing.T) {
 	f.capture(ctx, t, order)
 
 	charge()
-	if got, err := NewCreditLedgerService(f.pool).GetBalance(ctx, f.org); err != nil || got != 35000 {
-		t.Fatalf("balance = %d, %v; want 10000 rolled-over plan + 15000 pack + 10000 new plan credits", got, err)
+	if got, err := NewCreditLedgerService(f.pool).GetBalance(ctx, f.org); err != nil || got != 25000 {
+		t.Fatalf("balance = %d, %v; want 15000 pack + 10000 new plan credits", got, err)
 	}
 }
 

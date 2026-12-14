@@ -416,13 +416,13 @@ func TestPaddlePaymentGrantsAMonthOfCreditsOnce(t *testing.T) {
 	f.assertStatus(t.Context(), t, Status{Plan: PlanPro, Status: "active", CurrentPeriodEnd: new(t2.AddDate(0, 1, 0))})
 
 	// A renewal carries no custom data; the stored subscription names the
-	// workspace. Unused credits roll over up to two months.
+	// workspace. It resets the plan credits to one month.
 	renewal := f.paddleTransaction("txn_renewal_"+f.org, "sub_pro", "pri_pro", "subscription_recurring", 3900, false, t0.AddDate(0, 1, 0))
 	if got := f.deliverPaddle(t, renewal); got != WebhookProcessed {
 		t.Fatalf("renewal = %s", got)
 	}
-	if got := f.balance(t); got != 20000 {
-		t.Fatalf("balance after renewal = %d, want 20,000", got)
+	if got := f.balance(t); got != 10000 {
+		t.Fatalf("balance after renewal = %d, want 10,000", got)
 	}
 	// A proration charge is not a month of the plan.
 	if got := f.deliverPaddle(t, f.paddleTransaction("txn_prorate_"+f.org, "sub_pro", "pri_pro", "subscription_update", 1200, true, t2)); got != WebhookIgnored {

@@ -44,6 +44,8 @@ customer data.
 - Websites: Pro 3; every extra website ₹999 / $12 for 30 days on Basic, Pro
   and Business; Free cannot buy (6 Nov). One project = one website (#341).
 - Staff workspaces chat with GrowMy free (10 Dec, #414).
+- Plan credits reset every paid month, no rollover; bought packs stay while
+  the plan is active (14 Dec).
 
 **Product**
 
@@ -101,6 +103,16 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 
 ## Recent sessions
 
+### 14 Dec 2026: plan credits reset every month
+
+- Owner: a Pro customer's second payment showed 16,584 credits (6,584 left
+  + 10,000). "reset hona chahiye har mahine ye me chahta tha". The old code
+  rolled unused credits over up to 2 months (and the pricing page said so).
+- Built: each paid month ends the old plan grants, then grants one month;
+  packs kept; credits held across the reset are not refunded on top.
+  Pricing note and Usage card copy now say credits reset. No paid calls.
+- That customer keeps 16,584 until their next payment (~9 Jan), then 10,000.
+
 ### 13 Dec 2026: paid plan never ended (billing bug), GSC-led SEO fixes
 
 - Owner: "bug fix kar abhi ke abhi warna me loss me dub jaunga"; then "sab
@@ -143,18 +155,3 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   is the comparison table. Site and app default to light; dark or "system"
   only when the visitor picks it.
 - Owner (14 Dec): "100, 500, 1000 keywords ... itna jyada nai dena". Rank checks buy the AI Overview, so 500 / 1,000 keywords on two devices ran out of credits mid-month. Limits now Basic 50, Pro 200, Business 400. No paying customers yet (owner), so no grandfathering. Pricing cards now say what each tool does (rank tracking: who ranks above you, competitor sites, AI Overview citations).
-
-### 13 Dec 2026: content editor reads Google's AI Overview
-
-- Owner: "content editor me seo and aeo score bhohat strong and advance bana
-  ... data for seo se jo jo kaam ka hoga lele ... ek PR me sab". Said yes
-  to `load_async_ai_overview` on the brief SERP (+$0.002, brief ~30 -> ~32
-  credits, refunded by DataForSEO when Google shows no overview).
-- Built: brief keeps AI Overview (phrases, cited pages + passages, "cites
-  your site"), featured answer format, related searches, SERP result types;
-  new score checks for each. Fixed: PAA source page titles were scored as
-  questions. Not built: per-draft LLM checks (paid each time).
-- Owner asked for a blog on it "taaki hum bhi google pe rank kar sakey", in
-  the same PR: `/blog/ai-content-optimization` (210/mo US, KD 20). PR #447.
-- Open: merge #447 needs his yes. Before 21 Dec, 6 other SERP callers must
-  pin `resolve_poisoned_results: false` or their cost passes the ceilings.
