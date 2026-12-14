@@ -401,10 +401,14 @@ func (s *Service) UsageAgainstPlan(ctx context.Context, orgID string) (PlanUsage
 		sites.Limit += active
 		sites.Exceeded = usage.Sites > pauseAbove+max(active, peak)
 	}
+	// Keywords tracked under a plan's earlier, larger allowance keep being
+	// checked; only new keywords stop at the current one (KeywordLimit).
+	keywords := item(usage.TrackedKeywords, definition.TrackedKeywords)
+	keywords.Exceeded = definition.TrackedKeywords > 0 && usage.TrackedKeywords > max(definition.TrackedKeywords, definition.PauseAboveKeywords)
 	return PlanUsage{
 		Sites:           sites,
 		Members:         item(usage.Members, definition.Members),
-		TrackedKeywords: item(usage.TrackedKeywords, definition.TrackedKeywords),
+		TrackedKeywords: keywords,
 	}, nil
 }
 

@@ -86,6 +86,13 @@ type Definition struct {
 	// TrackedKeywords is how many keywords rank tracking may follow across
 	// the whole workspace.
 	TrackedKeywords int
+	// PauseAboveKeywords, when set, is the keyword count above which paid
+	// work pauses; it is higher than TrackedKeywords only where the limit
+	// was lowered after customers bought the plan (Basic 100 -> 50, Pro
+	// 500 -> 200, Business 1,000 -> 400 on 14 Dec 2026), so those
+	// customers keep every keyword they track. New keywords still stop at
+	// TrackedKeywords.
+	PauseAboveKeywords int
 	// Members is how many people a workspace may hold, pending invitations
 	// included.
 	Members int
@@ -269,7 +276,7 @@ var catalog = []Definition{
 		},
 	},
 	{
-		ID: Basic, Name: "Basic", PriceINR: 999, PriceUSD: 15, Sites: 1, TrackedKeywords: 100, Members: 1, MonthlyCredits: 4000, MaxSerpDepth: 30, RankSchedule: RankScheduleWeekly, WeeklyOpportunities: 2,
+		ID: Basic, Name: "Basic", PriceINR: 999, PriceUSD: 15, Sites: 1, TrackedKeywords: 50, PauseAboveKeywords: 100, Members: 1, MonthlyCredits: 4000, MaxSerpDepth: 30, RankSchedule: RankScheduleWeekly, WeeklyOpportunities: 2,
 		Summary: "For one business website that wants to rank on Google.",
 		Highlights: highlights([]string{
 			websites(1),
@@ -277,14 +284,14 @@ var catalog = []Definition{
 			rifzaHighlight(INR),
 			"1 team member",
 			"4,000 credits every month",
-			"Rank tracking for 100 keywords, checked weekly",
+			rankTrackingHighlight(50),
 			clientReportHighlight,
 			OpportunitiesHighlight(2),
 		}),
 		features: basicFeatures,
 	},
 	{
-		ID: Pro, Name: "Pro", PriceINR: 2499, PriceUSD: 39, Sites: 3, PauseAboveSites: 10, TrackedKeywords: 500, Members: 3, MonthlyCredits: 10000, MaxSerpDepth: 40, RankSchedule: RankScheduleWeekly, WeeklyOpportunities: 5,
+		ID: Pro, Name: "Pro", PriceINR: 2499, PriceUSD: 39, Sites: 3, PauseAboveSites: 10, TrackedKeywords: 200, PauseAboveKeywords: 500, Members: 3, MonthlyCredits: 10000, MaxSerpDepth: 40, RankSchedule: RankScheduleWeekly, WeeklyOpportunities: 5,
 		Summary: "For a growing business: beat competitors on Google and in AI answers.",
 		Highlights: highlights([]string{
 			websites(3),
@@ -293,14 +300,14 @@ var catalog = []Definition{
 			"3 team members",
 			"10,000 credits every month",
 			creditPackHighlight,
-			"Rank tracking for 500 keywords, checked weekly",
+			rankTrackingHighlight(200),
 			clientReportHighlight,
 			OpportunitiesHighlight(5),
 		}, researchHighlights),
 		features: proFeatures,
 	},
 	{
-		ID: Business, Name: "Business", PriceINR: 4999, PriceUSD: 69, Sites: 10, PauseAboveSites: 20, TrackedKeywords: 1000, Members: 5, MonthlyCredits: 15000, MaxSerpDepth: 40, RankSchedule: RankScheduleWeekly, WeeklyOpportunities: 10,
+		ID: Business, Name: "Business", PriceINR: 4999, PriceUSD: 69, Sites: 10, PauseAboveSites: 20, TrackedKeywords: 400, PauseAboveKeywords: 1000, Members: 5, MonthlyCredits: 15000, MaxSerpDepth: 40, RankSchedule: RankScheduleWeekly, WeeklyOpportunities: 10,
 		Summary: "For several brands, freelancers and agencies, with reports under your own brand.",
 		Highlights: highlights([]string{
 			websites(10),
@@ -309,7 +316,7 @@ var catalog = []Definition{
 			"5 team members",
 			"15,000 credits every month",
 			creditPackHighlight,
-			"Rank tracking for 1,000 keywords, checked weekly",
+			rankTrackingHighlight(400),
 			clientReportHighlight,
 			OpportunitiesHighlight(10),
 			"White-label reports with your name, logo and colour",
@@ -320,6 +327,11 @@ var catalog = []Definition{
 
 // websites is a plan card's website line, written from the same number the
 // plan's Sites field holds.
+// rankTrackingHighlight is the plan line for n tracked keywords, checked weekly.
+func rankTrackingHighlight(n int) string {
+	return fmt.Sprintf("Rank tracking for %d keywords, checked weekly", n)
+}
+
 func websites(n int) string {
 	if n == 1 {
 		return "1 website"

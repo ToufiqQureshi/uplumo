@@ -17,9 +17,9 @@ func TestCatalogMatchesTheOwnersPlanTable(t *testing.T) {
 		credits                              int64
 	}{
 		{Free, 0, 0, 1, 0, 1, 0},
-		{Basic, 999, 15, 1, 100, 1, 4000},
-		{Pro, 2499, 39, 3, 500, 3, 10000},
-		{Business, 4999, 69, 10, 1000, 5, 15000},
+		{Basic, 999, 15, 1, 50, 1, 4000},
+		{Pro, 2499, 39, 3, 200, 3, 10000},
+		{Business, 4999, 69, 10, 400, 5, 15000},
 	}
 	got := Catalog()
 	if len(got) != len(want) {
@@ -107,6 +107,20 @@ func TestNoPlanCanCostMoreThanAThirdOfItsPrice(t *testing.T) {
 		// The USD price is set on its own, so it needs the same margin.
 		if providerUSD := float64(plan.MonthlyCredits) / 1280; providerUSD > float64(plan.PriceUSD)/3 {
 			t.Errorf("%s: credits can cost $%.2f a month at the provider, more than a third of $%d", plan.ID, providerUSD, plan.PriceUSD)
+		}
+	}
+}
+
+// The plan line states the keyword limit the plan enforces, so the pricing
+// page never promises more than KeywordLimit allows.
+func TestRankTrackingHighlightMatchesTheLimit(t *testing.T) {
+	for _, plan := range Catalog() {
+		want := rankTrackingHighlight(plan.TrackedKeywords)
+		if got := slices.Contains(plan.Highlights, want); got != (plan.TrackedKeywords > 0) {
+			t.Errorf("%s highlights contain %q = %v, want %v", plan.ID, want, got, plan.TrackedKeywords > 0)
+		}
+		if plan.PauseAboveKeywords != 0 && plan.PauseAboveKeywords <= plan.TrackedKeywords {
+			t.Errorf("%s pauses above %d keywords, not above its limit of %d", plan.ID, plan.PauseAboveKeywords, plan.TrackedKeywords)
 		}
 	}
 }

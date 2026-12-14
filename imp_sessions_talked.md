@@ -142,6 +142,7 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   Cards now show stat tiles and "Everything in X, plus" only; the full list
   is the comparison table. Site and app default to light; dark or "system"
   only when the visitor picks it.
+- Owner (14 Dec): "100, 500, 1000 keywords ... itna jyada nai dena". Rank checks buy the AI Overview, so 500 / 1,000 keywords on two devices ran out of credits mid-month. Limits now Basic 50, Pro 200, Business 400 (PauseAboveKeywords keeps existing customers' keywords checked up to the old 100 / 500 / 1,000; new keywords stop at the new limit). Pricing cards now say what each tool does (rank tracking: who ranks above you, competitor sites, AI Overview citations).
 
 ### 13 Dec 2026: content editor reads Google's AI Overview
 

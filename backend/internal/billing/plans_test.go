@@ -42,9 +42,9 @@ func TestPlanDecidesFeaturesAndLimits(t *testing.T) {
 		sites, keywords, members int
 	}{
 		{PlanFree, 0, 1, 0, 1},
-		{PlanBasic, 8, 1, 100, 1},
-		{PlanPro, 12, 3, 500, 3},
-		{plans.Business, 13, 10, 1000, 5},
+		{PlanBasic, 8, 1, 50, 1},
+		{PlanPro, 12, 3, 200, 3},
+		{plans.Business, 13, 10, 400, 5},
 	} {
 		t.Run(test.plan, func(t *testing.T) {
 			f := newFixture(ctx, t)
@@ -351,6 +351,46 @@ func TestDowngradeKeepsDataAndMarksWorkspaceOverLimit(t *testing.T) {
 	var retained int
 	if err := f.pool.QueryRow(ctx, `SELECT count(*) FROM projects WHERE organization_id=$1`, f.org).Scan(&retained); err != nil || retained != 2 {
 		t.Fatalf("retained projects = %d, %v; want 2", retained, err)
+	}
+}
+
+// Keywords tracked before the limit was lowered keep being checked (owner,
+// 14 Dec 2026); a workspace pauses only above the old allowance.
+func TestKeywordsAboveALoweredLimitKeepWorking(t *testing.T) {
+	ctx := context.Background()
+	pro, _ := plans.Get(PlanPro)
+	for _, test := range []struct {
+		name     string
+		keywords int
+		exceeded bool
+	}{
+		{"at the new limit", pro.TrackedKeywords, false},
+		{"between the new and the old limit", pro.TrackedKeywords + 1, false},
+		{"at the old limit", pro.PauseAboveKeywords, false},
+		{"above the old limit", pro.PauseAboveKeywords + 1, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			f := newFixture(ctx, t)
+			f.sellTiers()
+			f.deliver(ctx, t, f.eventOnPlan(PlanPro, "subscription.activated", "sub_1", "active"))
+			project, config := "project-"+rand.Text(), "config-"+rand.Text()
+			if _, err := f.pool.Exec(ctx, `INSERT INTO projects (id, organization_id, name, domain) VALUES ($1,$2,'One','example.test')`, project, f.org); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.pool.Exec(ctx, `INSERT INTO go_rank_tracking_configs (id, project_id, domain, serp_depth, schedule_interval, next_check_at) VALUES ($1,$2,'example.test',40,'manual',NULL)`, config, project); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.pool.Exec(ctx, `INSERT INTO go_rank_tracking_keywords (id, config_id, keyword, match_case) SELECT $1 || n, $2, 'keyword ' || n, false FROM generate_series(1, $3::int) AS n`, config+"-", config, test.keywords); err != nil {
+				t.Fatal(err)
+			}
+			usage, err := f.svc.UsageAgainstPlan(ctx, f.org)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if usage.TrackedKeywords.Used != test.keywords || usage.TrackedKeywords.Limit != pro.TrackedKeywords || usage.TrackedKeywords.Exceeded != test.exceeded {
+				t.Fatalf("keyword usage = %+v, want %d used, limit %d, exceeded %v", usage.TrackedKeywords, test.keywords, pro.TrackedKeywords, test.exceeded)
+			}
+		})
 	}
 }
 
