@@ -3,6 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { auditResultsSchema } from "@/client/features/audit/auditApi";
 import { ResultsView } from "./ResultsView";
 import type { AuditResultsData } from "./types";
 
@@ -78,7 +79,6 @@ function render(issues: ReturnType<typeof issue>[]) {
           data: data(issues),
           tab: "issues",
           onTabChange: () => {},
-          siteBlocked: false,
         }),
       ),
     ),
@@ -100,4 +100,19 @@ it("shows no notice when the checks are done", () => {
   expect(render([issue("missing-title", "critical")])).not.toContain(
     "still being checked",
   );
+});
+
+it("accepts saved free-plan results with homepage Lighthouse checks", () => {
+  const report = data([]);
+  report.audit.config.lighthouseStrategy = "homepage";
+  expect(auditResultsSchema.parse(report).audit.config.lighthouseStrategy).toBe(
+    "homepage",
+  );
+});
+
+it("shows unavailable measurements and withholds readiness for limited reports", () => {
+  const text = render([]);
+  expect(text).toContain("This report has limited coverage");
+  expect(text).toMatch(/Avg response\s*Unavailable/);
+  expect(text).not.toContain("AI readiness");
 });
