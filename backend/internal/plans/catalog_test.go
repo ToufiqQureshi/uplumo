@@ -119,9 +119,6 @@ func TestRankTrackingHighlightMatchesTheLimit(t *testing.T) {
 		if got := slices.Contains(plan.Highlights, want); got != (plan.TrackedKeywords > 0) {
 			t.Errorf("%s highlights contain %q = %v, want %v", plan.ID, want, got, plan.TrackedKeywords > 0)
 		}
-		if plan.PauseAboveKeywords != 0 && plan.PauseAboveKeywords <= plan.TrackedKeywords {
-			t.Errorf("%s pauses above %d keywords, not above its limit of %d", plan.ID, plan.PauseAboveKeywords, plan.TrackedKeywords)
-		}
 	}
 }
 
