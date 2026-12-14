@@ -79,9 +79,13 @@ type AdsOffer struct {
 	CanBuy bool         `json:"canBuy"`
 }
 
+// EnableAds starts selling Uplumo Ads tiers. The server calls it only when
+// Uplumo Ads runs.
+func (s *Service) EnableAds() { s.adsOn = true }
+
 // AdsCanBuy reports whether orgID may buy an Uplumo Ads tier.
 func (s *Service) AdsCanBuy(ctx context.Context, orgID string) (bool, error) {
-	if !s.PaymentsConfigured() {
+	if !s.adsOn || !s.PaymentsConfigured() {
 		return false, nil
 	}
 	unlimited, err := s.IsUnlimited(ctx, orgID)

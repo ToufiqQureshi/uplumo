@@ -206,7 +206,7 @@ func TestRunReturnsBusyWhenEverySlotIsTaken(t *testing.T) {
 }
 
 func TestReportRouteRendersEscapedHTML(t *testing.T) {
-	pages, err := site.New(&url.URL{Scheme: "https", Host: "uplumo.com"}, nil)
+	pages, err := site.New(&url.URL{Scheme: "https", Host: "uplumo.com"}, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}

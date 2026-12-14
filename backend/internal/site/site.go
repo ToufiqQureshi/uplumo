@@ -209,16 +209,18 @@ type renderedPage struct {
 // https://uplumo.com), as the base of canonical, Open Graph and JSON-LD
 // URLs, and integrations, the platforms the landing page says Uplumo works
 // with.
-func New(publicURL *url.URL, integrations Integrations) (*Site, error) {
+// adsOn shows the Uplumo Ads tiers on the pricing page; off, the page does not
+// offer what the server does not run.
+func New(publicURL *url.URL, integrations Integrations, adsOn bool) (*Site, error) {
 	blogFiles, err := fs.Sub(blogFS, "blog")
 	if err != nil {
 		return nil, fmt.Errorf("open blog posts: %w", err)
 	}
-	return build(publicURL, blogFiles, integrations)
+	return build(publicURL, blogFiles, integrations, adsOn)
 }
 
 // build is New with the blog posts read from blogFiles.
-func build(publicURL *url.URL, blogFiles fs.FS, integrations Integrations) (*Site, error) {
+func build(publicURL *url.URL, blogFiles fs.FS, integrations Integrations, adsOn bool) (*Site, error) {
 	static, err := fs.Sub(embedded, "static")
 	if err != nil {
 		return nil, fmt.Errorf("open static assets: %w", err)
@@ -328,7 +330,9 @@ func build(publicURL *url.URL, blogFiles fs.FS, integrations Integrations) (*Sit
 		data.Currency = currency
 		data.Plans = plansFor(currency)
 		data.Packs = packOffers(currency)
-		data.AdsTiers = adsTiers(currency)
+		if adsOn {
+			data.AdsTiers = adsTiers(currency)
+		}
 		data.Compare = comparison(currency)
 		basic, pro, business := priceOf(planCatalog.Basic, currency), priceOf(planCatalog.Pro, currency), priceOf(planCatalog.Business, currency)
 

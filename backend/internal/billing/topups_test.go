@@ -48,6 +48,7 @@ func TestPacksFollowThePlan(t *testing.T) {
 		t.Run(tc.plan, func(t *testing.T) {
 			f := newFixture(ctx, t)
 			f.sellTiers()
+			f.svc.EnableAds()
 			if tc.plan != PlanFree {
 				f.onPlan(ctx, t, tc.plan)
 			}
