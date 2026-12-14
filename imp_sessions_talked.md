@@ -103,6 +103,11 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 
 ## Recent sessions
 
+### 15 Dec 2026: free audit navigation QA
+
+- Owner: "bugs find kar and solve kar achhe se"; use the live browser too.
+- Reproduced a stale report after Back. Review-only fix covers history, stale responses, errors and cache-only tab switches. No merge or deploy.
+
 ### 14 Dec 2026: plan credits reset every month
 
 - Owner: a Pro customer's second payment showed 16,584 credits (6,584 left
