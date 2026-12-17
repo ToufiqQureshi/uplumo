@@ -149,7 +149,7 @@ export function RifzaChat({
   return (
     <section
       aria-label="Chat with GrowMy"
-      className="flex flex-col gap-4 rounded-xl border border-border p-4 md:p-5 lg:max-h-[calc(100dvh-2rem)]"
+      className="flex flex-col gap-4 rounded-xl border border-border p-4 md:p-5 max-h-[80dvh] lg:max-h-[calc(100dvh-2rem)]"
     >
       <header className="flex shrink-0 items-center gap-3">
         <span className="flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground">

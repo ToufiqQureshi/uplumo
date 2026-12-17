@@ -69,7 +69,7 @@ export function Health({
       </CardHeader>
       <CardContent className={both ? "grid gap-6 md:grid-cols-2" : ""}>
         {trend ? (
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             {both ? (
               <h3 className="text-sm font-medium">Google clicks per day</h3>
             ) : null}
@@ -100,7 +100,7 @@ export function Health({
           </div>
         ) : null}
         {audit ? (
-          <div className="space-y-3">
+          <div className="min-w-0 space-y-3">
             <h3 className="text-sm font-medium">
               Site audit, {shortDate(audit.completedAt)}:{" "}
               {formatCount(audit.pages)} pages, {formatCount(audit.critical)}{" "}
