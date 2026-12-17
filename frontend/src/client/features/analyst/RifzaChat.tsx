@@ -135,7 +135,7 @@ export function RifzaChat({
   // so the owner sees the question waiting there.
   useEffect(() => {
     if (!prefill || !available) return;
-    box.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    box.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
     box.current?.focus({ preventScroll: true });
   }, [prefill, available]);
   // Show the newest message: scroll the chat itself, never the page.
@@ -149,7 +149,7 @@ export function RifzaChat({
   return (
     <section
       aria-label="Chat with GrowMy"
-      className="flex flex-col gap-4 rounded-xl border border-border p-4 md:p-5 lg:max-h-[calc(100dvh-6rem)]"
+      className="flex flex-col gap-4 rounded-xl border border-border p-4 md:p-5 lg:max-h-[calc(100dvh-2rem)]"
     >
       <header className="flex shrink-0 items-center gap-3">
         <span className="flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
@@ -177,7 +177,7 @@ export function RifzaChat({
       <div
         ref={scroller}
         data-testid="growmy-chat-scroll"
-        className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1"
+        className="-mx-1 min-h-48 flex-1 overflow-y-auto px-1"
       >
         <ol className="space-y-4" aria-live="polite">
           {list.map((t) => (

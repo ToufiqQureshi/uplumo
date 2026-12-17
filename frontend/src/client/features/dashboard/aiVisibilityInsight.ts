@@ -1,4 +1,5 @@
 import { sortBy } from "remeda";
+import { countOf } from "@/client/features/analytics/presentation";
 import type { TrackingAnswer } from "@/client/features/ai-search/trackingApi";
 
 type Run = {
@@ -94,7 +95,7 @@ export function shareChange(now: number, before: number | undefined) {
 
 /** "1 answer" or "3 answers". */
 export function answersLabel(count: number) {
-  return `${count.toLocaleString("en-US")} ${count === 1 ? "answer" : "answers"}`;
+  return countOf(count, "answer", "answers");
 }
 
 /**
