@@ -107,7 +107,14 @@ shown under GrowMy's work. `tasks/approve` claims the proposal (status
 proposed -> running, once) and starts the audit through the audit service
 with the Site Audit screen's plan limits, without JavaScript rendering:
 **0 paid calls, 0 credits**. `tasks` reads each running audit's status
-(a database read) and marks it done or failed.
+(a database read) and marks it done or failed. It also reads the
+project's newest completed audit (one row, only when an audit proposal is
+open or failed): an audit that finished after the proposal, from any
+screen, settles it as done with that audit, so GrowMy never asks for work
+already done.
+
+`report` also returns `latestAuditAt` (one row read), so the screen can
+say when a newer site audit is not in the report.
 
 ## What GrowMy knows (memory)
 

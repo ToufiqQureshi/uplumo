@@ -408,3 +408,81 @@ func TestAgentRoutes(t *testing.T) {
 		t.Fatalf("without the add-on = %d %s", rec.Code, rec.Body)
 	}
 }
+
+// An audit the owner ran from Site Audit after GrowMy asked for one settles
+// the proposal (or a failed start), so GrowMy never asks for done work.
+func TestALaterAuditSettlesTheAuditProposal(t *testing.T) {
+	cases := []struct {
+		name     string
+		failed   bool
+		auditAge time.Duration // audit completed this long after the task
+		want     string
+	}{
+		{"proposed, audit after", false, time.Hour, TaskDone},
+		{"failed, audit after", true, time.Hour, TaskDone},
+		{"proposed, audit before", false, -time.Hour, TaskProposed},
+		{"failed, audit before", true, -time.Hour, TaskFailed},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c, audits := newAgentEnv(t)
+			if _, err := c.svc.proposeTask(t.Context(), c.org, c.project, TaskSiteAudit, "why"); err != nil {
+				t.Fatal(err)
+			}
+			tasks, _ := c.svc.Tasks(t.Context(), c.org, c.project)
+			if tc.failed {
+				audits.fail = ValidationError("Add the website's address in the project settings first.")
+				if tasks, _ = c.svc.ApproveTask(t.Context(), c.org, c.project, c.user, tasks[0].ID); tasks[0].Status != TaskFailed {
+					t.Fatalf("setup = %+v", tasks[0])
+				}
+			}
+			at := tasks[0].CreatedAt.Add(tc.auditAge)
+			if _, err := c.db.Exec(t.Context(), `INSERT INTO go_audits (id, project_id, started_by_user_id, start_url, status, completed_at)
+				VALUES ($1 || '-aud', $1, $2, 'https://example.invalid', 'completed', $3)`, c.project, c.user, at); err != nil {
+				t.Fatal(err)
+			}
+			var wg sync.WaitGroup
+			errs := make([]error, 4)
+			for i := range errs {
+				wg.Go(func() { _, errs[i] = c.svc.Tasks(t.Context(), c.org, c.project) })
+			}
+			wg.Wait()
+			if err := errors.Join(errs...); err != nil {
+				t.Fatal(err)
+			}
+			tasks, _ = c.svc.Tasks(t.Context(), c.org, c.project)
+			got := tasks[0]
+			if got.Status != tc.want {
+				t.Fatalf("status = %q, want %q", got.Status, tc.want)
+			}
+			if tc.want == TaskDone && (got.RefID != c.project+"-aud" || got.Error != "" || !got.UpdatedAt.Equal(at)) {
+				t.Fatalf("done = %+v", got)
+			}
+			state, err := c.svc.Reports(t.Context(), c.org, c.project)
+			if err != nil || state.LatestAuditAt == nil || !state.LatestAuditAt.Equal(at) {
+				t.Fatalf("latestAuditAt = %v, %v", state.LatestAuditAt, err)
+			}
+		})
+	}
+}
+
+func TestADismissedProposalStaysDismissedAfterAnAudit(t *testing.T) {
+	c, _ := newAgentEnv(t)
+	if _, err := c.svc.proposeTask(t.Context(), c.org, c.project, TaskSiteAudit, "why"); err != nil {
+		t.Fatal(err)
+	}
+	tasks, _ := c.svc.Tasks(t.Context(), c.org, c.project)
+	if _, err := c.svc.DismissTask(t.Context(), c.org, c.project, tasks[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.db.Exec(t.Context(), `INSERT INTO go_audits (id, project_id, started_by_user_id, start_url, status, completed_at)
+		VALUES ($1 || '-aud', $1, $2, 'https://example.invalid', 'completed', $3)`, c.project, c.user, tasks[0].CreatedAt.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if tasks, _ = c.svc.Tasks(t.Context(), c.org, c.project); tasks[0].Status != TaskDismissed {
+		t.Fatalf("status = %q", tasks[0].Status)
+	}
+	if state, err := c.svc.Reports(t.Context(), c.org, c.project); err != nil || state.LatestAuditAt == nil {
+		t.Fatalf("state = %+v, %v", state, err)
+	}
+}

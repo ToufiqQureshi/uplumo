@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowRight, MessageCircle, Sparkles } from "lucide-react";
-import { Bar, BarChart, Line, LineChart } from "recharts";
+import { Bar, BarChart } from "recharts";
 import {
   ChartGrid,
   ChartXAxis,
@@ -30,10 +30,10 @@ import {
   type Finding,
   type Report,
 } from "./growmyAgentApi";
+import { ageLabel, findingLines, missedAudit, shortDate } from "./growmyView";
 
 const trendConfig = {
   clicks: { label: "Clicks", color: "var(--chart-1)" },
-  impressions: { label: "Impressions", color: "var(--chart-2)" },
 } satisfies ChartConfig;
 
 /** "Nov 9" from "2026-11-09". */
@@ -123,6 +123,7 @@ export function GrowMyReport({
         <ReportView
           report={report}
           credits={data.latest?.credits ?? 0}
+          latestAuditAt={data.latestAuditAt ?? null}
           onAsk={onAsk}
           footer={writeButton}
         />
@@ -146,17 +147,20 @@ export function GrowMyReport({
 function ReportView({
   report,
   credits,
+  latestAuditAt,
   onAsk,
   footer,
 }: {
   report: Report;
   credits: number;
+  latestAuditAt: string | null;
   onAsk: (question: string) => void;
   footer: React.ReactNode;
 }) {
   const actions = report.findings.filter((f) => f.group === "action");
   const wins = report.findings.filter((f) => f.group === "win");
   const watch = report.findings.filter((f) => f.group === "watch");
+  const missed = missedAudit(report, latestAuditAt);
   return (
     <>
       <Card>
@@ -171,6 +175,15 @@ function ReportView({
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
+          {missed ? (
+            <p
+              role="status"
+              className="rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground"
+            >
+              This report is from {shortDate(report.generatedAt)}. Your site
+              audit from {shortDate(missed)} is not in it.
+            </p>
+          ) : null}
           <p className="leading-relaxed">{report.summary}</p>
           {report.numbers.length > 0 ? (
             <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
@@ -210,11 +223,8 @@ function ReportView({
           <FindingList title="Keep an eye on" items={watch} onAsk={onAsk} />
           <div className="space-y-3 border-t pt-4">
             <p className="text-xs text-muted-foreground">
-              Written{" "}
-              {new Date(report.generatedAt).toLocaleDateString("en-US", {
-                day: "numeric",
-                month: "short",
-              })}
+              Written {shortDate(report.generatedAt)} (
+              {ageLabel(report.generatedAt)})
               {credits > 0
                 ? ` · ${credits.toLocaleString("en-US")} GrowMy credits`
                 : " · no credits"}
@@ -236,22 +246,23 @@ function FindingCard({
   onAsk: (question: string) => void;
 }) {
   const navigate = useNavigate();
+  const lines = findingLines(finding);
   return (
     <li className="space-y-2 rounded-lg border p-4">
       <p className="font-medium">{finding.title}</p>
-      {finding.detail ? (
-        <p className="text-sm text-muted-foreground">{finding.detail}</p>
+      {lines.detail ? (
+        <p className="text-sm text-muted-foreground">{lines.detail}</p>
       ) : null}
-      {finding.why ? (
+      {lines.why ? (
         <p className="text-sm">
           <span className="font-medium">Why it matters: </span>
-          {finding.why}
+          {lines.why}
         </p>
       ) : null}
-      {finding.next ? (
+      {lines.next ? (
         <p className="text-sm">
           <span className="font-medium">Next step: </span>
-          {finding.next}
+          {lines.next}
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2 pt-1">
@@ -311,24 +322,37 @@ function FindingList({
   );
 }
 
-/** Website health: the 28 days of Google traffic and the last site audit. */
-function Health({ report }: { report: Report }) {
+/**
+ * The data behind the report: daily Google clicks and the site audit it
+ * read. Titled by what it shows; one part takes the full width.
+ */
+export function Health({ report }: { report: Report }) {
   const audit = report.audit;
-  if (report.trend.length < 2 && !audit) return null;
+  const trend = report.trend.length >= 2;
+  if (!trend && !audit) return null;
+  const both = trend && audit;
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Website health</CardTitle>
+        <CardTitle>
+          {both
+            ? "Website health"
+            : trend
+              ? "Google clicks per day"
+              : "Site audit"}
+        </CardTitle>
         <CardDescription>
           From the data GrowMy read for this report.
         </CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-6 md:grid-cols-2">
-        {report.trend.length >= 2 ? (
+      <CardContent className={both ? "grid gap-6 md:grid-cols-2" : ""}>
+        {trend ? (
           <div className="space-y-2">
-            <h3 className="text-sm font-medium">Google clicks per day</h3>
+            {both ? (
+              <h3 className="text-sm font-medium">Google clicks per day</h3>
+            ) : null}
             <ChartContainer config={trendConfig} className="h-48 w-full">
-              <LineChart
+              <BarChart
                 data={report.trend}
                 margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
               >
@@ -344,26 +368,20 @@ function Health({ report }: { report: Report }) {
                     />
                   }
                 />
-                <Line
+                <Bar
                   dataKey="clicks"
-                  type="monotone"
-                  stroke="var(--color-clicks)"
-                  strokeWidth={2}
-                  dot={false}
+                  fill="var(--color-clicks)"
+                  radius={[3, 3, 0, 0]}
                 />
-              </LineChart>
+              </BarChart>
             </ChartContainer>
           </div>
         ) : null}
         {audit ? (
           <div className="space-y-2">
             <h3 className="text-sm font-medium">
-              Site audit,{" "}
-              {new Date(audit.completedAt).toLocaleDateString("en-US", {
-                day: "numeric",
-                month: "short",
-              })}
-              : {formatCount(audit.pages)} pages, {formatCount(audit.critical)}{" "}
+              Site audit, {shortDate(audit.completedAt)}:{" "}
+              {formatCount(audit.pages)} pages, {formatCount(audit.critical)}{" "}
               critical
             </h3>
             {audit.issues.length > 0 ? (

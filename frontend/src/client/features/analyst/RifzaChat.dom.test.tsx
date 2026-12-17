@@ -13,6 +13,9 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children?: React.ReactNode }) => <a>{children}</a>,
   useNavigate: () => vi.fn(),
 }));
+vi.mock("@/client/features/projects/projectApi", () => ({
+  getProjects: vi.fn().mockResolvedValue([]),
+}));
 vi.mock("./rifzaChatApi", async (importOriginal) => ({
   ...(await importOriginal<typeof ChatApi>()),
   getTurns: vi.fn(),
@@ -196,4 +199,22 @@ it("puts a question from the page in the box without sending it", async () => {
   // The box is focused, so the owner sees the question under a long chat.
   expect(document.activeElement).toBe(host.querySelector("textarea"));
   expect(askRifza).not.toHaveBeenCalled();
+});
+
+it("keeps the chat in its own scroll area with the box below it", async () => {
+  vi.mocked(getTurns).mockResolvedValue({
+    turns: Array.from({ length: 12 }, (_, i) => ({ ...answered, id: `t${i}` })),
+    available: true,
+  });
+  const scrollTop = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get");
+  scrollTop.mockReturnValue(4321);
+  await show();
+  const scroller = host.querySelector<HTMLElement>(
+    '[data-testid="growmy-chat-scroll"]',
+  );
+  expect(scroller?.querySelectorAll("li").length).toBeGreaterThanOrEqual(12);
+  expect(scroller?.contains(host.querySelector("textarea"))).toBe(false);
+  // The newest answer is in view: the chat scrolled itself to the end.
+  expect(scroller?.scrollTop).toBe(4321);
+  scrollTop.mockRestore();
 });

@@ -92,6 +92,9 @@ type ReportState struct {
 	CanWrite bool `json:"canWrite"`
 	// Available is false until the server has a model.
 	Available bool `json:"available"`
+	// LatestAuditAt is when the newest site audit finished, so the screen
+	// can say a report was written before it. Nil when there is none.
+	LatestAuditAt *time.Time `json:"latestAuditAt"`
 }
 
 // Reports returns the report state for the screen. Free.
@@ -116,6 +119,11 @@ func (s *Service) Reports(ctx context.Context, org, projectID string) (ReportSta
 	out.Current = current
 	hasThisWeek := latest != nil && latest.Week == week
 	out.CanWrite = out.Available && !hasThisWeek && (current == nil || current.Status == StatusFailed)
+	if _, at, ok, err := s.latestAudit(ctx, projectID); err != nil {
+		return ReportState{}, err
+	} else if ok {
+		out.LatestAuditAt = &at
+	}
 	return out, nil
 }
 
