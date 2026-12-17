@@ -107,3 +107,18 @@ export function shareHint(part: number, answered: number, change: string) {
     change || `${part.toLocaleString("en-US")} of ${answersLabel(answered)}`
   );
 }
+
+/**
+ * Where a "why AI does not cite you" reason is fixed: the content editor
+ * with the question as its keyword, or AI visibility setup to track the
+ * businesses AI names instead. Opening either spends nothing.
+ */
+export function gapFix(
+  action:
+    | { kind: "write"; label: string; keyword: string }
+    | { kind: "track"; label: string },
+) {
+  return action.kind === "write"
+    ? { screen: "content-editor" as const, keyword: action.keyword }
+    : { screen: "setup" as const, keyword: undefined };
+}

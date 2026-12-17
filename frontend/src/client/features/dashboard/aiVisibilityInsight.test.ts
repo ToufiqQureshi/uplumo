@@ -4,6 +4,7 @@ import { DASHBOARD_CARDS } from "./dashboardLayout";
 import {
   aiNextStep,
   answersLabel,
+  gapFix,
   checkPending,
   citedInstead,
   latestChecks,
@@ -147,5 +148,27 @@ describe("answersLabel and shareHint", () => {
     expect(shareHint(0, 1, "")).toBe("0 of 1 answer");
     expect(shareHint(3, 10, "")).toBe("3 of 10 answers");
     expect(shareHint(3, 10, "↑ from 20%")).toBe("↑ from 20%");
+  });
+});
+
+describe("gapFix", () => {
+  // Seen live 17 Dec 2026: "See why and fix it" opened setup at an anchor
+  // that does not exist.
+  it("writes the page AI should cite, with the question as keyword", () => {
+    expect(
+      gapFix({
+        kind: "write",
+        label: "Write this page",
+        keyword: "best seo tool",
+      }),
+    ).toEqual({ screen: "content-editor", keyword: "best seo tool" });
+  });
+  it("tracks the businesses AI names instead", () => {
+    expect(gapFix({ kind: "track", label: "Track these competitors" })).toEqual(
+      {
+        screen: "setup",
+        keyword: undefined,
+      },
+    );
   });
 });
