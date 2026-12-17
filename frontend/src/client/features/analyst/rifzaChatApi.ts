@@ -16,6 +16,8 @@ export type RifzaTurn = z.infer<typeof turnSchema>;
 
 const turnsSchema = z.object({
   turns: z.array(turnSchema),
+  // The chat these turns belong to: the one asked for, or the latest.
+  chatId: z.string(),
   // False until the server has a model for GrowMy's chat.
   available: z.boolean(),
 });
@@ -24,12 +26,36 @@ function path(projectId: string, action: string) {
   return `/api/v1/projects/${encodeURIComponent(projectId)}/analyst/chat/${action}`;
 }
 
-export const rifzaTurnsKey = (projectId: string) =>
-  ["analyst", projectId, "chat"] as const;
+export const rifzaTurnsKey = (projectId: string, chatId = "") =>
+  ["analyst", projectId, "chat", chatId] as const;
 
-/** The website's conversation with GrowMy. Reads rows only. */
-export function getTurns(projectId: string) {
-  return apiRequest(path(projectId, "turns"), turnsSchema, "POST", {});
+export const rifzaChatsKey = (projectId: string) =>
+  ["analyst", projectId, "chats"] as const;
+
+/** One conversation's turns; the latest when chatId is empty. Reads rows. */
+export function getTurns(projectId: string, chatId = "") {
+  return apiRequest(path(projectId, "turns"), turnsSchema, "POST", {
+    chatId,
+  });
+}
+
+const chatsSchema = z.object({
+  chats: z
+    .array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        turns: z.number(),
+        createdAt: z.string(),
+      }),
+    )
+    .nullable()
+    .transform((v) => v ?? []),
+});
+
+/** The website's conversations, newest first. Reads rows only. */
+export function listChats(projectId: string) {
+  return apiRequest(path(projectId, "list"), chatsSchema, "POST", {});
 }
 
 /**
@@ -43,16 +69,17 @@ export function askRifza(
     question: string;
     idempotencyKey: string;
     useWorkspaceCredits: boolean;
+    chatId: string;
   },
 ) {
   return apiRequest(path(projectId, "ask"), turnSchema, "POST", input);
 }
 
-/** Deletes the website's conversation. Spends nothing. */
-export function clearTurns(projectId: string) {
+/** Starts a new chat and keeps the earlier ones. Spends nothing. */
+export function newChat(projectId: string) {
   return apiRequest(
     path(projectId, "clear"),
-    z.object({ ok: z.boolean() }),
+    z.object({ chatId: z.string() }),
     "POST",
     {},
   );

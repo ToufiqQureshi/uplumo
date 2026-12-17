@@ -5,7 +5,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "@/client/lib/uplumoApi";
 import type * as ChatApi from "./rifzaChatApi";
-import { askRifza, getTurns, type RifzaTurn } from "./rifzaChatApi";
+import {
+  askRifza,
+  getTurns,
+  listChats,
+  newChat,
+  type RifzaTurn,
+} from "./rifzaChatApi";
 import type { Brief } from "./analystApi";
 import { RifzaChat } from "./RifzaChat";
 
@@ -20,7 +26,8 @@ vi.mock("./rifzaChatApi", async (importOriginal) => ({
   ...(await importOriginal<typeof ChatApi>()),
   getTurns: vi.fn(),
   askRifza: vi.fn(),
-  clearTurns: vi.fn(),
+  newChat: vi.fn(),
+  listChats: vi.fn(),
 }));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -111,8 +118,11 @@ async function type(text: string) {
 beforeEach(() => {
   vi.mocked(getTurns).mockReset().mockResolvedValue({
     turns: [],
+    chatId: "cht_1",
     available: true,
   });
+  vi.mocked(listChats).mockReset().mockResolvedValue({ chats: [] });
+  vi.mocked(newChat).mockReset();
   vi.mocked(askRifza).mockReset();
   host = document.createElement("div");
   document.body.append(host);
@@ -132,7 +142,11 @@ it("answers quick replies from the brief without asking the server", async () =>
 });
 
 it("shows an answer with the tools it used and what it cost", async () => {
-  vi.mocked(getTurns).mockResolvedValue({ turns: [answered], available: true });
+  vi.mocked(getTurns).mockResolvedValue({
+    turns: [answered],
+    chatId: "cht_1",
+    available: true,
+  });
   await show();
   const text = host.textContent ?? "";
   expect(text).toContain("Clicks rose 20%.");
@@ -162,7 +176,11 @@ it("asks before using the plan's credits when GrowMy's run out", async () => {
 });
 
 it("keeps quick replies when typed questions are not set up", async () => {
-  vi.mocked(getTurns).mockResolvedValue({ turns: [], available: false });
+  vi.mocked(getTurns).mockResolvedValue({
+    turns: [],
+    chatId: "cht_1",
+    available: false,
+  });
   await show();
   expect(host.querySelector("textarea")).toBeNull();
   expect(host.textContent).toContain("not set up on this server yet");
@@ -204,6 +222,7 @@ it("puts a question from the page in the box without sending it", async () => {
 it("keeps the chat in its own scroll area with the box below it", async () => {
   vi.mocked(getTurns).mockResolvedValue({
     turns: Array.from({ length: 12 }, (_, i) => ({ ...answered, id: `t${i}` })),
+    chatId: "cht_1",
     available: true,
   });
   const scrollTop = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get");
@@ -224,4 +243,49 @@ it("keeps the chat in its own scroll area with the box below it", async () => {
   // The newest answer is in view: the chat scrolled itself to the end.
   expect(scroller?.scrollTop).toBe(4321);
   scrollTop.mockRestore();
+});
+
+// Owner, 17 Dec 2026: "purani chats delete na ho".
+it("starts a new chat without deleting the old one, and opens an earlier chat", async () => {
+  vi.mocked(getTurns).mockImplementation((_p, chatId = "") =>
+    Promise.resolve(
+      chatId === "cht_old"
+        ? {
+            turns: [{ ...answered, question: "Old question" }],
+            chatId,
+            available: true,
+          }
+        : { turns: [answered], chatId: chatId || "cht_1", available: true },
+    ),
+  );
+  vi.mocked(listChats).mockResolvedValue({
+    chats: [
+      {
+        id: "cht_1",
+        title: "How is my site?",
+        turns: 1,
+        createdAt: "2026-12-17T08:00:00Z",
+      },
+      {
+        id: "cht_old",
+        title: "Old question",
+        turns: 1,
+        createdAt: "2026-12-10T08:00:00Z",
+      },
+    ],
+  });
+  vi.mocked(newChat).mockResolvedValue({ chatId: "cht_2" });
+  await show();
+  expect(host.querySelector('[aria-label="Earlier chats"]')).not.toBeNull();
+  await act(async () => button("New chat").click());
+  await settle();
+  expect(newChat).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(getTurns).mock.calls.some(([, id]) => id === "cht_2")).toBe(
+    true,
+  );
+  await type("Next question");
+  vi.mocked(askRifza).mockResolvedValue({ ...answered, id: "t9" });
+  await act(async () => button("Ask").click());
+  await settle();
+  expect(vi.mocked(askRifza).mock.calls[0][1].chatId).toBe("cht_2");
 });

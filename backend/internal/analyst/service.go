@@ -1,6 +1,8 @@
 package analyst
 
 import (
+	"google.golang.org/adk/v2/session"
+
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -65,7 +67,10 @@ type Service struct {
 	// Chat is GrowMy's chat; without a model it answers ErrChatUnavailable.
 	Chat Chat
 	// Audits starts the site audits the owner approves; nil turns them off.
-	Audits    AuditRunner
+	Audits AuditRunner
+	// Sessions stores GrowMy's ADK sessions, one per chat. Nil keeps each
+	// answer's session in memory, rebuilt from the chat's turns.
+	Sessions  session.Service
 	PublicURL string
 	Logger    *slog.Logger
 	Now       func() time.Time

@@ -56,6 +56,7 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/opportunities"
 	"github.com/toufiqqureshi/uplumo/backend/internal/paddle"
 	planCatalog "github.com/toufiqqureshi/uplumo/backend/internal/plans"
+	"github.com/toufiqqureshi/uplumo/backend/internal/platform/adksession"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/dataforseo"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/errreport"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/httpx"
@@ -821,6 +822,8 @@ func buildOpportunities(ctx context.Context, logger *slog.Logger, db *pgxpool.Po
 func buildAnalyst(cfg config.Config, logger *slog.Logger, db *pgxpool.Pool, gscSvc *gsc.Service, ga4Svc *ga4.Service, ranks *ranktracking.Service, aiTracking *aisearch.Tracking, gate *billing.Service) *analyst.Service {
 	svc := &analyst.Service{
 		DB: db, Logger: logger, PublicURL: cfg.PublicURL.String(),
+		// GrowMy's ADK sessions: one per question, kept in Postgres.
+		Sessions: adksession.New(db),
 		Reader: analyst.Services{GSC: gscSvc, GA4: ga4Svc, Ranks: ranks, Opps: &opportunities.Store{DB: db}, Audits: audit.NewRepository(db),
 			AI: func(ctx context.Context, org, projectID string) (*sitereport.AIVisibility, error) {
 				return sitereport.AITracking{Service: aiTracking}.Read(ctx, org, projectID, time.Time{}) // the newest check
