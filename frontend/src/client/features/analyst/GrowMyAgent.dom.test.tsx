@@ -364,6 +364,7 @@ it("lists the audit's issues by name and opens Site Audit", async () => {
       projectId="p1"
       report={{
         ...report,
+        trend,
         audit: {
           completedAt: "2026-12-12T06:09:00Z",
           pages: 10,
