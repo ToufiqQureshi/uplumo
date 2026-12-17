@@ -103,6 +103,18 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 
 ## Recent sessions
 
+### 17 Dec 2026: GrowMy screen cleanup (#462)
+
+- Owner asked for a Chrome QA of uplumo.com's project: "bugs ya kuch toota
+  hua dundh", then "sabse phele growmy ka ui and apis tikh kar".
+- Fixed: stale failed audit task after later audits, report-age note,
+  sticky chat, bars chart, repeated finding text, own-site links as paths.
+- Owner: "tu hi code kardeta… ek dum fast" (or many Haiku agents), not one
+  slow Sonnet. Staff weekly report stays button-only (agreed).
+- Open (flagged, not fixed): dashboard "Open Analytics" from the GA4 card
+  lands on the tracker page saying "No visits"; AI visibility card built
+  from 1 answer.
+
 ### 14 Dec 2026: plan credits reset every month
 
 - Owner: a Pro customer's second payment showed 16,584 credits (6,584 left
