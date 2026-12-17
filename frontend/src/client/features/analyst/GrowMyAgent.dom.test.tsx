@@ -382,3 +382,16 @@ it("shows a link to the website's own page as its path", async () => {
     "https://other.io/x",
   );
 });
+
+it("shows the website's own URL in a code span as its path", async () => {
+  const table = [
+    "| Page | Clicks |",
+    "| --- | --- |",
+    "| `https://acme.com/pricing` | 6 |",
+    "| `https://other.io/x` | 1 |",
+  ].join(String.fromCharCode(10));
+  await render(<GrowMyAnswer projectId="p1">{table}</GrowMyAnswer>);
+  await settle();
+  const cells = [...host.querySelectorAll("td code")].map((c) => c.textContent);
+  expect(cells).toEqual(["/pricing", "https://other.io/x"]);
+});

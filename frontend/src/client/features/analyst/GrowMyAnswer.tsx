@@ -163,6 +163,11 @@ export function GrowMyAnswer({
           </pre>
         );
       }
+      // GrowMy often puts the website's own URLs in code spans.
+      const own = ownSitePath(source.trim(), domain);
+      if (own && source.trim() === source) {
+        return MARKDOWN_COMPONENTS.code({ children: own, className });
+      }
       return MARKDOWN_COMPONENTS.code({ children, className });
     },
   };
