@@ -1,16 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Bot, Send, Trash2 } from "lucide-react";
+import { Bot, Plus, Send } from "lucide-react";
 import { Button } from "@/client/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/client/components/ui/select";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import { ApiError } from "@/client/lib/uplumoApi";
 import type { BriefItem } from "./analystApi";
 import { GrowMyAnswer } from "./GrowMyAnswer";
 import {
   askRifza,
-  clearTurns,
   getTurns,
+  listChats,
+  newChat,
+  rifzaChatsKey,
   rifzaTurnsKey,
   toolNames,
   type RifzaTurn,
@@ -79,9 +88,17 @@ export function RifzaChat({
     question: string;
     key: string;
   } | null>(null);
+  // The chat on screen; empty means the latest.
+  const [chatId, setChatId] = useState("");
   const turns = useQuery({
-    queryKey: rifzaTurnsKey(projectId),
-    queryFn: () => getTurns(projectId),
+    queryKey: rifzaTurnsKey(projectId, chatId),
+    queryFn: () => getTurns(projectId, chatId),
+    retry: false,
+  });
+  // Earlier chats are kept; listing them reads rows only.
+  const chats = useQuery({
+    queryKey: rifzaChatsKey(projectId),
+    queryFn: () => listChats(projectId),
     retry: false,
   });
   const ask = useMutation({
@@ -96,6 +113,7 @@ export function RifzaChat({
         question: input.question,
         idempotencyKey: input.key,
         useWorkspaceCredits: input.useWorkspaceCredits,
+        chatId: turns.data?.chatId ?? chatId,
       }),
     onSuccess: () => {
       setNeedsYes(null);
@@ -112,12 +130,19 @@ export function RifzaChat({
   });
   const clear = useMutation({
     retry: false,
-    mutationFn: () => clearTurns(projectId),
-    onSuccess: () => {
+    mutationFn: () => newChat(projectId),
+    onSuccess: (next) => {
       setLocal([]);
-      return client.invalidateQueries({ queryKey: rifzaTurnsKey(projectId) });
+      setChatId(next.chatId);
+      return client.invalidateQueries({ queryKey: rifzaChatsKey(projectId) });
     },
   });
+  const chatItems = (chats.data?.chats ?? [])
+    .filter((c) => c.turns > 0)
+    .map((c) => ({
+      value: c.id,
+      label: `${c.title || "Chat"} · ${new Date(c.createdAt).toLocaleDateString("en-US", { day: "numeric", month: "short" })}`,
+    }));
   const question = draft.trim();
   const send = () => {
     if (!question || ask.isPending) return;
@@ -169,10 +194,33 @@ export function RifzaChat({
             disabled={clear.isPending || ask.isPending}
             onClick={() => clear.mutate()}
           >
-            <Trash2 className="size-4" aria-hidden /> New chat
+            <Plus className="size-4" aria-hidden /> New chat
           </Button>
         ) : null}
       </header>
+      {chatItems.length > 1 ? (
+        <Select
+          items={chatItems}
+          value={turns.data?.chatId ?? chatId}
+          onValueChange={(value) => {
+            if (value !== null) {
+              setLocal([]);
+              setChatId(value);
+            }
+          }}
+        >
+          <SelectTrigger className="w-full shrink-0" aria-label="Earlier chats">
+            <SelectValue placeholder="Earlier chats" />
+          </SelectTrigger>
+          <SelectContent>
+            {chatItems.map((item) => (
+              <SelectItem key={item.value} value={item.value}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : null}
 
       <div
         ref={scroller}

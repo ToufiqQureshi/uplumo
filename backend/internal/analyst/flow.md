@@ -55,12 +55,18 @@ Quick replies ("What should I do first?" and the like) are answered on the
 screen from this week's brief: **0 paid calls, 0 credits.**
 
 A typed question: screen -> `POST /analyst/chat/ask` `{question,
-idempotencyKey, useWorkspaceCredits}` -> `Service.Ask`
+idempotencyKey, useWorkspaceCredits, chatId}` -> `Service.Ask` -> a Google
+ADK `llmagent` (`adk.go`) whose model is `platform/adkmodel` over the
+OpenRouter client and whose tools are GrowMy's own; the runner keeps one
+ADK session per question in Postgres (`platform/adksession`), started with
+the chat's earlier questions and answers as text only (never their tool
+output, so a long chat does not pay for old lookups again). Tools run one
+after another in the model's order.
 
 1. Add-on check, question checks (1–2,000 characters), claim the turn row by
    `(project, idempotencyKey)`: a replay returns the stored answer, one still
    running answers 409. Nothing is paid twice.
-2. Up to **6 model steps** on OpenRouter (`deepseek/deepseek-v4-pro-0813`,
+2. Up to **6 model steps** (ADK `MaxLLMCalls`) on OpenRouter (`deepseek/deepseek-v4-pro-0813`,
    `RIFZA_MODEL` overrides; providers capped at $1 / $5 per million tokens,
    no data collection). Each step is held at its ceiling (`MaxCostUSD`) and
    settled at the cost OpenRouter reports. The last step has no tools, so
@@ -138,3 +144,10 @@ but more than one), claim the reminder with a conditional update of
 `reminded_last_for` / `reminded_early_for` to the current end date, email
 every owner and admin, and release the claim if nobody was reached. Emails:
 at most two per period per owner or admin. Paid calls: 0.
+
+## Chats
+
+`chat/turns {chatId}` reads one chat (the latest when empty); `chat/list`
+lists the website's chats with their first question; `chat/clear` starts a
+new chat and keeps the earlier ones (an unused newest chat is reused).
+Rows only: **0 paid calls, 0 credits.**
