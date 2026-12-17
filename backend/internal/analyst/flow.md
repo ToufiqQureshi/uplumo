@@ -93,7 +93,8 @@ tick; or the screen's `POST /analyst/report/write`.
 2. Read the sources once (free, as the brief) and write the brief by rules.
    Propose a site audit when there is none or it is over 30 days old.
 3. A week with nothing to say is stored without a model call: **0 credits**.
-4. Otherwise **one model call**, no tools, at most 1,400 output tokens, on
+4. Otherwise **one model call**, no tools, JSON format (only providers that
+   support it), at most 1,400 output tokens, on
    GrowMy credits (staff: sponsored): the summary and, per finding, why it
    matters and the next step. Only refs that exist are kept; text that is not
    the JSON asked for is dropped. About 10–20 GrowMy credits.
