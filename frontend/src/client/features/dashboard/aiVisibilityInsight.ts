@@ -91,3 +91,18 @@ export function shareChange(now: number, before: number | undefined) {
     return "";
   return `${now > before ? "↑" : "↓"} from ${Math.round(before * 100)}%`;
 }
+
+/** "1 answer" or "3 answers". */
+export function answersLabel(count: number) {
+  return `${count.toLocaleString("en-US")} ${count === 1 ? "answer" : "answers"}`;
+}
+
+/**
+ * The tile's small line: the change against the previous check, or else
+ * the count behind the share, so "0%" from one answer reads as "0 of 1".
+ */
+export function shareHint(part: number, answered: number, change: string) {
+  return (
+    change || `${part.toLocaleString("en-US")} of ${answersLabel(answered)}`
+  );
+}
