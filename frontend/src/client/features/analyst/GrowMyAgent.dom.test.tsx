@@ -364,6 +364,7 @@ it("lists the audit's issues by name and opens Site Audit", async () => {
       projectId="p1"
       report={{
         ...report,
+        trend,
         audit: {
           completedAt: "2026-12-12T06:09:00Z",
           pages: 10,
@@ -384,6 +385,10 @@ it("lists the audit's issues by name and opens Site Audit", async () => {
       }}
     />,
   );
+  // Grid children shrink, or the chart pushes the page wider than a phone
+  // (seen live 17 Dec 2026 at 375px).
+  const parts = host.querySelectorAll('[data-slot="card-content"] > div');
+  expect([...parts].every((d) => d.classList.contains("min-w-0"))).toBe(true);
   const items = [...host.querySelectorAll("li")].map((li) => li.textContent);
   expect(items).toEqual([
     "Images lack width or height5 pages",

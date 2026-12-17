@@ -217,6 +217,10 @@ it("keeps the chat in its own scroll area with the box below it", async () => {
   // Positioned, so screen-reader labels inside cannot escape the scroll
   // area and stretch the page (seen live 17 Dec 2026: ~740px of blank).
   expect(scroller?.classList.contains("relative")).toBe(true);
+  // Bounded on phones too: seen live 17 Dec 2026, a 7,668px chat at 375px.
+  expect(
+    host.querySelector("section")?.classList.contains("max-h-[80dvh]"),
+  ).toBe(true);
   // The newest answer is in view: the chat scrolled itself to the end.
   expect(scroller?.scrollTop).toBe(4321);
   scrollTop.mockRestore();
