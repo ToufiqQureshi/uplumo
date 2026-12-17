@@ -1,4 +1,5 @@
 import { sortBy } from "remeda";
+import { countOf } from "@/client/features/analytics/presentation";
 import type { WriterAction } from "@/client/features/content-editor/contentEditorApi";
 import type { TrackingAnswer } from "@/client/features/ai-search/trackingApi";
 
@@ -242,7 +243,7 @@ export function buildNextActions(input: {
     const top = sortBy([...rivals], [([, c]) => c, "desc"])[0];
     out.push({
       key: "ai:not_named",
-      title: `Get named by AI in ${missed.length} of ${answered.length} answers that skip you`,
+      title: `AI left you out of ${missed.length} of ${countOf(answered.length, "answer", "answers")}`,
       type: "AI",
       impact: missed.length * 2 >= answered.length ? "High" : "Medium",
       effort: "1–2 hr",

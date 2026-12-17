@@ -26,6 +26,7 @@ import { whyNotCited } from "@/client/features/ai-search/whyNotCited";
 import {
   aiNextStep,
   answersLabel,
+  gapFix,
   checkPending,
   citedInstead,
   latestChecks,
@@ -308,20 +309,30 @@ export function AiVisibilityCard({ projectId }: { projectId: string }) {
           <p className="mt-4 text-sm">
             <span className="font-medium">Main reason:</span> {topGap.title}
           </p>
+          <p className="mt-1 text-sm text-muted-foreground">{topGap.detail}</p>
           <Button
             className="mt-3"
             size="sm"
             variant="outline"
             nativeButton={false}
             render={
-              <Link
-                to="/p/$projectId/ai-visibility/setup"
-                params={{ projectId }}
-                hash="why-not-cited"
-              />
+              // The reason's own fix: write the page AI should cite, or
+              // track the businesses it names instead. Opening either is free.
+              gapFix(topGap.action).screen === "content-editor" ? (
+                <Link
+                  to="/p/$projectId/content-editor"
+                  params={{ projectId }}
+                  search={{ keyword: gapFix(topGap.action).keyword }}
+                />
+              ) : (
+                <Link
+                  to="/p/$projectId/ai-visibility/setup"
+                  params={{ projectId }}
+                />
+              )
             }
           >
-            See why and fix it
+            {topGap.action.label}
           </Button>
         </>
       ) : (
