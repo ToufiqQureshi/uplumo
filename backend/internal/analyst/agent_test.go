@@ -80,6 +80,9 @@ func TestOwnerWritesThisWeeksReportOnce(t *testing.T) {
 	if len(r.Trend) != 2 || r.Trend[1].Clicks != 6 || state.Latest.Credits <= 0 || state.Latest.Trigger != ReportByOwner {
 		t.Fatalf("trend %+v, credits %d", r.Trend, state.Latest.Credits)
 	}
+	if req := c.llm.reqs[0]; !req.JSONObject || req.Provider == nil || !req.Provider.RequireParameters {
+		t.Fatalf("the report must ask for JSON from providers that honour it: %+v", req)
+	}
 	if len(c.meter.holds) != 1 || !c.meter.holds[0].rifza || len(c.llm.reqs[0].Tools) != 0 {
 		t.Fatalf("holds = %+v; want one model call on GrowMy credits, without tools", c.meter.holds)
 	}
@@ -484,5 +487,38 @@ func TestADismissedProposalStaysDismissedAfterAnAudit(t *testing.T) {
 	}
 	if state, err := c.svc.Reports(t.Context(), c.org, c.project); err != nil || state.LatestAuditAt == nil {
 		t.Fatalf("state = %+v, %v", state, err)
+	}
+}
+
+// Seen live 17 Dec 2026: a paid explanation was dropped and the report
+// showed the headline twice. Fences or a sentence around the JSON must not
+// lose it; text without JSON keeps the rule-written report.
+func TestAReportKeepsGrowMysWordsAroundTheJSON(t *testing.T) {
+	body := `{"summary":"Clicks doubled.","findings":[{"ref":"f1","why":"W","next":"N"}]}`
+	cases := []struct {
+		name, text string
+		ok         bool
+	}{
+		{"plain", body, true},
+		{"fenced", "```json\n" + body + "\n```", true},
+		{"sentence before", "Here is the report:\n" + body, true},
+		{"sentence after", body + "\nHope this helps.", true},
+		{"no json", "Clicks doubled this week.", false},
+		{"empty", "", false},
+		{"broken", `{"summary": "Clicks`, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := Report{Summary: "headline", Findings: []Finding{{Title: "t"}}}
+			if got := applyExplanation(&r, tc.text); got != tc.ok {
+				t.Fatalf("ok = %v, want %v", got, tc.ok)
+			}
+			if tc.ok && (r.Summary != "Clicks doubled." || r.Findings[0].Why != "W" || r.Findings[0].Next != "N") {
+				t.Fatalf("report = %+v", r)
+			}
+			if !tc.ok && (r.Summary != "headline" || r.Findings[0].Why != "") {
+				t.Fatalf("an unreadable answer changed the report: %+v", r)
+			}
+		})
 	}
 }

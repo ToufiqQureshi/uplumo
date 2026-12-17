@@ -1,12 +1,7 @@
+import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { ArrowRight, MessageCircle, Sparkles } from "lucide-react";
-import { Bar, BarChart } from "recharts";
-import {
-  ChartGrid,
-  ChartXAxis,
-  ChartYAxis,
-} from "@/client/components/ChartAxes";
+import { Eye, Sparkles, TrendingUp } from "lucide-react";
+import { StatTile } from "@/client/components/StatTile";
 import { Button } from "@/client/components/ui/button";
 import {
   Card,
@@ -15,35 +10,17 @@ import {
   CardHeader,
   CardTitle,
 } from "@/client/components/ui/card";
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
-} from "@/client/components/ui/chart";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
-import { formatChange, formatCount, formatPeriod } from "./analystApi";
+import { formatCount, formatPeriod } from "./analystApi";
 import {
   getReport,
   reportKey,
   writeReport,
-  type Finding,
   type Report,
 } from "./growmyAgentApi";
-import { ageLabel, findingLines, missedAudit, shortDate } from "./growmyView";
-
-const trendConfig = {
-  clicks: { label: "Clicks", color: "var(--chart-1)" },
-} satisfies ChartConfig;
-
-/** "Nov 9" from "2026-11-09". */
-function day(date: string) {
-  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
-}
+import { ageLabel, missedAudit, shortDate } from "./growmyView";
+import { FindingCard, FindingList } from "./GrowMyFindings";
+import { Health } from "./GrowMyHealth";
 
 /**
  * GrowMy's report: what happened, why it matters and what to do, written
@@ -65,6 +42,7 @@ export function GrowMyReport({
     refetchInterval: (q) =>
       q.state.data?.current?.status === "running" ? 5000 : false,
   });
+  const sending = useRef(false);
   const write = useMutation({
     retry: false,
     meta: { errorToast: false },
@@ -89,7 +67,20 @@ export function GrowMyReport({
   const report = data.latest?.report ?? null;
   const writeButton = data.canWrite ? (
     <div className="flex flex-wrap items-center gap-3">
-      <Button disabled={write.isPending} onClick={() => write.mutate()}>
+      <Button
+        disabled={write.isPending}
+        onClick={() => {
+          // A double click fires twice before the button disables; the
+          // server pays once anyway, this skips the second request.
+          if (sending.current) return;
+          sending.current = true;
+          write.mutate(undefined, {
+            onSettled: () => {
+              sending.current = false;
+            },
+          });
+        }}
+      >
         <Sparkles className="size-4" aria-hidden />
         {write.isPending
           ? "GrowMy is reading your data…"
@@ -121,6 +112,7 @@ export function GrowMyReport({
       ) : null}
       {report ? (
         <ReportView
+          projectId={projectId}
           report={report}
           credits={data.latest?.credits ?? 0}
           latestAuditAt={data.latestAuditAt ?? null}
@@ -145,12 +137,14 @@ export function GrowMyReport({
 }
 
 function ReportView({
+  projectId,
   report,
   credits,
   latestAuditAt,
   onAsk,
   footer,
 }: {
+  projectId: string;
   report: Report;
   credits: number;
   latestAuditAt: string | null;
@@ -164,13 +158,13 @@ function ReportView({
   return (
     <>
       <Card>
-        <CardHeader>
-          <CardDescription>
-            GrowMy's report ·{" "}
-            {formatPeriod(report.periodStart, report.periodEnd)}, against the 28
-            days before
-          </CardDescription>
-          <CardTitle className="text-xl leading-snug">
+        <CardHeader className="space-y-2">
+          <p className="label-mono text-muted-foreground">
+            GrowMy&rsquo;s report ·{" "}
+            {formatPeriod(report.periodStart, report.periodEnd)} vs the 28 days
+            before
+          </p>
+          <CardTitle className="font-serif text-2xl leading-snug font-normal md:text-3xl">
             {report.headline}
           </CardTitle>
         </CardHeader>
@@ -184,26 +178,22 @@ function ReportView({
               audit from {shortDate(missed)} is not in it.
             </p>
           ) : null}
-          <p className="leading-relaxed">{report.summary}</p>
+          {/* Without GrowMy's words the summary is the headline: show it once. */}
+          {report.summary && report.summary !== report.headline ? (
+            <p className="leading-relaxed">{report.summary}</p>
+          ) : null}
           {report.numbers.length > 0 ? (
-            <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
-              {report.numbers.map((n) => {
-                const change = formatChange(n);
-                return (
-                  <div key={n.label} className="space-y-1">
-                    <dt className="text-xs text-muted-foreground">{n.label}</dt>
-                    <dd className="text-2xl font-semibold tabular-nums">
-                      {formatCount(n.value)}
-                      {change ? (
-                        <span className="ml-2 text-sm font-normal text-muted-foreground">
-                          {change}
-                        </span>
-                      ) : null}
-                    </dd>
-                  </div>
-                );
-              })}
-            </dl>
+            <div className="grid grid-cols-2 gap-6 border-y py-5 md:grid-cols-4">
+              {report.numbers.map((n) => (
+                <StatTile
+                  key={n.label}
+                  label={n.label}
+                  value={formatCount(n.value)}
+                  delta={{ current: n.value, previous: n.previous }}
+                  hint={n.source}
+                />
+              ))}
+            </div>
           ) : null}
           {actions.length > 0 ? (
             <section className="space-y-3">
@@ -212,6 +202,7 @@ function ReportView({
                 {actions.map((f, i) => (
                   <FindingCard
                     key={`${f.title}-${i}`}
+                    n={i + 1}
                     finding={f}
                     onAsk={onAsk}
                   />
@@ -219,8 +210,26 @@ function ReportView({
               </ol>
             </section>
           ) : null}
-          <FindingList title="What went well" items={wins} onAsk={onAsk} />
-          <FindingList title="Keep an eye on" items={watch} onAsk={onAsk} />
+          {wins.length > 0 || watch.length > 0 ? (
+            <div className="grid gap-6 md:grid-cols-2">
+              <FindingList
+                title="What went well"
+                icon={
+                  <TrendingUp className="size-4 text-success" aria-hidden />
+                }
+                items={wins}
+                onAsk={onAsk}
+              />
+              <FindingList
+                title="Keep an eye on"
+                icon={
+                  <Eye className="size-4 text-muted-foreground" aria-hidden />
+                }
+                items={watch}
+                onAsk={onAsk}
+              />
+            </div>
+          ) : null}
           <div className="space-y-3 border-t pt-4">
             <p className="text-xs text-muted-foreground">
               Written {shortDate(report.generatedAt)} (
@@ -233,186 +242,7 @@ function ReportView({
           </div>
         </CardContent>
       </Card>
-      <Health report={report} />
+      <Health projectId={projectId} report={report} />
     </>
-  );
-}
-
-function FindingCard({
-  finding,
-  onAsk,
-}: {
-  finding: Finding;
-  onAsk: (question: string) => void;
-}) {
-  const navigate = useNavigate();
-  const lines = findingLines(finding);
-  return (
-    <li className="space-y-2 rounded-lg border p-4">
-      <p className="font-medium">{finding.title}</p>
-      {lines.detail ? (
-        <p className="text-sm text-muted-foreground">{lines.detail}</p>
-      ) : null}
-      {lines.why ? (
-        <p className="text-sm">
-          <span className="font-medium">Why it matters: </span>
-          {lines.why}
-        </p>
-      ) : null}
-      {lines.next ? (
-        <p className="text-sm">
-          <span className="font-medium">Next step: </span>
-          {lines.next}
-        </p>
-      ) : null}
-      <div className="flex flex-wrap gap-2 pt-1">
-        {finding.path ? (
-          <Button
-            size="sm"
-            onClick={() => void navigate({ href: finding.path })}
-          >
-            Open <ArrowRight className="size-4" aria-hidden />
-          </Button>
-        ) : null}
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => onAsk(`Tell me more about: ${finding.title}`)}
-        >
-          <MessageCircle className="size-4" aria-hidden /> Ask GrowMy
-        </Button>
-      </div>
-    </li>
-  );
-}
-
-function FindingList({
-  title,
-  items,
-  onAsk,
-}: {
-  title: string;
-  items: Finding[];
-  onAsk: (question: string) => void;
-}) {
-  if (items.length === 0) return null;
-  return (
-    <section className="space-y-2">
-      <h2 className="text-sm font-semibold">{title}</h2>
-      <ul className="space-y-2">
-        {items.map((f, i) => (
-          <li key={`${f.title}-${i}`} className="text-sm">
-            <span className="font-medium">{f.title}</span>
-            {f.why ? (
-              <span className="text-muted-foreground"> — {f.why}</span>
-            ) : f.detail ? (
-              <span className="text-muted-foreground"> — {f.detail}</span>
-            ) : null}{" "}
-            <button
-              type="button"
-              className="text-primary underline underline-offset-2"
-              onClick={() => onAsk(`Tell me more about: ${f.title}`)}
-            >
-              Ask
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/**
- * The data behind the report: daily Google clicks and the site audit it
- * read. Titled by what it shows; one part takes the full width.
- */
-export function Health({ report }: { report: Report }) {
-  const audit = report.audit;
-  const trend = report.trend.length >= 2;
-  if (!trend && !audit) return null;
-  const both = trend && audit;
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          {both
-            ? "Website health"
-            : trend
-              ? "Google clicks per day"
-              : "Site audit"}
-        </CardTitle>
-        <CardDescription>
-          From the data GrowMy read for this report.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className={both ? "grid gap-6 md:grid-cols-2" : ""}>
-        {trend ? (
-          <div className="space-y-2">
-            {both ? (
-              <h3 className="text-sm font-medium">Google clicks per day</h3>
-            ) : null}
-            <ChartContainer config={trendConfig} className="h-48 w-full">
-              <BarChart
-                data={report.trend}
-                margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
-              >
-                <ChartGrid />
-                <ChartXAxis dataKey="date" tickFormatter={day} />
-                <ChartYAxis allowDecimals={false} />
-                <ChartTooltip
-                  content={
-                    <ChartTooltipContent
-                      labelFormatter={(label: unknown) =>
-                        typeof label === "string" ? day(label) : ""
-                      }
-                    />
-                  }
-                />
-                <Bar
-                  dataKey="clicks"
-                  fill="var(--color-clicks)"
-                  radius={[3, 3, 0, 0]}
-                />
-              </BarChart>
-            </ChartContainer>
-          </div>
-        ) : null}
-        {audit ? (
-          <div className="space-y-2">
-            <h3 className="text-sm font-medium">
-              Site audit, {shortDate(audit.completedAt)}:{" "}
-              {formatCount(audit.pages)} pages, {formatCount(audit.critical)}{" "}
-              critical
-            </h3>
-            {audit.issues.length > 0 ? (
-              <ChartContainer
-                config={{ pages: { label: "Pages", color: "var(--chart-3)" } }}
-                className="h-48 w-full"
-              >
-                <BarChart
-                  data={audit.issues}
-                  layout="vertical"
-                  margin={{ top: 0, right: 8, left: 0, bottom: 0 }}
-                >
-                  <ChartXAxis type="number" allowDecimals={false} />
-                  <ChartYAxis
-                    type="category"
-                    dataKey="title"
-                    width={140}
-                    tickFormatter={(v: string) =>
-                      v.length > 22 ? `${v.slice(0, 21)}…` : v
-                    }
-                  />
-                  <ChartTooltip content={<ChartTooltipContent />} />
-                  <Bar dataKey="pages" fill="var(--color-pages)" radius={4} />
-                </BarChart>
-              </ChartContainer>
-            ) : (
-              <p className="text-sm text-muted-foreground">No issues found.</p>
-            )}
-          </div>
-        ) : null}
-      </CardContent>
-    </Card>
   );
 }

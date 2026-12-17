@@ -177,7 +177,7 @@ export function RifzaChat({
       <div
         ref={scroller}
         data-testid="growmy-chat-scroll"
-        className="-mx-1 min-h-48 flex-1 overflow-y-auto px-1"
+        className="relative -mx-1 min-h-48 flex-1 overflow-y-auto px-1"
       >
         <ol className="space-y-4" aria-live="polite">
           {list.map((t) => (
