@@ -142,14 +142,15 @@ export function RifzaPage({ projectId }: { projectId: string }) {
         </p>
       ) : null}
       {data?.allowed ? (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
           <div className="min-w-0 space-y-6">
             <GrowMyReport projectId={projectId} onAsk={ask} />
             <GrowMyWork projectId={projectId} />
-          </div>
-          <aside className="min-w-0 space-y-6">
-            <RifzaChat projectId={projectId} brief={quick} prefill={prefill} />
             <GrowMyMemory projectId={projectId} />
+          </div>
+          {/* The chat stays in view while the report scrolls. */}
+          <aside className="min-w-0 lg:sticky lg:top-4">
+            <RifzaChat projectId={projectId} brief={quick} prefill={prefill} />
           </aside>
         </div>
       ) : null}
