@@ -26,6 +26,8 @@ GrowMy is a paid add-on (`plans.RifzaPackID`, ₹5,499 / $69 for 30 days and
 | `renew.go`    | Renewal reminders: three days before and on the last day, once each           |
 | `chat.go`     | Ask GrowMy: model steps, free and paid tools, turns, GrowMy-credit funding      |
 | `adk.go`      | The agent on Google ADK: llmagent, tools, one ADK session per question           |
+| `sitetools.go`| Free reads of the rest of the website, and Fix it's title change (approved)    |
+| `approve.go`  | The owner's yes before a paid lookup or a website change                         |
 | `chats.go`    | Chats: New chat keeps the earlier ones; list and open them                      |
 | `report.go`   | The weekly report: brief explained by one model call, once per website per week |
 | `tasks.go`    | GrowMy's work: proposals (site audit), approve, dismiss, status from the audit; a later audit settles a proposal |

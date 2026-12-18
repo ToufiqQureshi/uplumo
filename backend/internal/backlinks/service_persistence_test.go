@@ -176,3 +176,32 @@ func TestBacklinksOverviewReturnsThePaidResultWhenTheDBFails(t *testing.T) {
 		t.Fatalf("paid result not returned when the DB is down: %#v", got)
 	}
 }
+
+// GrowMy reads the saved overview only: it never buys one, and another
+// workspace's snapshot is not this one's.
+func TestSavedOverviewNeverBuys(t *testing.T) {
+	pool := openBacklinksPool(t)
+	org, other := newOrg(t, pool), newOrg(t, pool)
+	counter := &callCounter{}
+	svc := newBacklinksPersistenceService(t, pool, counter)
+	if _, ok, err := svc.SavedOverview(t.Context(), org, "example.com"); err != nil || ok {
+		t.Fatalf("before any refresh: ok %v, %v", ok, err)
+	}
+	if _, total := counter.snapshot(); total != 0 {
+		t.Fatalf("reading the saved overview bought %d calls", total)
+	}
+	if _, err := svc.Overview(t.Context(), org, lookupInput{Target: "example.com", Scope: string(ScopeDomain)}); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := counter.snapshot()
+	got, ok, err := svc.SavedOverview(t.Context(), org, "https://www.example.com/")
+	if err != nil || !ok || got.Summary.Backlinks == nil || *got.Summary.Backlinks != 90 {
+		t.Fatalf("saved = %#v, %v, %v", got, ok, err)
+	}
+	if after, _ := counter.snapshot(); after != before {
+		t.Fatal("reading the saved overview bought a new one")
+	}
+	if _, ok, _ := svc.SavedOverview(t.Context(), other, "example.com"); ok {
+		t.Fatal("another workspace read this one's snapshot")
+	}
+}

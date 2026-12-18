@@ -29,6 +29,7 @@ export function GrowMyApproval({
   if (!approval) return null;
   const credits = approval.maxCredits.toLocaleString("en-US");
   const which = turn.fundedBy === "rifza" ? "GrowMy" : "plan";
+  const buys = approval.lookups.some((l) => l.tool !== "change_title");
   return (
     <div
       role="group"
@@ -37,7 +38,9 @@ export function GrowMyApproval({
     >
       <p className="flex items-center gap-2 font-medium">
         <ShieldCheck className="size-4 text-primary" aria-hidden />
-        GrowMy wants to buy live data for this answer
+        {buys
+          ? "GrowMy wants to buy live data for this answer"
+          : "GrowMy wants to change your website"}
       </p>
       <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
         {approval.lookups.map((l) => (
@@ -45,8 +48,9 @@ export function GrowMyApproval({
         ))}
       </ul>
       <p className="text-xs text-muted-foreground">
-        At most {credits} {which} credits for the data, plus a few for
-        GrowMy&rsquo;s answer. Nothing is bought until you approve.
+        {approval.maxCredits > 0
+          ? `At most ${credits} ${which} credits for the data, plus a few for GrowMy’s answer. Nothing is bought until you approve.`
+          : "Nothing changes until you approve. The old text is kept for undo, and you publish in Fix it."}
       </p>
       <div className="flex flex-wrap gap-2">
         <Button
@@ -55,8 +59,10 @@ export function GrowMyApproval({
           onClick={() => answer.mutate(true)}
         >
           {answer.isPending && answer.variables
-            ? "Buying and answering…"
-            : `Approve (up to ${credits} credits)`}
+            ? "Working on it…"
+            : approval.maxCredits > 0
+              ? `Approve (up to ${credits} credits)`
+              : "Approve"}
         </Button>
         <Button
           size="sm"

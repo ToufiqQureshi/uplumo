@@ -790,3 +790,19 @@ func (s *Service) MCPReferringDomains(ctx context.Context, organizationID, targe
 	return s.Domains(ctx, organizationID, lookupInput{Target: target, Scope: scope},
 		pageInput{Page: 1, PageSize: 100, Sort: "backlinks,desc"}, filters)
 }
+
+// SavedOverview is the website's newest saved backlink overview, free: it
+// reads the snapshot a paid refresh stored (for up to its maximum age) and
+// never buys one. ok is false when there is none.
+func (s *Service) SavedOverview(ctx context.Context, org, domain string) (Overview, bool, error) {
+	for _, scope := range []Scope{ScopeDomain, ScopeSubdomains} {
+		target, err := normalizeTarget(domain, string(scope))
+		if err != nil {
+			return Overview{}, false, err
+		}
+		if out, ok := s.loadOverviewSnapshot(ctx, org, target); ok {
+			return out, true, nil
+		}
+	}
+	return Overview{}, false, nil
+}
