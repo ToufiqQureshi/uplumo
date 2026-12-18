@@ -220,7 +220,7 @@ func TestReportRouteRendersEscapedHTML(t *testing.T) {
 		status int
 		want   []string
 	}{
-		{"?url=shop.example", http.StatusOK, []string{"SEO score", "shop.example", "&lt;script&gt;", "Track where you rank on Google"}},
+		{"?url=shop.example", http.StatusOK, []string{"SEO score", "shop.example", "&lt;script&gt;", "Audit every page of your site"}},
 		{"?url=shop.example&type=aeo", http.StatusOK, []string{"AEO score", "shop.example", "Checks how ready this page is to be read"}},
 		{"?url=shop.example&type=bogus", http.StatusBadRequest, []string{"Choose the SEO audit or the AEO audit"}},
 		{"", http.StatusBadRequest, []string{"Enter a website address"}},
