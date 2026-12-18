@@ -198,8 +198,7 @@ export function RifzaChat({
           </Button>
         ) : null}
       </header>
-      {/* Shown once there is another chat to go back to, including right
-          after New chat, when the one on screen has no question yet. */}
+      {/* Shown whenever another chat exists, even in a new empty one. */}
       {chatItems.some((c) => c.value !== (turns.data?.chatId ?? chatId)) ? (
         <Select
           items={chatItems}
