@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { useState } from "react";
 import { PageHeader } from "@/client/components/PageHeader";
+import { countOf } from "@/client/features/analytics/presentation";
 import { Button } from "@/client/components/ui/button";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import {
@@ -154,7 +155,7 @@ export function NextActionsPage({ projectId }: { projectId: string }) {
               ? [
                   {
                     source: "AI Visibility",
-                    text: `Named in ${ai.run.mentioned} of ${ai.run.answered} answers`,
+                    text: `Named in ${ai.run.mentioned} of ${countOf(ai.run.answered, "answer", "answers")}`,
                   },
                 ]
               : []),

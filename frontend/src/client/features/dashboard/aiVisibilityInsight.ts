@@ -1,4 +1,5 @@
 import { sortBy } from "remeda";
+import { countOf } from "@/client/features/analytics/presentation";
 import type { TrackingAnswer } from "@/client/features/ai-search/trackingApi";
 
 type Run = {
@@ -90,4 +91,34 @@ export function shareChange(now: number, before: number | undefined) {
   )
     return "";
   return `${now > before ? "↑" : "↓"} from ${Math.round(before * 100)}%`;
+}
+
+/** "1 answer" or "3 answers". */
+export function answersLabel(count: number) {
+  return countOf(count, "answer", "answers");
+}
+
+/**
+ * The tile's small line: the change against the previous check, or else
+ * the count behind the share, so "0%" from one answer reads as "0 of 1".
+ */
+export function shareHint(part: number, answered: number, change: string) {
+  return (
+    change || `${part.toLocaleString("en-US")} of ${answersLabel(answered)}`
+  );
+}
+
+/**
+ * Where a "why AI does not cite you" reason is fixed: the content editor
+ * with the question as its keyword, or AI visibility setup to track the
+ * businesses AI names instead. Opening either spends nothing.
+ */
+export function gapFix(
+  action:
+    | { kind: "write"; label: string; keyword: string }
+    | { kind: "track"; label: string },
+) {
+  return action.kind === "write"
+    ? { screen: "content-editor" as const, keyword: action.keyword }
+    : { screen: "setup" as const, keyword: undefined };
 }

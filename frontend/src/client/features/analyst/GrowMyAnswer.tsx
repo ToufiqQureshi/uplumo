@@ -1,4 +1,5 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -17,6 +18,8 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/client/components/ui/chart";
+import { projectsQueryOptions } from "@/client/features/projects/projectQueries";
+import { ownSitePath } from "./growmyView";
 
 /** The Uplumo screens GrowMy may link to, as buttons. */
 const SCREENS = [
@@ -116,11 +119,25 @@ export function GrowMyAnswer({
   children: string;
 }) {
   const navigate = useNavigate();
+  // Already cached by the project switcher: no extra request.
+  const projects = useQuery(projectsQueryOptions());
+  const domain = projects.data?.find((p) => p.id === projectId)?.domain ?? null;
   const components = {
     ...MARKDOWN_COMPONENTS,
     a: (props: ComponentPropsWithoutRef<"a">) => {
       const href = screenLink(props.href, projectId);
-      if (!href) return MARKDOWN_COMPONENTS.a(props);
+      if (!href) {
+        // A bare link to the website's own page reads as its path.
+        const own = ownSitePath(props.href, domain);
+        if (own && props.children === props.href) {
+          return MARKDOWN_COMPONENTS.a({
+            ...props,
+            title: props.href,
+            children: own,
+          });
+        }
+        return MARKDOWN_COMPONENTS.a(props);
+      }
       return (
         <Button
           size="sm"
@@ -145,6 +162,11 @@ export function GrowMyAnswer({
             <code className={className}>{children}</code>
           </pre>
         );
+      }
+      // GrowMy often puts the website's own URLs in code spans.
+      const own = ownSitePath(source.trim(), domain);
+      if (own && source.trim() === source) {
+        return MARKDOWN_COMPONENTS.code({ children: own, className });
       }
       return MARKDOWN_COMPONENTS.code({ children, className });
     },

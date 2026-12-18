@@ -1023,3 +1023,20 @@ func TestStylesUseNoDataImages(t *testing.T) {
 		}
 	}
 }
+
+// GA4 sends hits to www.google.com/g/collect as well as google-analytics.com;
+// the policy blocked them on every public page (seen live 17 Dec 2026).
+func TestThePolicyLetsGoogleAnalyticsHitsThrough(t *testing.T) {
+	for _, directive := range []string{"connect-src", "img-src"} {
+		var found bool
+		for part := range strings.SplitSeq(contentSecurityPolicy, ";") {
+			fields := strings.Fields(part)
+			if len(fields) > 0 && fields[0] == directive {
+				found = slices.Contains(fields, "https://www.google.com")
+			}
+		}
+		if !found {
+			t.Errorf("%s does not allow https://www.google.com", directive)
+		}
+	}
+}

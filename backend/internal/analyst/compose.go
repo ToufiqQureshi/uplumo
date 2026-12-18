@@ -213,7 +213,7 @@ func searchAction(a SearchAction, p paths) (Item, bool) {
 	switch a.Kind {
 	case "losing_page":
 		return Item{Kind: KindLosingPage, key: a.Page, Title: "Win back clicks on " + page,
-			Detail: fmt.Sprintf("It got %s fewer clicks than in the 28 days before. Check what changed on the page and who now ranks above it.", whole(monthly)),
+			Detail: fmt.Sprintf("It got %s fewer click%s than in the 28 days before. Check what changed on the page and who now ranks above it.", whole(monthly), plural(int(math.Round(monthly)))),
 			Path:   p.page(a.Page), Impact: monthly}, page != ""
 	case "decaying_page":
 		detail := "Its clicks fell two periods in a row. Refresh the facts, dates and examples, then check its title still matches what people search."
@@ -356,7 +356,7 @@ func watch(in Inputs, p paths) []Item {
 	}
 	if a := in.AI; a != nil && len(a.Gaps) > 0 {
 		g := a.Gaps[0]
-		out = append(out, Item{Kind: KindAISourceGap, Title: fmt.Sprintf("AI cites %s in %d answer%s that leave you out", g.Site, g.Answers, plural(g.Answers)),
+		out = append(out, Item{Kind: KindAISourceGap, Title: fmt.Sprintf("AI cites %s, not you, in %d answer%s", g.Site, g.Answers, plural(g.Answers)),
 			Detail: "Open the page AI read there. Get your business on it, or publish a page that answers the same question better.", Path: p.ai()})
 	}
 	if a := in.Audit; a != nil && a.Critical > 0 && len(a.Issues) > 0 {

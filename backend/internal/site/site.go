@@ -49,10 +49,11 @@ const (
 	contentType     = "text/html; charset=utf-8"
 	// Run only same-origin code and Google's analytics loader. No inline
 	// executable script is needed; JSON-LD remains a data block. Forms may
-	// submit only to this site (the free audit form).
+	// submit only to this site (the free audit form). GA4 also sends hits to
+	// www.google.com/g/collect; without it they were blocked (17 Dec 2026).
 	contentSecurityPolicy = "default-src 'none'; script-src 'self' https://www.googletagmanager.com; " +
-		"connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; " +
-		"style-src 'unsafe-inline'; img-src 'self' https://*.google-analytics.com; font-src 'self'; media-src 'self'; " +
+		"connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.google.com; " +
+		"style-src 'unsafe-inline'; img-src 'self' https://*.google-analytics.com https://www.google.com; font-src 'self'; media-src 'self'; " +
 		"base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 )
 

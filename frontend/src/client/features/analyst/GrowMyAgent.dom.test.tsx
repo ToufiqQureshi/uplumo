@@ -13,7 +13,7 @@ import {
   type Report,
   type Task,
 } from "./growmyAgentApi";
-import { GrowMyAnswer, parseChart, screenLink } from "./GrowMyAnswer";
+import { Health } from "./GrowMyHealth";
 import { GrowMyReport } from "./GrowMyReport";
 import { GrowMyWork } from "./GrowMyWork";
 
@@ -94,6 +94,15 @@ const proposed: Task = {
   createdAt: "2026-12-07T08:00:00Z",
   updatedAt: "2026-12-07T08:00:00Z",
 };
+
+/** A promise the test settles when it chooses. */
+function deferred<T>() {
+  const box: { resolve?: (value: T) => void } = {};
+  const promise = new Promise<T>((done) => {
+    box.resolve = done;
+  });
+  return { promise, resolve: (value: T) => box.resolve?.(value) };
+}
 
 let host: HTMLDivElement;
 let root: Root;
@@ -197,7 +206,7 @@ it("runs proposed work only after approval", async () => {
   });
   await render(<GrowMyWork projectId="p1" />);
   expect(host.textContent).toContain("Run a full site audit");
-  expect(host.textContent).toContain("Costs no credits.");
+  expect(host.textContent).toContain("Cost: no credits.");
   expect(approveTask).not.toHaveBeenCalled();
   await act(async () => button("Approve").click());
   await settle();
@@ -234,52 +243,160 @@ it("shows nothing when GrowMy has no work", async () => {
   expect(host.textContent).toBe("");
 });
 
-it("links only this website's known screens as buttons", () => {
-  expect(screenLink("/p/p1/fix-it", "p1")).toBe("/p/p1/fix-it");
-  expect(screenLink("/p/p1/search-performance?tab=x", "p1")).toBe(
-    "/p/p1/search-performance?tab=x",
+it("does not repeat a finding's detail under GrowMy's why", async () => {
+  await render(<GrowMyReport projectId="p1" onAsk={vi.fn()} />);
+  expect(host.textContent).not.toContain("It lost 20 clicks.");
+  expect(host.textContent).toContain("Blog traffic rose");
+});
+
+it("says when a newer site audit is not in the report", async () => {
+  vi.mocked(getReport).mockResolvedValue({
+    ...ready,
+    latestAuditAt: "2026-12-09T06:00:00Z",
+  });
+  await render(<GrowMyReport projectId="p1" onAsk={vi.fn()} />);
+  expect(host.textContent).toContain(
+    "Your site audit from Dec 9 is not in it.",
   );
-  expect(screenLink("/p/other/fix-it", "p1")).toBeNull();
-  expect(screenLink("/p/p1/settings", "p1")).toBeNull();
-  expect(screenLink("https://evil.test/p/p1/fix-it", "p1")).toBeNull();
-  expect(screenLink(undefined, "p1")).toBeNull();
 });
 
-const points = (n: number) =>
-  Array.from({ length: n }, (_, i) => ({ label: `d${i}`, value: i }));
-
-it("draws only valid charts", () => {
-  expect(
-    parseChart(
-      JSON.stringify({ title: "Clicks", kind: "line", points: points(3) }),
-    ),
-  ).not.toBeNull();
-  expect(
-    parseChart(
-      JSON.stringify({ title: "Clicks", kind: "pie", points: points(3) }),
-    ),
-  ).toBeNull();
-  expect(
-    parseChart(
-      JSON.stringify({ title: "Clicks", kind: "bar", points: points(32) }),
-    ),
-  ).toBeNull();
-  expect(parseChart("not json")).toBeNull();
+it("says nothing about the audit the report already read", async () => {
+  vi.mocked(getReport).mockResolvedValue({
+    ...ready,
+    latestAuditAt: "2026-12-06T06:00:00Z",
+  });
+  await render(<GrowMyReport projectId="p1" onAsk={vi.fn()} />);
+  expect(host.textContent).not.toContain("is not in it");
 });
 
-it("renders an answer's screen link as a button", async () => {
-  await render(
-    <GrowMyAnswer projectId="p1">
+it("shows when finished work finished and where its results are", async () => {
+  vi.mocked(getTasks).mockResolvedValue({
+    tasks: [
       {
-        "Fix it here: [Open Fix it](/p/p1/fix-it) or read [docs](https://example.com)."
-      }
-    </GrowMyAnswer>,
+        ...proposed,
+        status: "done",
+        refId: "aud_1",
+        updatedAt: "2026-12-12T06:09:00Z",
+      },
+    ],
+  });
+  await render(<GrowMyWork projectId="p1" />);
+  expect(host.textContent).toContain("Site audit finished Dec 12.");
+  await act(async () => button("See the results").click());
+  expect(navigate).toHaveBeenCalledWith({
+    to: "/p/$projectId/audit",
+    params: { projectId: "p1" },
+  });
+});
+
+const trend = [
+  { date: "2026-11-09", clicks: 1, impressions: 9 },
+  { date: "2026-11-10", clicks: 2, impressions: 9 },
+];
+const audit = {
+  completedAt: "2026-12-06T00:00:00Z",
+  pages: 10,
+  critical: 1,
+  issues: [],
+};
+
+it.each([
+  ["Google clicks per day", { ...report, trend }],
+  ["Site audit", { ...report, audit }],
+  ["Website health", { ...report, trend, audit }],
+])("titles the data card %s by what it shows", async (title, r) => {
+  await render(<Health projectId="p1" report={r} />);
+  expect(host.querySelector('[data-slot="card-title"]')?.textContent).toBe(
+    title,
   );
-  await act(async () => button("Open Fix it").click());
-  expect(navigate).toHaveBeenCalledWith({ href: "/p/p1/fix-it" });
-  expect(
-    host.querySelector(
-      'a[href="https://example.com/"], a[href="https://example.com"]',
-    ),
-  ).not.toBeNull();
+});
+
+// Seen live 17 Dec 2026: without GrowMy's words the summary repeated the
+// headline word for word.
+it("shows the headline once when GrowMy added no summary", async () => {
+  vi.mocked(getReport).mockResolvedValue({
+    ...ready,
+    latest: {
+      ...ready.latest,
+      report: { ...report, summary: report.headline },
+    },
+  });
+  await render(<GrowMyReport projectId="p1" onAsk={vi.fn()} />);
+  const text = host.textContent ?? "";
+  expect(text.split(report.headline).length - 1).toBe(1);
+});
+
+it("writes once on a double click", async () => {
+  vi.mocked(getReport).mockResolvedValue(none);
+  const pending = deferred<typeof ready>();
+  vi.mocked(writeReport).mockReturnValue(pending.promise);
+  await render(<GrowMyReport projectId="p1" onAsk={vi.fn()} />);
+  const write = button("Write this week's report");
+  await act(async () => {
+    write.click();
+    write.click();
+  });
+  await act(async () => pending.resolve(ready));
+  await settle();
+  expect(writeReport).toHaveBeenCalledTimes(1);
+});
+
+it("shows what a finding could win", async () => {
+  vi.mocked(getReport).mockResolvedValue({
+    ...ready,
+    latest: {
+      ...ready.latest,
+      report: {
+        ...report,
+        findings: [{ ...report.findings[0], impactClicks: 6.4 }],
+      },
+    },
+  });
+  await render(<GrowMyReport projectId="p1" onAsk={vi.fn()} />);
+  expect(host.textContent).toContain("~6 clicks a month");
+});
+
+// Seen live 17 Dec 2026: the audit's issue names were cut into "widthor …"
+// on a bar chart's axis.
+it("lists the audit's issues by name and opens Site Audit", async () => {
+  await render(
+    <Health
+      projectId="p1"
+      report={{
+        ...report,
+        trend,
+        audit: {
+          completedAt: "2026-12-12T06:09:00Z",
+          pages: 10,
+          critical: 1,
+          issues: [
+            {
+              title: "Images lack width or height",
+              severity: "warning",
+              pages: 5,
+            },
+            {
+              title: "The site sends no HSTS header",
+              severity: "critical",
+              pages: 1,
+            },
+          ],
+        },
+      }}
+    />,
+  );
+  // Grid children shrink, or the chart pushes the page wider than a phone
+  // (seen live 17 Dec 2026 at 375px).
+  const parts = host.querySelectorAll('[data-slot="card-content"] > div');
+  expect([...parts].every((d) => d.classList.contains("min-w-0"))).toBe(true);
+  const items = [...host.querySelectorAll("li")].map((li) => li.textContent);
+  expect(items).toEqual([
+    "Images lack width or height5 pages",
+    "The site sends no HSTS header1 page",
+  ]);
+  await act(async () => button("Open Site Audit").click());
+  expect(navigate).toHaveBeenCalledWith({
+    to: "/p/$projectId/audit",
+    params: { projectId: "p1" },
+  });
 });
