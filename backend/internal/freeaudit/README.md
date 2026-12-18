@@ -33,6 +33,12 @@ and each report says so.
 - `GET /free-seo-audit/report?url=&type=…&cached=1` — the same, but only reads the cache. The tab switch uses it; a missing entry is a 404 and no check runs.
 - `GET /free-seo-audit/report.docx?url=&type=` — returns the cached report as a Word file. It never runs a check: 404 "Run the audit first" when the page is not cached.
 
+Changing the selected engine or using browser Back/Forward only reads the
+cache. A missing saved report tells the visitor to run the check explicitly.
+Older responses cannot replace the displayed engine or page, and an error is
+not retained as a saved report. The browser script is covered by
+`node --test .agents/skills/qa/free-audit.test.cjs` from the repository root.
+
 ## The two engines
 
 Each engine has its own categories, weights, checks, severities and caps. The
