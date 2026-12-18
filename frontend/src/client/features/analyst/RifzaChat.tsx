@@ -198,7 +198,9 @@ export function RifzaChat({
           </Button>
         ) : null}
       </header>
-      {chatItems.length > 1 ? (
+      {/* Shown once there is another chat to go back to, including right
+          after New chat, when the one on screen has no question yet. */}
+      {chatItems.some((c) => c.value !== (turns.data?.chatId ?? chatId)) ? (
         <Select
           items={chatItems}
           value={turns.data?.chatId ?? chatId}
