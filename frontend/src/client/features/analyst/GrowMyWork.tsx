@@ -17,6 +17,7 @@ import {
   tasksKey,
   type Task,
 } from "./growmyAgentApi";
+import { shortDate } from "./growmyView";
 
 const TITLES: Record<Task["kind"], string> = {
   site_audit: "Run a full site audit",
@@ -131,7 +132,7 @@ function TaskRow(props: {
             Not now
           </Button>
           <span className="text-xs text-muted-foreground">
-            Costs no credits.
+            Cost: no credits. Uplumo's own crawler reads your pages.
           </span>
         </div>
       ) : task.status === "running" ? (
@@ -146,9 +147,14 @@ function TaskRow(props: {
           </button>
         </p>
       ) : task.status === "done" ? (
-        <Button size="sm" variant="outline" onClick={openAudit}>
-          See the results
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm text-muted-foreground">
+            Site audit finished {shortDate(task.updatedAt)}.
+          </p>
+          <Button size="sm" variant="outline" onClick={openAudit}>
+            See the results
+          </Button>
+        </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           <p role="alert" className="text-sm text-destructive">

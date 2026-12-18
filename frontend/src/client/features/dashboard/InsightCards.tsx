@@ -25,11 +25,14 @@ import {
 import { whyNotCited } from "@/client/features/ai-search/whyNotCited";
 import {
   aiNextStep,
+  answersLabel,
+  gapFix,
   checkPending,
   citedInstead,
   latestChecks,
   noCheckYet,
   shareChange,
+  shareHint,
 } from "@/client/features/dashboard/aiVisibilityInsight";
 import { aiLeadVisitors } from "@/client/features/dashboard/aiTrafficStats";
 
@@ -230,7 +233,7 @@ export function AiVisibilityCard({ projectId }: { projectId: string }) {
   return (
     <CardShell
       title="AI visibility"
-      stamp={`Last check ${formatDay(latest.finishedAt ?? latest.createdAt)} · ${latest.answered} answers${
+      stamp={`Last check ${formatDay(latest.finishedAt ?? latest.createdAt)} · ${answersLabel(latest.answered)}${
         state.nextCheckAt ? ` · next ${formatDay(state.nextCheckAt)}` : ""
       }`}
       action={action}
@@ -239,17 +242,25 @@ export function AiVisibilityCard({ projectId }: { projectId: string }) {
         <StatTile
           label="Mentioned"
           value={formatShare(mentionRate)}
-          hint={shareChange(
-            mentionRate,
-            previous && previous.mentioned / previous.answered,
+          hint={shareHint(
+            latest.mentioned,
+            latest.answered,
+            shareChange(
+              mentionRate,
+              previous && previous.mentioned / previous.answered,
+            ),
           )}
         />
         <StatTile
           label="Cited"
           value={formatShare(citationRate)}
-          hint={shareChange(
-            citationRate,
-            previous && previous.cited / previous.answered,
+          hint={shareHint(
+            latest.cited,
+            latest.answered,
+            shareChange(
+              citationRate,
+              previous && previous.cited / previous.answered,
+            ),
           )}
         />
       </div>
@@ -263,7 +274,7 @@ export function AiVisibilityCard({ projectId }: { projectId: string }) {
               <li key={row.domain} className="flex justify-between gap-2">
                 <span className="truncate">{row.domain}</span>
                 <span className="shrink-0 tabular-nums text-muted-foreground">
-                  {row.answersCiting} of {latest.answered} answers
+                  {row.answersCiting} of {answersLabel(latest.answered)}
                 </span>
               </li>
             ))}
@@ -275,20 +286,30 @@ export function AiVisibilityCard({ projectId }: { projectId: string }) {
           <p className="mt-4 text-sm">
             <span className="font-medium">Main reason:</span> {topGap.title}
           </p>
+          <p className="mt-1 text-sm text-muted-foreground">{topGap.detail}</p>
           <Button
             className="mt-3"
             size="sm"
             variant="outline"
             nativeButton={false}
             render={
-              <Link
-                to="/p/$projectId/ai-visibility/setup"
-                params={{ projectId }}
-                hash="why-not-cited"
-              />
+              // The reason's own fix: write the page AI should cite, or
+              // track the businesses it names instead. Opening either is free.
+              gapFix(topGap.action).screen === "content-editor" ? (
+                <Link
+                  to="/p/$projectId/content-editor"
+                  params={{ projectId }}
+                  search={{ keyword: gapFix(topGap.action).keyword }}
+                />
+              ) : (
+                <Link
+                  to="/p/$projectId/ai-visibility/setup"
+                  params={{ projectId }}
+                />
+              )
             }
           >
-            See why and fix it
+            {topGap.action.label}
           </Button>
         </>
       ) : (

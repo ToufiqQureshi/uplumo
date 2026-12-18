@@ -72,6 +72,7 @@ const reportStateSchema = z.object({
   current: recordSchema.nullable(),
   canWrite: z.boolean(),
   available: z.boolean(),
+  latestAuditAt: z.string().nullable().optional(),
 });
 
 const taskSchema = z.object({

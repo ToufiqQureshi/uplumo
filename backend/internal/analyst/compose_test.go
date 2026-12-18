@@ -253,12 +253,12 @@ func TestComposeAIVisibility(t *testing.T) {
 	}{
 		{"not tracked says nothing", nil, "", nil},
 		{"first check: only the gap", &AIData{Answered: 20, Named: 5, Gaps: gap}, "",
-			[]string{"AI cites travelguide.example in 4 answers that leave you out"}},
+			[]string{"AI cites travelguide.example, not you, in 4 answers"}},
 		{"a move under five points is not news", &AIData{Answered: 40, Named: 15, Before: &AICount{Answered: 40, Named: 14}}, "", nil},
 		{"share up is a win", &AIData{Answered: 20, Named: 10, Before: &AICount{Answered: 20, Named: 6}},
 			"AI names you in 50% of answers, up from 30%", nil},
 		{"share down is watched before the gap", &AIData{Answered: 20, Named: 2, Before: &AICount{Answered: 10, Named: 5}, Gaps: []AIGap{{Site: "x.example", Answers: 1}}}, "",
-			[]string{"AI names you in 10% of answers, down from 50%", "AI cites x.example in 1 answer that leave you out"}},
+			[]string{"AI names you in 10% of answers, down from 50%", "AI cites x.example, not you, in 1 answer"}},
 		{"too few answers is noise", &AIData{Answered: 4, Named: 4, Before: &AICount{Answered: 20, Named: 0}}, "", nil},
 	}
 	for _, tt := range tests {
@@ -288,5 +288,22 @@ func TestComposeAIVisibility(t *testing.T) {
 				t.Errorf("sources.aiVisibility = %v", b.Sources.AIVisibility)
 			}
 		})
+	}
+}
+
+// Seen live 17 Dec 2026: "It got 1 fewer clicks".
+func TestALosingPageCountsClicksInWords(t *testing.T) {
+	for _, tc := range []struct {
+		impact float64
+		want   string
+	}{
+		{1, "It got 1 fewer click than"},
+		{0.6, "It got 1 fewer click than"},
+		{5, "It got 5 fewer clicks than"},
+	} {
+		item, ok := searchAction(SearchAction{Kind: "losing_page", Page: "https://acme.com/pricing", Impact: tc.impact}, paths{project: "p1"})
+		if !ok || !strings.HasPrefix(item.Detail, tc.want) {
+			t.Fatalf("impact %v: %q", tc.impact, item.Detail)
+		}
 	}
 }

@@ -55,12 +55,18 @@ Quick replies ("What should I do first?" and the like) are answered on the
 screen from this week's brief: **0 paid calls, 0 credits.**
 
 A typed question: screen -> `POST /analyst/chat/ask` `{question,
-idempotencyKey, useWorkspaceCredits}` -> `Service.Ask`
+idempotencyKey, useWorkspaceCredits, chatId}` -> `Service.Ask` -> a Google
+ADK `llmagent` (`adk.go`) whose model is `platform/adkmodel` over the
+OpenRouter client and whose tools are GrowMy's own; the runner keeps one
+ADK session per question in Postgres (`platform/adksession`), started with
+the chat's earlier questions and answers as text only (never their tool
+output, so a long chat does not pay for old lookups again). Tools run one
+after another in the model's order.
 
 1. Add-on check, question checks (1–2,000 characters), claim the turn row by
    `(project, idempotencyKey)`: a replay returns the stored answer, one still
    running answers 409. Nothing is paid twice.
-2. Up to **6 model steps** on OpenRouter (`deepseek/deepseek-v4-pro-0813`,
+2. Up to **6 model steps** (ADK `MaxLLMCalls`) on OpenRouter (`deepseek/deepseek-v4-pro-0813`,
    `RIFZA_MODEL` overrides; providers capped at $1 / $5 per million tokens,
    no data collection). Each step is held at its ceiling (`MaxCostUSD`) and
    settled at the cost OpenRouter reports. The last step has no tools, so
@@ -71,6 +77,13 @@ idempotencyKey, useWorkspaceCredits}` -> `Service.Ask`
    - `keyword_metrics`: Labs keyword overview, ≤ 10 keywords, ≤ $0.0132.
    - `competitors`: Labs competitors, limit 10, ≤ $0.0132.
    - `google_results`: live SERP depth 10, $0.002.
+   Each paid tool needs the owner's yes (ADK tool confirmation): the answer
+   stops, the turn is `waiting` with `approval` (the lookups, each priced by
+   `dataforseo.EstimateUSD` of the exact request, and their total), and
+   nothing is bought. `POST /analyst/chat/approve {turnId, approve}` claims
+   the waiting turn once (a second click or tab gets 400) and resumes the
+   same ADK session: yes buys them, no answers without them. The six-step
+   limit counts the steps before and after the wait (`steps`).
 4. Every hold carries `spend.WithRifzaCredits`: the guard spends the GrowMy
    add-on's credits (`go_rifza_holds`), never the workspace's. Out of GrowMy
    credits answers 402 `rifza_credits`; the screen asks, and only a yes
@@ -93,7 +106,8 @@ tick; or the screen's `POST /analyst/report/write`.
 2. Read the sources once (free, as the brief) and write the brief by rules.
    Propose a site audit when there is none or it is over 30 days old.
 3. A week with nothing to say is stored without a model call: **0 credits**.
-4. Otherwise **one model call**, no tools, at most 1,400 output tokens, on
+4. Otherwise **one model call**, no tools, JSON format (only providers that
+   support it), at most 1,400 output tokens, on
    GrowMy credits (staff: sponsored): the summary and, per finding, why it
    matters and the next step. Only refs that exist are kept; text that is not
    the JSON asked for is dropped. About 10–20 GrowMy credits.
@@ -107,7 +121,14 @@ shown under GrowMy's work. `tasks/approve` claims the proposal (status
 proposed -> running, once) and starts the audit through the audit service
 with the Site Audit screen's plan limits, without JavaScript rendering:
 **0 paid calls, 0 credits**. `tasks` reads each running audit's status
-(a database read) and marks it done or failed.
+(a database read) and marks it done or failed. It also reads the
+project's newest completed audit (one row, only when an audit proposal is
+open or failed): an audit that finished after the proposal, from any
+screen, settles it as done with that audit, so GrowMy never asks for work
+already done.
+
+`report` also returns `latestAuditAt` (one row read), so the screen can
+say when a newer site audit is not in the report.
 
 ## What GrowMy knows (memory)
 
@@ -130,3 +151,10 @@ but more than one), claim the reminder with a conditional update of
 `reminded_last_for` / `reminded_early_for` to the current end date, email
 every owner and admin, and release the claim if nobody was reached. Emails:
 at most two per period per owner or admin. Paid calls: 0.
+
+## Chats
+
+`chat/turns {chatId}` reads one chat (the latest when empty); `chat/list`
+lists the website's chats with their first question; `chat/clear` starts a
+new chat and keeps the earlier ones (an unused newest chat is reused).
+Rows only: **0 paid calls, 0 credits.**

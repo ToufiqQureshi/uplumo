@@ -81,7 +81,7 @@ export function Ga4Card({
           search={{ view: "ga4" }}
           className={moreDetailsClass}
         >
-          Open Analytics
+          More details
         </Link>
       }
     >
