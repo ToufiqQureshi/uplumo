@@ -55,6 +55,7 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/onboarding"
 	"github.com/toufiqqureshi/uplumo/backend/internal/opportunities"
 	"github.com/toufiqqureshi/uplumo/backend/internal/paddle"
+	"github.com/toufiqqureshi/uplumo/backend/internal/plagiarism"
 	planCatalog "github.com/toufiqqureshi/uplumo/backend/internal/plans"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/adksession"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/dataforseo"
@@ -560,6 +561,7 @@ func run(logger *slog.Logger) (err error) {
 			RankChecks:          rankChecks,
 			Projects:            &projects.Service{Store: projects.Repository{DB: db}, Plans: billingRoutes},
 			ContentEditor:       &contenteditor.Repository{DB: db},
+			Plagiarism:          buildPlagiarism(db, dfClient),
 			ContentAuthors:      contentAuthors,
 			LinkSuggest:         linkSuggestSvc,
 			LocalVisibility:     localVisibility,
@@ -1122,4 +1124,13 @@ func growmySiteTools(backlinksSvc *backlinks.Service, local *localvisibility.Ser
 		}
 	}
 	return tools
+}
+
+// buildPlagiarism wires the content editor's plagiarism check: Google exact
+// phrase searches through DataForSEO, at the catalog's flat price.
+func buildPlagiarism(db *pgxpool.Pool, dfClient *dataforseo.Client) *plagiarism.Service {
+	if dfClient == nil {
+		return nil
+	}
+	return &plagiarism.Service{DB: db, DFS: dfClient, PriceUSD: billing.PlagiarismCheckUSD()}
 }

@@ -43,6 +43,7 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/mcp"
 	"github.com/toufiqqureshi/uplumo/backend/internal/onboarding"
 	"github.com/toufiqqureshi/uplumo/backend/internal/opportunities"
+	"github.com/toufiqqureshi/uplumo/backend/internal/plagiarism"
 	planCatalog "github.com/toufiqqureshi/uplumo/backend/internal/plans"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/httpx"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/spend"
@@ -141,6 +142,8 @@ type Deps struct {
 	// Projects serves organization-scoped project management.
 	Projects      *projects.Service
 	ContentEditor *contenteditor.Repository
+	// Plagiarism checks drafts against Google; nil without DataForSEO.
+	Plagiarism    *plagiarism.Service
 	ContentWriter contenteditor.WriterService
 	ContentBriefs contenteditor.BriefGetter
 	// Opportunities serves the weekly SEO opportunities; nil answers 503.
@@ -401,6 +404,9 @@ func NewHandler(d Deps) http.Handler {
 			Client: audit.NewGuard().NewClient(10 * time.Second),
 			Logger: d.Logger,
 		}, withSession, func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) })
+	}
+	if d.Plagiarism != nil {
+		plagiarism.Mount(mux, d.Plagiarism, d.Logger, withSession, func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) })
 	}
 	var briefPlans contenteditor.BriefPlans
 	if d.Billing != nil {
