@@ -3,9 +3,7 @@ import { sortBy } from "remeda";
 import { Link } from "@tanstack/react-router";
 import { CardShell } from "@/client/components/CardShell";
 import { StatTile } from "@/client/components/StatTile";
-import { Button } from "@/client/components/ui/button";
 import {
-  EmptyCardBody,
   formatDay,
   moreDetailsClass,
   StatGridSkeleton,
@@ -66,26 +64,7 @@ export function RankTrackingCard({ projectId }: { projectId: string }) {
       </CardShell>
     );
   }
-  if (!config || !resultsQuery.data) {
-    return (
-      <CardShell title="Rank tracking">
-        <EmptyCardBody
-          message="Track the keywords that bring you customers and see your Google position change every week."
-          cta={
-            <Button
-              size="lg"
-              nativeButton={false}
-              render={
-                <Link to="/p/$projectId/rank-tracking" params={{ projectId }} />
-              }
-            >
-              Track keywords
-            </Button>
-          }
-        />
-      </CardShell>
-    );
-  }
+  if (!config || !resultsQuery.data) return null;
 
   const device = config.devices === "mobile" ? "mobile" : "desktop";
   const rows = resultsQuery.data.rows.map((row) => ({

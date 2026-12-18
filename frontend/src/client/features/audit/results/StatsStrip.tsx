@@ -47,11 +47,11 @@ export function StatsStrip({
 
   const items: StatItem[] = [
     {
-      label: "Pages crawled",
+      label: "URLs crawled",
       value: String(pagesCrawled),
       sub:
         crawlComplete === true
-          ? "Every page we found"
+          ? "All URLs found in this crawl"
           : crawlComplete === false
             ? `Partial crawl · Limit ${pageLimit}`
             : "Coverage unavailable",

@@ -25,11 +25,24 @@ export function ReportTemplatesList({
 }) {
   if (templates.length === 0) {
     return (
-      <EmptyState
-        icon={LayoutTemplate}
-        title="No templates yet"
-        description="A template is a reusable brief for a kind of report: who it is for, which sections it has, how it sounds."
-      />
+      <div className="space-y-4">
+        <EmptyState
+          icon={LayoutTemplate}
+          title="No templates yet"
+          description="Create a template to reuse the same outline for future reports."
+        />
+        <section
+          className="rounded-lg border p-4 text-sm"
+          aria-label="Example report outline"
+        >
+          <p className="font-medium">Example: Monthly client update</p>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
+            <li>What changed since last month?</li>
+            <li>Which pages or searches explain the change?</li>
+            <li>What should we fix or test next?</li>
+          </ol>
+        </section>
+      </div>
     );
   }
 

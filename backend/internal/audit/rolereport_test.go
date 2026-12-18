@@ -298,3 +298,21 @@ func TestNewPageChecksAreNeverListedAsPassed(t *testing.T) {
 		}
 	}
 }
+
+func TestSharedReportDoesNotTurnIgnoredOrUnmeasuredChecksIntoPasses(t *testing.T) {
+	const pageURL = "https://example.com/"
+	results := ResultsPayload{
+		Audit:  completedAudit(1),
+		Pages:  []PageRecord{{URL: pageURL}},
+		Issues: []IssueRecord{{IssueType: string(IssueMissingTitle), PageURL: pageURL}},
+	}
+	report := buildRoleReport(results, RoleSEO, []IgnoredIssue{{IssueType: IssueMissingTitle, PageURL: pageURL}})
+	if len(report.Issues) != 0 {
+		t.Fatalf("the ignored finding was published: %v", report.Issues)
+	}
+	for _, issue := range []IssueType{IssueMissingTitle, IssueAICrawlersBlocked} {
+		if slices.Contains(report.Passed, issueRegistry[issue].Title) {
+			t.Errorf("%s was incorrectly listed as passed", issue)
+		}
+	}
+}

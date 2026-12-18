@@ -347,6 +347,7 @@ export function ContentEditorPage({
               }
               onPublish={() => showPublishTab(setTab)}
             />
+            <DraftNote />
             <WriterReminder key={projectId} projectId={projectId} />
             <ArticleComposer
               draft={draft}
@@ -403,5 +404,15 @@ export function ContentEditorPage({
         </div>
       </div>
     </FreeSeoEditorProvider>
+  );
+}
+
+/** What the score means, under the draft's title bar. */
+function DraftNote() {
+  return (
+    <p className="text-sm text-muted-foreground">
+      Write for one question or search. The score checks this draft, not whether
+      it will rank. Saving a draft does not publish it.
+    </p>
   );
 }

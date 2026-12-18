@@ -33,7 +33,10 @@ function open(path = "/free-seo-audit") {
   }));
   const [form, input, result, progress, host, button] = Array.from({ length: 6 }, () => element());
   form.querySelector = () => button;
+  const seoHero = element();
+  const aeoHero = element();
   const byId = {
+    'audit-intro-seo': seoHero, 'audit-intro-aeo': aeoHero,
     "audit-form": form, "audit-url": input, "audit-progress": progress,
     "audit-result": result, "audit-progress-host": host,
   };
@@ -60,7 +63,7 @@ function open(path = "/free-seo-audit") {
   });
   vm.runInNewContext(source, { document, window, fetch, URL, URLSearchParams });
   return {
-    calls, form, input, result, seo, aeo, window, button,
+    calls, form, input, result, seo, aeo, window, button, seoHero, aeoHero,
     submit(value) { input.value = value; form.fire("submit"); },
     pop(path) { window.location = new URL(path, root); window.fire("popstate"); },
   };
@@ -141,4 +144,15 @@ test("no report from a pending check appears after leaving its history entry", a
   await tick();
   assert.equal(b.result.innerHTML, "");
   assert.equal(b.button.disabled, false);
+});
+test("heading and intro follow the selected audit, including Back", () => {
+  const b = open();
+  assert.equal(b.seoHero.hidden, false);
+  assert.equal(b.aeoHero.hidden, true);
+  b.aeo.fire("click");
+  assert.equal(b.seoHero.hidden, true);
+  assert.equal(b.aeoHero.hidden, false);
+  b.pop("/free-seo-audit");
+  assert.equal(b.seoHero.hidden, false);
+  assert.equal(b.aeoHero.hidden, true);
 });

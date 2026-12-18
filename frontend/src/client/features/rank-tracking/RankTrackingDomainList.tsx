@@ -140,7 +140,7 @@ export function RankTrackingDomainList({
         <CardAction className="flex items-center gap-2 self-center">
           <Button size="sm" onClick={onAddDomain}>
             <Plus data-icon="inline-start" />
-            Add Domain
+            Set up tracking
           </Button>
         </CardAction>
       </CardHeader>
@@ -179,7 +179,7 @@ export function RankTrackingDomainList({
             variant="plain"
             icon={Globe}
             title="No tracked domains yet"
-            description="Add a domain to start monitoring keyword rankings over time."
+            description="Choose the website, keywords, location and device you want to track. Adding a website to Uplumo does not start rank checks."
           />
         ) : filteredSummaries.length === 0 ? (
           <EmptyState

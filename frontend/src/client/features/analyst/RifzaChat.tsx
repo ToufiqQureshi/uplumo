@@ -341,7 +341,7 @@ export function RifzaChat({
               rows={2}
               maxLength={MAX_QUESTION}
               value={draft}
-              placeholder="Ask about your rankings, traffic, pages or competitors"
+              placeholder="What changed on my site this week, and what should I check first?"
               className="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm"
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => {

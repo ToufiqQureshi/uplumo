@@ -1,80 +1,40 @@
 import { getIssueDescriptor } from "@/shared/audit-issues";
 import { aiReadiness } from "./aiReadiness";
 
-/** Site Audit's AI readiness (AEO / GEO) summary: score, three areas, fixes. */
+/** Results from this crawl, not a score or evidence of real AI citations. */
 export function AiReadinessCard({
   issueTypes,
-  startedAt,
+  urlsCrawled,
 }: {
   issueTypes: readonly string[];
-  startedAt: string;
+  urlsCrawled: number;
 }) {
-  const result = aiReadiness(issueTypes, startedAt);
-  if (!result) {
-    return (
-      <section className="rounded-xl border bg-card p-5 text-sm">
-        <p className="font-medium">AI readiness (AEO / GEO)</p>
-        <p className="mt-1 text-muted-foreground">
-          Run a new audit to check whether ChatGPT, Gemini and Google AI can
-          read, understand and quote your site.
-        </p>
-      </section>
-    );
-  }
+  const checks = aiReadiness(issueTypes);
+  const findings = checks.filter((check) => check.observed);
   return (
     <section
       aria-labelledby="ai-readiness"
-      className="space-y-4 rounded-xl border bg-card p-5"
+      className="space-y-3 rounded-xl border bg-card p-5"
     >
-      <div>
-        <p className="label-mono text-muted-foreground">
-          AI readiness (AEO / GEO)
-        </p>
-        <h2 id="ai-readiness" className="text-lg font-semibold">
-          Can ChatGPT, Gemini and Google AI cite your site?
-        </h2>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-lg bg-foreground p-4 text-background">
-          <p className="text-xs text-background/70">AI readiness</p>
-          <p className="text-3xl font-semibold tabular-nums">
-            {result.score}/100
-          </p>
-          <p className="text-xs text-background/70">
-            {result.fixes.length === 0
-              ? "Nothing to fix"
-              : `${result.fixes.length} ${result.fixes.length === 1 ? "fix" : "fixes"} below`}
-          </p>
-        </div>
-        {result.groups.map((group) => (
-          <div key={group.group} className="rounded-lg border p-4">
-            <p className="text-xs text-muted-foreground">{group.title}</p>
-            <p
-              className={`text-xl font-semibold ${
-                group.verdict === "Pass"
-                  ? "text-emerald-700 dark:text-emerald-400"
-                  : group.verdict === "Weak"
-                    ? "text-red-700 dark:text-red-400"
-                    : "text-amber-700 dark:text-amber-400"
-              }`}
-            >
-              {group.verdict}
-            </p>
-          </div>
-        ))}
-      </div>
-      {result.fixes.length > 0 ? (
+      <h2 id="ai-readiness" className="text-lg font-semibold">
+        AI search findings
+      </h2>
+      <p className="text-sm text-muted-foreground">
+        {urlsCrawled} {urlsCrawled === 1 ? "URL" : "URLs"} crawled. This report
+        lists problems recorded during the crawl, not whether AI mentioned you.
+        Checks without recorded evidence have no pass or fail result.
+      </p>
+      {findings.length === 0 ? (
+        <p className="text-sm">No AI search issues were recorded.</p>
+      ) : (
         <ol className="divide-y rounded-lg border">
-          {result.fixes.map((fix) => {
-            const descriptor = getIssueDescriptor(fix.issue);
+          {findings.map((check) => {
+            const descriptor = getIssueDescriptor(check.issue);
             return (
-              <li key={fix.issue} className="p-4">
+              <li key={check.issue} className="p-3">
                 <details>
                   <summary className="cursor-pointer font-medium">
-                    {descriptor?.title ?? fix.label}
-                    <span className="ml-2 text-xs font-normal text-muted-foreground">
-                      +{fix.weight} points
-                    </span>
+                    {check.label}
                   </summary>
                   {descriptor ? (
                     <div className="mt-2 space-y-2 text-sm">
@@ -89,18 +49,18 @@ export function AiReadinessCard({
             );
           })}
         </ol>
-      ) : null}
-      <ul className="grid gap-1 text-sm sm:grid-cols-2">
-        {result.checks.map((check) => (
-          <li key={check.issue}>
-            <span aria-hidden="true">{check.passed ? "✓" : "✗"}</span>{" "}
-            <span className="sr-only">
-              {check.passed ? "Passed:" : "Failed:"}
-            </span>
-            {check.label}
-          </li>
-        ))}
-      </ul>
+      )}
+      <details className="text-sm text-muted-foreground">
+        <summary className="cursor-pointer">What this crawl recorded</summary>
+        <ul className="mt-2 space-y-1">
+          {checks.map((check) => (
+            <li key={check.issue}>
+              {check.label}:{" "}
+              {check.observed ? "Finding recorded" : "Not confirmed"}
+            </li>
+          ))}
+        </ul>
+      </details>
     </section>
   );
 }

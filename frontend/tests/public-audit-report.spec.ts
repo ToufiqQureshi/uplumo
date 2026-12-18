@@ -45,7 +45,7 @@ for (const width of [390, 1280]) {
       await route.fulfill({ response: shell });
     });
     await page.goto("/r/audit/test-token");
-    const last = page.getByText("No problems found");
+    const last = page.getByText("Checks with no findings");
     await expect(page.getByText("Issue 0", { exact: true })).toBeVisible();
     await expect(last).not.toBeInViewport();
     await page.mouse.move(width / 2, 400);

@@ -4,13 +4,10 @@
 <div class="dots">
 <div class="wrap hero fa-hero">
 <span class="sticker">Free · no sign-up</span>
-{{if eq .Path "/free-aeo-audit"}}
-<h1>Free <em>AEO audit</em></h1>
-<p class="lead">Check how ready any page is for AI search: ChatGPT, Perplexity, Claude and Google AI Overviews. See your AEO score, what is wrong, why it matters and exactly how to fix it.</p>
-{{else}}
-<h1>Free <em>SEO audit</em></h1>
-<p class="lead">Check how well any page is built for Google in about 10 seconds. See your SEO score, what is wrong, why it matters and exactly how to fix it.</p>
-{{end}}
+{{$aeo := eq .Path "/free-aeo-audit"}}
+<h1>Free <em id="audit-heading-kind">{{if $aeo}}AEO{{else}}SEO{{end}} audit</em></h1>
+<p id="audit-intro-seo" class="lead"{{if $aeo}} hidden{{end}}>See what could stop Google from reading one page, and which fixes to start with.</p>
+<p id="audit-intro-aeo" class="lead"{{if not $aeo}} hidden{{end}}>See what makes one page easier for AI assistants to read and cite. This does not look up your brand in AI answers.</p>
 {{template "audit-form" .}}
 </div>
 </div>

@@ -7,7 +7,7 @@ import (
 )
 
 // aiCrawler is a user agent an AI assistant uses to read a site. Blocking one
-// in robots.txt keeps that assistant from quoting or linking the site.
+// in robots.txt prevents crawling under that rule, not every possible citation.
 type aiCrawler struct {
 	token  string // robots.txt user-agent token, lower case
 	name   string // what the customer sees
@@ -52,13 +52,17 @@ const maxLLMsTxtBytes = 64 * 1024
 // blockedAICrawlers lists the AI crawlers robots.txt keeps off the home page.
 // A missing robots.txt (nil) blocks nothing.
 func blockedAICrawlers(origin string, robotsText *string) []string {
+	return blockedAICrawlersForPage(origin, origin+"/", robotsText)
+}
+
+func blockedAICrawlersForPage(origin, pageURL string, robotsText *string) []string {
 	if robotsText == nil {
 		return nil
 	}
 	groups, _ := parseRobotsGroups(*robotsText, origin)
 	var blocked []string
 	for _, crawler := range aiCrawlers {
-		if !robotsAllowed(origin+"/", selectRobotsRules(groups, crawler.token)) {
+		if !robotsAllowed(pageURL, selectRobotsRules(groups, crawler.token)) {
 			blocked = append(blocked, crawler.name)
 		}
 	}

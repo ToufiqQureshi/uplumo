@@ -3,7 +3,7 @@
 <a role="tab" id="tab-seo" class="fa-tab" href="/free-seo-audit" data-kind="seo" aria-selected="{{if eq . "seo"}}true{{else}}false{{end}}" aria-controls="audit-result">SEO audit</a>
 <a role="tab" id="tab-aeo" class="fa-tab" href="/free-aeo-audit" data-kind="aeo" aria-selected="{{if eq . "aeo"}}true{{else}}false{{end}}" aria-controls="audit-result">AEO audit</a>
 </div>
-<p class="note fa-tabs-note">{{if eq . "aeo"}}AEO checks how ready this page is for AI assistants to read, trust and quote.{{else}}SEO checks how well Google can crawl, index and read this page.{{end}}</p>
+<p id="audit-tab-note" class="note fa-tabs-note">{{if eq . "aeo"}}AEO checks AI crawler access and whether this page has clear, citable answers.{{else}}SEO checks how easily Google can crawl and read this page.{{end}}</p>
 {{end}}
 
 {{define "audit-form"}}
@@ -31,7 +31,7 @@
 <p class="note">SEO: how Google reads the page. AEO: how ChatGPT and AI Overviews read and quote it. One page · no sign-up</p>
 {{end}}
 
-{{define "audit-status"}}<span class="fa-pill {{.}}">{{if eq . "fail"}}Fix{{else if eq . "warn"}}Improve{{else if eq . "pass"}}Good{{else}}Note{{end}}</span>{{end}}
+{{define "audit-status"}}<span class="fa-pill {{.}}">{{if eq . "fail"}}Fix{{else if eq . "warn"}}Improve{{else if eq . "pass"}}Good{{else}}Not scored{{end}}</span>{{end}}
 
 {{define "audit-error"}}
 <div class="fa-card fa-error" role="alert">
@@ -65,13 +65,14 @@
 <p class="eyebrow">{{.KindName}} score: {{.Grade}}</p>
 <h2 id="fa-title">{{.Host}}</h2>
 <p class="fa-url mono">{{.Report.URL}}</p>
-<p class="fa-counts"><span class="fail">{{.Fails}} to fix</span><span class="warn">{{.Warns}} to improve</span><span class="pass">{{.Passes}} passed</span></p>
-<p class="note fa-honest">{{.Honest}}</p>
-<p class="note">Checked {{.Report.CheckedAt.Format "2 Jan 2006, 15:04 UTC"}} · HTTP {{.Report.StatusCode}} · {{.Report.WordCount}} words · {{.Report.ResponseMs}} ms</p>
+<p class="note"><strong>1 URL checked</strong> · Not a site-wide grade</p>
+<p class="fa-counts"><span class="fail">{{.Fails}} to fix</span><span class="warn">{{.Warns}} to improve</span><span class="pass">{{.Passes}} passed</span>{{if .Unscored}} · {{.Unscored}} not scored{{end}}</p>
+<p class="note fa-honest">{{.Honest}} The score uses only checks with a result.</p>
+<p class="note">Checked {{.Report.CheckedAt.Format "2 Jan 2006, 15:04 UTC"}} · HTTP {{.Report.StatusCode}} · {{.Report.WordCount}} words · {{.Report.ResponseMs}} ms server response</p>
 </div>
-<ul class="fa-bars">
-{{range .Groups}}<li><a href="#fa-{{.ID}}"><span>{{.Name}}</span><span class="mono">{{.Score}}</span></a><i><b class="{{.Tone}}" style="width:{{.Score}}%"></b></i></li>{{end}}
-</ul>
+{{with .FieldSpeed}}
+<p class="note"><strong>Real-visitor speed:</strong> {{.Found}} The other speed checks are page signals, not a speed test.</p>
+{{end}}
 </article>
 
 {{if .Report.Caps}}
@@ -80,12 +81,6 @@
 <ul>{{range .Report.Caps}}<li>{{.}}</li>{{end}}</ul>
 </div>
 {{end}}
-
-<div class="fa-actions no-print">
-<button type="button" class="btn btn-ghost" data-print-report>Download PDF</button>
-<a class="btn btn-ghost" href="{{.DocxHref}}" download>Download Word (.docx)</a>
-<p class="note">PDF opens your browser's print window: choose "Save as PDF".</p>
-</div>
 
 {{if .Priorities}}
 <section class="fa-card" aria-labelledby="fa-first">
@@ -97,28 +92,14 @@
 </section>
 {{end}}
 
-<section class="fa-offers no-print" aria-labelledby="fa-more">
-<div class="section-head"><p class="eyebrow">Go further</p><h3 id="fa-more">Tools that fix and track what this audit found</h3></div>
-<div class="fa-offer-grid">
-{{range .Offers}}
-<article class="card fa-offer">
-<p class="eyebrow faint">{{.Eyebrow}}</p>
-<h4>{{.Title}}</h4>
-<p>{{.Body}}</p>
-<p class="fa-price">{{.Price}}</p>
-<div class="fa-offer-cta"><a class="btn btn-sm" href="{{$.SignUp}}" data-uplumo-event="{{.Event}}">Start free</a><a class="link-more" href="{{.Learn}}">Learn more</a></div>
-</article>
-{{end}}
-</div>
-</section>
-
+<h3>All checks</h3>
 {{range .Groups}}
 <section class="fa-card fa-group" id="fa-{{.ID}}" aria-labelledby="fa-h-{{.ID}}">
-<div class="fa-group-head"><h3 id="fa-h-{{.ID}}">{{.Name}}</h3><span class="fa-group-score {{.Tone}} mono">{{.Score}}/100</span></div>
+<div class="fa-group-head"><h3 id="fa-h-{{.ID}}">{{.Name}}</h3>{{if .ShowScore}}<span class="fa-group-score {{.Tone}} mono">{{.Score}}/100</span>{{end}}</div>
 <p class="note">{{.Passed}} passed · {{.Issues}} to fix or improve</p>
 <div class="fa-checks">
 {{range .Checks}}
-<details class="fa-check"{{if eq .Status "fail"}} open{{end}}>
+<details class="fa-check">
 <summary>{{template "audit-status" .Status}}<span class="fa-check-title">{{.Title}}</span><span class="fa-found">{{.Found}}</span></summary>
 <div class="fa-check-body">
 <p><b>Why it matters:</b> {{.Why}}</p>
@@ -130,10 +111,20 @@
 </section>
 {{end}}
 
+<div class="fa-actions no-print">
+<button type="button" class="btn btn-ghost" data-print-report>Download PDF</button>
+<a class="btn btn-ghost" href="{{.DocxHref}}" download>Download Word (.docx)</a>
+<p class="note">PDF opens your browser's print window: choose "Save as PDF".</p>
+</div>
+
 <div class="fa-card fa-end no-print">
-<h3>Fixed something? Check again tomorrow, or audit another page.</h3>
-<p>Results are kept for 24 hours. Create a free account to audit your site, track AI answers and rankings in one place.</p>
-<div class="cta-row"><a class="btn" href="{{.SignUp}}" data-uplumo-event="free_audit_signup">Create free account →</a><a class="btn btn-ghost" href="#audit-form">Audit another page</a></div>
+{{range .Offers}}
+<h3>{{.Title}}</h3>
+<p>{{.Body}}</p>
+<p class="note">{{.Price}}</p>
+<p><a class="btn" href="{{.Learn}}" data-uplumo-event="{{.Event}}">See how it works</a></p>
+{{end}}
+<p class="note">This result is kept for 24 hours. <a href="#audit-form">Check another page</a>.</p>
 </div>
 <p class="print-only fa-print-foot">Prepared by Uplumo · uplumo.com</p>
 {{end}}

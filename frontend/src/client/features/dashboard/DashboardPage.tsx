@@ -152,7 +152,7 @@ export function DashboardPage({ projectId }: { projectId: string }) {
       <div className="mx-auto flex max-w-7xl flex-col gap-5">
         <PageHeader
           title={activation.domain ?? "Dashboard"}
-          description="Your traffic, AI visibility and site health in one place."
+          description="Start with a check below, or pick up from your latest results."
           actions={
             <DashboardCustomize
               cards={layout}
@@ -189,7 +189,11 @@ export function DashboardPage({ projectId }: { projectId: string }) {
           same height. */}
         <div className="grid gap-5 lg:grid-cols-2">
           {cards.map((card) => (
-            <div key={card.id} data-dashboard-card={card.id}>
+            <div
+              key={card.id}
+              data-dashboard-card={card.id}
+              className="empty:hidden"
+            >
               {card.node}
             </div>
           ))}

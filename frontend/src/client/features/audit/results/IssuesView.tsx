@@ -350,9 +350,12 @@ function IssueRow({
         <span className="text-xs tabular-nums text-muted-foreground shrink-0">
           {group.issues.length === 0
             ? `${ignoredIssues.length} ignored`
-            : scopeLabel(issueScope(group.issues, pages.length), {
-                seenOn: false,
-              })}
+            : group.issueType === "ai-crawlers-blocked" ||
+                group.issueType === "ai-training-bots-blocked"
+              ? "robots.txt"
+              : scopeLabel(issueScope(group.issues, pages.length), {
+                  seenOn: false,
+                })}
         </span>
         <ChevronRight
           className={`size-4 shrink-0 text-muted-foreground transition-transform ${

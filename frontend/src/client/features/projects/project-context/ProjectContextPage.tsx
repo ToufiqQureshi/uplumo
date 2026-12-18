@@ -67,9 +67,9 @@ export function ProjectContextPage({ projectId }: { projectId: string }) {
         // draft, open form, or edit state can carry over to another project.
         <div key={projectId} className="space-y-8">
           <p className="text-sm text-muted-foreground">
-            What Claude Code and any other connected MCP client know about this
-            project. They read it before they work and write back what they
-            learn, so correct anything that looks wrong.
+            Tell Uplumo what your business does, who you want to reach and what
+            you want to improve. Connected assistants use these details. Edit
+            anything they got wrong.
           </p>
 
           <ProseSections
@@ -160,7 +160,7 @@ function ProseSections({
           size="sm"
           icon={null}
           title="Nothing written down yet"
-          description="Fill in what you can — or ask your agent to draft it from your site and confirm what it got right."
+          description="Start with what you sell and who it is for. Add goals and preferences when you know them."
         />
       ) : null}
 

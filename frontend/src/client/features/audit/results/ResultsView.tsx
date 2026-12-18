@@ -93,7 +93,7 @@ export function ResultsView({
 
   const tabs = (
     <ResultsHeader
-      issueCount={issues.length}
+      issueTypeCount={new Set(issues.map((issue) => issue.issueType)).size}
       pageCount={pages.length}
       lighthouseCount={lighthouse.length}
       hasPerformanceTab={hasPerformanceTab}
@@ -194,6 +194,9 @@ export function ResultsView({
           tabs={tabs}
         />
       )}
+      {activeTab === "issues" && (
+        <OffPageCard projectId={projectId} startUrl={audit.startUrl} />
+      )}
       {activeTab === "pages" && (
         <PagesTable
           pages={pages}
@@ -214,7 +217,7 @@ export function ResultsView({
       {activeTab === "issues" && hasFullCoverage && (
         <AiReadinessCard
           issueTypes={data.issues.map((issue) => issue.issueType)}
-          startedAt={audit.startedAt}
+          urlsCrawled={audit.pagesCrawled}
         />
       )}
       {activeTab === "issues" && (
@@ -268,7 +271,7 @@ function useResultStats(
 }
 
 function ResultsHeader({
-  issueCount,
+  issueTypeCount,
   pageCount,
   lighthouseCount,
   hasPerformanceTab,
@@ -276,7 +279,7 @@ function ResultsHeader({
   onTabChange,
   onExport,
 }: {
-  issueCount: number;
+  issueTypeCount: number;
   pageCount: number;
   lighthouseCount: number;
   hasPerformanceTab: boolean;
@@ -285,7 +288,7 @@ function ResultsHeader({
   onExport: (format: "csv" | "json" | "sheets") => void;
 }) {
   const tabs: Array<{ tab: ResultsTab; label: string }> = [
-    { tab: "issues", label: `Issues (${issueCount})` },
+    { tab: "issues", label: `Issues (${issueTypeCount})` },
     { tab: "pages", label: `Pages (${pageCount})` },
     ...(hasPerformanceTab
       ? [

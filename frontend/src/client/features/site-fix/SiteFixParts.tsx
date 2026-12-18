@@ -47,11 +47,13 @@ export function PageEditor({
   page,
   ranges,
   platformName,
+  confirmSave,
 }: {
   projectId: string;
   page: FixPage;
   ranges: Ranges;
   platformName: string;
+  confirmSave: () => boolean;
 }) {
   const client = useQueryClient();
   const [title, setTitle] = useState(page.seoTitle || page.title);
@@ -120,7 +122,9 @@ export function PageEditor({
       ) : null}
       <Button
         disabled={!changes || apply.isPending}
-        onClick={() => apply.mutate()}
+        onClick={() => {
+          if (confirmSave()) apply.mutate();
+        }}
       >
         Save to {platformName}
       </Button>
@@ -128,7 +132,13 @@ export function PageEditor({
   );
 }
 
-export function FixHistory({ projectId }: { projectId: string }) {
+export function FixHistory({
+  projectId,
+  confirmUndo,
+}: {
+  projectId: string;
+  confirmUndo: () => boolean;
+}) {
   const client = useQueryClient();
   const history = useQuery({
     queryKey: siteFixKeys.history(projectId),
@@ -177,7 +187,9 @@ export function FixHistory({ projectId }: { projectId: string }) {
                   size="sm"
                   variant="outline"
                   disabled={undo.isPending}
-                  onClick={() => undo.mutate(fix.id)}
+                  onClick={() => {
+                    if (confirmUndo()) undo.mutate(fix.id);
+                  }}
                 >
                   Undo
                 </Button>

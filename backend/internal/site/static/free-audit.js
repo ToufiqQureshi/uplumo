@@ -56,7 +56,18 @@
       tab.setAttribute("aria-selected", tab.getAttribute("data-kind") === next ? "true" : "false");
     });
     form.setAttribute("action", next === "aeo" ? "/free-aeo-audit" : "/free-seo-audit");
-    button.textContent = "Run " + (next === "aeo" ? "AEO" : "SEO") + " audit →";
+    var label = (next === "aeo" ? "AEO" : "SEO") + " audit";
+    button.textContent = "Run " + label + " →";
+    var heading = document.getElementById("audit-heading-kind");
+    var seoIntro = document.getElementById("audit-intro-seo");
+    var aeoIntro = document.getElementById("audit-intro-aeo");
+    if (heading) heading.textContent = label;
+    if (seoIntro) seoIntro.hidden = next !== "seo";
+    if (aeoIntro) aeoIntro.hidden = next !== "aeo";
+    var note = document.getElementById("audit-tab-note");
+    if (note) note.textContent = next === "aeo"
+      ? "AEO checks AI crawler access and whether this page has clear, citable answers."
+      : "SEO checks how easily Google can crawl and read this page.";
   }
 
   function showURL(replace) {

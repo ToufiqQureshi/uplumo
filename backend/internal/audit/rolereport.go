@@ -94,13 +94,17 @@ var severityRank = map[IssueSeverity]int{SeverityCritical: 0, SeverityWarning: 1
 
 // BuildRoleReport creates a role-specific report from full audit results.
 func BuildRoleReport(results ResultsPayload, role Role) RoleReport {
+	return buildRoleReport(results, role, nil)
+}
+
+func buildRoleReport(results ResultsPayload, role Role, ignored []IgnoredIssue) RoleReport {
 	audit := RoleReportAudit{
 		ID: results.Audit.ID, StartURL: results.Audit.StartURL, StartedAt: results.Audit.StartedAt,
 		CompletedAt: results.Audit.CompletedAt, PagesCrawled: results.Audit.PagesCrawled, Status: results.Audit.Status,
 	}
 
 	byType := map[IssueType][]IssueRecord{}
-	for _, issue := range results.Issues {
+	for _, issue := range withoutIgnored(results.Issues, ignored) {
 		if it := IssueType(issue.IssueType); hasRole(it, role) {
 			byType[it] = append(byType[it], issue)
 		}
@@ -145,7 +149,7 @@ func BuildRoleReport(results ResultsPayload, role Role) RoleReport {
 		reportIssues = append(reportIssues, item)
 	}
 
-	report := RoleReport{Role: role, Audit: audit, Summary: summary, Issues: reportIssues, Passed: passedChecks(results, role, byType), PageSpeed: []RoleReportPageSpeed{}}
+	report := RoleReport{Role: role, Audit: audit, Summary: summary, Issues: reportIssues, Passed: passedChecks(results, role), PageSpeed: []RoleReportPageSpeed{}}
 	if role == RoleDeveloper {
 		report.PageSpeed = pageSpeedFor(results.Lighthouse)
 	}
@@ -204,15 +208,19 @@ func evidenceFor(issues []IssueRecord) []RoleReportEvidence {
 // passedChecks lists the role's checks that ran in this audit and found
 // nothing. A check that did not run, or could not apply, is never listed:
 // claiming it passed would be false comfort.
-func passedChecks(results ResultsPayload, role Role, found map[IssueType][]IssueRecord) []string {
+func passedChecks(results ResultsPayload, role Role) []string {
 	passed := []string{}
 	if results.Audit.Status != "completed" || results.Audit.PagesCrawled == 0 {
 		return passed
 	}
 	cov := newCoverage(results)
+	found := make(map[IssueType]bool)
+	for _, issue := range results.Issues {
+		found[IssueType(issue.IssueType)] = true
+	}
 	seen := map[string]bool{}
 	for it, roles := range roleMap {
-		if !slices.Contains(roles, role) || len(found[it]) > 0 || !cov.ran(it) {
+		if !slices.Contains(roles, role) || found[it] || !cov.ran(it) {
 			continue
 		}
 		if title := issueRegistry[it].Title; !seen[title] {
@@ -286,7 +294,8 @@ func (c coverage) ran(it IssueType) bool {
 	case it == IssueHostNotRedirected, it == IssueHTTPNotRedirected,
 		// Audits saved before these checks have no rows for them either, so
 		// "none found" cannot be told from "never checked".
-		it == IssueMissingOpenGraph, it == IssueInvalidStructuredData:
+		it == IssueMissingOpenGraph, it == IssueInvalidStructuredData,
+		it == IssueAICrawlersBlocked, it == IssueAITrainingBotsBlocked:
 		// A skipped or failed probe reports nothing, which is not a pass.
 		return false
 	case slices.Contains(graphChecks, it):

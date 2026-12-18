@@ -299,7 +299,7 @@ type Facts = {
 
 type Evidence = Omit<QuestionInsight, "reasons" | "actions">;
 
-/** Why AI answered as it did: each line is a fact from the saved answers. */
+/** Observations from saved answers, not a reason the model chose a source. */
 function whyLines(q: Evidence, f: Facts): Reason[] {
   const reasons: Reason[] = [];
   if (f.named.length) {
@@ -352,7 +352,7 @@ function ownSiteLine(q: Evidence, f: Facts): Reason[] {
     return [
       {
         tone: "bad",
-        text: `AI found your page “${f.ownFound[0].title || f.ownFound[0].url}” while searching but did not use it in the answer.`,
+        text: `“${f.ownFound[0].title || f.ownFound[0].url}” appeared in the returned search results but was not cited in the saved answers.`,
       },
     ];
   }
@@ -361,7 +361,7 @@ function ownSiteLine(q: Evidence, f: Facts): Reason[] {
     return [
       {
         tone: "bad",
-        text: `${engineList(q.searchedEngines)} searched the web for this question, and none of the ${q.pages.length} pages it found was on ${f.domain}.`,
+        text: `${engineList(q.searchedEngines)} reported a web search for this question. None of the ${q.pages.length} pages returned was on ${f.domain}.`,
       },
     ];
   }
@@ -375,22 +375,22 @@ function nextSteps(q: Evidence, f: Facts): QuestionAction[] {
     actions.push({
       kind: "improve",
       title: "Keep this page up to date",
-      detail: `${engineList(f.named)} quotes it for this question.`,
+      detail: `${engineList(f.named)} cited this page for this question.`,
       url: f.ownCited[0].url,
     });
   } else if (f.ownFound.length) {
     actions.push({
       kind: "improve",
       title: "Make this page answer the question directly",
-      detail: `AI found “${f.ownFound[0].title || f.ownFound[0].url}” but did not use it. Put a direct answer to the question in its first lines.`,
+      detail: `“${f.ownFound[0].title || f.ownFound[0].url}” appeared in the returned results without a citation. Try putting a direct answer near the top.`,
       url: f.ownFound[0].url,
     });
   } else {
     actions.push({
       kind: "write",
-      title: "Write a page that answers this question",
+      title: "Check whether an existing page answers this question",
       detail:
-        "AI had no page of yours to quote. Answer the question in the first lines, then cover what the pages AI cited cover.",
+        "No page from your site was cited or returned for this saved result. Update a relevant page if you have one, or write a new answer if you don’t.",
       keyword: q.prompt.trim().slice(0, 200),
     });
   }

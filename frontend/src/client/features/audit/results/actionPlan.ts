@@ -136,6 +136,8 @@ export function buildActionPlan(
   return sort(
     items,
     (a, b) =>
+      Number(b.issueType === "ai-crawlers-blocked") -
+        Number(a.issueType === "ai-crawlers-blocked") ||
       b.score - a.score ||
       SEVERITY_WEIGHT[b.severity] - SEVERITY_WEIGHT[a.severity] ||
       a.title.localeCompare(b.title),

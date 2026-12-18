@@ -111,3 +111,14 @@ it("shows at most the plan size, and nothing for an empty audit", () => {
     "1 page",
   );
 });
+
+it("does not bury an AI search crawler block below minor issues on many URLs", () => {
+  const plan = buildActionPlan(
+    [
+      ...pages(30).map((url) => issue("images-missing-alt", url)),
+      issue("ai-crawlers-blocked", "https://shop.example/robots.txt"),
+    ],
+    30,
+  );
+  expect(plan[0]?.issueType).toBe("ai-crawlers-blocked");
+});

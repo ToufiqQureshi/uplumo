@@ -71,7 +71,7 @@ func aeoChecks(snap PageSnapshot) []PageCheck {
 	add := func(check PageCheck) { checks = append(checks, check) }
 
 	// AI access.
-	add(aiCrawlerCheck(snap.Origin, snap.Robots))
+	add(aiCrawlerCheck(snap.Origin, snap.URL, snap.Robots))
 	add(noJavaScriptCheck(page))
 	add(snippetCheck(ai))
 	add(hiddenInstructionsCheck(ai))
@@ -106,11 +106,15 @@ func ScoreAEO(snap PageSnapshot) PageReport {
 
 // aiCrawlerCheck is critical when an AI search crawler is blocked. Blocking
 // training-only crawlers is a choice and is shown as information.
-func aiCrawlerCheck(origin string, robots *string) PageCheck {
+func aiCrawlerCheck(origin, pageURL string, robots *string) PageCheck {
 	c := newCheck("ai-crawlers", aeoAccess, sevCritical, "AI crawlers allowed",
-		"ChatGPT, Perplexity, Claude and Copilot can only cite pages their crawlers may read.")
+		"These are the rules AI search and browsing bots see for this URL, not a live test of those bots.")
+	if robots == nil {
+		c.set(CheckInfo, "Not checked: we could not read robots.txt.", "")
+		return c
+	}
 	var search, training []string
-	for _, crawler := range blockedAICrawlers(origin, robots) {
+	for _, crawler := range blockedAICrawlersForPage(origin, pageURL, robots) {
 		if IsAISearchBot(crawler) {
 			search = append(search, crawler)
 		} else {
@@ -122,9 +126,9 @@ func aiCrawlerCheck(origin string, robots *string) PageCheck {
 		c.set(CheckFail, "robots.txt blocks: "+strings.Join(search, ", ")+".",
 			"Remove the Disallow rules for these user agents in robots.txt, and check your firewall does not block them.")
 	case len(training) > 0:
-		c.set(CheckInfo, "AI search crawlers may read the site. Training-only crawlers are blocked ("+strings.Join(training, ", ")+"); that is a choice, not an error.", "")
+		c.set(CheckInfo, "No AI search crawler block for this page in robots.txt. Training-only crawlers are blocked ("+strings.Join(training, ", ")+"); that is a choice, not an error.", "")
 	default:
-		c.set(CheckPass, "robots.txt lets the AI search crawlers in.", "")
+		c.set(CheckPass, "robots.txt does not block these AI search crawlers on this page.", "")
 	}
 	return c
 }

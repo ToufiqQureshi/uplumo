@@ -163,3 +163,27 @@ func TestAEOReportFragmentSaysItsOwnThing(t *testing.T) {
 		t.Errorf("AEO fragment says SEO score")
 	}
 }
+
+func TestAuditReportDoesNotPassUnmeasuredSpeed(t *testing.T) {
+	site, err := New(&url.URL{Scheme: "https", Host: "uplumo.com"}, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := audit.PageReport{Kind: audit.KindSEO, URL: "https://shop.example/", Reachable: true, Score: 98,
+		Categories: []audit.CategoryScore{{ID: audit.CategoryPerformance, Name: "Performance and mobile", Score: 100, Passed: 1}},
+		Checks: []audit.PageCheck{
+			{ID: "core-web-vitals", Category: audit.CategoryPerformance, Status: audit.CheckInfo, Found: "Not enough real Chrome visitors to measure this page."},
+			{ID: "viewport", Category: audit.CategoryPerformance, Status: audit.CheckPass, Found: "Viewport configured."},
+		}}
+	rec := httptest.NewRecorder()
+	site.ServeAuditReport(rec, httptest.NewRequestWithContext(context.Background(), "GET", "/free-seo-audit/report", nil), report)
+	body := rec.Body.String()
+	for _, want := range []string{"1 URL checked", "1 not scored", "Real-visitor speed:", "Not enough real Chrome visitors", "Page speed and mobile checks"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if strings.Contains(body, "100/100") || strings.Index(body, "All checks") > strings.Index(body, "Audit every page of your site") {
+		t.Fatal("unmeasured speed or a recommendation before the evidence")
+	}
+}
