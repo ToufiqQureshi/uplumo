@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/auth"
+	"github.com/toufiqqureshi/uplumo/backend/internal/platform/adksession"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/openrouter"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/spend"
 )
@@ -149,7 +150,7 @@ func TestRifzaAnswersFromTheWebsitesDataOnRifzaCredits(t *testing.T) {
 	if !strings.Contains(c.llm.reqs[0].Messages[0].Content, "Acme") || c.llm.reqs[0].Model != DefaultChatModel || c.llm.reqs[0].Provider.DataCollection != "deny" {
 		t.Fatalf("first request = %+v", c.llm.reqs[0])
 	}
-	turns, err := c.svc.Turns(t.Context(), c.org, c.project)
+	turns, _, err := c.svc.Turns(t.Context(), c.org, c.project, "")
 	if err != nil || len(turns) != 1 || turns[0].Answer != turn.Answer {
 		t.Fatalf("turns = %+v, %v", turns, err)
 	}
@@ -179,9 +180,27 @@ func TestAnAnswerBuysAtMostThreeLookupsWithBoundedRequests(t *testing.T) {
 		),
 		openrouter.Result{Text: "Here is what I found.", Usage: openrouter.Usage{CostUSD: 0.001}},
 	)
-	turn, err := c.ask(t, "k1", "Research my market", false)
+	// Nothing paid is bought before the owner says yes (owner, 17 Dec 2026).
+	waiting, err := c.ask(t, "k1", "Research my market", false)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if waiting.Status != TurnWaiting || waiting.Approval == nil || len(waiting.Approval.Lookups) != 4 || len(c.dfs.paths) != 0 {
+		t.Fatalf("turn = %+v, lookups bought %v", waiting, c.dfs.paths)
+	}
+	if l := waiting.Approval.Lookups[0]; l.Tool != "keyword_metrics" || l.MaxCredits <= 0 || !strings.Contains(l.Label, "a, b, c") || strings.Contains(l.Label, "k, l") {
+		t.Fatalf("first lookup = %+v", l)
+	}
+	if waiting.Approval.MaxCredits < waiting.Approval.Lookups[0].MaxCredits {
+		t.Fatalf("total = %d", waiting.Approval.MaxCredits)
+	}
+	turns, _, _ := c.svc.Turns(t.Context(), c.org, c.project, "")
+	if len(turns) != 1 || turns[0].Status != TurnWaiting || turns[0].Approval == nil {
+		t.Fatalf("stored turn = %+v", turns)
+	}
+	turn, err := c.svc.Approve(t.Context(), c.org, c.project, c.user, waiting.ID, true)
+	if err != nil || turn.Status != "done" || turn.Answer != "Here is what I found." {
+		t.Fatalf("approved = %+v, %v", turn, err)
 	}
 	if len(c.dfs.paths) != 3 {
 		t.Fatalf("lookups = %v, want 3", c.dfs.paths)
@@ -199,15 +218,40 @@ func TestAnAnswerBuysAtMostThreeLookupsWithBoundedRequests(t *testing.T) {
 	if !strings.Contains(c.dfs.bodies[1], `"target":"acme.com"`) || !strings.Contains(c.dfs.bodies[1], `"limit":10`) {
 		t.Fatalf("competitors body = %s", c.dfs.bodies[1])
 	}
-	results := c.llm.reqs[1].Messages
-	if out := results[len(results)-1].Content; !strings.Contains(out, "Not bought") {
-		t.Fatalf("fourth lookup output = %q, want refused", out)
+	var refused bool
+	for _, m := range c.llm.reqs[len(c.llm.reqs)-1].Messages {
+		if m.Role == "tool" && strings.Contains(m.Content, "Not bought") {
+			refused = true
+		}
+		if strings.Contains(m.Content, "secret") {
+			t.Fatal("unneeded provider fields reached the model")
+		}
 	}
-	if strings.Contains(results[len(results)-4].Content, "secret") {
-		t.Fatal("unneeded provider fields reached the model")
+	if !refused || len(turn.Tools) != 3 {
+		t.Fatalf("fourth lookup not refused, tools = %v", turn.Tools)
 	}
-	if len(turn.Tools) != 3 {
-		t.Fatalf("tools = %v", turn.Tools)
+	// A second click finds nothing waiting and buys nothing more.
+	if _, err := c.svc.Approve(t.Context(), c.org, c.project, c.user, waiting.ID, true); !errors.Is(err, ErrTurnNotWaiting) || len(c.dfs.paths) != 3 {
+		t.Fatalf("second approve = %v, lookups %d", err, len(c.dfs.paths))
+	}
+}
+
+func TestNotNowAnswersWithoutBuying(t *testing.T) {
+	c := newChatEnv(t,
+		askTools(toolCall("google_results", `{"keyword":"best mugs"}`)),
+		openrouter.Result{Text: "Without live data: start with your pricing page.", Usage: openrouter.Usage{CostUSD: 0.001}},
+	)
+	waiting, err := c.ask(t, "k1", "Who ranks for best mugs?", false)
+	if err != nil || waiting.Status != TurnWaiting {
+		t.Fatalf("turn = %+v, %v", waiting, err)
+	}
+	turn, err := c.svc.Approve(t.Context(), c.org, c.project, c.user, waiting.ID, false)
+	if err != nil || turn.Status != "done" || len(c.dfs.paths) != 0 {
+		t.Fatalf("declined = %+v, %v, lookups %v", turn, err, c.dfs.paths)
+	}
+	// Another website's turn is not this one's to approve.
+	if _, err := c.svc.Approve(t.Context(), c.org, "someone-else", c.user, waiting.ID, true); err == nil {
+		t.Fatal("approved a turn through another website")
 	}
 }
 
@@ -220,7 +264,7 @@ func TestOutOfRifzaCreditsAsksBeforeUsingThePlans(t *testing.T) {
 	if c.llm.calls() != 0 {
 		t.Fatal("the model was called without credits")
 	}
-	turns, _ := c.svc.Turns(t.Context(), c.org, c.project)
+	turns, _, _ := c.svc.Turns(t.Context(), c.org, c.project, "")
 	if len(turns) != 1 || turns[0].Status != "failed" || !strings.Contains(turns[0].Error, "GrowMy credits") {
 		t.Fatalf("failed turn = %+v", turns)
 	}
@@ -315,11 +359,102 @@ func TestChatRoutes(t *testing.T) {
 	if rec := post("chat/ask", `{"question":"more","idempotencyKey":"r2"}`); rec.Code != http.StatusPaymentRequired || !strings.Contains(rec.Body.String(), "rifza_credits") {
 		t.Fatalf("out of GrowMy credits = %d %s", rec.Code, rec.Body)
 	}
-	if rec := post("chat/clear", `{}`); rec.Code != http.StatusOK {
-		t.Fatalf("clear = %d %s", rec.Code, rec.Body)
+	first, _, _ := c.svc.Turns(t.Context(), c.org, c.project, "")
+	if rec := post("chat/clear", `{}`); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"chatId":"cht_`) {
+		t.Fatalf("new chat = %d %s", rec.Code, rec.Body)
 	}
-	if turns, _ := c.svc.Turns(t.Context(), c.org, c.project); len(turns) != 0 {
-		t.Fatalf("turns after clear = %+v", turns)
+	if turns, _, _ := c.svc.Turns(t.Context(), c.org, c.project, ""); len(turns) != 0 {
+		t.Fatalf("turns in the new chat = %+v", turns)
+	}
+	// The earlier chat is kept, never deleted (owner, 17 Dec 2026).
+	rec := post("chat/list", `{}`)
+	if rec.Code != http.StatusOK || strings.Count(rec.Body.String(), `"id":"cht_`) != 2 || !strings.Contains(rec.Body.String(), `"title":"hi"`) {
+		t.Fatalf("chats = %d %s", rec.Code, rec.Body)
+	}
+	chats, err := c.svc.Chats(t.Context(), c.org, c.project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, _, err := c.svc.Turns(t.Context(), c.org, c.project, chats[1].ID)
+	if err != nil || len(old) != len(first) || len(old) == 0 {
+		t.Fatalf("earlier chat = %+v, %v", old, err)
+	}
+	// An unused new chat is reused, so clicks do not pile up empty chats.
+	if rec := post("chat/clear", `{}`); rec.Code != http.StatusOK {
+		t.Fatalf("second new chat = %d", rec.Code)
+	}
+	if again, _ := c.svc.Chats(t.Context(), c.org, c.project); len(again) != 2 {
+		t.Fatalf("chats after a second click = %d", len(again))
+	}
+	// Another website's chat is refused.
+	if _, _, err := c.svc.Turns(t.Context(), c.org, c.project, "cht_not_mine"); !errors.Is(err, ErrChatNotFound) {
+		t.Fatalf("foreign chat = %v", err)
 	}
 	_ = time.Second
+}
+
+// With the Postgres session store, each question keeps its full ADK trace
+// (question, tool call, tool result, answer) under its own session, and the
+// next question starts from the chat's earlier questions and answers only.
+func TestEachAnswerKeepsItsADKSessionInPostgres(t *testing.T) {
+	c := newChatEnv(t,
+		askTools(toolCall("search_console", `{"days":28}`)),
+		openrouter.Result{Text: "Clicks rose.", Usage: openrouter.Usage{CostUSD: 0.001}},
+		openrouter.Result{Text: "Last week was flat.", Usage: openrouter.Usage{CostUSD: 0.001}},
+	)
+	c.svc.Sessions = adksession.New(c.db)
+	first, err := c.ask(t, "k1", "How is my site doing?", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.ask(t, "k2", "And last week?", false); err != nil {
+		t.Fatal(err)
+	}
+	var events int
+	if err := c.db.QueryRow(t.Context(), `SELECT count(*) FROM go_adk_events WHERE app_name = $1 AND user_id = $2 AND session_id = $3`,
+		adkApp, c.project, first.ID).Scan(&events); err != nil {
+		t.Fatal(err)
+	}
+	if events != 4 {
+		t.Fatalf("first answer's session holds %d events, want question, tool call, tool result, answer", events)
+	}
+	last := c.llm.reqs[len(c.llm.reqs)-1].Messages
+	if len(last) != 4 || last[1].Content != "How is my site doing?" || last[2].Content != "Clicks rose." {
+		t.Fatalf("second question's history = %+v", last)
+	}
+	for _, m := range last {
+		if m.Role == "tool" {
+			t.Fatal("an earlier answer's tool output was sent again")
+		}
+	}
+}
+
+// Two tabs clicking Approve at once buy the lookup once.
+func TestConcurrentApprovalsBuyOnce(t *testing.T) {
+	c := newChatEnv(t,
+		askTools(toolCall("google_results", `{"keyword":"best mugs"}`)),
+		openrouter.Result{Text: "Done.", Usage: openrouter.Usage{CostUSD: 0.001}},
+	)
+	waiting, err := c.ask(t, "k1", "Who ranks for best mugs?", false)
+	if err != nil || waiting.Status != TurnWaiting {
+		t.Fatalf("turn = %+v, %v", waiting, err)
+	}
+	var wg sync.WaitGroup
+	errs := make([]error, 5)
+	for i := range errs {
+		wg.Go(func() { _, errs[i] = c.svc.Approve(t.Context(), c.org, c.project, c.user, waiting.ID, true) })
+	}
+	wg.Wait()
+	ok := 0
+	for _, err := range errs {
+		switch {
+		case err == nil:
+			ok++
+		case !errors.Is(err, ErrTurnNotWaiting):
+			t.Fatal(err)
+		}
+	}
+	if ok != 1 || len(c.dfs.paths) != 1 {
+		t.Fatalf("approvals that ran = %d, lookups bought = %d", ok, len(c.dfs.paths))
+	}
 }

@@ -56,6 +56,7 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/opportunities"
 	"github.com/toufiqqureshi/uplumo/backend/internal/paddle"
 	planCatalog "github.com/toufiqqureshi/uplumo/backend/internal/plans"
+	"github.com/toufiqqureshi/uplumo/backend/internal/platform/adksession"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/dataforseo"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/errreport"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/httpx"
@@ -503,6 +504,7 @@ func run(logger *slog.Logger) (err error) {
 	if auditSvc != nil {
 		analystSvc.Audits = growmyAudits{svc: auditSvc}
 	}
+	analystSvc.Site = growmySiteTools(backlinksSvc, localVisibility, siteFix, logger)
 	// The job starts once the service is fully wired: it reads the model.
 	go analystSvc.Run(ctx)
 	// The free audit reads Chrome field data only when a CrUX key is set;
@@ -821,6 +823,8 @@ func buildOpportunities(ctx context.Context, logger *slog.Logger, db *pgxpool.Po
 func buildAnalyst(cfg config.Config, logger *slog.Logger, db *pgxpool.Pool, gscSvc *gsc.Service, ga4Svc *ga4.Service, ranks *ranktracking.Service, aiTracking *aisearch.Tracking, gate *billing.Service) *analyst.Service {
 	svc := &analyst.Service{
 		DB: db, Logger: logger, PublicURL: cfg.PublicURL.String(),
+		// GrowMy's ADK sessions: one per question, kept in Postgres.
+		Sessions: adksession.New(db),
 		Reader: analyst.Services{GSC: gscSvc, GA4: ga4Svc, Ranks: ranks, Opps: &opportunities.Store{DB: db}, Audits: audit.NewRepository(db),
 			AI: func(ctx context.Context, org, projectID string) (*sitereport.AIVisibility, error) {
 				return sitereport.AITracking{Service: aiTracking}.Read(ctx, org, projectID, time.Time{}) // the newest check
@@ -1083,4 +1087,39 @@ func (a growmyAudits) Start(ctx context.Context, org, projectID, userID, startUR
 func (a growmyAudits) Status(ctx context.Context, auditID, projectID string) (string, error) {
 	st, err := a.svc.GetStatus(ctx, auditID, projectID)
 	return st.Status, err
+}
+
+// growmySiteTools gives GrowMy the website's other free reads and Fix-it's
+// title change. Each is left out when its feature is not set up.
+func growmySiteTools(backlinksSvc *backlinks.Service, local *localvisibility.Service, fix *sitefix.Service, logger *slog.Logger) analyst.SiteTools {
+	// The page reader shares the content editor's SSRF guard: private and
+	// internal addresses are refused at dial time.
+	pages := &contenteditor.PageImporter{Client: audit.NewGuard().NewClient(10 * time.Second), Logger: logger}
+	tools := analyst.SiteTools{
+		ReadPage: func(ctx context.Context, pageURL, domain string) (any, error) {
+			return pages.Read(ctx, pageURL, domain)
+		},
+	}
+	if backlinksSvc != nil {
+		tools.SavedBacklinks = func(ctx context.Context, org, domain string) (any, bool, error) {
+			return backlinksSvc.SavedOverview(ctx, org, domain)
+		}
+	}
+	if local != nil {
+		tools.LocalVisibility = func(ctx context.Context, projectID string) (any, error) { return local.Overview(ctx, projectID) }
+	}
+	if fix != nil {
+		tools.FixPages = func(ctx context.Context, org, projectID string) (any, error) { return fix.Pages(ctx, org, projectID) }
+		tools.ApplyFix = func(ctx context.Context, org, projectID, userID, pageID, title, description string) (any, error) {
+			in := sitefix.ApplyInput{PageID: pageID}
+			if title != "" {
+				in.Title = &title
+			}
+			if description != "" {
+				in.Description = &description
+			}
+			return fix.Apply(ctx, org, projectID, userID, in)
+		}
+	}
+	return tools
 }

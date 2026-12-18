@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -67,7 +68,10 @@ func (s *Service) Tasks(ctx context.Context, org, projectID string) ([]Task, err
 	if err != nil {
 		return nil, err
 	}
-	changed := false
+	changed, err := s.settleByLatestAudit(ctx, projectID, tasks)
+	if err != nil {
+		return nil, err
+	}
 	for _, t := range tasks {
 		if t.Status != TaskRunning || t.Kind != TaskSiteAudit || t.RefID == "" || s.Audits == nil {
 			continue
@@ -96,6 +100,44 @@ func (s *Service) Tasks(ctx context.Context, org, projectID string) ([]Task, err
 		return s.listTasks(ctx, org, projectID)
 	}
 	return tasks, nil
+}
+
+// latestAudit is the project's newest completed site audit, from any
+// screen. ok is false when there is none.
+func (s *Service) latestAudit(ctx context.Context, projectID string) (id string, at time.Time, ok bool, err error) {
+	err = s.DB.QueryRow(ctx, `SELECT id, completed_at FROM go_audits
+		WHERE project_id = $1 AND status = 'completed' AND completed_at IS NOT NULL
+		ORDER BY completed_at DESC LIMIT 1`, projectID).Scan(&id, &at)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", time.Time{}, false, nil
+	}
+	if err != nil {
+		return "", time.Time{}, false, fmt.Errorf("read latest audit: %w", err)
+	}
+	return id, at, true, nil
+}
+
+// settleByLatestAudit marks an open or failed audit proposal done when a
+// site audit finished after it was made (the owner ran one from Site
+// Audit), so GrowMy never asks for work that is already done.
+func (s *Service) settleByLatestAudit(ctx context.Context, projectID string, tasks []Task) (bool, error) {
+	open := slices.ContainsFunc(tasks, func(t Task) bool {
+		return t.Kind == TaskSiteAudit && (t.Status == TaskProposed || t.Status == TaskFailed)
+	})
+	if !open {
+		return false, nil
+	}
+	auditID, at, ok, err := s.latestAudit(ctx, projectID)
+	if err != nil || !ok {
+		return false, err
+	}
+	tag, err := s.DB.Exec(ctx, `UPDATE go_growmy_tasks SET status = 'done', ref_id = $2, error = '', updated_at = $3
+		WHERE project_id = $1 AND kind = $4 AND status IN ('proposed', 'failed') AND created_at < $3`,
+		projectID, auditID, at, TaskSiteAudit)
+	if err != nil {
+		return false, fmt.Errorf("settle growmy audit tasks: %w", err)
+	}
+	return tag.RowsAffected() > 0, nil
 }
 
 func (s *Service) listTasks(ctx context.Context, org, projectID string) ([]Task, error) {

@@ -80,6 +80,9 @@ func TestOwnerWritesThisWeeksReportOnce(t *testing.T) {
 	if len(r.Trend) != 2 || r.Trend[1].Clicks != 6 || state.Latest.Credits <= 0 || state.Latest.Trigger != ReportByOwner {
 		t.Fatalf("trend %+v, credits %d", r.Trend, state.Latest.Credits)
 	}
+	if req := c.llm.reqs[0]; !req.JSONObject || req.Provider == nil || !req.Provider.RequireParameters {
+		t.Fatalf("the report must ask for JSON from providers that honour it: %+v", req)
+	}
 	if len(c.meter.holds) != 1 || !c.meter.holds[0].rifza || len(c.llm.reqs[0].Tools) != 0 {
 		t.Fatalf("holds = %+v; want one model call on GrowMy credits, without tools", c.meter.holds)
 	}
@@ -406,5 +409,116 @@ func TestAgentRoutes(t *testing.T) {
 	c.plans.paid.Store(false)
 	if rec := post("report", `{}`); rec.Code != http.StatusPaymentRequired {
 		t.Fatalf("without the add-on = %d %s", rec.Code, rec.Body)
+	}
+}
+
+// An audit the owner ran from Site Audit after GrowMy asked for one settles
+// the proposal (or a failed start), so GrowMy never asks for done work.
+func TestALaterAuditSettlesTheAuditProposal(t *testing.T) {
+	cases := []struct {
+		name     string
+		failed   bool
+		auditAge time.Duration // audit completed this long after the task
+		want     string
+	}{
+		{"proposed, audit after", false, time.Hour, TaskDone},
+		{"failed, audit after", true, time.Hour, TaskDone},
+		{"proposed, audit before", false, -time.Hour, TaskProposed},
+		{"failed, audit before", true, -time.Hour, TaskFailed},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c, audits := newAgentEnv(t)
+			if _, err := c.svc.proposeTask(t.Context(), c.org, c.project, TaskSiteAudit, "why"); err != nil {
+				t.Fatal(err)
+			}
+			tasks, _ := c.svc.Tasks(t.Context(), c.org, c.project)
+			if tc.failed {
+				audits.fail = ValidationError("Add the website's address in the project settings first.")
+				if tasks, _ = c.svc.ApproveTask(t.Context(), c.org, c.project, c.user, tasks[0].ID); tasks[0].Status != TaskFailed {
+					t.Fatalf("setup = %+v", tasks[0])
+				}
+			}
+			at := tasks[0].CreatedAt.Add(tc.auditAge)
+			if _, err := c.db.Exec(t.Context(), `INSERT INTO go_audits (id, project_id, started_by_user_id, start_url, status, completed_at)
+				VALUES ($1 || '-aud', $1, $2, 'https://example.invalid', 'completed', $3)`, c.project, c.user, at); err != nil {
+				t.Fatal(err)
+			}
+			var wg sync.WaitGroup
+			errs := make([]error, 4)
+			for i := range errs {
+				wg.Go(func() { _, errs[i] = c.svc.Tasks(t.Context(), c.org, c.project) })
+			}
+			wg.Wait()
+			if err := errors.Join(errs...); err != nil {
+				t.Fatal(err)
+			}
+			tasks, _ = c.svc.Tasks(t.Context(), c.org, c.project)
+			got := tasks[0]
+			if got.Status != tc.want {
+				t.Fatalf("status = %q, want %q", got.Status, tc.want)
+			}
+			if tc.want == TaskDone && (got.RefID != c.project+"-aud" || got.Error != "" || !got.UpdatedAt.Equal(at)) {
+				t.Fatalf("done = %+v", got)
+			}
+			state, err := c.svc.Reports(t.Context(), c.org, c.project)
+			if err != nil || state.LatestAuditAt == nil || !state.LatestAuditAt.Equal(at) {
+				t.Fatalf("latestAuditAt = %v, %v", state.LatestAuditAt, err)
+			}
+		})
+	}
+}
+
+func TestADismissedProposalStaysDismissedAfterAnAudit(t *testing.T) {
+	c, _ := newAgentEnv(t)
+	if _, err := c.svc.proposeTask(t.Context(), c.org, c.project, TaskSiteAudit, "why"); err != nil {
+		t.Fatal(err)
+	}
+	tasks, _ := c.svc.Tasks(t.Context(), c.org, c.project)
+	if _, err := c.svc.DismissTask(t.Context(), c.org, c.project, tasks[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.db.Exec(t.Context(), `INSERT INTO go_audits (id, project_id, started_by_user_id, start_url, status, completed_at)
+		VALUES ($1 || '-aud', $1, $2, 'https://example.invalid', 'completed', $3)`, c.project, c.user, tasks[0].CreatedAt.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if tasks, _ = c.svc.Tasks(t.Context(), c.org, c.project); tasks[0].Status != TaskDismissed {
+		t.Fatalf("status = %q", tasks[0].Status)
+	}
+	if state, err := c.svc.Reports(t.Context(), c.org, c.project); err != nil || state.LatestAuditAt == nil {
+		t.Fatalf("state = %+v, %v", state, err)
+	}
+}
+
+// Seen live 17 Dec 2026: a paid explanation was dropped and the report
+// showed the headline twice. Fences or a sentence around the JSON must not
+// lose it; text without JSON keeps the rule-written report.
+func TestAReportKeepsGrowMysWordsAroundTheJSON(t *testing.T) {
+	body := `{"summary":"Clicks doubled.","findings":[{"ref":"f1","why":"W","next":"N"}]}`
+	cases := []struct {
+		name, text string
+		ok         bool
+	}{
+		{"plain", body, true},
+		{"fenced", "```json\n" + body + "\n```", true},
+		{"sentence before", "Here is the report:\n" + body, true},
+		{"sentence after", body + "\nHope this helps.", true},
+		{"no json", "Clicks doubled this week.", false},
+		{"empty", "", false},
+		{"broken", `{"summary": "Clicks`, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := Report{Summary: "headline", Findings: []Finding{{Title: "t"}}}
+			if got := applyExplanation(&r, tc.text); got != tc.ok {
+				t.Fatalf("ok = %v, want %v", got, tc.ok)
+			}
+			if tc.ok && (r.Summary != "Clicks doubled." || r.Findings[0].Why != "W" || r.Findings[0].Next != "N") {
+				t.Fatalf("report = %+v", r)
+			}
+			if !tc.ok && (r.Summary != "headline" || r.Findings[0].Why != "") {
+				t.Fatalf("an unreadable answer changed the report: %+v", r)
+			}
+		})
 	}
 }

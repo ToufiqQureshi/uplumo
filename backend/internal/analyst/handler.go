@@ -15,9 +15,6 @@ import (
 // maxBody fits a 2,000-character question in any script.
 const maxBody = 16 << 10
 
-// previewTimeout covers the free reads of every source.
-const previewTimeout = 90 * time.Second
-
 // Deps are the route middleware and the service.
 type Deps struct {
 	Logger            *slog.Logger
@@ -54,23 +51,15 @@ func Mount(mux *http.ServeMux, d Deps) {
 		}
 		return r.svc.Save(r.ctx, r.org, r.project, user.ID, user.Email, in)
 	})))
-	mux.Handle(base+"preview", protect(handle(d, func(r request) (any, error) {
-		if err := r.decode(&struct{}{}); err != nil {
-			return nil, err
-		}
-		ctx, cancel := context.WithTimeout(r.ctx, previewTimeout)
-		defer cancel()
-		// The reads can take longer than the server's default write
-		// deadline; lift it for this request only.
-		_ = http.NewResponseController(r.w).SetWriteDeadline(time.Now().Add(previewTimeout + 10*time.Second))
-		return r.svc.Preview(ctx, r.org, r.project)
-	})))
 	mux.Handle(base+"chat/turns", protect(handle(d, func(r request) (any, error) {
-		if err := r.decode(&struct{}{}); err != nil {
+		var in struct {
+			ChatID string `json:"chatId"`
+		}
+		if err := r.decode(&in); err != nil {
 			return nil, err
 		}
-		turns, err := r.svc.Turns(r.ctx, r.org, r.project)
-		return map[string]any{"turns": turns, "available": r.svc.chatReady()}, err
+		turns, chatID, err := r.svc.Turns(r.ctx, r.org, r.project, in.ChatID)
+		return map[string]any{"turns": turns, "chatId": chatID, "available": r.svc.chatReady()}, err
 	})))
 	// ask is the one route that spends: model calls and, when GrowMy decides,
 	// up to three DataForSEO lookups, held and charged per step.
@@ -86,11 +75,36 @@ func Mount(mux *http.ServeMux, d Deps) {
 		_ = http.NewResponseController(r.w).SetWriteDeadline(time.Now().Add(chatTimeout + 15*time.Second))
 		return r.svc.Ask(r.ctx, r.org, r.project, user.ID, in)
 	})))
+	// approve answers a turn waiting for the owner's yes: yes buys the one
+	// paid lookup it named, then GrowMy finishes the answer.
+	mux.Handle(base+"chat/approve", protect(handle(d, func(r request) (any, error) {
+		var in struct {
+			TurnID  string `json:"turnId"`
+			Approve bool   `json:"approve"`
+		}
+		if err := r.decode(&in); err != nil {
+			return nil, err
+		}
+		user, ok := auth.UserFromContext(r.ctx)
+		if !ok {
+			return nil, errors.New("rifza approve request without user")
+		}
+		_ = http.NewResponseController(r.w).SetWriteDeadline(time.Now().Add(chatTimeout + 15*time.Second))
+		return r.svc.Approve(r.ctx, r.org, r.project, user.ID, in.TurnID, in.Approve)
+	})))
 	mux.Handle(base+"chat/clear", protect(handle(d, func(r request) (any, error) {
 		if err := r.decode(&struct{}{}); err != nil {
 			return nil, err
 		}
-		return map[string]bool{"ok": true}, r.svc.ClearTurns(r.ctx, r.org, r.project)
+		chatID, err := r.svc.NewChat(r.ctx, r.org, r.project)
+		return map[string]string{"chatId": chatID}, err
+	})))
+	mux.Handle(base+"chat/list", protect(handle(d, func(r request) (any, error) {
+		if err := r.decode(&struct{}{}); err != nil {
+			return nil, err
+		}
+		chats, err := r.svc.Chats(r.ctx, r.org, r.project)
+		return map[string]any{"chats": chats}, err
 	})))
 	// What GrowMy knows about the business: free reads and writes of rows.
 	mux.Handle(base+"memory", protect(handle(d, func(r request) (any, error) {

@@ -333,33 +333,6 @@ func TestSaveRules(t *testing.T) {
 	}
 }
 
-func TestPreviewIsReusedForAnHour(t *testing.T) {
-	e := testEnv(t)
-	first, err := e.svc.Preview(t.Context(), e.org, e.project)
-	if err != nil || first.Brief == nil || first.Status != StatusReady {
-		t.Fatalf("preview = %+v, %v", first, err)
-	}
-	again, err := e.svc.Preview(t.Context(), e.org, e.project)
-	if err != nil || again.ID != first.ID || e.reader.reads.Load() != 1 {
-		t.Fatalf("second preview id=%s reads=%d err=%v", again.ID, e.reader.reads.Load(), err)
-	}
-	e.at(e.clock.Load().Add(previewReuse + time.Minute))
-	if _, err := e.svc.Preview(t.Context(), e.org, e.project); err != nil || e.reader.reads.Load() != 2 {
-		t.Fatalf("after an hour reads=%d err=%v", e.reader.reads.Load(), err)
-	}
-	if e.mail.count() != 0 {
-		t.Fatal("a preview must never email")
-	}
-	ov, err := e.svc.Overview(t.Context(), e.org, e.project)
-	if err != nil || ov.Latest == nil || len(ov.History) != 2 || !ov.Available || !ov.Allowed {
-		t.Fatalf("overview = %+v, %v", ov, err)
-	}
-	e.plans.paid.Store(false)
-	if _, err := e.svc.Preview(t.Context(), e.org, e.project); !errors.Is(err, ErrPlanRequired) {
-		t.Fatalf("free preview err = %v", err)
-	}
-}
-
 func TestFailingSourceIsLeftOut(t *testing.T) {
 	e := testEnv(t)
 	e.reader.err = errors.New("google is down")
@@ -400,20 +373,10 @@ func TestHandlerRoutes(t *testing.T) {
 	}{
 		{"schedule", `{"weekday":9}`, http.StatusBadRequest},
 		{"schedule", `not json`, http.StatusBadRequest},
-		{"preview", `{}`, http.StatusOK},
 	} {
 		if rec := call(tc.path, tc.body); rec.Code != tc.code {
 			t.Errorf("%s %s = %d %s", tc.path, tc.body, rec.Code, rec.Body)
 		}
-	}
-	e.plans.paid.Store(false)
-	if rec := call("preview", `{}`); rec.Code != http.StatusOK {
-		// The preview made above is reused, but the plan check comes first.
-		if rec.Code != http.StatusPaymentRequired {
-			t.Fatalf("free preview = %d", rec.Code)
-		}
-	} else {
-		t.Fatal("a free plan got a preview")
 	}
 	nilMux := http.NewServeMux()
 	Mount(nilMux, Deps{WithSession: withOrg, WithProjectAccess: pass})

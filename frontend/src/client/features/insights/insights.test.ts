@@ -118,10 +118,21 @@ describe("buildNextActions", () => {
       brand: "Sunrise",
     });
     expect(actions).toHaveLength(1);
-    expect(actions[0].title).toContain("2 of 3");
+    expect(actions[0].title).toBe("AI left you out of 2 of 3 answers");
     expect(actions[0].why).toContain("Brew Lab Café is named in 2");
     expect(actions[0].ai?.brief).toContain("Brew Lab Café (2)");
   });
+});
+
+it("says one answer, not one answers", () => {
+  // Seen live 17 Dec 2026: "Get named by AI in 1 of 1 answers that skip you".
+  const actions = buildNextActions({
+    issues: [],
+    queries: [],
+    answers: [answer()],
+    brand: "Sunrise",
+  });
+  expect(actions[0].title).toBe("AI left you out of 1 of 1 answer");
 });
 
 describe("promptGaps", () => {

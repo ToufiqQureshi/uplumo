@@ -142,23 +142,27 @@ export function RifzaPage({ projectId }: { projectId: string }) {
         </p>
       ) : null}
       {data?.allowed ? (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
           <div className="min-w-0 space-y-6">
             <GrowMyReport projectId={projectId} onAsk={ask} />
             <GrowMyWork projectId={projectId} />
           </div>
-          <aside className="min-w-0 space-y-6">
+          {/* The chat stays in view while the report scrolls. */}
+          <aside className="min-w-0 lg:sticky lg:top-4">
             <RifzaChat projectId={projectId} brief={quick} prefill={prefill} />
-            <GrowMyMemory projectId={projectId} />
           </aside>
         </div>
       ) : null}
       {data ? (
-        <ScheduleCard
-          key={JSON.stringify(data.schedule)}
-          projectId={projectId}
-          state={data}
-        />
+        // Settings GrowMy works from, side by side under the report.
+        <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+          {data.allowed ? <GrowMyMemory projectId={projectId} /> : null}
+          <ScheduleCard
+            key={JSON.stringify(data.schedule)}
+            projectId={projectId}
+            state={data}
+          />
+        </div>
       ) : null}
       {data && data.history.some((r) => r.trigger === "schedule") ? (
         <History state={data} />

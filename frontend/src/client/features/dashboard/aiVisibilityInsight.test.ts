@@ -3,11 +3,14 @@ import type { TrackingAnswer } from "@/client/features/ai-search/trackingApi";
 import { DASHBOARD_CARDS } from "./dashboardLayout";
 import {
   aiNextStep,
+  answersLabel,
+  gapFix,
   checkPending,
   citedInstead,
   latestChecks,
   noCheckYet,
   shareChange,
+  shareHint,
 } from "./aiVisibilityInsight";
 
 describe("noCheckYet", () => {
@@ -128,5 +131,44 @@ describe("AI visibility insight", () => {
 
   it("puts AI visibility first on a new dashboard", () => {
     expect(DASHBOARD_CARDS[0].id).toBe("ai_visibility");
+  });
+});
+
+describe("answersLabel and shareHint", () => {
+  // Seen live 17 Dec 2026: "Last check Dec 12 · 1 answers" and a bare 0%.
+  it.each([
+    [0, "0 answers"],
+    [1, "1 answer"],
+    [2, "2 answers"],
+    [1200, "1,200 answers"],
+  ])("%i -> %s", (n, want) => {
+    expect(answersLabel(n)).toBe(want);
+  });
+  it("shows the count behind a share unless it changed", () => {
+    expect(shareHint(0, 1, "")).toBe("0 of 1 answer");
+    expect(shareHint(3, 10, "")).toBe("3 of 10 answers");
+    expect(shareHint(3, 10, "↑ from 20%")).toBe("↑ from 20%");
+  });
+});
+
+describe("gapFix", () => {
+  // Seen live 17 Dec 2026: "See why and fix it" opened setup at an anchor
+  // that does not exist.
+  it("writes the page AI should cite, with the question as keyword", () => {
+    expect(
+      gapFix({
+        kind: "write",
+        label: "Write this page",
+        keyword: "best seo tool",
+      }),
+    ).toEqual({ screen: "content-editor", keyword: "best seo tool" });
+  });
+  it("tracks the businesses AI names instead", () => {
+    expect(gapFix({ kind: "track", label: "Track these competitors" })).toEqual(
+      {
+        screen: "setup",
+        keyword: undefined,
+      },
+    );
   });
 });
