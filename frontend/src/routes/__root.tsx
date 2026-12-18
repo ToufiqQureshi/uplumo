@@ -19,6 +19,7 @@ import { useSession } from "@/lib/auth-client";
 import { Toaster } from "sonner";
 import { queryClient } from "@/client/tanstack-db";
 import { showCreditsUsed } from "@/client/features/billing/credits/creditsUsedToast";
+import { onAdsHost } from "@/client/features/ads/adsApi";
 import { getActiveOrganizationId } from "@/lib/auth-session";
 
 // Capture Google link error params before the router starts — a route loader
@@ -66,7 +67,7 @@ function AppLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <PostHogBootstrap />
+        {onAdsHost() ? null : <PostHogBootstrap />}
         <Outlet />
         <ExportToSheetsModal />
         <Toaster position="bottom-right" mobileOffset={{ bottom: 100 }} />

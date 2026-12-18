@@ -25,8 +25,10 @@ GrowMy is a paid add-on (`plans.RifzaPackID`, ₹5,499 / $69 for 30 days and
 | `job.go`      | The ten-minute job: queue the week's brief, claim, write once, email, retry   |
 | `renew.go`    | Renewal reminders: three days before and on the last day, once each           |
 | `chat.go`     | Ask GrowMy: model steps, free and paid tools, turns, GrowMy-credit funding      |
+| `adk.go`      | The agent on Google ADK: llmagent, tools, one ADK session per question           |
+| `chats.go`    | Chats: New chat keeps the earlier ones; list and open them                      |
 | `report.go`   | The weekly report: brief explained by one model call, once per website per week |
-| `tasks.go`    | GrowMy's work: proposals (site audit), approve, dismiss, status from the audit |
+| `tasks.go`    | GrowMy's work: proposals (site audit), approve, dismiss, status from the audit; a later audit settles a proposal |
 | `memory.go`   | What GrowMy knows: facts, its five questions, the `remember` tool, limits     |
 | `handler.go`  | The HTTP routes                                                               |
 
@@ -38,7 +40,7 @@ Also used: `gsc/totals.go` (`GetTotals`) and `audit/summary.go`
 - `/api/v1/projects/{projectId}/analyst/overview`
 - `/api/v1/projects/{projectId}/analyst/schedule`
 - `/api/v1/projects/{projectId}/analyst/preview`
-- `/api/v1/projects/{projectId}/analyst/chat/turns`, `chat/ask` (the only one that spends), `chat/clear`
+- `/api/v1/projects/{projectId}/analyst/chat/turns` (`{chatId}`), `chat/ask` (the only one that spends), `chat/clear` (starts a new chat, deletes nothing), `chat/list`
 - `/api/v1/projects/{projectId}/analyst/report`, `report/write` (pays one model call per week)
 - `/api/v1/projects/{projectId}/analyst/tasks`, `tasks/approve`, `tasks/dismiss`
 - `/api/v1/projects/{projectId}/analyst/memory`, `memory/add`, `memory/update`, `memory/delete`
@@ -55,7 +57,9 @@ this workspace can buy it).
   when it runs, GrowMy credits left, and which end date each reminder was
   sent for.
 - `go_rifza_holds`: GrowMy credits held for each paid call and what it really cost.
-- `go_rifza_turns`: each question and answer, unique per website and idempotency key.
+- `go_rifza_turns`: each question and answer, unique per website and idempotency key, in a chat.
+- `go_growmy_chats`: the website's chats; New chat adds one, none is ever deleted.
+- `go_adk_sessions`, `go_adk_events` (`platform/adksession`): each question's full ADK trace.
 - `go_growmy_reports`: one report per website per ISO week (the row is the claim).
 - `go_growmy_tasks`: GrowMy's proposals and their status; one open per kind.
 - `go_rifza_facts`: what GrowMy knows about a website's business (at most 30,

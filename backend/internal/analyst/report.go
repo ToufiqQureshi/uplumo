@@ -92,6 +92,9 @@ type ReportState struct {
 	CanWrite bool `json:"canWrite"`
 	// Available is false until the server has a model.
 	Available bool `json:"available"`
+	// LatestAuditAt is when the newest site audit finished, so the screen
+	// can say a report was written before it. Nil when there is none.
+	LatestAuditAt *time.Time `json:"latestAuditAt"`
 }
 
 // Reports returns the report state for the screen. Free.
@@ -116,6 +119,11 @@ func (s *Service) Reports(ctx context.Context, org, projectID string) (ReportSta
 	out.Current = current
 	hasThisWeek := latest != nil && latest.Week == week
 	out.CanWrite = out.Available && !hasThisWeek && (current == nil || current.Status == StatusFailed)
+	if _, at, ok, err := s.latestAudit(ctx, projectID); err != nil {
+		return ReportState{}, err
+	} else if ok {
+		out.LatestAuditAt = &at
+	}
 	return out, nil
 }
 
@@ -298,7 +306,7 @@ func (s *Service) composeReport(ctx context.Context, org string, p project, id s
 		model = DefaultChatModel
 	}
 	req := openrouter.Request{
-		Model: model, MaxTokens: reportMaxTokens,
+		Model: model, MaxTokens: reportMaxTokens, JSONObject: true,
 		Messages: []openrouter.Message{
 			{Role: "system", Content: reportPrompt(p, now) + memoryPrompt(facts)},
 			{Role: "user", Content: reportInput(report)},
@@ -306,6 +314,9 @@ func (s *Service) composeReport(ctx context.Context, org string, p project, id s
 		Provider: &openrouter.ProviderPreferences{
 			MaxPrice:       &openrouter.MaxPrice{Prompt: rifzaMaxPriceIn, Completion: rifzaMaxPriceOut},
 			DataCollection: "deny",
+			// Only providers that honour the JSON format: a paid answer
+			// the screen cannot read is money for nothing.
+			RequireParameters: true,
 		},
 	}
 	result, err := s.step(runCtx, org, req)
@@ -313,7 +324,9 @@ func (s *Service) composeReport(ctx context.Context, org string, p project, id s
 	if err != nil {
 		return Report{}, credits, err
 	}
-	applyExplanation(&report, result.Text)
+	if !applyExplanation(&report, result.Text) {
+		s.logger().WarnContext(ctx, "growmy report explanation unreadable", "project", p.ID, "chars", len(result.Text), "start", clip(result.Text, 200))
+	}
 	return report, credits, nil
 }
 
@@ -363,12 +376,17 @@ func reportInput(r Report) string {
 	return clip(string(raw), maxToolResult)
 }
 
-// applyExplanation adds the model's words to the report. Anything it says
-// about a ref that is not in the report is dropped; text that is not the
-// JSON asked for is dropped too, and the rule-written headline stays.
-func applyExplanation(r *Report, text string) {
-	text = strings.TrimSpace(text)
-	text = strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(text, "```json"), "```"), "```")
+// applyExplanation adds the model's words to the report and reports
+// whether it could read them. Anything it says about a ref that is not in
+// the report is dropped; text with no JSON object is dropped too, and the
+// rule-written headline stays. The object is taken from the first "{" to
+// the last "}", so a fence or a sentence around it does not lose it.
+func applyExplanation(r *Report, text string) bool {
+	start, end := strings.Index(text, "{"), strings.LastIndex(text, "}")
+	if start < 0 || end <= start {
+		return false
+	}
+	text = text[start : end+1]
 	var out struct {
 		Summary  string `json:"summary"`
 		Findings []struct {
@@ -377,8 +395,8 @@ func applyExplanation(r *Report, text string) {
 			Next string `json:"next"`
 		} `json:"findings"`
 	}
-	if err := json.Unmarshal([]byte(strings.TrimSpace(text)), &out); err != nil {
-		return
+	if err := json.Unmarshal([]byte(text), &out); err != nil {
+		return false
 	}
 	if s := cleanNote(out.Summary, maxSummaryRunes); s != "" {
 		r.Summary = s
@@ -391,6 +409,7 @@ func applyExplanation(r *Report, text string) {
 		r.Findings[n-1].Why = cleanNote(f.Why, maxNoteRunes)
 		r.Findings[n-1].Next = cleanNote(f.Next, maxNoteRunes)
 	}
+	return true
 }
 
 func cleanNote(s string, limit int) string {

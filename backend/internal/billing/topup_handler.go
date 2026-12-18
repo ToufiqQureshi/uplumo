@@ -77,6 +77,19 @@ func mountTopUps(mux *http.ServeMux, d Deps) {
 		}
 		httpx.WriteJSON(w, 200, out)
 	})))
+	mux.Handle("GET /api/v1/billing/ads", d.WithSession(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, ok := billingUser(w, r, d.Service)
+		if !ok {
+			return
+		}
+		out, err := d.Service.AdsOffer(r.Context(), user.OrganizationID)
+		if err != nil {
+			d.Logger.ErrorContext(r.Context(), "read ads add-on", "err", err)
+			httpx.WriteError(w, 500, "internal", "Could not load Uplumo Ads.")
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	})))
 	mux.Handle("GET /api/v1/billing/topups/{topupId}", d.WithSession(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, ok := billingUser(w, r, d.Service)
 		if !ok {

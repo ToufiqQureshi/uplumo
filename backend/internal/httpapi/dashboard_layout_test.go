@@ -38,7 +38,7 @@ func TestDashboardLayoutIsPerMemberAndScopedToTheProjectOrganization(t *testing.
 	exec(ctx, t, pool, `INSERT INTO projects (id,organization_id,name) VALUES ($1,$2,'Own'),($3,$4,'Other')`, ownProject, ownOrg, otherProject, otherOrg)
 	exec(ctx, t, pool, `INSERT INTO session (id,token,user_id,expires_at,updated_at) VALUES ($1,$2,$3,now()+interval '1 hour',now()),($4,$5,$6,now()+interval '1 hour',now())`, "dl-s1-"+id, ashaToken, asha, "dl-s2-"+id, raviToken, ravi)
 
-	pages, err := site.New(&url.URL{Scheme: "https", Host: "uplumo.com"}, nil)
+	pages, err := site.New(&url.URL{Scheme: "https", Host: "uplumo.com"}, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}

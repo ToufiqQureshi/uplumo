@@ -154,6 +154,10 @@ func TestPacksMatchTheOwnersPrices(t *testing.T) {
 		// GrowMy (owner, 9 Dec 2026): ₹5,499 / $69 for 30 days and 15,000 of
 		// its own credits, never workspace credits.
 		{ID: "rifza_30", PriceINR: 5499, PriceUSD: 69, RifzaDays: 30, RifzaCredits: 15000, Feature: RifzaAddOn},
+		// Uplumo Ads (owner, 14 Dec 2026): never workspace credits.
+		{ID: "ads_starter_30", PriceINR: 1499, PriceUSD: 29, AdsDays: 30, AdSpendINR: 25000, AdSpendUSD: 500, AdAccounts: 1, Feature: AdsAddOn},
+		{ID: "ads_growth_30", PriceINR: 4999, PriceUSD: 99, AdsDays: 30, AdSpendINR: 100000, AdSpendUSD: 2000, AdAccounts: 3, Feature: AdsAddOn},
+		{ID: "ads_scale_30", PriceINR: 14999, PriceUSD: 299, AdsDays: 30, AdSpendINR: 500000, AdSpendUSD: 10000, AdAccounts: 10, Feature: AdsAddOn},
 	}
 	got := Packs()
 	if len(got) != len(want) {
@@ -162,17 +166,17 @@ func TestPacksMatchTheOwnersPrices(t *testing.T) {
 	for i, w := range want {
 		g := got[i]
 		if g.ID != w.ID || g.PriceINR != w.PriceINR || (w.PriceUSD != 0 && g.PriceUSD != w.PriceUSD) || g.Credits != w.Credits || g.Sites != w.Sites ||
-			g.RifzaDays != w.RifzaDays || g.RifzaCredits != w.RifzaCredits || g.Feature != w.Feature || g.Name == "" {
+			g.RifzaDays != w.RifzaDays || g.AdsDays != w.AdsDays || g.AdSpendINR != w.AdSpendINR || g.AdSpendUSD != w.AdSpendUSD || g.AdAccounts != w.AdAccounts || g.RifzaCredits != w.RifzaCredits || g.Feature != w.Feature || g.Name == "" {
 			t.Errorf("pack %d = %+v, want %+v", i, g, w)
 		}
 		kinds := 0
-		for _, adds := range []bool{g.Credits > 0, g.Sites > 0, g.RifzaDays > 0} {
+		for _, adds := range []bool{g.Credits > 0, g.Sites > 0, g.RifzaDays > 0, g.AdsDays > 0} {
 			if adds {
 				kinds++
 			}
 		}
 		if kinds != 1 {
-			t.Errorf("pack %s must add exactly one of credits, sites or GrowMy days", g.ID)
+			t.Errorf("pack %s must add exactly one of credits, sites, GrowMy days or Ads days", g.ID)
 		}
 		if p, ok := GetPack(g.ID); !ok || p != g {
 			t.Errorf("GetPack(%q) = %+v, %v", g.ID, p, ok)
@@ -182,6 +186,12 @@ func TestPacksMatchTheOwnersPrices(t *testing.T) {
 		t.Error("GetPack found a pack that is not sold")
 	}
 	free, _ := Get(Free)
+	if free.Allows(AdsAddOn) {
+		t.Error("the Free plan can buy Uplumo Ads")
+	}
+	if AdsGoogleDailyOpsPerWorkspace != 300 || AdsGoogleDailyOpsTotal != 2700 {
+		t.Error("Google Ads daily operation limits changed")
+	}
 	if free.Allows(CreditPacks) || free.Allows(SiteAddOn) {
 		t.Error("Free may buy packs; only paid plans may")
 	}

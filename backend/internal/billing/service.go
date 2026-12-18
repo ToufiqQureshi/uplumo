@@ -155,6 +155,9 @@ type Service struct {
 	planIDs map[string]string
 	// paddle sells in US dollars; nil without Paddle configured.
 	paddle *paddleBilling
+	// adsOn sells Uplumo Ads tiers; off until the server runs Uplumo Ads, so
+	// nobody pays for a dashboard they cannot open.
+	adsOn bool
 	// sellsUSD is set by EnablePaddle once every Paddle price matched the
 	// catalog. Until then Paddle webhooks still apply (a running dollar
 	// subscription keeps renewing) but nothing new is sold in dollars.

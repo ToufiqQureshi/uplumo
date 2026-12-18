@@ -87,6 +87,8 @@ type AskInput struct {
 	// UseWorkspaceCredits is the customer's yes to spending the plan's
 	// credits once the GrowMy credits are not enough.
 	UseWorkspaceCredits bool `json:"useWorkspaceCredits"`
+	// ChatID is the conversation to continue; empty means the current one.
+	ChatID string `json:"chatId"`
 }
 
 // Turn is one question and GrowMy's answer.
@@ -100,6 +102,8 @@ type Turn struct {
 	Status    string    `json:"status"`
 	Error     string    `json:"error"`
 	CreatedAt time.Time `json:"createdAt"`
+	// Approval is the paid lookup a waiting turn asks the owner to approve.
+	Approval *Approval `json:"approval,omitempty"`
 }
 
 func (s *Service) chatReady() bool {
@@ -107,36 +111,29 @@ func (s *Service) chatReady() bool {
 }
 
 // Turns lists the website's latest questions and answers, oldest first.
-func (s *Service) Turns(ctx context.Context, org, projectID string) ([]Turn, error) {
+func (s *Service) Turns(ctx context.Context, org, projectID, chatID string) ([]Turn, string, error) {
 	if _, err := s.project(ctx, org, projectID); err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	rows, err := s.DB.Query(ctx, `SELECT id, question, answer, tools, credits, funded_by, status, error, created_at FROM (
-		SELECT * FROM go_rifza_turns WHERE organization_id = $1 AND project_id = $2 ORDER BY created_at DESC LIMIT $3) t
-		ORDER BY created_at`, org, projectID, maxTurnsListed)
+	chatID, err := s.chatFor(ctx, org, projectID, chatID)
 	if err != nil {
-		return nil, fmt.Errorf("list rifza turns: %w", err)
+		return nil, "", err
+	}
+	rows, err := s.DB.Query(ctx, `SELECT id, question, answer, tools, credits, funded_by, status, error, created_at, approval FROM (
+		SELECT * FROM go_rifza_turns WHERE organization_id = $1 AND project_id = $2 AND chat_id = $3 ORDER BY created_at DESC LIMIT $4) t
+		ORDER BY created_at`, org, projectID, chatID, maxTurnsListed)
+	if err != nil {
+		return nil, "", fmt.Errorf("list rifza turns: %w", err)
 	}
 	turns, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Turn, error) {
 		var t Turn
-		err := row.Scan(&t.ID, &t.Question, &t.Answer, &t.Tools, &t.Credits, &t.FundedBy, &t.Status, &t.Error, &t.CreatedAt)
+		err := row.Scan(&t.ID, &t.Question, &t.Answer, &t.Tools, &t.Credits, &t.FundedBy, &t.Status, &t.Error, &t.CreatedAt, &t.Approval)
 		return t, err
 	})
 	if err != nil {
-		return nil, fmt.Errorf("read rifza turns: %w", err)
+		return nil, "", fmt.Errorf("read rifza turns: %w", err)
 	}
-	return turns, nil
-}
-
-// ClearTurns deletes the website's conversation.
-func (s *Service) ClearTurns(ctx context.Context, org, projectID string) error {
-	if _, err := s.project(ctx, org, projectID); err != nil {
-		return err
-	}
-	if _, err := s.DB.Exec(ctx, `DELETE FROM go_rifza_turns WHERE organization_id = $1 AND project_id = $2 AND status <> 'running'`, org, projectID); err != nil {
-		return fmt.Errorf("clear rifza turns: %w", err)
-	}
-	return nil
+	return turns, chatID, nil
 }
 
 // Ask answers one question. The same idempotency key returns the stored
@@ -170,11 +167,15 @@ func (s *Service) Ask(ctx context.Context, org, projectID, userID string, in Ask
 	if in.UseWorkspaceCredits || staff {
 		funding = FundedByWorkspace
 	}
-	turn, fresh, err := s.startTurn(ctx, org, projectID, userID, in.IdempotencyKey, question, funding)
+	chatID, err := s.chatFor(ctx, org, projectID, in.ChatID)
+	if err != nil {
+		return Turn{}, err
+	}
+	turn, fresh, err := s.startTurn(ctx, org, projectID, chatID, userID, in.IdempotencyKey, question, funding)
 	if err != nil || !fresh {
 		return turn, err
 	}
-	history, err := s.history20(ctx, org, projectID, turn.ID)
+	history, err := s.history20(ctx, chatID, turn.ID)
 	if err != nil {
 		return s.failTurn(ctx, turn, err)
 	}
@@ -189,22 +190,8 @@ func (s *Service) Ask(ctx context.Context, org, projectID, userID string, in Ask
 	case funding == FundedByRifza:
 		runCtx = spend.WithRifzaCredits(runCtx)
 	}
-	answer, tools, err := s.answer(runCtx, org, userID, p, history, question)
-	if tools != nil {
-		turn.Tools = tools
-	}
-	turn.Credits = spend.RifzaCreditsCharged(runCtx) + spend.CreditsCharged(runCtx)
-	if err != nil {
-		return s.failTurn(ctx, turn, err)
-	}
-	turn.Answer, turn.Status = answer, "done"
-	save, done := context.WithTimeout(context.WithoutCancel(ctx), chatChargeWait)
-	defer done()
-	if _, err := s.DB.Exec(save, `UPDATE go_rifza_turns SET answer = $2, tools = $3, credits = $4, status = 'done', finished_at = now() WHERE id = $1`,
-		turn.ID, turn.Answer, turn.Tools, turn.Credits); err != nil {
-		return Turn{}, fmt.Errorf("save rifza answer: %w", err)
-	}
-	return turn, nil
+	result, err := s.answer(runCtx, org, userID, p, turn.ID, history, question)
+	return s.finishTurn(ctx, runCtx, turn, result, err)
 }
 
 func (s *Service) unlimited(ctx context.Context, org string) bool {
@@ -217,20 +204,20 @@ func (s *Service) unlimited(ctx context.Context, org string) bool {
 
 // startTurn claims the question's row. A replay of a finished question
 // returns it; one still running is refused, so it is never paid twice.
-func (s *Service) startTurn(ctx context.Context, org, projectID, userID, key, question, funding string) (Turn, bool, error) {
+func (s *Service) startTurn(ctx context.Context, org, projectID, chatID, userID, key, question, funding string) (Turn, bool, error) {
 	t := Turn{ID: "rzt_" + rand.Text(), Question: question, FundedBy: funding, Status: "running", Tools: []string{}, CreatedAt: s.now()}
-	tag, err := s.DB.Exec(ctx, `INSERT INTO go_rifza_turns (id, organization_id, project_id, idempotency_key, asked_by, question, funded_by, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (project_id, idempotency_key) DO NOTHING`,
-		t.ID, org, projectID, key, userID, question, funding, t.CreatedAt)
+	tag, err := s.DB.Exec(ctx, `INSERT INTO go_rifza_turns (id, organization_id, project_id, chat_id, idempotency_key, asked_by, question, funded_by, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (project_id, idempotency_key) DO NOTHING`,
+		t.ID, org, projectID, chatID, key, userID, question, funding, t.CreatedAt)
 	if err != nil {
 		return Turn{}, false, fmt.Errorf("start rifza turn: %w", err)
 	}
 	if tag.RowsAffected() == 1 {
 		return t, true, nil
 	}
-	err = s.DB.QueryRow(ctx, `SELECT id, question, answer, tools, credits, funded_by, status, error, created_at FROM go_rifza_turns
+	err = s.DB.QueryRow(ctx, `SELECT id, question, answer, tools, credits, funded_by, status, error, created_at, approval FROM go_rifza_turns
 		WHERE organization_id = $1 AND project_id = $2 AND idempotency_key = $3`, org, projectID, key).
-		Scan(&t.ID, &t.Question, &t.Answer, &t.Tools, &t.Credits, &t.FundedBy, &t.Status, &t.Error, &t.CreatedAt)
+		Scan(&t.ID, &t.Question, &t.Answer, &t.Tools, &t.Credits, &t.FundedBy, &t.Status, &t.Error, &t.CreatedAt, &t.Approval)
 	if err != nil {
 		return Turn{}, false, fmt.Errorf("read replayed rifza turn: %w", err)
 	}
@@ -257,13 +244,13 @@ func (s *Service) failTurn(ctx context.Context, t Turn, cause error) (Turn, erro
 	return Turn{}, cause
 }
 
-// history20 is the website's last answered turns before this one, for the
+// history20 is the chat's last answered turns before this one, for the
 // model to keep the conversation going.
-func (s *Service) history20(ctx context.Context, org, projectID, except string) ([]openrouter.Message, error) {
+func (s *Service) history20(ctx context.Context, chatID, except string) ([]openrouter.Message, error) {
 	rows, err := s.DB.Query(ctx, `SELECT question, answer FROM (
 		SELECT question, answer, created_at FROM go_rifza_turns
-		WHERE organization_id = $1 AND project_id = $2 AND id <> $3 AND status = 'done'
-		ORDER BY created_at DESC LIMIT $4) t ORDER BY created_at`, org, projectID, except, maxHistoryTurns)
+		WHERE chat_id = $1 AND id <> $2 AND status = 'done'
+		ORDER BY created_at DESC LIMIT $3) t ORDER BY created_at`, chatID, except, maxHistoryTurns)
 	if err != nil {
 		return nil, fmt.Errorf("read rifza history: %w", err)
 	}
@@ -277,60 +264,6 @@ func (s *Service) history20(ctx context.Context, org, projectID, except string) 
 		out = append(out, openrouter.Message{Role: "user", Content: q}, openrouter.Message{Role: "assistant", Content: a})
 	}
 	return out, rows.Err()
-}
-
-// answer runs the model with the tools until it answers, at most maxSteps
-// model calls and maxPaidTools paid tool calls.
-func (s *Service) answer(ctx context.Context, org, userID string, p project, history []openrouter.Message, question string) (string, []string, error) {
-	site, err := s.siteSettings(ctx, p.ID)
-	if err != nil {
-		return "", nil, err
-	}
-	facts, err := s.knownFacts(ctx, org, p.ID)
-	if err != nil {
-		return "", nil, err
-	}
-	messages := append([]openrouter.Message{{Role: "system", Content: systemPrompt(p, site, s.now()) + memoryPrompt(facts)}}, history...)
-	messages = append(messages, openrouter.Message{Role: "user", Content: question})
-	var used []string
-	paid, saved := 0, 0
-	model := s.Chat.Model
-	if model == "" {
-		model = DefaultChatModel
-	}
-	for step := range maxSteps {
-		req := openrouter.Request{
-			Model: model, Messages: messages, Tools: chatTools(), MaxTokens: maxStepTokens,
-			Provider: &openrouter.ProviderPreferences{
-				MaxPrice:       &openrouter.MaxPrice{Prompt: rifzaMaxPriceIn, Completion: rifzaMaxPriceOut},
-				DataCollection: "deny",
-			},
-		}
-		if step == maxSteps-1 {
-			// The last step must answer with what it has.
-			req.Tools = nil
-		}
-		result, err := s.step(ctx, org, req)
-		if err != nil {
-			return "", used, err
-		}
-		if len(result.ToolCalls) == 0 {
-			text := strings.TrimSpace(result.Text)
-			if text == "" || !utf8.ValidString(text) {
-				return "", used, errors.New("rifza returned an empty answer")
-			}
-			return text, used, nil
-		}
-		messages = append(messages, openrouter.Message{Role: "assistant", Content: result.Text, ToolCalls: result.ToolCalls})
-		for _, call := range result.ToolCalls {
-			output := s.runTool(ctx, org, userID, p, site, call, &paid, &saved)
-			if !slices.Contains(used, call.Function.Name) {
-				used = append(used, call.Function.Name)
-			}
-			messages = append(messages, openrouter.Message{Role: "tool", ToolCallID: call.ID, Content: output})
-		}
-	}
-	return "", used, errors.New("rifza did not finish its answer")
 }
 
 // step holds the most one model call can cost, calls it and charges what it
@@ -379,7 +312,7 @@ Today is %s. The website's market is DataForSEO location %d, language %q.
 How you work:
 - Answer from this website's own data. Call a tool before you state a number; never invent numbers, rankings or competitors.
 - Free tools read Google Search Console, Google Analytics, tracked rankings, opportunities and the last site audit. Use them first.
-- Paid tools (keyword_metrics, competitors, google_results) buy live data and spend credits. Use one only when the free data cannot answer, and say in your answer that you bought it.
+- Paid tools (keyword_metrics, competitors, google_results) buy live data and spend credits. Use one only when the free data cannot answer. The owner approves every purchase on the screen before it is made; if they decline, answer with the free data. Say in your answer what you bought.
 - If a tool says the data is not connected or empty, say so plainly and say how the owner can connect or run it in Uplumo.
 - Be short and practical: the answer first, then at most five concrete next steps tied to pages or searches. Plain English unless the owner writes in another language; then answer in theirs.
 - You cannot change the website, publish or send email from this chat. Point to Uplumo's Fix it screen for titles and descriptions.
@@ -507,6 +440,20 @@ func brandTerms(p project) []string {
 // paidTool buys one DataForSEO answer. The request shapes are fixed and
 // bounded here, so the model can never ask for more rows than are paid for.
 func (s *Service) paidTool(ctx context.Context, org string, p project, site siteInfo, name string, keywords []string, domain, keyword string) (any, error) {
+	path, body, err := paidRequest(p, site, name, keywords, domain, keyword)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := s.Chat.DFS.Do(ctx, org, spend.AIAssistant, "POST", path, body, false)
+	if err != nil {
+		return nil, err
+	}
+	return summarizeDFS(name, raw), nil
+}
+
+// paidRequest is the one bounded DataForSEO request a paid tool sends: the
+// same request is priced on the approval card and then bought.
+func paidRequest(p project, site siteInfo, name string, keywords []string, domain, keyword string) (string, []byte, error) {
 	var path string
 	var task map[string]any
 	switch name {
@@ -518,7 +465,7 @@ func (s *Service) paidTool(ctx context.Context, org string, p project, site site
 			}
 		}
 		if len(clean) == 0 {
-			return nil, ValidationError("no keywords")
+			return "", nil, ValidationError("no keywords")
 		}
 		path = "/v3/dataforseo_labs/google/keyword_overview/live"
 		task = map[string]any{"keywords": clean[:min(len(clean), maxKeywordsAsk)], "location_code": site.Location, "language_code": site.Language}
@@ -528,27 +475,25 @@ func (s *Service) paidTool(ctx context.Context, org string, p project, site site
 			target = cleanDomain(p.Domain)
 		}
 		if target == "" {
-			return nil, ValidationError("no domain")
+			return "", nil, ValidationError("no domain")
 		}
 		path = "/v3/dataforseo_labs/google/competitors_domain/live"
 		task = map[string]any{"target": target, "location_code": site.Location, "language_code": site.Language, "limit": 10}
 	case "google_results":
 		k := strings.TrimSpace(keyword)
 		if k == "" || utf8.RuneCountInString(k) > 80 {
-			return nil, ValidationError("no keyword")
+			return "", nil, ValidationError("no keyword")
 		}
 		path = "/v3/serp/google/organic/live/advanced"
 		task = map[string]any{"keyword": k, "location_code": site.Location, "language_code": site.Language, "depth": 10}
+	default:
+		return "", nil, fmt.Errorf("unknown paid tool %q", name)
 	}
 	body, err := json.Marshal([]map[string]any{task})
 	if err != nil {
-		return nil, fmt.Errorf("encode rifza lookup: %w", err)
+		return "", nil, fmt.Errorf("encode rifza lookup: %w", err)
 	}
-	raw, err := s.Chat.DFS.Do(ctx, org, spend.AIAssistant, "POST", path, body, false)
-	if err != nil {
-		return nil, err
-	}
-	return summarizeDFS(name, raw), nil
+	return path, body, nil
 }
 
 func cleanDomain(raw string) string {

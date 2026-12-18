@@ -28,6 +28,7 @@ import { Route as AuthSignUpRouteImport } from './routes/_auth.sign-up'
 import { Route as AuthenticatedOauthConsentRouteImport } from './routes/_authenticated.oauth-consent'
 import { Route as AuthenticatedSubscribeRouteImport } from './routes/_authenticated.subscribe'
 import { Route as AcceptInvitationIdRouteImport } from './routes/accept-invitation.$id'
+import { Route as AdsProjectIdRouteImport } from './routes/ads.$projectId'
 import { Route as StaffIndexRouteImport } from './routes/staff/index'
 import { Route as StaffActivityRouteImport } from './routes/staff/activity'
 import { Route as StaffCustomersRouteImport } from './routes/staff/customers'
@@ -178,6 +179,11 @@ const AuthenticatedSubscribeRoute = AuthenticatedSubscribeRouteImport.update({
 const AcceptInvitationIdRoute = AcceptInvitationIdRouteImport.update({
   id: '/accept-invitation/$id',
   path: '/accept-invitation/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdsProjectIdRoute = AdsProjectIdRouteImport.update({
+  id: '/ads/$projectId',
+  path: '/ads/$projectId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StaffIndexRoute = StaffIndexRouteImport.update({
@@ -519,6 +525,7 @@ export interface FileRoutesByFullPath {
   '/oauth-consent': typeof AuthenticatedOauthConsentRoute
   '/subscribe': typeof AuthenticatedSubscribeRoute
   '/accept-invitation/$id': typeof AcceptInvitationIdRoute
+  '/ads/$projectId': typeof AdsProjectIdRoute
   '/staff/activity': typeof StaffActivityRoute
   '/staff/customers': typeof StaffCustomersRoute
   '/staff/finance': typeof StaffFinanceRoute
@@ -593,6 +600,7 @@ export interface FileRoutesByTo {
   '/oauth-consent': typeof AuthenticatedOauthConsentRoute
   '/subscribe': typeof AuthenticatedSubscribeRoute
   '/accept-invitation/$id': typeof AcceptInvitationIdRoute
+  '/ads/$projectId': typeof AdsProjectIdRoute
   '/staff/activity': typeof StaffActivityRoute
   '/staff/customers': typeof StaffCustomersRoute
   '/staff/finance': typeof StaffFinanceRoute
@@ -668,6 +676,7 @@ export interface FileRoutesById {
   '/_authenticated/oauth-consent': typeof AuthenticatedOauthConsentRoute
   '/_authenticated/subscribe': typeof AuthenticatedSubscribeRoute
   '/accept-invitation/$id': typeof AcceptInvitationIdRoute
+  '/ads/$projectId': typeof AdsProjectIdRoute
   '/staff/activity': typeof StaffActivityRoute
   '/staff/customers': typeof StaffCustomersRoute
   '/staff/finance': typeof StaffFinanceRoute
@@ -747,6 +756,7 @@ export interface FileRouteTypes {
     | '/oauth-consent'
     | '/subscribe'
     | '/accept-invitation/$id'
+    | '/ads/$projectId'
     | '/staff/activity'
     | '/staff/customers'
     | '/staff/finance'
@@ -821,6 +831,7 @@ export interface FileRouteTypes {
     | '/oauth-consent'
     | '/subscribe'
     | '/accept-invitation/$id'
+    | '/ads/$projectId'
     | '/staff/activity'
     | '/staff/customers'
     | '/staff/finance'
@@ -895,6 +906,7 @@ export interface FileRouteTypes {
     | '/_authenticated/oauth-consent'
     | '/_authenticated/subscribe'
     | '/accept-invitation/$id'
+    | '/ads/$projectId'
     | '/staff/activity'
     | '/staff/customers'
     | '/staff/finance'
@@ -966,6 +978,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
   AcceptInvitationIdRoute: typeof AcceptInvitationIdRoute
+  AdsProjectIdRoute: typeof AdsProjectIdRoute
   RAuditTokenRoute: typeof RAuditTokenRoute
 }
 
@@ -1102,6 +1115,13 @@ declare module '@tanstack/react-router' {
       path: '/accept-invitation/$id'
       fullPath: '/accept-invitation/$id'
       preLoaderRoute: typeof AcceptInvitationIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ads/$projectId': {
+      id: '/ads/$projectId'
+      path: '/ads/$projectId'
+      fullPath: '/ads/$projectId'
+      preLoaderRoute: typeof AdsProjectIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/staff/': {
@@ -1755,6 +1775,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   VerifyEmailRoute: VerifyEmailRoute,
   AcceptInvitationIdRoute: AcceptInvitationIdRoute,
+  AdsProjectIdRoute: AdsProjectIdRoute,
   RAuditTokenRoute: RAuditTokenRoute,
 }
 export const routeTree = rootRouteImport

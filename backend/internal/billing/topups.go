@@ -73,9 +73,9 @@ func (s *Service) TopUpOffers(ctx context.Context, orgID string) ([]plans.Pack, 
 		return nil, err
 	}
 	for _, pack := range plans.Packs() {
-		// GrowMy has its own card (GET /api/v1/billing/rifza), with its days
-		// and credits left.
-		if definition.Allows(pack.Feature) && pack.RifzaDays == 0 {
+		// GrowMy and Uplumo Ads have their own cards (GET
+		// /api/v1/billing/rifza and /ads), with their days left.
+		if definition.Allows(pack.Feature) && pack.RifzaDays == 0 && !pack.IsAds() {
 			offers = append(offers, pack)
 		}
 	}
@@ -104,7 +104,7 @@ func (s *Service) CheckoutTopUp(ctx context.Context, org, packID, currency strin
 	if err != nil {
 		return TopUpCheckout{}, err
 	}
-	if !allowed {
+	if !allowed || (p.IsAds() && !s.adsOn) {
 		return TopUpCheckout{}, errTopUpPlan
 	}
 	provider := providerRazorpay
@@ -120,6 +120,8 @@ func (s *Service) CheckoutTopUp(ctx context.Context, org, packID, currency strin
 		days = plans.SiteAddOnDays
 	case p.RifzaDays > 0:
 		days = p.RifzaDays
+	case p.IsAds():
+		days = p.AdsDays
 	}
 	out := TopUpCheckout{ID: "tup_" + rand.Text(), PackID: p.ID, Provider: provider, Amount: p.Price(currency) * 100, Currency: currency, Credits: p.Credits, Sites: p.Sites, Status: "creating"}
 	fresh := false
@@ -314,6 +316,11 @@ func (s *Service) grantTopUp(ctx context.Context, orderID, paymentID, currency s
 		}
 		if p, ok := plans.GetPack(pack); ok && p.RifzaDays > 0 {
 			if err = grantRifzaTx(ctx, tx, org, days, p.RifzaCredits); err != nil {
+				return err
+			}
+		}
+		if p, ok := plans.GetPack(pack); ok && p.IsAds() {
+			if err = grantAdsTx(ctx, tx, org, p); err != nil {
 				return err
 			}
 		}

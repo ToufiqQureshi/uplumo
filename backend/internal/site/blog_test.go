@@ -82,7 +82,7 @@ func TestBlogPages(t *testing.T) {
 		"what-is-aeo.md": {Data: []byte(front(goodTitle, goodDescription, goodDate, "updated: 2026-10-22", "author: Asha Rao") + "Answer first.")},
 		"hidden.md":      {Data: []byte(front(goodTitle, goodDescription, goodDate, "draft: true") + "Not yet.")},
 	}
-	s, err := build(&url.URL{Scheme: "https", Host: "uplumo.com"}, files, nil)
+	s, err := build(&url.URL{Scheme: "https", Host: "uplumo.com"}, files, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestPostStructuredData(t *testing.T) {
 		"with-faq.md": {Data: []byte(front(goodTitle, goodDescription, goodDate) + faq)},
 		"no-faq.md":   {Data: []byte(front(goodTitle, goodDescription, goodDate) + "### Looks like a question?\n\nBut no FAQ section.")},
 	}
-	s, err := build(&url.URL{Scheme: "https", Host: "uplumo.com"}, files, nil)
+	s, err := build(&url.URL{Scheme: "https", Host: "uplumo.com"}, files, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +210,7 @@ func TestRelatedGuides(t *testing.T) {
 		"guide-b.md": post("date: 2026-09-01"),
 		"guide-c.md": post("date: 2026-08-01"),
 		"guide-d.md": post("date: 2026-07-01"),
-	}, nil)
+	}, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +237,7 @@ func TestRelatedGuides(t *testing.T) {
 		"not a slug":   "related: Guide A",
 	} {
 		files := fstest.MapFS{"self.md": post(extra), "guide-a.md": post(), "guide-b.md": post(), "guide-c.md": post(), "guide-d.md": post()}
-		if _, err := build(&url.URL{Scheme: "https", Host: "uplumo.com"}, files, nil); err == nil {
+		if _, err := build(&url.URL{Scheme: "https", Host: "uplumo.com"}, files, nil, false); err == nil {
 			t.Errorf("%s: build accepted %q", name, extra)
 		}
 	}
@@ -245,7 +245,7 @@ func TestRelatedGuides(t *testing.T) {
 
 func TestABrokenPostStopsTheSite(t *testing.T) {
 	files := fstest.MapFS{"bad.md": {Data: []byte(front("title: x") + "Hi")}}
-	if _, err := build(&url.URL{Scheme: "https", Host: "uplumo.com"}, files, nil); err == nil || !strings.Contains(err.Error(), "bad.md") {
+	if _, err := build(&url.URL{Scheme: "https", Host: "uplumo.com"}, files, nil, false); err == nil || !strings.Contains(err.Error(), "bad.md") {
 		t.Fatalf("err = %v, want the broken file named", err)
 	}
 }
@@ -257,7 +257,7 @@ func TestBlogCoverValidation(t *testing.T) {
 		}
 	}
 	files := fstest.MapFS{"post.md": {Data: []byte(front(goodTitle, goodDescription, goodDate, "image: /site/blog/missing-cover.svg") + "Body")}}
-	if _, err := build(&url.URL{Scheme: "https", Host: "uplumo.com"}, files, nil); err == nil {
+	if _, err := build(&url.URL{Scheme: "https", Host: "uplumo.com"}, files, nil, false); err == nil {
 		t.Fatal("missing cover must fail before a page with broken metadata is served")
 	}
 }
@@ -390,7 +390,7 @@ func TestGuideNavigationAndImages(t *testing.T) {
 }
 
 func TestEmptyBlogStillReturnsNotFound(t *testing.T) {
-	s, err := build(&url.URL{Scheme: "https", Host: "uplumo.com"}, fstest.MapFS{}, nil)
+	s, err := build(&url.URL{Scheme: "https", Host: "uplumo.com"}, fstest.MapFS{}, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}

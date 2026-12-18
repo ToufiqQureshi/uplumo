@@ -471,6 +471,21 @@ func (r Repository) Archive(ctx context.Context, org, id, at string) (retErr err
 	if count <= 1 {
 		return fail("CONFLICT", "You can't archive your only project.")
 	}
+	var locked, adsRunning bool
+	err = tx.QueryRow(ctx, `SELECT true FROM projects WHERE organization_id=$1 AND id=$2 AND archived_at IS NULL FOR UPDATE`, org, id).Scan(&locked)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("lock project for archive: %w", err)
+	}
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM go_ads_campaigns WHERE organization_id=$1 AND project_id=$2
+		AND state IN ('submitting','updating','enabled','uncertain'))`, org, id).Scan(&adsRunning); err != nil {
+		return fmt.Errorf("check Google Ads before archive: %w", err)
+	}
+	if adsRunning {
+		return fail("CONFLICT", "Pause active Google Ads campaigns and verify pending changes before archiving this project.")
+	}
 	tag, err := tx.Exec(ctx, `UPDATE projects SET archived_at=$3 WHERE organization_id=$1 AND id=$2 AND archived_at IS NULL`, org, id, at)
 	if err != nil {
 		return fmt.Errorf("archive project: %w", err)

@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 	"github.com/toufiqqureshi/uplumo/backend/internal/activation"
+	"github.com/toufiqqureshi/uplumo/backend/internal/ads"
 	"github.com/toufiqqureshi/uplumo/backend/internal/ahrefs"
 	"github.com/toufiqqureshi/uplumo/backend/internal/aisearch"
 	"github.com/toufiqqureshi/uplumo/backend/internal/analyst"
@@ -55,6 +56,7 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/opportunities"
 	"github.com/toufiqqureshi/uplumo/backend/internal/paddle"
 	planCatalog "github.com/toufiqqureshi/uplumo/backend/internal/plans"
+	"github.com/toufiqqureshi/uplumo/backend/internal/platform/adksession"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/dataforseo"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/errreport"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/httpx"
@@ -119,7 +121,7 @@ func run(logger *slog.Logger) (err error) {
 	}
 	logger = slog.New(reporter.Handler(logger.Handler()))
 
-	pages, err := site.New(cfg.PublicURL, siteIntegrations(cfg.SiteFixLivePlatforms))
+	pages, err := site.New(cfg.PublicURL, siteIntegrations(cfg.SiteFixLivePlatforms), cfg.GoogleAdsEnabled && cfg.GoogleClientID != "" && cfg.GoogleClientSecret != "")
 	if err != nil {
 		return err
 	}
@@ -320,6 +322,21 @@ func run(logger *slog.Logger) (err error) {
 		}
 		googleAPIClient = &google.APIClient{Tokens: tokenService}
 	}
+	var adsService *ads.Service
+	if cfg.GoogleAdsEnabled && googleOAuthSvc != nil {
+		adsService = &ads.Service{
+			Repo:              ads.Repository{DB: db},
+			Providers:         map[string]ads.Provider{ads.ProviderGoogle: ads.Client{}},
+			Tokens:            googleOAuthSvc.Tokens,
+			ProductionAllowed: cfg.GoogleAdsLiveEnabled,
+			Quota:             ads.Quota{DB: db},
+			FX:                ads.FX{Redis: rdb},
+			Billing:           billingRoutes,
+		}
+		if billingSvc != nil {
+			billingSvc.EnableAds()
+		}
+	}
 	var ga4Svc *ga4.Service
 	ga4Setup := &ga4.ConnectionOperations{Store: ga4.SetupRepository{DB: db}, OAuthReady: cfg.GoogleClientID != "" && cfg.GoogleClientSecret != "", Logger: logger}
 	if googleOAuthSvc != nil {
@@ -413,6 +430,15 @@ func run(logger *slog.Logger) (err error) {
 	savedKeywordsSvc := &keywords.SavedService{Store: keywords.SavedRepository{DB: db}}
 	gscService := buildGSCService(db, rdb, googleAPIClient)
 	opportunitiesSvc = buildOpportunities(ctx, logger, db, gscService, gateSvc, credits, billingRoutes, dfClient)
+	if adsService != nil {
+		// Free reads that only run when the customer clicks in the Ads wizard.
+		if gscService != nil {
+			adsService.Search = adsSearch{gscService}
+		}
+		if ga4Svc != nil {
+			adsService.Audience = adsAudience{ga4Svc}
+		}
+	}
 	if ga4Svc != nil && gscService != nil {
 		go func() {
 			timer := time.NewTicker(time.Minute)
@@ -519,6 +545,7 @@ func run(logger *slog.Logger) (err error) {
 			DashboardActions:    dashboard.Store{DB: db},
 			GoogleAccounts:      google.AccountRepository{Pool: db},
 			GoogleOAuth:         googleOAuthSvc,
+			Ads:                 adsService,
 			GA4:                 ga4Svc,
 			GA4Setup:            ga4Setup,
 			GSC:                 gscService,
@@ -795,6 +822,8 @@ func buildOpportunities(ctx context.Context, logger *slog.Logger, db *pgxpool.Po
 func buildAnalyst(cfg config.Config, logger *slog.Logger, db *pgxpool.Pool, gscSvc *gsc.Service, ga4Svc *ga4.Service, ranks *ranktracking.Service, aiTracking *aisearch.Tracking, gate *billing.Service) *analyst.Service {
 	svc := &analyst.Service{
 		DB: db, Logger: logger, PublicURL: cfg.PublicURL.String(),
+		// GrowMy's ADK sessions: one per question, kept in Postgres.
+		Sessions: adksession.New(db),
 		Reader: analyst.Services{GSC: gscSvc, GA4: ga4Svc, Ranks: ranks, Opps: &opportunities.Store{DB: db}, Audits: audit.NewRepository(db),
 			AI: func(ctx context.Context, org, projectID string) (*sitereport.AIVisibility, error) {
 				return sitereport.AITracking{Service: aiTracking}.Read(ctx, org, projectID, time.Time{}) // the newest check

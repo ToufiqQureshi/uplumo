@@ -21,11 +21,25 @@ import (
 
 func newSite(t *testing.T, publicURL *url.URL) *Site {
 	t.Helper()
-	s, err := New(publicURL, nil)
+	s, err := New(publicURL, nil, true)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
 	return s
+}
+
+func TestPricingOffersUplumoAdsOnlyWhenItRuns(t *testing.T) {
+	origin := &url.URL{Scheme: "https", Host: "uplumo.com"}
+	for _, on := range []bool{false, true} {
+		s, err := New(origin, nil, on)
+		if err != nil {
+			t.Fatal(err)
+		}
+		page := get(s.ServePricing, "/pricing", nil).Body.String()
+		if got := strings.Contains(page, "Uplumo Ads Starter"); got != on {
+			t.Errorf("Ads on = %v: pricing shows the Ads tiers = %v", on, got)
+		}
+	}
 }
 
 func get(handler http.HandlerFunc, target string, header http.Header) *httptest.ResponseRecorder {
@@ -960,7 +974,7 @@ func TestLandingNamesIntegrations(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s, err := New(origin, tt.integrations)
+			s, err := New(origin, tt.integrations, false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -994,7 +1008,7 @@ func TestFooterLinksProductHunt(t *testing.T) {
 }
 
 func TestUnknownPlatformLogoFailsTheBuild(t *testing.T) {
-	if _, err := New(&url.URL{Scheme: "https", Host: "uplumo.com"}, Integrations{{ID: "squarespace", Name: "Squarespace"}}); err == nil {
+	if _, err := New(&url.URL{Scheme: "https", Host: "uplumo.com"}, Integrations{{ID: "squarespace", Name: "Squarespace"}}, false); err == nil {
 		t.Fatal("New() = nil error, want an error for a platform without a logo")
 	}
 }
@@ -1006,6 +1020,23 @@ func TestStylesUseNoDataImages(t *testing.T) {
 	for path, serve := range map[string]http.HandlerFunc{"/": s.ServeLanding, "/pricing": s.ServePricing} {
 		if body := get(serve, path, nil).Body.String(); strings.Contains(body, "url(\"data:") || strings.Contains(body, "url(data:") {
 			t.Errorf("%s uses a data: image the CSP blocks", path)
+		}
+	}
+}
+
+// GA4 sends hits to www.google.com/g/collect as well as google-analytics.com;
+// the policy blocked them on every public page (seen live 17 Dec 2026).
+func TestThePolicyLetsGoogleAnalyticsHitsThrough(t *testing.T) {
+	for _, directive := range []string{"connect-src", "img-src"} {
+		var found bool
+		for part := range strings.SplitSeq(contentSecurityPolicy, ";") {
+			fields := strings.Fields(part)
+			if len(fields) > 0 && fields[0] == directive {
+				found = slices.Contains(fields, "https://www.google.com")
+			}
+		}
+		if !found {
+			t.Errorf("%s does not allow https://www.google.com", directive)
 		}
 	}
 }

@@ -39,7 +39,7 @@ var (
 // never reach the database.
 func newTestHandler(t *testing.T, db *pgxpool.Pool, pgPing, redisPing Pinger) http.Handler {
 	t.Helper()
-	pages, err := site.New(&url.URL{Scheme: "https", Host: "uplumo.com"}, nil)
+	pages, err := site.New(&url.URL{Scheme: "https", Host: "uplumo.com"}, nil, false)
 	if err != nil {
 		t.Fatalf("site.New: %v", err)
 	}
@@ -221,7 +221,7 @@ func TestSharedAuditReportShellKeepsTheTokenPrivate(t *testing.T) {
 }
 
 func TestSPAWithoutABuildAnswers503(t *testing.T) {
-	pages, err := site.New(&url.URL{Scheme: "https", Host: "uplumo.com"}, nil)
+	pages, err := site.New(&url.URL{Scheme: "https", Host: "uplumo.com"}, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +232,7 @@ func TestSPAWithoutABuildAnswers503(t *testing.T) {
 }
 
 func TestMCPRouteIsServedByGo(t *testing.T) {
-	pages, err := site.New(&url.URL{Scheme: "https", Host: "uplumo.com"}, nil)
+	pages, err := site.New(&url.URL{Scheme: "https", Host: "uplumo.com"}, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}

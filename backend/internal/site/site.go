@@ -49,10 +49,11 @@ const (
 	contentType     = "text/html; charset=utf-8"
 	// Run only same-origin code and Google's analytics loader. No inline
 	// executable script is needed; JSON-LD remains a data block. Forms may
-	// submit only to this site (the free audit form).
+	// submit only to this site (the free audit form). GA4 also sends hits to
+	// www.google.com/g/collect; without it they were blocked (17 Dec 2026).
 	contentSecurityPolicy = "default-src 'none'; script-src 'self' https://www.googletagmanager.com; " +
-		"connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; " +
-		"style-src 'unsafe-inline'; img-src 'self' https://*.google-analytics.com; font-src 'self'; media-src 'self'; " +
+		"connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.google.com; " +
+		"style-src 'unsafe-inline'; img-src 'self' https://*.google-analytics.com https://www.google.com; font-src 'self'; media-src 'self'; " +
 		"base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 )
 
@@ -118,6 +119,7 @@ type page struct {
 	Compare  []CompareRow
 	Plans    []Plan
 	Packs    []PackOffer
+	AdsTiers []AdsTier
 	FAQ      []QA
 	JSONLD   any
 	// Posts is the blog index; Post is the post on a post page.
@@ -208,16 +210,18 @@ type renderedPage struct {
 // https://uplumo.com), as the base of canonical, Open Graph and JSON-LD
 // URLs, and integrations, the platforms the landing page says Uplumo works
 // with.
-func New(publicURL *url.URL, integrations Integrations) (*Site, error) {
+// adsOn shows the Uplumo Ads tiers on the pricing page; off, the page does not
+// offer what the server does not run.
+func New(publicURL *url.URL, integrations Integrations, adsOn bool) (*Site, error) {
 	blogFiles, err := fs.Sub(blogFS, "blog")
 	if err != nil {
 		return nil, fmt.Errorf("open blog posts: %w", err)
 	}
-	return build(publicURL, blogFiles, integrations)
+	return build(publicURL, blogFiles, integrations, adsOn)
 }
 
 // build is New with the blog posts read from blogFiles.
-func build(publicURL *url.URL, blogFiles fs.FS, integrations Integrations) (*Site, error) {
+func build(publicURL *url.URL, blogFiles fs.FS, integrations Integrations, adsOn bool) (*Site, error) {
 	static, err := fs.Sub(embedded, "static")
 	if err != nil {
 		return nil, fmt.Errorf("open static assets: %w", err)
@@ -327,6 +331,9 @@ func build(publicURL *url.URL, blogFiles fs.FS, integrations Integrations) (*Sit
 		data.Currency = currency
 		data.Plans = plansFor(currency)
 		data.Packs = packOffers(currency)
+		if adsOn {
+			data.AdsTiers = adsTiers(currency)
+		}
 		data.Compare = comparison(currency)
 		basic, pro, business := priceOf(planCatalog.Basic, currency), priceOf(planCatalog.Pro, currency), priceOf(planCatalog.Business, currency)
 
@@ -903,6 +910,9 @@ type PackOffer struct {
 func packOffers(currency string) []PackOffer {
 	var offers []PackOffer
 	for _, pack := range planCatalog.Packs() {
+		if pack.IsAds() {
+			continue // Uplumo Ads has its own section
+		}
 		var who []string
 		for _, plan := range planCatalog.Catalog() {
 			if plan.Allows(pack.Feature) {
@@ -923,6 +933,26 @@ func packOffers(currency string) []PackOffer {
 		})
 	}
 	return offers
+}
+
+// AdsTier is one Uplumo Ads tier as the pricing page shows it.
+type AdsTier struct {
+	Name, Price, Limit, Accounts string
+}
+
+// adsTiers describes the Uplumo Ads tiers from the catalog. The ad budget
+// limit is in the currency of the visitor's prices.
+func adsTiers(currency string) []AdsTier {
+	var tiers []AdsTier
+	for _, pack := range planCatalog.AdsPacks() {
+		tiers = append(tiers, AdsTier{
+			Name:     pack.Name,
+			Price:    formatMoney(pack.Price(currency), currency) + taxNote(currency),
+			Limit:    formatMoney(pack.AdSpendLimit(currency), currency),
+			Accounts: strconv.Itoa(pack.AdAccounts),
+		})
+	}
+	return tiers
 }
 
 // joinNames lists plan names as "A", "A and B" or "A, B and C".

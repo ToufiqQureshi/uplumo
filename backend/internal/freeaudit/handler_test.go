@@ -19,7 +19,7 @@ import (
 // docxRouteMux mounts the report routes on a fresh mux.
 func docxRouteMux(t *testing.T, svc *Service) *http.ServeMux {
 	t.Helper()
-	pages, err := site.New(&url.URL{Scheme: "https", Host: "uplumo.com"}, nil)
+	pages, err := site.New(&url.URL{Scheme: "https", Host: "uplumo.com"}, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestDocxRouteRefusesBadAddresses(t *testing.T) {
 func TestToggleReadsTheCacheAndNeverChecks(t *testing.T) {
 	checker := &fakeChecker{reachable: true}
 	svc := newService(t, checker)
-	pages, err := site.New(&url.URL{Scheme: "https", Host: "uplumo.com"}, nil)
+	pages, err := site.New(&url.URL{Scheme: "https", Host: "uplumo.com"}, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}

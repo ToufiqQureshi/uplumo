@@ -5,7 +5,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "@/client/lib/uplumoApi";
 import type * as ChatApi from "./rifzaChatApi";
-import { askRifza, getTurns, type RifzaTurn } from "./rifzaChatApi";
+import {
+  approveTurn,
+  askRifza,
+  getTurns,
+  listChats,
+  newChat,
+  type RifzaTurn,
+} from "./rifzaChatApi";
 import type { Brief } from "./analystApi";
 import { RifzaChat } from "./RifzaChat";
 
@@ -13,11 +20,16 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children?: React.ReactNode }) => <a>{children}</a>,
   useNavigate: () => vi.fn(),
 }));
+vi.mock("@/client/features/projects/projectApi", () => ({
+  getProjects: vi.fn().mockResolvedValue([]),
+}));
 vi.mock("./rifzaChatApi", async (importOriginal) => ({
   ...(await importOriginal<typeof ChatApi>()),
   getTurns: vi.fn(),
   askRifza: vi.fn(),
-  clearTurns: vi.fn(),
+  newChat: vi.fn(),
+  listChats: vi.fn(),
+  approveTurn: vi.fn(),
 }));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -108,8 +120,11 @@ async function type(text: string) {
 beforeEach(() => {
   vi.mocked(getTurns).mockReset().mockResolvedValue({
     turns: [],
+    chatId: "cht_1",
     available: true,
   });
+  vi.mocked(listChats).mockReset().mockResolvedValue({ chats: [] });
+  vi.mocked(newChat).mockReset();
   vi.mocked(askRifza).mockReset();
   host = document.createElement("div");
   document.body.append(host);
@@ -129,7 +144,11 @@ it("answers quick replies from the brief without asking the server", async () =>
 });
 
 it("shows an answer with the tools it used and what it cost", async () => {
-  vi.mocked(getTurns).mockResolvedValue({ turns: [answered], available: true });
+  vi.mocked(getTurns).mockResolvedValue({
+    turns: [answered],
+    chatId: "cht_1",
+    available: true,
+  });
   await show();
   const text = host.textContent ?? "";
   expect(text).toContain("Clicks rose 20%.");
@@ -159,7 +178,11 @@ it("asks before using the plan's credits when GrowMy's run out", async () => {
 });
 
 it("keeps quick replies when typed questions are not set up", async () => {
-  vi.mocked(getTurns).mockResolvedValue({ turns: [], available: false });
+  vi.mocked(getTurns).mockResolvedValue({
+    turns: [],
+    chatId: "cht_1",
+    available: false,
+  });
   await show();
   expect(host.querySelector("textarea")).toBeNull();
   expect(host.textContent).toContain("not set up on this server yet");
@@ -196,4 +219,168 @@ it("puts a question from the page in the box without sending it", async () => {
   // The box is focused, so the owner sees the question under a long chat.
   expect(document.activeElement).toBe(host.querySelector("textarea"));
   expect(askRifza).not.toHaveBeenCalled();
+});
+
+it("keeps the chat in its own scroll area with the box below it", async () => {
+  vi.mocked(getTurns).mockResolvedValue({
+    turns: Array.from({ length: 12 }, (_, i) => ({ ...answered, id: `t${i}` })),
+    chatId: "cht_1",
+    available: true,
+  });
+  const scrollTop = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get");
+  scrollTop.mockReturnValue(4321);
+  await show();
+  const scroller = host.querySelector<HTMLElement>(
+    '[data-testid="growmy-chat-scroll"]',
+  );
+  expect(scroller?.querySelectorAll("li").length).toBeGreaterThanOrEqual(12);
+  expect(scroller?.contains(host.querySelector("textarea"))).toBe(false);
+  // Positioned, so screen-reader labels inside cannot escape the scroll
+  // area and stretch the page (seen live 17 Dec 2026: ~740px of blank).
+  expect(scroller?.classList.contains("relative")).toBe(true);
+  // Bounded on phones too: seen live 17 Dec 2026, a 7,668px chat at 375px.
+  expect(
+    host.querySelector("section")?.classList.contains("max-h-[80dvh]"),
+  ).toBe(true);
+  // The newest answer is in view: the chat scrolled itself to the end.
+  expect(scroller?.scrollTop).toBe(4321);
+  scrollTop.mockRestore();
+});
+
+// Owner, 17 Dec 2026: "purani chats delete na ho".
+it("starts a new chat without deleting the old one, and opens an earlier chat", async () => {
+  vi.mocked(getTurns).mockImplementation((_p, chatId = "") =>
+    Promise.resolve(
+      chatId === "cht_old"
+        ? {
+            turns: [{ ...answered, question: "Old question" }],
+            chatId,
+            available: true,
+          }
+        : { turns: [answered], chatId: chatId || "cht_1", available: true },
+    ),
+  );
+  vi.mocked(listChats).mockResolvedValue({
+    chats: [
+      {
+        id: "cht_1",
+        title: "How is my site?",
+        turns: 1,
+        createdAt: "2026-12-17T08:00:00Z",
+      },
+      {
+        id: "cht_old",
+        title: "Old question",
+        turns: 1,
+        createdAt: "2026-12-10T08:00:00Z",
+      },
+    ],
+  });
+  vi.mocked(newChat).mockResolvedValue({ chatId: "cht_2" });
+  await show();
+  expect(host.querySelector('[aria-label="Earlier chats"]')).not.toBeNull();
+  await act(async () => button("New chat").click());
+  await settle();
+  expect(newChat).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(getTurns).mock.calls.some(([, id]) => id === "cht_2")).toBe(
+    true,
+  );
+  await type("Next question");
+  vi.mocked(askRifza).mockResolvedValue({ ...answered, id: "t9" });
+  await act(async () => button("Ask").click());
+  await settle();
+  expect(vi.mocked(askRifza).mock.calls[0][1].chatId).toBe("cht_2");
+});
+
+// Seen live 17 Dec 2026: right after New chat the list of earlier chats
+// disappeared until a question was asked.
+it("keeps earlier chats one click away in a new, empty chat", async () => {
+  vi.mocked(getTurns).mockResolvedValue({
+    turns: [],
+    chatId: "cht_new",
+    available: true,
+  });
+  vi.mocked(listChats).mockResolvedValue({
+    chats: [
+      { id: "cht_new", title: "", turns: 0, createdAt: "2026-12-17T08:00:00Z" },
+      {
+        id: "cht_old",
+        title: "Old question",
+        turns: 3,
+        createdAt: "2026-12-10T08:00:00Z",
+      },
+    ],
+  });
+  await show();
+  expect(host.querySelector('[aria-label="Earlier chats"]')).not.toBeNull();
+});
+
+// Owner, 17 Dec 2026: paid lookups only after the owner's yes.
+it("asks before buying live data and buys only on Approve", async () => {
+  const waiting: RifzaTurn = {
+    ...answered,
+    status: "waiting",
+    answer: "",
+    approval: {
+      lookups: [
+        {
+          callId: "c1",
+          tool: "google_results",
+          label: "Google's live top 10 for “best mugs”",
+          maxCredits: 3,
+        },
+      ],
+      maxCredits: 3,
+    },
+  };
+  vi.mocked(getTurns).mockResolvedValue({
+    turns: [waiting],
+    chatId: "cht_1",
+    available: true,
+  });
+  vi.mocked(approveTurn).mockResolvedValue({ ...answered, id: waiting.id });
+  await show();
+  expect(host.textContent).toContain("Google's live top 10 for “best mugs”");
+  expect(host.textContent).toContain("Nothing is bought until you approve.");
+  expect(approveTurn).not.toHaveBeenCalled();
+  await act(async () => button("Approve (up to 3 credits)").click());
+  await settle();
+  expect(approveTurn).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(approveTurn).mock.calls[0][1]).toEqual({
+    turnId: waiting.id,
+    approve: true,
+  });
+});
+
+it("lets the owner answer without buying", async () => {
+  vi.mocked(getTurns).mockResolvedValue({
+    turns: [
+      {
+        ...answered,
+        status: "waiting",
+        answer: "",
+        approval: {
+          lookups: [
+            {
+              callId: "c1",
+              tool: "competitors",
+              label: "Competitors",
+              maxCredits: 18,
+            },
+          ],
+          maxCredits: 18,
+        },
+      },
+    ],
+    chatId: "cht_1",
+    available: true,
+  });
+  vi.mocked(approveTurn).mockResolvedValue(answered);
+  await show();
+  await act(async () => button("Not now").click());
+  await settle();
+  expect(vi.mocked(approveTurn).mock.calls[0][1]).toEqual({
+    turnId: answered.id,
+    approve: false,
+  });
 });

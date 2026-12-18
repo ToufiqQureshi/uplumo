@@ -59,6 +59,12 @@ func (s *Service) EnablePaddle(ctx context.Context) error {
 		}
 	}
 	for _, pack := range plans.Packs() {
+		// An Uplumo Ads tier is sold in dollars once its Paddle price exists;
+		// until then it fails at checkout and does not hold back the other
+		// dollar prices.
+		if pack.IsAds() && s.paddle.priceIDs[pack.ID] == "" {
+			continue
+		}
 		if err := s.verifyPaddlePack(ctx, pack.ID); err != nil {
 			return err
 		}
