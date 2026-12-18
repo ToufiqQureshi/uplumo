@@ -198,7 +198,8 @@ export function RifzaChat({
           </Button>
         ) : null}
       </header>
-      {chatItems.length > 1 ? (
+      {/* Shown whenever another chat exists, even in a new empty one. */}
+      {chatItems.some((c) => c.value !== (turns.data?.chatId ?? chatId)) ? (
         <Select
           items={chatItems}
           value={turns.data?.chatId ?? chatId}

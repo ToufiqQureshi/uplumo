@@ -289,3 +289,26 @@ it("starts a new chat without deleting the old one, and opens an earlier chat", 
   await settle();
   expect(vi.mocked(askRifza).mock.calls[0][1].chatId).toBe("cht_2");
 });
+
+// Seen live 17 Dec 2026: right after New chat the list of earlier chats
+// disappeared until a question was asked.
+it("keeps earlier chats one click away in a new, empty chat", async () => {
+  vi.mocked(getTurns).mockResolvedValue({
+    turns: [],
+    chatId: "cht_new",
+    available: true,
+  });
+  vi.mocked(listChats).mockResolvedValue({
+    chats: [
+      { id: "cht_new", title: "", turns: 0, createdAt: "2026-12-17T08:00:00Z" },
+      {
+        id: "cht_old",
+        title: "Old question",
+        turns: 3,
+        createdAt: "2026-12-10T08:00:00Z",
+      },
+    ],
+  });
+  await show();
+  expect(host.querySelector('[aria-label="Earlier chats"]')).not.toBeNull();
+});
