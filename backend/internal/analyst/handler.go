@@ -15,9 +15,6 @@ import (
 // maxBody fits a 2,000-character question in any script.
 const maxBody = 16 << 10
 
-// previewTimeout covers the free reads of every source.
-const previewTimeout = 90 * time.Second
-
 // Deps are the route middleware and the service.
 type Deps struct {
 	Logger            *slog.Logger
@@ -53,17 +50,6 @@ func Mount(mux *http.ServeMux, d Deps) {
 			return nil, errors.New("analyst schedule request without user")
 		}
 		return r.svc.Save(r.ctx, r.org, r.project, user.ID, user.Email, in)
-	})))
-	mux.Handle(base+"preview", protect(handle(d, func(r request) (any, error) {
-		if err := r.decode(&struct{}{}); err != nil {
-			return nil, err
-		}
-		ctx, cancel := context.WithTimeout(r.ctx, previewTimeout)
-		defer cancel()
-		// The reads can take longer than the server's default write
-		// deadline; lift it for this request only.
-		_ = http.NewResponseController(r.w).SetWriteDeadline(time.Now().Add(previewTimeout + 10*time.Second))
-		return r.svc.Preview(ctx, r.org, r.project)
 	})))
 	mux.Handle(base+"chat/turns", protect(handle(d, func(r request) (any, error) {
 		var in struct {
