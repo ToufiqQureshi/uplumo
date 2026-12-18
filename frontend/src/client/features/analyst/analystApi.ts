@@ -38,7 +38,6 @@ const briefSchema = z.object({
 });
 export type Brief = z.infer<typeof briefSchema>;
 export type BriefItem = z.infer<typeof itemSchema>;
-type BriefNumber = z.infer<typeof numberSchema>;
 
 const recordSchema = z.object({
   id: z.string(),
@@ -109,14 +108,6 @@ export const WEEKDAYS = [
 /** "1,240" for whole numbers. */
 export function formatCount(value: number) {
   return Math.round(value).toLocaleString("en-US");
-}
-
-/** The change against the earlier period, e.g. "+24%", or null when there
- *  is nothing to compare with. */
-export function formatChange(n: BriefNumber): string | null {
-  if (n.previous == null || n.previous <= 0) return null;
-  const share = Math.round(((n.value - n.previous) / n.previous) * 100);
-  return `${share > 0 ? "+" : ""}${share}%`;
 }
 
 function shortDay(d: string, year: boolean) {

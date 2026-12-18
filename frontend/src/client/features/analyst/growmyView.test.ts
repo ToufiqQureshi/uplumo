@@ -73,13 +73,19 @@ describe("missedAudit", () => {
   });
 });
 
+// Local times, so the test reads the same in every time zone.
+const at = (day: number, hour: number) =>
+  new Date(2026, 11, day, hour, 0).toISOString();
+
 describe("ageLabel", () => {
-  const now = new Date("2026-12-17T10:00:00Z");
+  const now = new Date(2026, 11, 17, 10, 0);
   it.each([
-    ["2026-12-17T08:00:00Z", "today"],
-    ["2026-12-16T08:00:00Z", "yesterday"],
-    ["2026-12-11T11:27:00Z", "5 days ago"],
-    ["2026-12-18T08:00:00Z", "today"],
+    [at(17, 8), "today"],
+    [at(16, 8), "yesterday"],
+    // Seen live 18 Dec 2026: written the evening before read "today".
+    [at(16, 23), "yesterday"],
+    [at(12, 11), "5 days ago"],
+    [at(18, 8), "today"],
   ])("%s -> %s", (iso, want) => {
     expect(ageLabel(iso, now)).toBe(want);
   });

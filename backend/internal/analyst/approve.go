@@ -25,8 +25,9 @@ import (
 // TurnWaiting is a turn that waits for the owner to approve a paid lookup.
 const TurnWaiting = "waiting"
 
-// paidTools need the owner's yes before each call.
-var paidTools = []string{"keyword_metrics", "competitors", "google_results"}
+// approvalTools need the owner's yes before each call: the paid lookups,
+// and the one website change GrowMy may make.
+var approvalTools = []string{"keyword_metrics", "competitors", "google_results", "change_title"}
 
 // Approval is the paid lookups a turn waits for: the ones the model asked
 // for in one step, approved or declined together with one click.
@@ -66,9 +67,13 @@ var ErrTurnNotWaiting = ValidationError("This question is no longer waiting for 
 // it would send.
 func (s *Service) lookupFor(p project, site siteInfo, callID string, call *genai.FunctionCall) Lookup {
 	var args struct {
-		Keywords []string `json:"keywords"`
-		Domain   string   `json:"domain"`
-		Keyword  string   `json:"keyword"`
+		Keywords    []string `json:"keywords"`
+		Domain      string   `json:"domain"`
+		Keyword     string   `json:"keyword"`
+		Path        string   `json:"path"`
+		PageID      string   `json:"page_id"`
+		Title       string   `json:"title"`
+		Description string   `json:"description"`
 	}
 	raw, _ := json.Marshal(call.Args)
 	_ = json.Unmarshal(raw, &args)
@@ -87,6 +92,19 @@ func (s *Service) lookupFor(p project, site siteInfo, callID string, call *genai
 		a.Label = "The domains competing with " + target + " on Google"
 	case "google_results":
 		a.Label = "Google's live top 10 for “" + clip(strings.TrimSpace(args.Keyword), 80) + "”"
+	case "change_title":
+		page := strings.TrimSpace(args.Path)
+		if page == "" {
+			page = args.PageID
+		}
+		var parts []string
+		if t := strings.TrimSpace(args.Title); t != "" {
+			parts = append(parts, "title to “"+clip(t, 120)+"”")
+		}
+		if d := strings.TrimSpace(args.Description); d != "" {
+			parts = append(parts, "description to “"+clip(d, 200)+"”")
+		}
+		a.Label = "Change the Google " + strings.Join(parts, " and ") + " on " + clip(page, 120) + " (the old one is kept; you publish in Fix it)"
 	}
 	return a
 }
