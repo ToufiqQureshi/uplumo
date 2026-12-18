@@ -135,6 +135,11 @@ func TestACheckFindsCopiedSentencesAndChargesOnce(t *testing.T) {
 		if !strings.HasPrefix(k, `"`) || !strings.HasSuffix(k, `"`) {
 			t.Fatalf("search %q is not an exact phrase", k)
 		}
+		// Google matches a quoted phrase of about 15 words; longer ones come
+		// back with loose matches only.
+		if words := len(strings.Fields(k)); words > 15 {
+			t.Fatalf("search %q has %d words", k, words)
+		}
 	}
 	if got.Checked != 6 || got.Found != 2 || got.Original != 66 {
 		t.Fatalf("result = checked %d found %d original %d", got.Checked, got.Found, got.Original)

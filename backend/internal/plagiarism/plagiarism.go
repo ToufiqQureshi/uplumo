@@ -39,8 +39,10 @@ const (
 	minWords = 60
 	// maxTextRunes bounds the text a check reads.
 	maxTextRunes = 100_000
-	// phraseWords bounds one searched phrase (Google reads about 32 words).
-	phraseWords = 28
+	// phraseWords bounds one searched phrase. Google matches a quoted phrase
+	// of about 15 words reliably; a whole long sentence comes back with
+	// loosely related pages only (live, 18 Dec 2026).
+	phraseWords = 14
 	// reuseFor is how long a saved result answers the same text, free.
 	reuseFor = 7 * 24 * time.Hour
 	serpPath = "/v3/serp/google/organic/live/advanced"
@@ -123,9 +125,10 @@ func (s *Service) Check(ctx context.Context, org, projectID string, in Input) (R
 	if err != nil {
 		return Result{}, err
 	}
-	// "v2": checks saved before loose Google matches were filtered out are
+	// "v3": checks saved before loose Google matches were filtered out and
+	// phrases were cut to Google's length are
 	// not reused.
-	sum := sha256.Sum256([]byte("v2:" + strings.Join(strings.Fields(strings.ToLower(text)), " ")))
+	sum := sha256.Sum256([]byte("v3:" + strings.Join(strings.Fields(strings.ToLower(text)), " ")))
 	hash := hex.EncodeToString(sum[:])
 	if saved, ok, err := s.saved(ctx, projectID, hash); err != nil || ok {
 		return saved, err
