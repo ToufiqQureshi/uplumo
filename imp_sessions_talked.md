@@ -103,6 +103,8 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 
 ## Recent sessions
 
+- 18 Dec 2026: GrowMy on Google ADK shipped and live-checked (#456, #459-#473; chats kept, approvals, free site tools). Owner: "haan 40 credits plagiarism bana phele itna kar fir dashbaord me jana". Plagiarism check shipped in the content editor at a flat 40 credits (#474): 6 exact-phrase Google searches, free reuse for a week. Next: dashboard work (owner to give details). Open: plagiarism as a GrowMy tool, AEO tab document title.
+
 ### 17-18 Dec 2026: GrowMy on Google ADK, approvals, more tools (#462-#471)
 
 - Owner: QA "a to z" before users find bugs; "UI third class", research
