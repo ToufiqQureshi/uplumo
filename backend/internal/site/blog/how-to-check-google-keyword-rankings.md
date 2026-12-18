@@ -1,10 +1,11 @@
 ---
-title: "How to Check Google Keyword Rankings for Free (and Track Them)"
-description: "Check any keyword's Google position for free with Search Console, then track rankings by page, country and device, and see why tools show different numbers."
+title: "Google Keyword Rank Checker: How to Check Rankings for Free"
+description: "Check any keyword's Google position for free with Search Console or a rank checker, track rankings by page, country and device, and see why tools disagree."
 date: 2026-12-05
+updated: 2026-12-18
 author: James
 image: /site/blog/how-to-check-google-keyword-rankings-cover.webp
-related: why-website-not-ranking-google, best-seo-tools-for-small-businesses, how-to-track-competitors-in-ai-search
+related: best-rank-tracking-tools, keyword-cannibalization, seo-kpis
 ---
 
 ![Guide to checking Google keyword rankings by query, landing page, location and device](/site/blog/how-to-check-google-keyword-rankings-cover.webp)
@@ -20,6 +21,7 @@ A dental clinic owner says, “We were number four yesterday and number twelve t
 - [Choose the question before the tool](#choose-the-question-before-the-tool)
 - [Find your own queries in Search Console](#find-your-own-queries-in-search-console)
 - [Check one keyword in a fixed market](#check-one-keyword-in-a-fixed-market)
+- [Free Google keyword rank checker options](#free-google-keyword-rank-checker-options)
 - [Track a list over time](#track-a-list-over-time)
 - [Explain differences in positions](#explain-differences-in-positions)
 - [Use the data to decide what to improve](#use-the-data-to-decide-what-to-improve)
@@ -54,15 +56,30 @@ Google's [Performance report documentation](https://support.google.com/webmaster
 
 ## Check one keyword in a fixed market
 
-For a spot check, write down the exact keyword, country or location, device and date. Then inspect the result and the landing URL. If Google shows a map pack, shopping result, AI Overview or another feature, note that context rather than reducing the page to a bare number. Results may vary by person and time even when you specify a location.
+For a spot check, write down the exact keyword, country or location, device and date. Then inspect the result and the landing URL. If Google shows a map pack, shopping result, [AI Overview](/blog/how-to-rank-in-ai-overviews) or another feature, note that context rather than reducing the page to a bare number. Results may vary by person and time even when you specify a location.
 
-A rank checker can save time on this fixed task. Uplumo's [Google keyword rank tracker](/keyword-rank-tracker) supports scheduled checks on eligible plans. Use the keyword and market relevant to the business, then inspect the result and URL before interpreting a change. A result for a similar but different page may indicate cannibalization or a page Google considers more useful for the query.
+A rank checker can save time on this fixed task. Uplumo's [Google keyword rank tracker](/keyword-rank-tracker) supports scheduled checks on eligible plans. Use the keyword and market relevant to the business, then inspect the result and URL before interpreting a change. A result for a similar but different page may indicate [keyword cannibalization](/blog/keyword-cannibalization) or a page Google considers more useful for the query.
 
 ![Keyword ranking measurement card showing a fixed query, location, device, date and page URL](/site/blog/how-to-check-google-keyword-rankings-fixed-check.webp)
 
 *Fix the check conditions before comparing one ranking with another.*
 
 A manually typed search is useful for seeing the result page as a person might encounter it. It is weak as a historical benchmark because browser history, language, location and timing can change. Do not call one screenshot a trend.
+
+## Free Google keyword rank checker options
+
+Each free method answers a different question:
+
+| Method | What it shows | Limit |
+| --- | --- | --- |
+| Search Console, Performance report | Average position, clicks and impressions for queries you already appear for | Averages; no competitors; about 16 months of history |
+| Search Console URL filter | Every query one page ranks for | Only queries with impressions |
+| Private browser window | Today's result page as a searcher might see it | One location and device; no history |
+| Free tier of a rank tracker | Scheduled checks for a few keywords | Small keyword limits; check cadence varies |
+
+For a quick position check of one keyword, Search Console is the most reliable free source because it uses Google's own data. Filter **Query** by the exact keyword, set **Country** and **Device**, and read the average position for the last 7 days. If the keyword has no impressions, you are probably not in the top 100 for it yet.
+
+When you need daily or weekly positions for a fixed list, or want to see who ranks above you, use a rank tracker; to study those rivals' keywords, follow our [competitor keyword analysis](/blog/competitor-keyword-analysis). Our comparison of [rank tracking tools](/blog/best-rank-tracking-tools) covers prices, update frequency and which tools save AI Overview results.
 
 ## Track a list over time
 
@@ -95,13 +112,13 @@ A ranking decline is a prompt to investigate, not an instruction to add more key
 
 The [website not ranking on Google guide](/blog/why-website-not-ranking-google) breaks down those branches. The [SEO audit checklist](/blog/full-website-seo-audit-checklist) gives you a technical sequence when an important URL is inaccessible or poorly linked. In Uplumo, you can inspect rank history and Site Audit findings without treating a score as a ranking guarantee.
 
-Avoid the “average rank improved, therefore revenue improved” shortcut. A site may improve on an informational query while its conversion pages remain flat. Pair keyword checks with pages, clicks and outcomes.
+Avoid the “average rank improved, therefore revenue improved” shortcut. A site may improve on an informational query while its conversion pages remain flat. Pair keyword checks with pages, clicks and outcomes; our guide to [SEO KPIs](/blog/seo-kpis) explains which numbers to report next to rankings.
 
 ## Report rankings to a client
 
 For each reported keyword, show the market, device, check period, ranking URL and the previous comparable observation. If the client asks for daily positions, explain that a single number can change with context. A short written note often matters more than a chart: “The comparison page appeared more consistently for these three queries, while the pricing page remains absent. We will check indexing and review the pricing intent.”
 
-Agency reports should separate measured search performance from selected rank checks. Our [white-label SEO report guide](/blog/how-to-create-white-label-seo-report) shows how to combine the sources and record completed work. If you also offer AI visibility, show sampled AI mentions and citations as a separate measurement; they are not Google keyword positions.
+Agency reports should separate measured search performance from selected rank checks. Our [white-label SEO report guide](/blog/how-to-create-white-label-seo-report) shows how to combine the sources and record completed work, and the [SEO report template](/blog/seo-report-template) gives a ready structure. If you also offer AI visibility, show sampled AI mentions and citations as a separate measurement; they are not Google keyword positions.
 
 ![Client ranking report example with keyword conditions, page URL, search clicks and next action](/site/blog/how-to-check-google-keyword-rankings-client-report.webp)
 
@@ -111,7 +128,7 @@ Agency reports should separate measured search performance from selected rank ch
 
 ### Can I check my Google keyword ranking for free?
 
-Use Search Console for your verified site's queries, pages and average position. A free manual search can show one current result, but it is not a stable historical tracking panel.
+Yes. Search Console works as a free Google keyword position checker for your verified site: it shows queries, pages and average position. A free manual search can show one current result, but it is not a stable historical tracking panel.
 
 ### Why is my rank tracker different from Search Console?
 

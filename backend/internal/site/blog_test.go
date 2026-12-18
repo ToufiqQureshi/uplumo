@@ -265,12 +265,22 @@ func TestBlogCoverValidation(t *testing.T) {
 func TestPublishedBlogContent(t *testing.T) {
 	s := newSite(t, &url.URL{Scheme: "https", Host: "uplumo.com"})
 	posts := []struct{ slug, published, updated string }{
+		{"best-rank-tracking-tools", "2026-12-18", "2026-12-18"},
+		{"white-label-seo-reporting-tools", "2026-12-18", "2026-12-18"},
+		{"seo-report-template", "2026-12-18", "2026-12-18"},
+		{"what-is-llms-txt", "2026-12-18", "2026-12-18"},
+		{"ahrefs-alternatives", "2026-12-18", "2026-12-18"},
+		{"seo-kpis", "2026-12-18", "2026-12-18"},
+		{"keyword-cannibalization", "2026-12-18", "2026-12-18"},
+		{"how-to-rank-in-ai-overviews", "2026-12-18", "2026-12-18"},
+		{"competitor-keyword-analysis", "2026-12-18", "2026-12-18"},
+		{"ai-crawlers", "2026-12-18", "2026-12-18"},
 		{"shopify-wix-webflow-seo", "2026-12-13", "2026-12-13"},
 		{"ai-content-optimization", "2026-12-13", "2026-12-13"},
 		{"seo-aeo-tool-for-agencies-freelancers", "2026-12-04", "2026-12-04"},
-		{"how-to-create-white-label-seo-report", "2026-12-05", "2026-12-05"},
-		{"how-to-check-google-keyword-rankings", "2026-12-05", "2026-12-05"},
-		{"full-website-seo-audit-checklist", "2026-12-05", "2026-12-05"},
+		{"how-to-create-white-label-seo-report", "2026-12-05", "2026-12-18"},
+		{"how-to-check-google-keyword-rankings", "2026-12-05", "2026-12-18"},
+		{"full-website-seo-audit-checklist", "2026-12-05", "2026-12-18"},
 		{"aeo-audit-checklist", "2026-12-05", "2026-12-05"},
 		{"how-to-list-your-business-on-chatgpt", "2026-11-11", "2026-11-11"},
 		{"best-seo-tools", "2026-12-13", "2026-12-13"},
@@ -286,7 +296,7 @@ func TestPublishedBlogContent(t *testing.T) {
 		{"how-to-track-competitors-in-ai-search", "2026-11-09", "2026-11-09"},
 		{"why-website-not-ranking-google", "2026-11-08", "2026-11-10"},
 		{"chatgpt-recommends-competitors-not-my-business", "2026-11-08", "2026-11-10"},
-		{"chatgpt-traffic-google-analytics", "2026-10-15", "2026-12-05"},
+		{"chatgpt-traffic-google-analytics", "2026-10-15", "2026-12-18"},
 	}
 	if len(s.posts) != len(posts) {
 		t.Fatalf("published %d articles, want %d approved posts", len(s.posts), len(posts))
@@ -337,12 +347,22 @@ func TestGuideNavigationAndImages(t *testing.T) {
 		slug          string
 		links, images int
 	}{
+		{"best-rank-tracking-tools", 8, 3},
+		{"white-label-seo-reporting-tools", 7, 3},
+		{"seo-report-template", 8, 3},
+		{"what-is-llms-txt", 8, 3},
+		{"ahrefs-alternatives", 7, 3},
+		{"seo-kpis", 9, 3},
+		{"keyword-cannibalization", 8, 3},
+		{"how-to-rank-in-ai-overviews", 8, 3},
+		{"competitor-keyword-analysis", 8, 3},
+		{"ai-crawlers", 8, 3},
 		{"shopify-wix-webflow-seo", 8, 3},
 		{"ai-content-optimization", 8, 4},
 		{"seo-aeo-tool-for-agencies-freelancers", 12, 4},
 		{"how-to-create-white-label-seo-report", 9, 3},
-		{"how-to-check-google-keyword-rankings", 9, 3},
-		{"full-website-seo-audit-checklist", 9, 3},
+		{"how-to-check-google-keyword-rankings", 10, 3},
+		{"full-website-seo-audit-checklist", 10, 3},
 		{"aeo-audit-checklist", 9, 3},
 		{"how-to-list-your-business-on-chatgpt", 7, 8},
 		{"seo-vs-aeo-vs-geo", 10, 5},

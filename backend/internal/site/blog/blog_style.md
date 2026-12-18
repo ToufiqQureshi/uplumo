@@ -14,8 +14,11 @@ Current clusters (keep new posts inside one and link them):
 
 | Cluster | Pillar | Supporting posts |
 | --- | --- | --- |
-| AI search basics | `seo-vs-aeo-vs-geo` | `what-is-aeo`, `how-to-rank-in-chatgpt`, `how-to-get-website-cited-by-ai`, `ai-content-optimization` |
+| AI search basics | `seo-vs-aeo-vs-geo` | `what-is-aeo`, `how-to-rank-in-chatgpt`, `how-to-get-website-cited-by-ai`, `ai-content-optimization`, `how-to-rank-in-ai-overviews`, `what-is-llms-txt`, `ai-crawlers` |
 | AI visibility tools (commercial) | `best-aeo-tools` | `profound-alternatives`, `peec-ai-alternatives`, `best-semrush-alternatives` |
+| SEO tools (commercial) | `best-seo-tools` | `ahrefs-alternatives`, `best-rank-tracking-tools` |
+| Rankings | `how-to-check-google-keyword-rankings` | `best-rank-tracking-tools`, `keyword-cannibalization`, `competitor-keyword-analysis` |
+| Client reporting | `how-to-create-white-label-seo-report` | `white-label-seo-reporting-tools`, `seo-report-template`, `seo-kpis` |
 | Measurement | `how-to-track-competitors-in-ai-search` | `chatgpt-recommends-competitors-not-my-business`, `chatgpt-traffic-google-analytics`, `why-website-not-ranking-google` |
 
 ## 2. Front matter

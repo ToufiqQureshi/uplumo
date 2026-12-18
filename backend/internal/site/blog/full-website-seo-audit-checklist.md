@@ -1,10 +1,11 @@
 ---
-title: "SEO Audit Checklist: Full Website Audit in 7 Steps (2027)"
-description: "Run a full website SEO audit in a practical order: check access and indexing, inspect key pages, prioritize fixes, and verify search outcomes."
+title: "SEO Audit Checklist: Full Website and Technical SEO Audit (2027)"
+description: "Run a full website SEO audit in a practical order, with a technical and on-page SEO checklist: indexing, links, content, AI crawlers, fixes and verification."
 date: 2026-12-05
+updated: 2026-12-18
 author: James
 image: /site/blog/full-website-seo-audit-checklist-cover.webp
-related: why-website-not-ranking-google, best-seo-tools-for-small-businesses, aeo-audit-checklist
+related: why-website-not-ranking-google, keyword-cannibalization, aeo-audit-checklist
 ---
 
 ![Full website SEO audit checklist from crawl and indexing to content and measurement](/site/blog/full-website-seo-audit-checklist-cover.webp)
@@ -22,6 +23,7 @@ A SaaS company's product comparison page has no Google impressions. A crawler re
 - [Inspect site structure and links](#inspect-site-structure-and-links)
 - [Review content and search intent](#review-content-and-search-intent)
 - [Check experience and conversions](#check-experience-and-conversions)
+- [Technical and on-page SEO checklist](#technical-and-on-page-seo-checklist)
 - [Prioritize the findings](#prioritize-the-findings)
 - [Verify fixes after publishing](#verify-fixes-after-publishing)
 - [Frequently asked questions](#frequently-asked-questions)
@@ -59,7 +61,7 @@ If an audit tool cannot fetch a URL, inspect the exact error before changing the
 
 Important pages need clear internal paths. Check whether a user can reach them from relevant navigation, category pages or contextual links. A sitemap URL with no useful internal links may be discoverable but difficult for users to find. Look for broken links, redirect chains and links pointing to an obsolete or wrong version of a page.
 
-Review the URL hierarchy and canonical URLs. If two pages answer the same question, decide whether each serves a distinct intent. If variants exist because of tracking parameters or filters, make sure the preferred page is clear. Do not remove valuable pages just because a crawler calls their titles similar.
+Review the URL hierarchy and canonical URLs. If two pages answer the same question, decide whether each serves a distinct intent; our guide to [keyword cannibalization](/blog/keyword-cannibalization) shows how to find and fix the overlap. If variants exist because of tracking parameters or filters, make sure the preferred page is clear. Do not remove valuable pages just because a crawler calls their titles similar.
 
 For each internal-link issue, record the source page, destination URL, current behavior and proposed change. “Add internal links” is too vague. “Link the pricing FAQ to the comparison page using a descriptive anchor” is testable.
 
@@ -80,6 +82,36 @@ An SEO audit should follow the visitor past the search result. On mobile and des
 Check important pages for layout shifts, slow interaction or blocked resources. Core Web Vitals can identify experience problems, but one field-data threshold is not a substitute for testing a broken booking form or inaccessible product content. Prioritize issues by user impact and affected page rather than by a tool's severity label alone.
 
 If Analytics and Search Console differ, remember they measure different stages. Search Console records Google Search clicks and impressions; Analytics relies on website measurement and its settings. Google's [data comparison guidance](https://developers.google.com/search/docs/monitor-debug/google-analytics-search-console) explains why the totals can diverge.
+
+## Technical and on-page SEO checklist
+
+Use this list on each priority page and on one page of every template (product, category, blog post). Check each item on the live URL, not in the editor.
+
+**Technical SEO**
+
+- The page returns status 200, not a redirect chain or soft 404.
+- It is indexed (URL Inspection) and has no unintended `noindex`.
+- The canonical URL points to itself or to the page you chose.
+- robots.txt does not block it, its CSS or its JavaScript.
+- It is in the XML sitemap, and the sitemap lists only indexable URLs.
+- The main content is in the HTML or renders without errors.
+- It works on mobile and passes Core Web Vitals, or you know why not.
+- HTTPS everywhere, with HTTP redirecting once to HTTPS.
+- Search crawlers for AI assistants are not blocked by mistake; see our guide to [AI crawlers](/blog/ai-crawlers).
+
+**On-page SEO**
+
+- One unique title that states what the page offers.
+- A meta description that matches the search intent.
+- One H1, and headings that follow the questions people ask.
+- The answer or offer is visible near the top.
+- No other page on the site targets the same intent.
+- Descriptive internal links point to it from related pages.
+- Images have useful alt text and sensible file sizes.
+- Structured data, where used, matches the visible content.
+- Facts, prices and dates are current.
+
+An [llms.txt file](/blog/what-is-llms-txt) is optional and does not affect Google rankings, so leave it off the critical list.
 
 ## Prioritize the findings
 
