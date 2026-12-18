@@ -180,9 +180,27 @@ func TestAnAnswerBuysAtMostThreeLookupsWithBoundedRequests(t *testing.T) {
 		),
 		openrouter.Result{Text: "Here is what I found.", Usage: openrouter.Usage{CostUSD: 0.001}},
 	)
-	turn, err := c.ask(t, "k1", "Research my market", false)
+	// Nothing paid is bought before the owner says yes (owner, 17 Dec 2026).
+	waiting, err := c.ask(t, "k1", "Research my market", false)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if waiting.Status != TurnWaiting || waiting.Approval == nil || len(waiting.Approval.Lookups) != 4 || len(c.dfs.paths) != 0 {
+		t.Fatalf("turn = %+v, lookups bought %v", waiting, c.dfs.paths)
+	}
+	if l := waiting.Approval.Lookups[0]; l.Tool != "keyword_metrics" || l.MaxCredits <= 0 || !strings.Contains(l.Label, "a, b, c") || strings.Contains(l.Label, "k, l") {
+		t.Fatalf("first lookup = %+v", l)
+	}
+	if waiting.Approval.MaxCredits < waiting.Approval.Lookups[0].MaxCredits {
+		t.Fatalf("total = %d", waiting.Approval.MaxCredits)
+	}
+	turns, _, _ := c.svc.Turns(t.Context(), c.org, c.project, "")
+	if len(turns) != 1 || turns[0].Status != TurnWaiting || turns[0].Approval == nil {
+		t.Fatalf("stored turn = %+v", turns)
+	}
+	turn, err := c.svc.Approve(t.Context(), c.org, c.project, c.user, waiting.ID, true)
+	if err != nil || turn.Status != "done" || turn.Answer != "Here is what I found." {
+		t.Fatalf("approved = %+v, %v", turn, err)
 	}
 	if len(c.dfs.paths) != 3 {
 		t.Fatalf("lookups = %v, want 3", c.dfs.paths)
@@ -200,15 +218,40 @@ func TestAnAnswerBuysAtMostThreeLookupsWithBoundedRequests(t *testing.T) {
 	if !strings.Contains(c.dfs.bodies[1], `"target":"acme.com"`) || !strings.Contains(c.dfs.bodies[1], `"limit":10`) {
 		t.Fatalf("competitors body = %s", c.dfs.bodies[1])
 	}
-	results := c.llm.reqs[1].Messages
-	if out := results[len(results)-1].Content; !strings.Contains(out, "Not bought") {
-		t.Fatalf("fourth lookup output = %q, want refused", out)
+	var refused bool
+	for _, m := range c.llm.reqs[len(c.llm.reqs)-1].Messages {
+		if m.Role == "tool" && strings.Contains(m.Content, "Not bought") {
+			refused = true
+		}
+		if strings.Contains(m.Content, "secret") {
+			t.Fatal("unneeded provider fields reached the model")
+		}
 	}
-	if strings.Contains(results[len(results)-4].Content, "secret") {
-		t.Fatal("unneeded provider fields reached the model")
+	if !refused || len(turn.Tools) != 3 {
+		t.Fatalf("fourth lookup not refused, tools = %v", turn.Tools)
 	}
-	if len(turn.Tools) != 3 {
-		t.Fatalf("tools = %v", turn.Tools)
+	// A second click finds nothing waiting and buys nothing more.
+	if _, err := c.svc.Approve(t.Context(), c.org, c.project, c.user, waiting.ID, true); !errors.Is(err, ErrTurnNotWaiting) || len(c.dfs.paths) != 3 {
+		t.Fatalf("second approve = %v, lookups %d", err, len(c.dfs.paths))
+	}
+}
+
+func TestNotNowAnswersWithoutBuying(t *testing.T) {
+	c := newChatEnv(t,
+		askTools(toolCall("google_results", `{"keyword":"best mugs"}`)),
+		openrouter.Result{Text: "Without live data: start with your pricing page.", Usage: openrouter.Usage{CostUSD: 0.001}},
+	)
+	waiting, err := c.ask(t, "k1", "Who ranks for best mugs?", false)
+	if err != nil || waiting.Status != TurnWaiting {
+		t.Fatalf("turn = %+v, %v", waiting, err)
+	}
+	turn, err := c.svc.Approve(t.Context(), c.org, c.project, c.user, waiting.ID, false)
+	if err != nil || turn.Status != "done" || len(c.dfs.paths) != 0 {
+		t.Fatalf("declined = %+v, %v, lookups %v", turn, err, c.dfs.paths)
+	}
+	// Another website's turn is not this one's to approve.
+	if _, err := c.svc.Approve(t.Context(), c.org, "someone-else", c.user, waiting.ID, true); err == nil {
+		t.Fatal("approved a turn through another website")
 	}
 }
 
@@ -383,5 +426,35 @@ func TestEachAnswerKeepsItsADKSessionInPostgres(t *testing.T) {
 		if m.Role == "tool" {
 			t.Fatal("an earlier answer's tool output was sent again")
 		}
+	}
+}
+
+// Two tabs clicking Approve at once buy the lookup once.
+func TestConcurrentApprovalsBuyOnce(t *testing.T) {
+	c := newChatEnv(t,
+		askTools(toolCall("google_results", `{"keyword":"best mugs"}`)),
+		openrouter.Result{Text: "Done.", Usage: openrouter.Usage{CostUSD: 0.001}},
+	)
+	waiting, err := c.ask(t, "k1", "Who ranks for best mugs?", false)
+	if err != nil || waiting.Status != TurnWaiting {
+		t.Fatalf("turn = %+v, %v", waiting, err)
+	}
+	var wg sync.WaitGroup
+	errs := make([]error, 5)
+	for i := range errs {
+		wg.Go(func() { _, errs[i] = c.svc.Approve(t.Context(), c.org, c.project, c.user, waiting.ID, true) })
+	}
+	wg.Wait()
+	ok := 0
+	for _, err := range errs {
+		switch {
+		case err == nil:
+			ok++
+		case !errors.Is(err, ErrTurnNotWaiting):
+			t.Fatal(err)
+		}
+	}
+	if ok != 1 || len(c.dfs.paths) != 1 {
+		t.Fatalf("approvals that ran = %d, lookups bought = %d", ok, len(c.dfs.paths))
 	}
 }

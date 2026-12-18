@@ -1,6 +1,8 @@
 package analyst
 
 import (
+	"sync"
+
 	"google.golang.org/adk/v2/session"
 
 	"context"
@@ -70,10 +72,14 @@ type Service struct {
 	Audits AuditRunner
 	// Sessions stores GrowMy's ADK sessions, one per chat. Nil keeps each
 	// answer's session in memory, rebuilt from the chat's turns.
-	Sessions  session.Service
-	PublicURL string
-	Logger    *slog.Logger
-	Now       func() time.Time
+	Sessions session.Service
+	// memSessions and memStore hold the in-memory session store used when
+	// Sessions is nil (tests), one for the service's life.
+	memSessions sync.Once
+	memStore    session.Service
+	PublicURL   string
+	Logger      *slog.Logger
+	Now         func() time.Time
 }
 
 func (s *Service) now() time.Time {

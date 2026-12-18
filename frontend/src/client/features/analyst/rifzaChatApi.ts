@@ -8,9 +8,23 @@ const turnSchema = z.object({
   tools: z.array(z.string()),
   credits: z.number(),
   fundedBy: z.enum(["rifza", "workspace"]),
-  status: z.enum(["running", "done", "failed"]),
+  status: z.enum(["running", "waiting", "done", "failed"]),
   error: z.string(),
   createdAt: z.string(),
+  // The paid lookups a waiting turn asks the owner to approve.
+  approval: z
+    .object({
+      lookups: z.array(
+        z.object({
+          callId: z.string(),
+          tool: z.string(),
+          label: z.string(),
+          maxCredits: z.number(),
+        }),
+      ),
+      maxCredits: z.number(),
+    })
+    .nullish(),
 });
 export type RifzaTurn = z.infer<typeof turnSchema>;
 
@@ -75,6 +89,17 @@ export function askRifza(
   return apiRequest(path(projectId, "ask"), turnSchema, "POST", input);
 }
 
+/**
+ * Answers a turn waiting for approval. Yes buys the lookups it named (at
+ * most the credits shown) and lets GrowMy finish; no answers without them.
+ */
+export function approveTurn(
+  projectId: string,
+  input: { turnId: string; approve: boolean },
+) {
+  return apiRequest(path(projectId, "approve"), turnSchema, "POST", input);
+}
+
 /** Starts a new chat and keeps the earlier ones. Spends nothing. */
 export function newChat(projectId: string) {
   return apiRequest(
@@ -95,6 +120,7 @@ const TOOL_NAMES: Record<string, string> = {
   keyword_metrics: "live keyword data",
   competitors: "live competitor data",
   google_results: "live Google results",
+  propose_site_audit: "a site audit proposal",
   remember: "memory (saved what you told it)",
 };
 
