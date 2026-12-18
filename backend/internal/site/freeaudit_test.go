@@ -186,4 +186,10 @@ func TestAuditReportDoesNotPassUnmeasuredSpeed(t *testing.T) {
 	if strings.Contains(body, "100/100") || strings.Index(body, "All checks") > strings.Index(body, "Audit every page of your site") {
 		t.Fatal("unmeasured speed or a recommendation before the evidence")
 	}
+	// The speed note is a third item in the score's two-column grid: unless
+	// it spans both columns, the score column grows to its width and the
+	// heading is squeezed into a sliver (seen live 18 Dec 2026).
+	if !strings.Contains(body, `<p class="note fa-wide"><strong>Real-visitor speed:`) || !strings.Contains(body, ".fa-summary>.fa-wide{grid-column:1/-1}") {
+		t.Fatal("the real-visitor speed note does not span the summary")
+	}
 }
