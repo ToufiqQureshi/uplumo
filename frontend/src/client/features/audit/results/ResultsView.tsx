@@ -35,14 +35,11 @@ export function ResultsView({
   data,
   onTabChange,
   tab,
-  siteBlocked,
 }: {
   projectId: string;
   data: AuditResultsData;
   tab: string;
   onTabChange: (tab: ResultsTab) => void;
-  /** The page already says bot protection blocked the whole site. */
-  siteBlocked: boolean;
 }) {
   const { audit, pages, lighthouse } = data;
   const ignoredPairs = useIgnoredIssues(projectId);
@@ -54,16 +51,27 @@ export function ResultsView({
   );
   // "External link checks are queued" is the audit still working, not a
   // problem on the site: a notice, kept out of every count.
-  const checksQueued = active.some(
+  const checksQueued = data.issues.some(
     (issue) => issue.issueType === CHECKS_QUEUED,
   );
   const issues = useMemo(
     () => active.filter((issue) => issue.issueType !== CHECKS_QUEUED),
     [active],
   );
-  const crawlStopped = issues.some(
+  const crawlStopped = data.issues.some(
     (issue) => issue.issueType === "crawl-rate-limited",
   );
+  const hasFullCoverage =
+    audit.status === "completed" &&
+    audit.crawlComplete === true &&
+    pages.length > 0 &&
+    !data.checksNeedRescan;
+  const checksComplete =
+    hasFullCoverage &&
+    !checksQueued &&
+    !data.issues.some(
+      (issue) => issue.issueType === "external-checks-incomplete",
+    );
   const hasPerformanceTab = lighthouse.length > 0;
   const activeTab =
     tab === "performance" && !hasPerformanceTab ? "issues" : tab;
@@ -111,7 +119,7 @@ export function ResultsView({
         <ShopifyCrawlWarning projectId={projectId} audit={audit} />
       )}
 
-      {!shopifyLimited && !siteBlocked && blockedCount > 0 && (
+      {!shopifyLimited && blockedCount > 0 && (
         <Alert variant="warning">
           <ShieldAlert />
           <AlertTitle>
@@ -165,31 +173,23 @@ export function ResultsView({
             findings here do not mean those checks passed.
           </AlertDescription>
         </Alert>
-      ) : (
-        <AiReadinessCard
-          issueTypes={issues.map((issue) => issue.issueType)}
-          startedAt={audit.startedAt}
-        />
-      )}
+      ) : null}
 
       <StatsStrip
         pagesCrawled={audit.pagesCrawled}
         crawlComplete={audit.crawlComplete ?? null}
         pageLimit={audit.config.maxPages}
         issues={issues}
-        totalLighthouse={lighthouse.length}
+        totalLighthouse={activeTab === "performance" ? lighthouse.length : 0}
         averageResponseMs={stats.averageResponseMs}
         lighthouseSummary={stats.lighthouseSummary}
       />
 
       {activeTab === "issues" && (
-        <OffPageCard projectId={projectId} startUrl={audit.startUrl} />
-      )}
-
-      {activeTab === "issues" && (
         <IssuesView
           issues={issues}
           ignoredIssues={ignoredIssues}
+          checksComplete={checksComplete}
           pages={pages}
           tabs={tabs}
         />
@@ -211,6 +211,15 @@ export function ResultsView({
           tabs={tabs}
         />
       )}
+      {activeTab === "issues" && hasFullCoverage && (
+        <AiReadinessCard
+          issueTypes={data.issues.map((issue) => issue.issueType)}
+          startedAt={audit.startedAt}
+        />
+      )}
+      {activeTab === "issues" && (
+        <OffPageCard projectId={projectId} startUrl={audit.startUrl} />
+      )}
     </>
   );
 }
@@ -220,13 +229,12 @@ function useResultStats(
   lighthouse: AuditResultsData["lighthouse"],
 ) {
   const averageResponseMs = useMemo(() => {
-    if (pages.length === 0) return 0;
-    const total = pages.reduce(
-      (sum: number, page: AuditResultsData["pages"][number]) =>
-        sum + (page.responseTimeMs ?? 0),
-      0,
-    );
-    return Math.round(total / pages.length);
+    const measuredTimes = pages
+      .map((page) => page.responseTimeMs)
+      .filter((value): value is number => value !== null);
+    if (measuredTimes.length === 0) return null;
+    const total = measuredTimes.reduce((sum, value) => sum + value, 0);
+    return Math.round(total / measuredTimes.length);
   }, [pages]);
 
   const lighthouseSummary = useMemo(() => {

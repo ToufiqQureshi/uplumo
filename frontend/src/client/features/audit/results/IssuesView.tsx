@@ -93,12 +93,14 @@ function groupIssues(issues: AuditIssueRow[]): IssueGroup[] {
 export function IssuesView({
   issues,
   ignoredIssues = [],
+  checksComplete,
   pages,
   tabs,
 }: {
   /** Issues that still count. Ignored ones come separately in `ignoredIssues`. */
   issues: AuditIssueRow[];
   ignoredIssues?: AuditIssueRow[];
+  checksComplete: boolean;
   pages: AuditResultsData["pages"];
   tabs: ReactNode;
 }) {
@@ -167,7 +169,11 @@ export function IssuesView({
         <EmptyState
           variant="plain"
           title="No issues recorded for this audit."
-          description="Either the site is in great shape, or this audit ran before issue checks existed — run a new audit to get the full report."
+          description={
+            checksComplete
+              ? "The checks that ran found no issues on the pages covered by this audit."
+              : "This report has limited coverage. Review the crawl and check status above for details."
+          }
         />
       ) : (
         <div>
