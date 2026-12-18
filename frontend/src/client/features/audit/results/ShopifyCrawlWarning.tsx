@@ -75,7 +75,8 @@ export function ShopifyCrawlWarning({
           projectId,
           startUrl: audit.startUrl,
           maxPages: audit.config.maxPages,
-          lighthouseStrategy: audit.config.lighthouseStrategy,
+          lighthouseStrategy:
+            audit.config.lighthouseStrategy === "none" ? "none" : "auto",
           renderJavaScript: audit.config.renderJavaScript,
         },
       }),

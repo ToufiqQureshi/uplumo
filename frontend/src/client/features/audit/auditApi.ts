@@ -18,7 +18,7 @@ const nullableString = z.string().nullable();
 
 const fetchClassSchema = z.enum(PAGE_FETCH_CLASSES);
 const severitySchema = z.enum(["critical", "warning", "info"]);
-const lighthouseStrategySchema = z.enum(["auto", "none"]);
+const lighthouseStrategySchema = z.enum(["auto", "homepage", "none"]);
 
 const auditConfigSchema = z.object({
   maxPages: z.number(),

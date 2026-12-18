@@ -42,6 +42,7 @@ function render(
         QueryClientProvider,
         { client: new QueryClient() },
         createElement(IssuesView, {
+          checksComplete: true,
           issues,
           ignoredIssues,
           pages: [],

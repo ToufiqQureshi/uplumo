@@ -117,6 +117,10 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   the model: it would bypass the spend guard).
 - Open: plagiarism / AI-content check needs a provider and a price from
   the owner.
+### 15 Dec 2026: free audit navigation QA
+
+- Owner: "bugs find kar and solve kar achhe se"; use the live browser too.
+- Reproduced a stale report after Back. Review-only fix covers history, stale responses, errors and cache-only tab switches. No merge or deploy.
 ### 14 Dec 2026: honest audit reports and simpler first-use UX
 
 - Owner: "audit me hamesha 90 ya 99 % ... compare kar", then asked to use

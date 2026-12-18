@@ -104,7 +104,12 @@ beforeEach(() => {
       createElement(
         QueryClientProvider,
         { client: new QueryClient() },
-        createElement(IssuesView, { issues, pages, tabs: null }),
+        createElement(IssuesView, {
+          checksComplete: true,
+          issues,
+          pages,
+          tabs: null,
+        }),
       ),
     ),
   );
@@ -149,6 +154,7 @@ it("offers no editor for a site-wide setting", () => {
         QueryClientProvider,
         { client: new QueryClient() },
         createElement(IssuesView, {
+          checksComplete: true,
           issues: [
             {
               id: "hsts",

@@ -53,15 +53,14 @@ export function StatsStrip({
         crawlComplete === true
           ? "All URLs found in this crawl"
           : crawlComplete === false
-            ? `Stopped before the end (limit ${pageLimit})`
-            : undefined,
+            ? `Partial crawl · Limit ${pageLimit}`
+            : "Coverage unavailable",
     },
     {
-      label: "Issue types",
-      value: String(new Set(issues.map((issue) => issue.issueType)).size),
+      label: "Issues found",
+      value: String(issues.length),
       sub: issues.length > 0 && (
         <span className="flex flex-wrap items-center gap-1">
-          <span>{issues.length} findings ·</span>
           {(["critical", "warning", "info"] as const).map((severity) =>
             severityCounts[severity] > 0 ? (
               <SeverityBadge
@@ -77,9 +76,9 @@ export function StatsStrip({
       ),
     },
     {
-      label: "Avg server response",
+      label: "Avg response",
       value:
-        averageResponseMs === null ? "Not measured" : `${averageResponseMs} ms`,
+        averageResponseMs === null ? "Unavailable" : `${averageResponseMs} ms`,
     },
   ];
 
