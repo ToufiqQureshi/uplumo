@@ -123,7 +123,9 @@ func (s *Service) Check(ctx context.Context, org, projectID string, in Input) (R
 	if err != nil {
 		return Result{}, err
 	}
-	sum := sha256.Sum256([]byte(strings.Join(strings.Fields(strings.ToLower(text)), " ")))
+	// "v2": checks saved before loose Google matches were filtered out are
+	// not reused.
+	sum := sha256.Sum256([]byte("v2:" + strings.Join(strings.Fields(strings.ToLower(text)), " ")))
 	hash := hex.EncodeToString(sum[:])
 	if saved, ok, err := s.saved(ctx, projectID, hash); err != nil || ok {
 		return saved, err
@@ -148,16 +150,16 @@ func (s *Service) Check(ctx context.Context, org, projectID string, in Input) (R
 				if err != nil {
 					return
 				}
-				pages := otherSites(raw, site.domain)
+				pages := otherSites(raw, phrase, site.domain)
 				mu.Lock()
 				defer mu.Unlock()
 				out.Sentences[i].Searched = true
 				for _, p := range pages {
 					out.Sentences[i].Found = append(out.Sentences[i].Found, p.URL)
-					row, ok := sourceRows[p.URL]
+					row, ok := sourceRows[p.URL+"|"+p.Title]
 					if !ok {
 						row = &Source{URL: p.URL, Domain: p.Domain, Title: p.Title}
-						sourceRows[p.URL] = row
+						sourceRows[p.URL+"|"+p.Title] = row
 					}
 					row.Sentences++
 				}
@@ -313,17 +315,28 @@ func pickSentences(text string, n int) []string {
 
 type page struct{ URL, Domain, Title string }
 
-// otherSites reads the organic results of one search, leaving out the
-// website's own pages.
-func otherSites(raw json.RawMessage, own string) []page {
+// matchWords is how many consecutive words of a phrase a result's snippet
+// must show to count as a copy. Google answers a quoted phrase it cannot
+// find with loosely related pages, so a result counts only when its own
+// text carries the phrase.
+const matchWords = 6
+
+// otherSites reads the organic results of one search for phrase: the pages
+// on other websites whose title or snippet carries the phrase. Google often
+// returns its own redirect link; the real page's address is then read from
+// the breadcrumb.
+func otherSites(raw json.RawMessage, phrase, own string) []page {
 	var env struct {
 		Tasks []struct {
 			Result []struct {
 				Items []struct {
-					Type   string `json:"type"`
-					URL    string `json:"url"`
-					Domain string `json:"domain"`
-					Title  string `json:"title"`
+					Type        string   `json:"type"`
+					URL         string   `json:"url"`
+					Domain      string   `json:"domain"`
+					Title       string   `json:"title"`
+					Breadcrumb  string   `json:"breadcrumb"`
+					Description string   `json:"description"`
+					Highlighted []string `json:"highlighted"`
 				} `json:"items"`
 			} `json:"result"`
 		} `json:"tasks"`
@@ -331,15 +344,45 @@ func otherSites(raw json.RawMessage, own string) []page {
 	if err := json.Unmarshal(raw, &env); err != nil || len(env.Tasks) == 0 || len(env.Tasks[0].Result) == 0 {
 		return nil
 	}
+	runs := wordRuns(phrase, matchWords)
 	var out []page
 	for _, item := range env.Tasks[0].Result[0].Items {
-		host := bareHost(item.Domain)
-		if item.Type != "organic" || item.URL == "" || host == "" || (own != "" && (host == own || strings.HasSuffix(host, "."+own))) {
+		link := item.URL
+		if u, err := url.Parse(link); err == nil && bareHost(u.Host) == "google.com" && u.Path == "/goto" {
+			link, _, _ = strings.Cut(item.Breadcrumb, " ")
+		}
+		host := bareHost(link)
+		if item.Type != "organic" || !strings.HasPrefix(link, "http") || host == "" || host == "google.com" || (own != "" && (host == own || strings.HasSuffix(host, "."+own))) {
 			continue
 		}
-		out = append(out, page{URL: item.URL, Domain: host, Title: item.Title})
+		text := " " + strings.Join(normalWords(item.Title+" "+item.Description+" "+strings.Join(item.Highlighted, " ")), " ") + " "
+		if !slices.ContainsFunc(runs, func(run string) bool { return strings.Contains(text, run) }) {
+			continue
+		}
+		out = append(out, page{URL: link, Domain: host, Title: item.Title})
 	}
 	return out
+}
+
+// wordRuns lists every run of n consecutive words of s, padded with spaces
+// so a match never starts or ends inside a word.
+func wordRuns(s string, n int) []string {
+	words := normalWords(s)
+	if len(words) < n {
+		return nil
+	}
+	runs := make([]string, 0, len(words)-n+1)
+	for i := 0; i+n <= len(words); i++ {
+		runs = append(runs, " "+strings.Join(words[i:i+n], " ")+" ")
+	}
+	return runs
+}
+
+// normalWords lowercases s and splits it into words of letters and digits.
+func normalWords(s string) []string {
+	return strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.Is(unicode.Mn, r) && !unicode.Is(unicode.Mc, r)
+	})
 }
 
 func bareHost(raw string) string {
