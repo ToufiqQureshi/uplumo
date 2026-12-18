@@ -2,10 +2,10 @@
 title: "ChatGPT Traffic in GA4: How to Track AI Referrals and Leads"
 description: "ChatGPT traffic analysis in GA4: identify AI referral sessions, inspect landing pages, explain missing visits and measure verified leads."
 date: 2026-10-15
-updated: 2026-12-05
+updated: 2026-12-18
 author: James
 image: /site/blog/chatgpt-traffic-google-analytics-cover.webp
-related: how-to-rank-in-chatgpt, how-to-track-competitors-in-ai-search, seo-vs-aeo-vs-geo
+related: how-to-rank-in-chatgpt, ai-crawlers, seo-kpis
 ---
 
 ![Editorial illustration of an identifiable ChatGPT referral reaching website analytics and completing an event](/site/blog/chatgpt-traffic-google-analytics-cover.webp)
@@ -158,7 +158,7 @@ GPTBot requests and human referral visits are different types of activity. A cra
 - **OAI-SearchBot** supports discovery in ChatGPT search features.
 - **ChatGPT-User** can fetch pages in response to a user's action.
 
-Use server or CDN logs for crawler requests. Verify identity using the provider's published guidance rather than trusting a user-agent name alone. Keep crawler counts out of your customer traffic and lead reports.
+Use server or CDN logs for crawler requests. Verify identity using the provider's published guidance rather than trusting a user-agent name alone. Keep crawler counts out of your customer traffic and lead reports. Our [AI crawlers guide](/blog/ai-crawlers) lists the bots from OpenAI, Anthropic, Perplexity, Google and Apple, and which ones to allow in robots.txt.
 
 A crawler visit does not demonstrate that your page was cited, recommended or clicked.
 

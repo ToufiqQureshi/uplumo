@@ -90,7 +90,7 @@ For more troubleshooting examples, see [why a website may not be ranking on Goog
 
 ## Give AI search crawlers access
 
-Review crawler access according to what you want each platform to do. OpenAI and Anthropic document separate bots for search discovery, user-requested retrieval and model development. A team can allow search discovery while setting a separate policy for training crawlers.
+Review crawler access according to what you want each platform to do. OpenAI and Anthropic document separate bots for search discovery, user-requested retrieval and model development. A team can allow search discovery while setting a separate policy for training crawlers. Our list of [AI crawlers](/blog/ai-crawlers) names each bot, and the guide to [llms.txt](/blog/what-is-llms-txt) explains that optional file.
 
 | Crawler | What it does |
 | --- | --- |
@@ -114,7 +114,7 @@ Allow: /
 
 Specific user-agent groups can change which rules apply to a crawler. Preserve any path restrictions each agent should follow, and keep genuinely private pages behind authentication.
 
-Make the public page understandable once it can be fetched. State the business name, offer, location or market and relevant conditions in visible HTML. Put product specs, prices where appropriate, policies and service areas in text. Use structured data that matches what people see on the page. For Google AI Overviews and AI Mode, Google says its normal SEO guidance applies, with no special AI markup or new text file required. For ordinary public pages, crawler access supports discovery. Inclusion in any generated answer is up to the platform and can vary by prompt.
+Make the public page understandable once it can be fetched. State the business name, offer, location or market and relevant conditions in visible HTML. Put product specs, prices where appropriate, policies and service areas in text. Use structured data that matches what people see on the page. For Google AI Overviews and AI Mode, Google says its normal SEO guidance applies, with no special AI markup or new text file required; see [how to rank in AI Overviews](/blog/how-to-rank-in-ai-overviews). For ordinary public pages, crawler access supports discovery. Inclusion in any generated answer is up to the platform and can vary by prompt.
 
 For a step-by-step check of what each bot actually receives, see [how to get your website cited by AI](/blog/how-to-get-website-cited-by-ai).
 

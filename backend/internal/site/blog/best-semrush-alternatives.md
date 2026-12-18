@@ -13,7 +13,7 @@ Semrush is a strong all-round SEO suite, but its paid plans start at $139 a mont
 
 **The best Semrush alternatives, by what you need most:**
 
-- **Ahrefs**: best for backlink research and competitor analysis, with an AI Brand Radar add-on.
+- **Ahrefs**: best for backlink research and competitor analysis, with an AI Brand Radar add-on. Leaving Ahrefs instead? See [Ahrefs alternatives](/blog/ahrefs-alternatives).
 - **SE Ranking**: best value for daily rank tracking, with 2,000 keywords on its entry plan.
 - **Moz Pro**: best lower-cost entry plan at $99 a month, with clear metrics for learning SEO.
 - **Ubersuggest**: best for solo owners who want simple keyword ideas and site checks.

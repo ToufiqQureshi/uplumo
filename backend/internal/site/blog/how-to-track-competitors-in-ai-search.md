@@ -11,7 +11,7 @@ related: best-aeo-tools, how-to-rank-in-chatgpt, chatgpt-recommends-competitors-
 
 You ask ChatGPT for the best booking software for an independent hotel. A competitor appears first. On a second run, it appears third. In another answer, a review site supplies the evidence and no company is presented as a winner. A screenshot of the first run is an observation. A repeatable panel of prompts tells you which competitors tend to appear and where they get their evidence.
 
-**To check competitor rankings in AI search, track the same buyer questions across the same engines and compare brand mentions, owned-domain citations and explicit recommendations.** Keep Google rank tracking and keyword volume in separate columns. Use those figures to choose the questions worth monitoring.
+**To check competitor rankings in AI search, track the same buyer questions across the same engines and compare brand mentions, owned-domain citations and explicit recommendations.** Keep Google rank tracking and keyword volume in separate columns. Use those figures to choose the questions worth monitoring. For the Google side, see [competitor keyword analysis](/blog/competitor-keyword-analysis).
 
 ## In this guide
 

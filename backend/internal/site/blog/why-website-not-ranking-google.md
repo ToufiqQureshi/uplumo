@@ -118,7 +118,7 @@ Choose two or three businesses that appear for the searches you care about. Look
 
 Ask what a customer can learn there that they cannot learn on your website.
 
-**How Uplumo helps:** Domain Overview supports research into a domain's ranking keywords and pages. Backlinks helps you inspect linking websites, referring domains and link changes for your own site or a competitor.
+**How Uplumo helps:** Domain Overview supports research into a domain's ranking keywords and pages; our [competitor keyword analysis guide](/blog/competitor-keyword-analysis) shows how to turn them into a page plan. Backlinks helps you inspect linking websites, referring domains and link changes for your own site or a competitor.
 
 Use the findings to choose a useful action. Perhaps you need a detailed comparison, a missing service page or a resource that an industry publication would genuinely want to reference. A competitor's keyword or backlink count alone is not a content plan.
 

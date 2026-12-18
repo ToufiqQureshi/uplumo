@@ -2,9 +2,10 @@
 title: "White-Label SEO Report: How to Build One Clients Understand"
 description: "Build a white-label SEO report clients can understand: choose Search Console and Analytics evidence, explain your work, and share a branded link."
 date: 2026-12-05
+updated: 2026-12-18
 author: James
 image: /site/blog/how-to-create-white-label-seo-report-cover.webp
-related: how-to-track-competitors-in-ai-search, best-seo-tools-for-small-businesses, best-aeo-tools
+related: seo-report-template, white-label-seo-reporting-tools, seo-kpis
 ---
 
 ![White-label SEO report guide showing client evidence, work completed and a share link](/site/blog/how-to-create-white-label-seo-report-cover.webp)
@@ -31,7 +32,7 @@ A dental clinic owner asks whether the new emergency appointment page brought mo
 
 Start with the decision the client needs to make. A service business may care about qualified inquiries from search. A publisher may care about readers reaching a group of articles. A SaaS client may care about signups and relevant comparison queries. The same template can support all three, but the lead metric cannot be invented by the software.
 
-A useful report answers five questions: What was the goal? What changed? Which pages or queries explain the change? What did the team actually do? What will be checked next? Put the answers near the numbers so the client does not need to reconstruct your reasoning from separate dashboards.
+A useful report answers five questions: What was the goal? What changed? Which pages or queries explain the change? What did the team actually do? What will be checked next? Put the answers near the numbers so the client does not need to reconstruct your reasoning from separate dashboards. To choose which numbers belong in the report, see our guide to [SEO KPIs](/blog/seo-kpis).
 
 | Report section | Evidence | Decision it supports |
 | --- | --- | --- |
@@ -89,7 +90,7 @@ On the eligible Business plan, workspace branding puts your agency name, logo an
 
 *Review the report, then share a link the client can open directly.*
 
-A share link is a distribution method, not a guarantee the client understood the result. Put the conclusion up front, then walk through the details with the client if they need it. Confirm who should receive the link and turn it off when access should end.
+A share link is a distribution method, not a guarantee the client understood the result. Put the conclusion up front, then walk through the details with the client if they need it. Confirm who should receive the link and turn it off when access should end. If you are still choosing a reporting tool, our comparison of [white-label SEO reporting tools](/blog/white-label-seo-reporting-tools) covers pricing models and branding limits.
 
 ## Use a report template
 
@@ -102,7 +103,7 @@ You can paste this outline into your next client update, then replace every plac
 5. **Work completed:** [URL], [change], [date], [reason].
 6. **Next steps:** [Action], [owner], [date to review].
 
-For a small site, one page and one result can make a better first report than 30 charts. Expand the template only when an extra section answers a real client question. If you need ideas for selecting tools and limits across a client roster, use our [SEO tools comparison](/blog/best-seo-tools-for-small-businesses).
+For a longer version with example commentary for each section, use our [SEO report template](/blog/seo-report-template). For a small site, one page and one result can make a better first report than 30 charts. Expand the template only when an extra section answers a real client question. If you need ideas for selecting tools and limits across a client roster, use our [SEO tools comparison](/blog/best-seo-tools-for-small-businesses).
 
 ## Frequently asked questions
 
