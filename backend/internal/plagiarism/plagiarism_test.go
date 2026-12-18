@@ -43,11 +43,17 @@ func (f *fakeSearch) DoBudgetedWithDelivery(_ context.Context, _ string, _ spend
 		if fail {
 			return nil, errors.New("provider down")
 		}
-		items := `[]`
-		if f.copied[strings.Trim(task[0].Keyword, `"`)] {
-			items = `[{"type":"organic","url":"https://copier.example/post","domain":"copier.example","title":"Copied"},
-				{"type":"organic","url":"https://www.acme.test/blog","domain":"www.acme.test","title":"Ours"},
-				{"type":"paid","url":"https://ads.example/","domain":"ads.example","title":"Ad"}]`
+		phrase := strings.Trim(task[0].Keyword, `"`)
+		// Google answers every quoted phrase with loosely related pages, as
+		// the live API does (shape from a real response, 18 Dec 2026).
+		loose := `{"type":"organic","url":"https://google.com/goto?url=CAES1","domain":"google.com","breadcrumb":"https://www.studocu.com › document","title":"Agencies and rankings notes","description":"On Studocu you find all the lecture notes for agencies tracking rankings.","highlighted":["agencies","rankings"]}`
+		items := `[` + loose + `]`
+		if f.copied[phrase] {
+			snippet, _ := json.Marshal("12 Mar 2026 — ... " + strings.ToLower(phrase[10:]) + " ...")
+			items = `[` + loose + `,
+				{"type":"organic","url":"https://google.com/goto?url=CAES2","domain":"google.com","breadcrumb":"https://copier.example › blog › post","title":"Copied","description":` + string(snippet) + `},
+				{"type":"organic","url":"https://www.acme.test/blog","domain":"www.acme.test","title":"Ours","description":` + string(snippet) + `},
+				{"type":"paid","url":"https://ads.example/","domain":"ads.example","title":"Ad","description":` + string(snippet) + `}]`
 		}
 		return json.RawMessage(`{"tasks":[{"result":[{"items":` + items + `}]}]}`), nil
 	})
@@ -133,8 +139,8 @@ func TestACheckFindsCopiedSentencesAndChargesOnce(t *testing.T) {
 	if got.Checked != 6 || got.Found != 2 || got.Original != 66 {
 		t.Fatalf("result = checked %d found %d original %d", got.Checked, got.Found, got.Original)
 	}
-	if len(got.Sources) != 1 || got.Sources[0].Domain != "copier.example" || got.Sources[0].Sentences != 2 {
-		t.Fatalf("sources = %+v (the website's own page and ads must not count)", got.Sources)
+	if len(got.Sources) != 1 || got.Sources[0].Domain != "copier.example" || got.Sources[0].URL != "https://copier.example" || got.Sources[0].Sentences != 2 {
+		t.Fatalf("sources = %+v (loose matches, the website's own page and ads must not count)", got.Sources)
 	}
 	if len(e.dfs.charged) != 1 || e.dfs.charged[0] != e.svc.PriceUSD {
 		t.Fatalf("charged = %v, want one charge of the flat price", e.dfs.charged)
