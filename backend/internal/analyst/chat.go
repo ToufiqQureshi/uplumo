@@ -102,6 +102,8 @@ type Turn struct {
 	Status    string    `json:"status"`
 	Error     string    `json:"error"`
 	CreatedAt time.Time `json:"createdAt"`
+	// Approval is the paid lookup a waiting turn asks the owner to approve.
+	Approval *Approval `json:"approval,omitempty"`
 }
 
 func (s *Service) chatReady() bool {
@@ -117,7 +119,7 @@ func (s *Service) Turns(ctx context.Context, org, projectID, chatID string) ([]T
 	if err != nil {
 		return nil, "", err
 	}
-	rows, err := s.DB.Query(ctx, `SELECT id, question, answer, tools, credits, funded_by, status, error, created_at FROM (
+	rows, err := s.DB.Query(ctx, `SELECT id, question, answer, tools, credits, funded_by, status, error, created_at, approval FROM (
 		SELECT * FROM go_rifza_turns WHERE organization_id = $1 AND project_id = $2 AND chat_id = $3 ORDER BY created_at DESC LIMIT $4) t
 		ORDER BY created_at`, org, projectID, chatID, maxTurnsListed)
 	if err != nil {
@@ -125,7 +127,7 @@ func (s *Service) Turns(ctx context.Context, org, projectID, chatID string) ([]T
 	}
 	turns, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Turn, error) {
 		var t Turn
-		err := row.Scan(&t.ID, &t.Question, &t.Answer, &t.Tools, &t.Credits, &t.FundedBy, &t.Status, &t.Error, &t.CreatedAt)
+		err := row.Scan(&t.ID, &t.Question, &t.Answer, &t.Tools, &t.Credits, &t.FundedBy, &t.Status, &t.Error, &t.CreatedAt, &t.Approval)
 		return t, err
 	})
 	if err != nil {
@@ -188,22 +190,8 @@ func (s *Service) Ask(ctx context.Context, org, projectID, userID string, in Ask
 	case funding == FundedByRifza:
 		runCtx = spend.WithRifzaCredits(runCtx)
 	}
-	answer, tools, err := s.answer(runCtx, org, userID, p, turn.ID, history, question)
-	if tools != nil {
-		turn.Tools = tools
-	}
-	turn.Credits = spend.RifzaCreditsCharged(runCtx) + spend.CreditsCharged(runCtx)
-	if err != nil {
-		return s.failTurn(ctx, turn, err)
-	}
-	turn.Answer, turn.Status = answer, "done"
-	save, done := context.WithTimeout(context.WithoutCancel(ctx), chatChargeWait)
-	defer done()
-	if _, err := s.DB.Exec(save, `UPDATE go_rifza_turns SET answer = $2, tools = $3, credits = $4, status = 'done', finished_at = now() WHERE id = $1`,
-		turn.ID, turn.Answer, turn.Tools, turn.Credits); err != nil {
-		return Turn{}, fmt.Errorf("save rifza answer: %w", err)
-	}
-	return turn, nil
+	result, err := s.answer(runCtx, org, userID, p, turn.ID, history, question)
+	return s.finishTurn(ctx, runCtx, turn, result, err)
 }
 
 func (s *Service) unlimited(ctx context.Context, org string) bool {
@@ -227,9 +215,9 @@ func (s *Service) startTurn(ctx context.Context, org, projectID, chatID, userID,
 	if tag.RowsAffected() == 1 {
 		return t, true, nil
 	}
-	err = s.DB.QueryRow(ctx, `SELECT id, question, answer, tools, credits, funded_by, status, error, created_at FROM go_rifza_turns
+	err = s.DB.QueryRow(ctx, `SELECT id, question, answer, tools, credits, funded_by, status, error, created_at, approval FROM go_rifza_turns
 		WHERE organization_id = $1 AND project_id = $2 AND idempotency_key = $3`, org, projectID, key).
-		Scan(&t.ID, &t.Question, &t.Answer, &t.Tools, &t.Credits, &t.FundedBy, &t.Status, &t.Error, &t.CreatedAt)
+		Scan(&t.ID, &t.Question, &t.Answer, &t.Tools, &t.Credits, &t.FundedBy, &t.Status, &t.Error, &t.CreatedAt, &t.Approval)
 	if err != nil {
 		return Turn{}, false, fmt.Errorf("read replayed rifza turn: %w", err)
 	}
@@ -324,7 +312,7 @@ Today is %s. The website's market is DataForSEO location %d, language %q.
 How you work:
 - Answer from this website's own data. Call a tool before you state a number; never invent numbers, rankings or competitors.
 - Free tools read Google Search Console, Google Analytics, tracked rankings, opportunities and the last site audit. Use them first.
-- Paid tools (keyword_metrics, competitors, google_results) buy live data and spend credits. Use one only when the free data cannot answer, and say in your answer that you bought it.
+- Paid tools (keyword_metrics, competitors, google_results) buy live data and spend credits. Use one only when the free data cannot answer. The owner approves every purchase on the screen before it is made; if they decline, answer with the free data. Say in your answer what you bought.
 - If a tool says the data is not connected or empty, say so plainly and say how the owner can connect or run it in Uplumo.
 - Be short and practical: the answer first, then at most five concrete next steps tied to pages or searches. Plain English unless the owner writes in another language; then answer in theirs.
 - You cannot change the website, publish or send email from this chat. Point to Uplumo's Fix it screen for titles and descriptions.
@@ -452,6 +440,20 @@ func brandTerms(p project) []string {
 // paidTool buys one DataForSEO answer. The request shapes are fixed and
 // bounded here, so the model can never ask for more rows than are paid for.
 func (s *Service) paidTool(ctx context.Context, org string, p project, site siteInfo, name string, keywords []string, domain, keyword string) (any, error) {
+	path, body, err := paidRequest(p, site, name, keywords, domain, keyword)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := s.Chat.DFS.Do(ctx, org, spend.AIAssistant, "POST", path, body, false)
+	if err != nil {
+		return nil, err
+	}
+	return summarizeDFS(name, raw), nil
+}
+
+// paidRequest is the one bounded DataForSEO request a paid tool sends: the
+// same request is priced on the approval card and then bought.
+func paidRequest(p project, site siteInfo, name string, keywords []string, domain, keyword string) (string, []byte, error) {
 	var path string
 	var task map[string]any
 	switch name {
@@ -463,7 +465,7 @@ func (s *Service) paidTool(ctx context.Context, org string, p project, site site
 			}
 		}
 		if len(clean) == 0 {
-			return nil, ValidationError("no keywords")
+			return "", nil, ValidationError("no keywords")
 		}
 		path = "/v3/dataforseo_labs/google/keyword_overview/live"
 		task = map[string]any{"keywords": clean[:min(len(clean), maxKeywordsAsk)], "location_code": site.Location, "language_code": site.Language}
@@ -473,27 +475,25 @@ func (s *Service) paidTool(ctx context.Context, org string, p project, site site
 			target = cleanDomain(p.Domain)
 		}
 		if target == "" {
-			return nil, ValidationError("no domain")
+			return "", nil, ValidationError("no domain")
 		}
 		path = "/v3/dataforseo_labs/google/competitors_domain/live"
 		task = map[string]any{"target": target, "location_code": site.Location, "language_code": site.Language, "limit": 10}
 	case "google_results":
 		k := strings.TrimSpace(keyword)
 		if k == "" || utf8.RuneCountInString(k) > 80 {
-			return nil, ValidationError("no keyword")
+			return "", nil, ValidationError("no keyword")
 		}
 		path = "/v3/serp/google/organic/live/advanced"
 		task = map[string]any{"keyword": k, "location_code": site.Location, "language_code": site.Language, "depth": 10}
+	default:
+		return "", nil, fmt.Errorf("unknown paid tool %q", name)
 	}
 	body, err := json.Marshal([]map[string]any{task})
 	if err != nil {
-		return nil, fmt.Errorf("encode rifza lookup: %w", err)
+		return "", nil, fmt.Errorf("encode rifza lookup: %w", err)
 	}
-	raw, err := s.Chat.DFS.Do(ctx, org, spend.AIAssistant, "POST", path, body, false)
-	if err != nil {
-		return nil, err
-	}
-	return summarizeDFS(name, raw), nil
+	return path, body, nil
 }
 
 func cleanDomain(raw string) string {

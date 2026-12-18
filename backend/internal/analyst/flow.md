@@ -77,6 +77,13 @@ after another in the model's order.
    - `keyword_metrics`: Labs keyword overview, ≤ 10 keywords, ≤ $0.0132.
    - `competitors`: Labs competitors, limit 10, ≤ $0.0132.
    - `google_results`: live SERP depth 10, $0.002.
+   Each paid tool needs the owner's yes (ADK tool confirmation): the answer
+   stops, the turn is `waiting` with `approval` (the lookups, each priced by
+   `dataforseo.EstimateUSD` of the exact request, and their total), and
+   nothing is bought. `POST /analyst/chat/approve {turnId, approve}` claims
+   the waiting turn once (a second click or tab gets 400) and resumes the
+   same ADK session: yes buys them, no answers without them. The six-step
+   limit counts the steps before and after the wait (`steps`).
 4. Every hold carries `spend.WithRifzaCredits`: the guard spends the GrowMy
    add-on's credits (`go_rifza_holds`), never the workspace's. Out of GrowMy
    credits answers 402 `rifza_credits`; the screen asks, and only a yes

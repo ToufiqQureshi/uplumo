@@ -19,6 +19,7 @@ import (
 	"google.golang.org/adk/v2/session"
 	"google.golang.org/adk/v2/tool"
 	"google.golang.org/adk/v2/tool/functiontool"
+	"google.golang.org/adk/v2/tool/toolconfirmation"
 	"google.golang.org/genai"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/adkmodel"
@@ -37,22 +38,40 @@ import (
 // website, the session is one question (its turn ID).
 const adkApp = "growmy"
 
-// answer runs one question through the agent and returns the reply and the
-// tools it used. At most maxSteps model calls; the last one has no tools,
-// so it must answer.
-func (s *Service) answer(ctx context.Context, org, userID string, p project, sessionID string, history []openrouter.Message, question string) (string, []string, error) {
+// agentResult is what one run of the agent produced: the answer, or the
+// paid lookup it waits to be approved before buying.
+type agentResult struct {
+	Text    string
+	Tools   []string
+	Steps   int
+	Pending *Approval
+}
+
+// answer runs a new question through the agent. At most maxSteps model
+// calls; the last one has no tools, so it must answer.
+func (s *Service) answer(ctx context.Context, org, userID string, p project, sessionID string, history []openrouter.Message, question string) (agentResult, error) {
+	if err := s.openSession(ctx, s.sessions(), p.ID, sessionID, history); err != nil {
+		return agentResult{}, err
+	}
+	return s.runAgent(ctx, org, userID, p, sessionID, genai.NewContentFromText(question, genai.RoleUser), 0)
+}
+
+// runAgent runs the agent on one message in the question's session.
+// stepsUsed counts the model calls the question already made (before it
+// waited for approval), so the answer's limit holds across the wait.
+func (s *Service) runAgent(ctx context.Context, org, userID string, p project, sessionID string, msg *genai.Content, stepsUsed int) (agentResult, error) {
 	site, err := s.siteSettings(ctx, p.ID)
 	if err != nil {
-		return "", nil, err
+		return agentResult{}, err
 	}
 	facts, err := s.knownFacts(ctx, org, p.ID)
 	if err != nil {
-		return "", nil, err
+		return agentResult{}, err
 	}
-	run := &agentRun{}
+	run := &agentRun{start: stepsUsed, steps: stepsUsed}
 	tools, err := s.agentTools(org, userID, p, site, run) //nolint:contextcheck // each tool runs on the context ADK hands it, which carries this answer's spend meters
 	if err != nil {
-		return "", nil, err
+		return agentResult{}, err
 	}
 	modelName := s.Chat.Model
 	if modelName == "" {
@@ -82,7 +101,7 @@ func (s *Service) answer(ctx context.Context, org, userID string, p project, ses
 		Tools:               tools,
 		BeforeModelCallbacks: []llmagent.BeforeModelCallback{
 			func(_ agent.Context, req *model.LLMRequest) (*model.LLMResponse, error) {
-				if run.step() == maxSteps && req.Config != nil {
+				if run.step() >= maxSteps && req.Config != nil {
 					// The last step answers with what it has.
 					req.Config.Tools = nil
 					req.Tools = nil
@@ -92,20 +111,12 @@ func (s *Service) answer(ctx context.Context, org, userID string, p project, ses
 		},
 	})
 	if err != nil {
-		return "", nil, fmt.Errorf("build growmy agent: %w", err)
+		return agentResult{}, fmt.Errorf("build growmy agent: %w", err)
 	}
-	sessions := s.Sessions
-	if sessions == nil {
-		sessions = session.InMemoryService()
-	}
-	if err := s.openSession(ctx, sessions, p.ID, sessionID, history); err != nil {
-		return "", nil, err
-	}
-	r, err := runner.New(runner.Config{AppName: adkApp, Agent: growmy, SessionService: sessions})
+	r, err := runner.New(runner.Config{AppName: adkApp, Agent: growmy, SessionService: s.sessions()})
 	if err != nil {
-		return "", nil, fmt.Errorf("build growmy runner: %w", err)
+		return agentResult{}, fmt.Errorf("build growmy runner: %w", err)
 	}
-	msg := genai.NewContentFromText(question, genai.RoleUser)
 	// One tool after another, in the model's order: the caps on paid
 	// lookups and saved facts then keep the first calls, every time.
 	ctx = platform.WithTaskRunner(ctx, func(ctx context.Context, tasks []func(context.Context)) {
@@ -113,12 +124,27 @@ func (s *Service) answer(ctx context.Context, org, userID string, p project, ses
 			task(ctx)
 		}
 	})
+	out := agentResult{}
 	var text string
-	for event, err := range r.Run(ctx, p.ID, sessionID, msg, agent.RunConfig{MaxLLMCalls: maxSteps}) {
+	for event, err := range r.Run(ctx, p.ID, sessionID, msg, agent.RunConfig{MaxLLMCalls: max(1, maxSteps-stepsUsed)}) {
 		if err != nil {
-			return "", run.usedTools(), fmt.Errorf("growmy agent: %w", err)
+			out.Tools, out.Steps = run.usedTools(), run.stepsMade()
+			return out, fmt.Errorf("growmy agent: %w", err)
 		}
-		if event == nil || event.Content == nil || !event.IsFinalResponse() {
+		if event == nil || event.Content == nil {
+			continue
+		}
+		for _, part := range event.Content.Parts {
+			if part == nil || part.FunctionCall == nil || part.FunctionCall.Name != toolconfirmation.FunctionCallName {
+				continue
+			}
+			original, err := toolconfirmation.OriginalCallFrom(part.FunctionCall)
+			if err != nil {
+				return out, fmt.Errorf("read growmy approval request: %w", err)
+			}
+			out.Pending = out.Pending.add(s.lookupFor(p, site, part.FunctionCall.ID, original))
+		}
+		if !event.IsFinalResponse() {
 			continue
 		}
 		for _, part := range event.Content.Parts {
@@ -127,11 +153,26 @@ func (s *Service) answer(ctx context.Context, org, userID string, p project, ses
 			}
 		}
 	}
-	text = strings.TrimSpace(text)
-	if text == "" || !utf8.ValidString(text) {
-		return "", run.usedTools(), errors.New("rifza returned an empty answer")
+	out.Tools, out.Steps = run.usedTools(), run.stepsMade()
+	if out.Pending != nil {
+		return out, nil
 	}
-	return text, run.usedTools(), nil
+	out.Text = strings.TrimSpace(text)
+	if out.Text == "" || !utf8.ValidString(out.Text) {
+		return out, errors.New("rifza returned an empty answer")
+	}
+	return out, nil
+}
+
+// sessions is the ADK session store: Postgres in production; otherwise one
+// in-memory store for this service, so an answer that waits for approval
+// can carry on in the same session.
+func (s *Service) sessions() session.Service {
+	if s.Sessions != nil {
+		return s.Sessions
+	}
+	s.memSessions.Do(func() { s.memStore = session.InMemoryService() })
+	return s.memStore
 }
 
 // openSession makes sure the question has its ADK session, starting with
@@ -173,6 +214,7 @@ func (s *Service) openSession(ctx context.Context, sessions session.Service, pro
 // may be called from more than one goroutine.
 type agentRun struct {
 	mu          sync.Mutex
+	start       int // steps made before this run (an approval's wait)
 	steps       int
 	used        []string
 	paid, saved int
@@ -183,6 +225,13 @@ func (r *agentRun) step() int {
 	defer r.mu.Unlock()
 	r.steps++
 	return r.steps
+}
+
+// stepsMade is the model calls this run made, not counting earlier ones.
+func (r *agentRun) stepsMade() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.steps - r.start
 }
 
 func (r *agentRun) usedTools() []string {
@@ -206,7 +255,9 @@ func (s *Service) agentTools(org, userID string, p project, site siteInfo, run *
 		// keywords, a fact's length), so the call goes through instead.
 		loosen(&schema)
 		name := def.Name
-		t, err := functiontool.New(functiontool.Config{Name: name, Description: def.Description, InputSchema: &schema},
+		// A paid lookup waits for the owner's yes, every time.
+		cfg := functiontool.Config{Name: name, Description: def.Description, InputSchema: &schema, RequireConfirmation: slices.Contains(paidTools, name)}
+		t, err := functiontool.New(cfg,
 			func(ctx agent.Context, args map[string]any) (map[string]any, error) {
 				raw, err := json.Marshal(args)
 				if err != nil {

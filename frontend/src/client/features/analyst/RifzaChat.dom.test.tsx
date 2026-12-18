@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "@/client/lib/uplumoApi";
 import type * as ChatApi from "./rifzaChatApi";
 import {
+  approveTurn,
   askRifza,
   getTurns,
   listChats,
@@ -28,6 +29,7 @@ vi.mock("./rifzaChatApi", async (importOriginal) => ({
   askRifza: vi.fn(),
   newChat: vi.fn(),
   listChats: vi.fn(),
+  approveTurn: vi.fn(),
 }));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -311,4 +313,74 @@ it("keeps earlier chats one click away in a new, empty chat", async () => {
   });
   await show();
   expect(host.querySelector('[aria-label="Earlier chats"]')).not.toBeNull();
+});
+
+// Owner, 17 Dec 2026: paid lookups only after the owner's yes.
+it("asks before buying live data and buys only on Approve", async () => {
+  const waiting: RifzaTurn = {
+    ...answered,
+    status: "waiting",
+    answer: "",
+    approval: {
+      lookups: [
+        {
+          callId: "c1",
+          tool: "google_results",
+          label: "Google's live top 10 for “best mugs”",
+          maxCredits: 3,
+        },
+      ],
+      maxCredits: 3,
+    },
+  };
+  vi.mocked(getTurns).mockResolvedValue({
+    turns: [waiting],
+    chatId: "cht_1",
+    available: true,
+  });
+  vi.mocked(approveTurn).mockResolvedValue({ ...answered, id: waiting.id });
+  await show();
+  expect(host.textContent).toContain("Google's live top 10 for “best mugs”");
+  expect(host.textContent).toContain("Nothing is bought until you approve.");
+  expect(approveTurn).not.toHaveBeenCalled();
+  await act(async () => button("Approve (up to 3 credits)").click());
+  await settle();
+  expect(approveTurn).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(approveTurn).mock.calls[0][1]).toEqual({
+    turnId: waiting.id,
+    approve: true,
+  });
+});
+
+it("lets the owner answer without buying", async () => {
+  vi.mocked(getTurns).mockResolvedValue({
+    turns: [
+      {
+        ...answered,
+        status: "waiting",
+        answer: "",
+        approval: {
+          lookups: [
+            {
+              callId: "c1",
+              tool: "competitors",
+              label: "Competitors",
+              maxCredits: 18,
+            },
+          ],
+          maxCredits: 18,
+        },
+      },
+    ],
+    chatId: "cht_1",
+    available: true,
+  });
+  vi.mocked(approveTurn).mockResolvedValue(answered);
+  await show();
+  await act(async () => button("Not now").click());
+  await settle();
+  expect(vi.mocked(approveTurn).mock.calls[0][1]).toEqual({
+    turnId: answered.id,
+    approve: false,
+  });
 });
