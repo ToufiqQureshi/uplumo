@@ -384,3 +384,34 @@ it("lets the owner answer without buying", async () => {
     approve: false,
   });
 });
+
+it("asks before changing the website, with no credits to spend", async () => {
+  vi.mocked(getTurns).mockResolvedValue({
+    turns: [
+      {
+        ...answered,
+        status: "waiting",
+        answer: "",
+        approval: {
+          lookups: [
+            {
+              callId: "c1",
+              tool: "change_title",
+              label:
+                "Change the Google title to “Pricing for agencies” on /pricing",
+              maxCredits: 0,
+            },
+          ],
+          maxCredits: 0,
+        },
+      },
+    ],
+    chatId: "cht_1",
+    available: true,
+  });
+  await show();
+  expect(host.textContent).toContain("GrowMy wants to change your website");
+  expect(host.textContent).toContain("you publish in Fix it");
+  expect(host.textContent).not.toContain("credits for the data");
+  expect(button("Approve")).toBeTruthy();
+});

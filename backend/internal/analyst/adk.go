@@ -256,7 +256,7 @@ func (s *Service) agentTools(org, userID string, p project, site siteInfo, run *
 		loosen(&schema)
 		name := def.Name
 		// A paid lookup waits for the owner's yes, every time.
-		cfg := functiontool.Config{Name: name, Description: def.Description, InputSchema: &schema, RequireConfirmation: slices.Contains(paidTools, name)}
+		cfg := functiontool.Config{Name: name, Description: def.Description, InputSchema: &schema, RequireConfirmation: slices.Contains(approvalTools, name)}
 		t, err := functiontool.New(cfg,
 			func(ctx agent.Context, args map[string]any) (map[string]any, error) {
 				raw, err := json.Marshal(args)

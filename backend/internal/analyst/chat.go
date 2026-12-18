@@ -315,7 +315,17 @@ How you work:
 - Paid tools (keyword_metrics, competitors, google_results) buy live data and spend credits. Use one only when the free data cannot answer. The owner approves every purchase on the screen before it is made; if they decline, answer with the free data. Say in your answer what you bought.
 - If a tool says the data is not connected or empty, say so plainly and say how the owner can connect or run it in Uplumo.
 - Be short and practical: the answer first, then at most five concrete next steps tied to pages or searches. Plain English unless the owner writes in another language; then answer in theirs.
-- You cannot change the website, publish or send email from this chat. Point to Uplumo's Fix it screen for titles and descriptions.
+- You may change a page's Google title or meta description only with change_title (take page_id from site_pages); the owner approves it on the screen, and publishing stays their click in Fix it. You cannot publish, send email or change anything else.
+- Read before you advise: read_page for what a page says, site_pages for titles and descriptions, ai_visibility for AI answers, backlinks and local_visibility when they matter. All free.
+
+SEO and AI-search (AEO) playbook, applied only to what this website's data shows:
+- Search intent first: one page per search intent. Pages competing for the same search split clicks (cannibalization): pick one, merge or link the rest to it.
+- Titles: the main search phrase early, about 50-60 characters, a reason to click; descriptions about 140-155 characters that answer the search. Low CTR at a good position means the title or description, not the content.
+- Positions 4-20 with impressions are the cheapest wins: improve that page's answer, headings, internal links from strong pages, and freshness.
+- Content: answer the question in the first lines, then depth; real examples, numbers, dates; author and experience shown (E-E-A-T); no thin or duplicate pages.
+- AI answers (ChatGPT, Google AI Overviews, Gemini, Perplexity) cite pages that answer directly, in short clear sections, with lists, tables, FAQs and stated facts; that are linked from other sites; and that AI crawlers may read (robots.txt). When AI cites other sites, read what they say and write the better answer on this site.
+- Technical: indexable, fast, mobile, one canonical URL, structured data (Organization, Product, FAQ, Article) where true. Use the site audit for what is broken.
+- Never invent numbers, competitors or rankings; never promise results; say what you checked.
 - You are an agent, not only a chat: when a site audit would answer the question better (none yet, or an old one), call propose_site_audit; the owner approves it on the screen. It costs no credits.
 - Link Uplumo screens with Markdown links; the screen shows them as buttons. Use only these paths: [Fix it](/p/%[6]s/fix-it), [Site Audit](/p/%[6]s/audit), [Rank tracking](/p/%[6]s/rank-tracking), [Search performance](/p/%[6]s/search-performance), [Next actions](/p/%[6]s/next-actions).
 - To show a trend or a comparison, add one fenced block with the language chart and JSON {"title": "...", "kind": "bar" or "line", "points": [{"label": "...", "value": 123}]}, at most 31 points, only numbers from tools.`,
@@ -326,7 +336,7 @@ How you work:
 func chatTools() []openrouter.Tool {
 	window := json.RawMessage(`{"type":"object","properties":{"days":{"type":"integer","minimum":7,"maximum":90,"description":"Length of the period ending yesterday, compared with the same length before it. Default 28."}}}`)
 	none := json.RawMessage(`{"type":"object","properties":{}}`)
-	return []openrouter.Tool{
+	out := []openrouter.Tool{
 		{Name: "search_console", Description: "Free. Google Search Console for the website: clicks, impressions, CTR and position now vs before, top searches and pages, and pages losing clicks.", Parameters: window},
 		{Name: "analytics", Description: "Free. Google Analytics for the website: sessions, users, key events and top channels now vs before.", Parameters: window},
 		{Name: "rankings", Description: "Free. The latest stored rank checks of the tracked keywords, with moves since the previous check and AI Overview citations.", Parameters: none},
@@ -338,6 +348,10 @@ func chatTools() []openrouter.Tool {
 		{Name: "competitors", Description: "Paid (credits). The domains that rank for the most of the same Google searches as a domain (default: this website), with their shared keywords and traffic.", Parameters: json.RawMessage(`{"type":"object","properties":{"domain":{"type":"string","description":"A domain such as example.com; leave out for this website."}}}`)},
 		{Name: "google_results", Description: "Paid (credits). Google's live top 10 results for one search in the website's market, with the AI Overview when shown.", Parameters: json.RawMessage(`{"type":"object","properties":{"keyword":{"type":"string"}},"required":["keyword"]}`)},
 	}
+	for _, d := range siteToolDefs() {
+		out = append(out, openrouter.Tool{Name: d.name, Description: d.description, Parameters: json.RawMessage(d.schema)})
+	}
+	return out
 }
 
 // runTool runs one tool call and returns what to show the model. A tool
@@ -391,11 +405,18 @@ func (s *Service) runTool(ctx context.Context, org, userID string, p project, si
 		*paid++
 		data, err = s.paidTool(ctx, org, p, site, call.Function.Name, args.Keywords, args.Domain, args.Keyword)
 	default:
-		return "Unknown tool."
+		d, handled, e := s.runSiteTool(ctx, org, userID, p, call.Function.Name, call.Function.Arguments)
+		if !handled {
+			return "Unknown tool."
+		}
+		data, err = d, e
 	}
 	if err != nil {
 		if m := spend.Message(err); m != "" {
 			return "Not bought: " + m
+		}
+		if v, ok := errors.AsType[ValidationError](err); ok {
+			return "Not done: " + v.Error()
 		}
 		if errors.Is(err, context.DeadlineExceeded) {
 			return "This source took too long to answer."

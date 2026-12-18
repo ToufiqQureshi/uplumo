@@ -103,6 +103,21 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 
 ## Recent sessions
 
+### 17-18 Dec 2026: GrowMy on Google ADK, approvals, more tools (#462-#471)
+
+- Owner: QA "a to z" before users find bugs; "UI third class", research
+  good UI; "purani chats delete na ho"; make GrowMy a smart agent; use
+  Google ADK ("B karo"); MCP/DataForSEO access; "rukna nai ha".
+- Shipped: GrowMy bug and UI fixes, ADK Go v2.10 agent (own OpenRouter
+  model adapter keeps the spend guard; Postgres ADK sessions), chats kept
+  (New chat never deletes), GA4 CSP fix, paid lookups and website changes
+  only after the owner's Approve, free tools (AI visibility, local,
+  saved backlinks, read a page, Fix it pages), SEO/AEO playbook.
+- Decision: DataForSEO stays behind our wrapper (no DFS MCP straight to
+  the model: it would bypass the spend guard).
+- Open: plagiarism / AI-content check needs a provider and a price from
+  the owner.
+
 ### 14 Dec 2026: plan credits reset every month
 
 - Owner: a Pro customer's second payment showed 16,584 credits (6,584 left

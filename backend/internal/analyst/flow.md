@@ -71,8 +71,11 @@ after another in the model's order.
    no data collection). Each step is held at its ceiling (`MaxCostUSD`) and
    settled at the cost OpenRouter reports. The last step has no tools, so
    it must answer.
-3. Tools: five free reads (Search Console, Analytics, rank checks,
-   opportunities, site audit) and **at most 3 paid DataForSEO lookups** per
+3. Tools: free reads (Search Console, Analytics, rank checks,
+   opportunities, site audit, AI visibility, Local Visibility, the saved
+   backlink overview, one page of the website through the content editor's
+   SSRF-guarded reader, the Fix it pages; `sitetools.go`), `change_title`
+   (Fix it apply after the owner's yes; publishing stays their click) and **at most 3 paid DataForSEO lookups** per
    answer, each a fixed, bounded request:
    - `keyword_metrics`: Labs keyword overview, ≤ 10 keywords, ≤ $0.0132.
    - `competitors`: Labs competitors, limit 10, ≤ $0.0132.
