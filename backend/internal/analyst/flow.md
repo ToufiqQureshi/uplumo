@@ -1,12 +1,10 @@
 # Flow
 
-## Preview (button on the GrowMy screen)
+## The brief (written for the weekly email and the report)
 
-screen -> `POST /analyst/preview` -> `Service.Preview`
+`Service.Build` (called by the weekly job and the report):
 
-1. Add-on check: the workspace's GrowMy add-on is running (`go_rifza_access`).
-2. A preview made in the last hour is returned as it is: no reads.
-3. Otherwise `Build` reads each source once, each with a 45 s timeout:
+1. It reads each source once, each with a 45 s timeout:
    - Search Console: one insights read, two totals reads and one page read
      (top 10 pages by clicks, used by the chat) (free Google API).
    - Google Analytics: one overview batch with a compare range (free Google API).
@@ -15,9 +13,9 @@ screen -> `POST /analyst/preview` -> `Service.Preview`
    - Site audit: issue counts of the latest completed audit (database).
    - AI visibility: the latest finished check and the one before
      (`sitereport.AITracking`, database). It never starts a check.
-4. `Compose` writes the brief; it is stored with status `ready`.
+2. `Compose` writes the brief.
 
-**Paid calls per click: 0. Credits: 0.** A failing source is left out of
+**Paid calls: 0. Credits: 0.** A failing source is left out of
 the brief and logged; it never fails the whole brief.
 
 ## Weekly email (job, every 10 minutes)
@@ -71,8 +69,11 @@ after another in the model's order.
    no data collection). Each step is held at its ceiling (`MaxCostUSD`) and
    settled at the cost OpenRouter reports. The last step has no tools, so
    it must answer.
-3. Tools: five free reads (Search Console, Analytics, rank checks,
-   opportunities, site audit) and **at most 3 paid DataForSEO lookups** per
+3. Tools: free reads (Search Console, Analytics, rank checks,
+   opportunities, site audit, AI visibility, Local Visibility, the saved
+   backlink overview, one page of the website through the content editor's
+   SSRF-guarded reader, the Fix it pages; `sitetools.go`), `change_title`
+   (Fix it apply after the owner's yes; publishing stays their click) and **at most 3 paid DataForSEO lookups** per
    answer, each a fixed, bounded request:
    - `keyword_metrics`: Labs keyword overview, ≤ 10 keywords, ≤ $0.0132.
    - `competitors`: Labs competitors, limit 10, ≤ $0.0132.

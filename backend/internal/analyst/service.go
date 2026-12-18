@@ -6,7 +6,6 @@ import (
 	"google.golang.org/adk/v2/session"
 
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -30,9 +29,6 @@ const (
 	// after the weekly opportunities run of the same day starts, so the
 	// brief can include its cards.
 	sendHour = 8
-	// previewReuse: a preview this recent is shown again instead of read
-	// again, so repeated clicks do not spend Google's free quota.
-	previewReuse = time.Hour
 	// sourceTimeout bounds each source read.
 	sourceTimeout = 45 * time.Second
 	// historySize is how many past briefs the screen lists.
@@ -73,6 +69,8 @@ type Service struct {
 	// Sessions stores GrowMy's ADK sessions, one per chat. Nil keeps each
 	// answer's session in memory, rebuilt from the chat's turns.
 	Sessions session.Service
+	// Site holds the extra free reads and the one change GrowMy may propose.
+	Site SiteTools
 	// memSessions and memStore hold the in-memory session store used when
 	// Sessions is nil (tests), one for the service's life.
 	memSessions sync.Once
@@ -316,40 +314,6 @@ func (s *Service) Save(ctx context.Context, org, projectID, userID, userEmail st
 		return Overview{}, fmt.Errorf("save analyst schedule: %w", err)
 	}
 	return s.Overview(ctx, org, projectID)
-}
-
-// Preview writes this week's brief now and shows it without emailing it. A
-// preview made in the last hour is shown again instead.
-func (s *Service) Preview(ctx context.Context, org, projectID string) (BriefRecord, error) {
-	allowed, err := s.allowed(ctx, org)
-	if err != nil {
-		return BriefRecord{}, err
-	}
-	if !allowed {
-		return BriefRecord{}, ErrPlanRequired
-	}
-	now := s.now()
-	rec, err := scanRecord(s.DB.QueryRow(ctx, `SELECT id, week, trigger, status, brief, last_error, created_at, sent_at
-		FROM go_analyst_briefs WHERE project_id = $1 AND organization_id = $2 AND trigger = 'preview' AND created_at > $3
-		ORDER BY created_at DESC LIMIT 1`, projectID, org, now.Add(-previewReuse)))
-	if err == nil {
-		return rec, nil
-	}
-	if !errors.Is(err, pgx.ErrNoRows) {
-		return BriefRecord{}, err
-	}
-	brief, err := s.Build(ctx, org, projectID, now)
-	if err != nil {
-		return BriefRecord{}, err
-	}
-	raw, err := json.Marshal(brief)
-	if err != nil {
-		return BriefRecord{}, fmt.Errorf("encode analyst brief: %w", err)
-	}
-	return scanRecord(s.DB.QueryRow(ctx, `INSERT INTO go_analyst_briefs (id, organization_id, project_id, week, trigger, status, brief, created_at)
-		VALUES ($1,$2,$3,$4,'preview','ready',$5,$6)
-		RETURNING id, week, trigger, status, brief, last_error, created_at, sent_at`,
-		"brief-"+rand.Text(), org, projectID, Week(now), raw, now))
 }
 
 // Build reads every source and writes the brief. A source that fails is left

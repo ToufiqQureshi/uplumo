@@ -8,10 +8,18 @@ export function shortDate(iso: string) {
   });
 }
 
-/** Whole days from then to now, never below zero. */
+/** Calendar days from then to now on the viewer's clock, never below
+ *  zero: written yesterday evening reads "yesterday", not "today". */
 function daysAgo(iso: string, now = new Date()) {
-  const ms = now.getTime() - new Date(iso).getTime();
-  return Math.max(0, Math.floor(ms / 86_400_000));
+  return Math.max(
+    0,
+    Math.round((localDay(now) - localDay(new Date(iso))) / 86_400_000),
+  );
+}
+
+/** Midnight of d's local date, as a UTC timestamp (no daylight-saving gaps). */
+function localDay(d: Date) {
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
 /** "today", "yesterday" or "6 days ago". */

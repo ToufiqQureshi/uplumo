@@ -122,6 +122,12 @@ const TOOL_NAMES: Record<string, string> = {
   google_results: "live Google results",
   propose_site_audit: "a site audit proposal",
   remember: "memory (saved what you told it)",
+  ai_visibility: "AI visibility",
+  local_visibility: "Local Visibility",
+  backlinks: "saved backlinks",
+  read_page: "your page",
+  site_pages: "Fix it pages",
+  change_title: "Fix it",
 };
 
 export function toolNames(tools: string[]): string {
