@@ -21,7 +21,7 @@ GrowMy is a paid add-on (`plans.RifzaPackID`, ₹5,499 / $69 for 30 days and
 | `inputs.go`   | The reading window and the `Reader` interface (one method per source)         |
 | `reader.go`   | `Services`: reads Search Console, Analytics, rank checks, opportunities, audit, AI visibility |
 | `compose.go`  | `Compose`: turns the inputs into a brief, pure and deterministic              |
-| `service.go`  | Schedule save, overview, preview (reused for an hour), `Build`                |
+| `service.go`  | Schedule save, overview, `Build`                                              |
 | `job.go`      | The ten-minute job: queue the week's brief, claim, write once, email, retry   |
 | `renew.go`    | Renewal reminders: three days before and on the last day, once each           |
 | `chat.go`     | Ask GrowMy: model steps, free and paid tools, turns, GrowMy-credit funding      |
@@ -41,7 +41,6 @@ Also used: `gsc/totals.go` (`GetTotals`) and `audit/summary.go`
 
 - `/api/v1/projects/{projectId}/analyst/overview`
 - `/api/v1/projects/{projectId}/analyst/schedule`
-- `/api/v1/projects/{projectId}/analyst/preview`
 - `/api/v1/projects/{projectId}/analyst/chat/turns` (`{chatId}`), `chat/ask` (the only one that spends), `chat/clear` (starts a new chat, deletes nothing), `chat/list`
 - `/api/v1/projects/{projectId}/analyst/report`, `report/write` (pays one model call per week)
 - `/api/v1/projects/{projectId}/analyst/tasks`, `tasks/approve`, `tasks/dismiss`
@@ -70,7 +69,7 @@ this workspace can buy it).
 ## Configuration
 
 - `LOOPS_API_KEY` and `LOOPS_TRANSACTIONAL_ANALYST_WEEKLY_ID` (the weekly
-  brief). Without them the screen still previews briefs but cannot turn the
+  brief). Without them the screen cannot turn the
   email on, and the job does nothing.
 - `LOOPS_TRANSACTIONAL_RIFZA_RENEW_ID`: the renewal reminder (variables
   `analystName`, `workspaceName`, `timeLeft`, `endsOn`, `renewUrl`).
