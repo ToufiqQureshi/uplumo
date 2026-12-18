@@ -18,15 +18,27 @@ const SHORTCUTS = [
   {
     path: "/p/$projectId/search-performance",
     label: "Open Google search data",
-    description: "Connect Search Console or see which searches bring clicks.",
+    description: "See which searches bring clicks.",
+    disconnected: "Connect Search Console to see which searches bring clicks.",
   },
 ] as const;
 
-export function DashboardShortcuts({ projectId }: { projectId: string }) {
+export function DashboardShortcuts({
+  projectId,
+  gscConnected,
+}: {
+  projectId: string;
+  gscConnected: boolean;
+}) {
   return (
     <nav aria-label="Shortcuts">
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {SHORTCUTS.map(({ path, label, description }) => {
+        {SHORTCUTS.map((shortcut) => {
+          const { path, label } = shortcut;
+          const description =
+            "disconnected" in shortcut && !gscConnected
+              ? shortcut.disconnected
+              : shortcut.description;
           const { icon: Icon, link } = getProjectNavItem(projectId, path);
           return (
             <li key={path}>
