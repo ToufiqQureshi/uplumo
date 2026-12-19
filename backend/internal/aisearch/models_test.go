@@ -23,8 +23,10 @@ func TestPickLatest(t *testing.T) {
 		{"gemini pro only", modelGemini, []string{"gemini-2.5-flash", "gemini-2.5-pro", "gemini-3-pro"}, "gemini-3-pro"},
 		{"perplexity has one flagship", modelPerplexity, []string{"sonar", "sonar-reasoning-pro"}, "sonar-reasoning-pro"},
 		{"no flagship falls back to the newest listed snapshot", modelChatGPT, []string{"gpt-5.1", "gpt-4o-mini"}, "gpt-5.1"},
-		{"nothing known falls back to the newest snapshot", modelClaude, []string{"other"}, "claude-sonnet-5"},
-		{"empty catalog", modelGemini, nil, "gemini-2.5-pro"},
+		{"a fully renamed catalog takes its first listed name", modelClaude, []string{"claude-next-1", "other"}, "claude-next-1"},
+		{"empty catalog", modelGemini, nil, "gemini-4-hydrogen"},
+		{"gemini 4 tiers, live 2026-12-19: the pinned tier", modelGemini, liveGeminiCatalog, "gemini-4-hydrogen"},
+		{"gemini without the pinned tier takes the newest listed snapshot", modelGemini, []string{"gemini-4-carbon", "gemini-4-argon", "gemini-3.1-pro-preview"}, "gemini-4-argon"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -37,6 +39,10 @@ func TestPickLatest(t *testing.T) {
 
 // The live catalog on 2026-11-02 lists these, and tracking must buy the
 // low-cost tier from it: Sonnet cost ~4x Haiku for the same answer.
+// DataForSEO's Gemini catalog on 2026-12-19: tier names only, no "-pro"
+// alias, which left the old rule with nothing to pick.
+var liveGeminiCatalog = []string{"gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-argon", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-pro-preview", "gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemini-2.5-flash-lite"}
+
 var liveClaudeCatalog = []string{"claude-sonnet-5-5", "claude-sonnet-5", "claude-opus-5-5", "claude-haiku-5-5", "claude-haiku-4-5", "claude-haiku-4-5-20251001", "claude-fable-5-1"}
 
 func TestPickTracker(t *testing.T) {
@@ -52,6 +58,7 @@ func TestPickTracker(t *testing.T) {
 		{"perplexity takes plain sonar", modelPerplexity, []string{"sonar-reasoning-pro", "sonar-pro", "sonar"}, "sonar"},
 		{"perplexity without sonar keeps the flagship", modelPerplexity, []string{"sonar-reasoning-pro", "sonar-pro"}, "sonar-reasoning-pro"},
 		{"unreachable catalog fallback still picks haiku", modelClaude, fallbackModelNames[modelClaude], "claude-haiku-4-5"},
+		{"gemini tracks on the newest plain flash", modelGemini, liveGeminiCatalog, "gemini-3.8-flash"},
 		{"models without a tracker rule keep the flagship", modelChatGPT, []string{"gpt-5.6-luna", "gpt-5.5-mini"}, "gpt-5.6-luna"},
 	}
 	for _, tt := range tests {

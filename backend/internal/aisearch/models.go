@@ -29,19 +29,24 @@ var promptModels = []string{modelChatGPT, modelClaude, modelGemini, modelPerplex
 
 const catalogTTL = time.Hour
 
-// fallbackModelNames are the aliases DataForSEO accepted on 2026-08-25, newest
-// first. They are used when the catalog is unreachable or lists no flagship.
+// fallbackModelNames are the aliases DataForSEO accepted, newest first
+// (Gemini checked 2026-12-19, the rest 2026-08-25). They are used when the
+// catalog is unreachable or lists no flagship.
 var fallbackModelNames = map[string][]string{
 	modelChatGPT:    {"gpt-5.6-luna", "gpt-5.5", "gpt-5.4", "gpt-5.2", "gpt-5.1", "gpt-5"},
 	modelClaude:     {"claude-sonnet-5", "claude-sonnet-4-6", "claude-sonnet-4-5", "claude-haiku-4-5"},
-	modelGemini:     {"gemini-2.5-pro"},
+	modelGemini:     {"gemini-4-hydrogen", "gemini-4-argon", "gemini-3.8-flash", "gemini-2.5-flash-lite"},
 	modelPerplexity: {"sonar-reasoning-pro", "sonar-pro", "sonar"},
 }
 
 // pinnedModelNames wins over the flagship rule while the catalog still lists
 // it. ChatGPT is pinned to the 5.6 tier by the maintainer's choice: the rule
-// cannot rank tier variants (terra, sol, luna).
-var pinnedModelNames = map[string]string{modelChatGPT: "gpt-5.6-luna"}
+// cannot rank tier variants (terra, sol, luna). Gemini 4 has only tier names
+// too (argon, carbon, hydrogen; no "gemini-4-pro"), so the "-pro" rule found
+// nothing and every Gemini answer was refused (live, 19 Dec 2026). Hydrogen
+// is Gemini 4's cheapest tier ($1.50 / $7.50 per million tokens against
+// Argon's $2 / $10) and scores above Argon on public benchmarks.
+var pinnedModelNames = map[string]string{modelChatGPT: "gpt-5.6-luna", modelGemini: "gemini-4-hydrogen"}
 
 // flagshipRules match the plain, undated, unsuffixed family name per model.
 // Dated releases duplicate their alias, and suffixed variants are size or
@@ -146,6 +151,8 @@ var trackerRules = map[string]*regexp.Regexp{
 	// not outrank its alias.
 	modelClaude:     regexp.MustCompile(`^claude-haiku-(\d{1,2}(?:-\d{1,2})*)$`),
 	modelPerplexity: regexp.MustCompile(`^sonar$`),
+	// Gemini's plain flash alias: the low-cost tier, as Haiku is for Claude.
+	modelGemini: regexp.MustCompile(`^gemini-(\d+(?:\.\d+)*)-flash$`),
 }
 
 // pickTracker takes the newest low-cost alias the catalog lists, or the
@@ -173,6 +180,11 @@ func pickLatest(model string, names []string) string {
 		if slices.Contains(names, name) {
 			return name
 		}
+	}
+	// A catalog that renamed every model still names what it accepts, newest
+	// first: ask for that rather than a name the guard refuses every time.
+	if len(names) > 0 {
+		return names[0]
 	}
 	return fallback[0]
 }
