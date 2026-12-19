@@ -1089,8 +1089,8 @@ func TestCareersListsRemoteRoles(t *testing.T) {
 		t.Errorf("apply links = %d, want one per role plus the open application", got)
 	}
 	// Pay the owner set per team: sales, marketing, engineers, and the
-	// forward deployed engineer.
-	for pay, n := range map[string]int{"₹3–4 lakh a year": 4, "₹2–3 lakh a year": 4, "₹4–7 lakh a year": 10, "₹6–7 lakh a year": 1} {
+	// forward deployed engineer, and the intern's stipend.
+	for pay, n := range map[string]int{"₹3–4 lakh a year": 4, "₹2–3 lakh a year": 4, "₹4–7 lakh a year": 10, "₹6–7 lakh a year": 1, "6 months · ₹25,000 a month stipend": 1} {
 		if got := strings.Count(body, pay); got != n {
 			t.Errorf("roles paying %s = %d, want %d", pay, got, n)
 		}
