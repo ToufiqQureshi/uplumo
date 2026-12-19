@@ -1068,3 +1068,28 @@ func TestFreeAuditPageCarriesBothTabTitles(t *testing.T) {
 		}
 	}
 }
+
+// The careers page lists the roles the owner opened (19 Dec 2026), every one
+// remote, each with a way to apply.
+func TestCareersListsRemoteRoles(t *testing.T) {
+	s := newSite(t, &url.URL{Scheme: "https", Host: "uplumo.com"})
+	body := get(s.ServeInfo, "/careers", nil).Body.String()
+	want := map[string]int{"sales": 3, "marketing": 4, "engineering": 2, "internship": 1}
+	total := 0
+	for team, n := range want {
+		if got := strings.Count(body, `data-job="`+team+`"`); got != n {
+			t.Errorf("%s roles = %d, want %d", team, got, n)
+		}
+		total += n
+	}
+	if got := strings.Count(body, "· Remote ·"); got != total {
+		t.Errorf("remote roles = %d, want %d", got, total)
+	}
+	if got := strings.Count(body, `href="mailto:`+SupportEmail+`?subject=Application`); got != total+1 {
+		t.Errorf("apply links = %d, want one per role plus the open application", got)
+	}
+	landing := get(s.ServeLanding, "/", nil).Body.String()
+	if !strings.Contains(landing, `href="/careers"`) {
+		t.Error("footer does not link the careers page")
+	}
+}
