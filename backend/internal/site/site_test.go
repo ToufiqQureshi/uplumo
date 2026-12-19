@@ -1051,3 +1051,20 @@ func TestThePolicyLetsGoogleAnalyticsHitsThrough(t *testing.T) {
 		}
 	}
 }
+
+// The free audit switches between SEO and AEO without a reload, so the page
+// carries both titles for free-audit.js to put on the browser tab.
+func TestFreeAuditPageCarriesBothTabTitles(t *testing.T) {
+	s := newSite(t, &url.URL{Scheme: "https", Host: "uplumo.com"})
+	for _, path := range []string{FreeAuditPath, FreeAEOAuditPath} {
+		body := get(s.ServeInfo, path, nil).Body.String()
+		for _, want := range []string{
+			`data-title-seo="` + freeSEOAuditTitle + `"`,
+			`data-title-aeo="` + freeAEOAuditTitle + `"`,
+		} {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s: page lacks %s", path, want)
+			}
+		}
+	}
+}

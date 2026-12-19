@@ -62,6 +62,8 @@
     var seoIntro = document.getElementById("audit-intro-seo");
     var aeoIntro = document.getElementById("audit-intro-aeo");
     if (heading) heading.textContent = label;
+    var tabTitle = heading && heading.getAttribute("data-title-" + next);
+    if (tabTitle) document.title = tabTitle;
     if (seoIntro) seoIntro.hidden = next !== "seo";
     if (aeoIntro) aeoIntro.hidden = next !== "aeo";
     var note = document.getElementById("audit-tab-note");
