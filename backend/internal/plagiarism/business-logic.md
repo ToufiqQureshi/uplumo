@@ -1,15 +1,12 @@
 # Business logic
 
-- The price is flat and shown before the click (40 credits); provider cost is
-  about 16 credits, so the check is never sold below cost.
-- Nothing is charged when no search answered, and a failed check is not
-  saved, so a retry is not answered with an empty result.
-- The website's own pages never count as copies (the domain and its
-  subdomains are left out), nor do ads.
-- The score is the share of searched sentences found nowhere else. It is a
-  sample, not proof: the screen says six sentences were checked.
+- Priced by length like Copyscape (3c for 200 words, 1c per 100 more),
+  converted at the usual credit rate, so it is never sold below cost:
+  1,000 words is 141 credits. The price is shown before the click and the
+  server refuses a check whose shown price no longer matches.
+- Copyscape gets a spend limit equal to that price, so it cannot bill more.
+- Nothing is charged when Copyscape fails, and a failed check is not saved.
+- The project's own website never counts as a copy.
 - Text is not stored, only its hash and the result.
-- Off by default (19 Dec 2026, owner): live, Google exact-phrase search
-  missed known copies, so the route is not mounted, the price is not listed
-  and the editor shows no button unless `PLAGIARISM_ENABLED=true`. It comes
-  back only on a source that finds copies reliably.
+- Google exact-phrase search was tried first (18-19 Dec 2026) and missed
+  known copies live, so it was replaced.

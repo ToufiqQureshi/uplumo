@@ -471,20 +471,14 @@ func TestSupportReportTemplateConfiguration(t *testing.T) {
 	}
 }
 
-func TestPlagiarismIsOffUnlessTurnedOn(t *testing.T) {
-	base := map[string]string{
+func TestCopyscapeCredentialsAreRead(t *testing.T) {
+	env := map[string]string{
 		"DATABASE_URL": "postgres://localhost/uplumo", "REDIS_URL": "redis://localhost:6379/0",
 		"BETTER_AUTH_SECRET": secret, "PUBLIC_URL": "https://uplumo.com",
+		"COPYSCAPE_USERNAME": " acme ", "COPYSCAPE_API_KEY": " test-key ",
 	}
-	for _, tc := range []struct {
-		value string
-		want  bool
-	}{{"", false}, {"false", false}, {"yes", false}, {"true", true}, {" TRUE ", true}} {
-		env := maps.Clone(base)
-		env["PLAGIARISM_ENABLED"] = tc.value
-		cfg, err := Load(func(k string) string { return env[k] })
-		if err != nil || cfg.PlagiarismEnabled != tc.want {
-			t.Fatalf("PLAGIARISM_ENABLED=%q: enabled %v, %v; want %v", tc.value, cfg.PlagiarismEnabled, err, tc.want)
-		}
+	cfg, err := Load(func(k string) string { return env[k] })
+	if err != nil || cfg.CopyscapeUser != "acme" || cfg.CopyscapeAPIKey != "test-key" {
+		t.Fatalf("cfg = %q %q, %v", cfg.CopyscapeUser, cfg.CopyscapeAPIKey, err)
 	}
 }

@@ -1,22 +1,19 @@
 # Flow
 
-Content editor (Score tab) -> "Check plagiarism (40 credits)" ->
-`POST /content/plagiarism {text, idempotencyKey}` -> `Service.Check`
+Content editor (Score tab) -> `GET /content/plagiarism/price` (free; 404
+hides the card) -> button "Check plagiarism (N credits)", N from the price
+table for the draft's word count -> `POST /content/plagiarism {text,
+credits, idempotencyKey}` -> `Service.Check`
 
-1. Text checks: at least 60 words, at most 100,000 characters. Too short or
-   without full sentences answers 400 and buys nothing.
+1. 60 to 3,000 words, else 400 and nothing is bought.
 2. The same text (case and spacing ignored) on the same website within 7
    days is answered from `go_plagiarism_checks`: **0 paid calls, 0 credits.**
-3. Otherwise one budgeted DataForSEO operation (`DoBudgetedWithDelivery`):
-   one hold of the flat price (`billing.PlagiarismCheckUSD`, 40 credits),
-   then up to **6 live Google searches** (`serp/google/organic/live/advanced`,
-   depth 10, about $0.002 each), in parallel, each an exact phrase. Provider
-   cost is recorded per search. A result counts only when its title or
-   snippet carries 6 consecutive words of the sentence (Google answers an
-   unfound quoted phrase with loose matches); Google redirect links are
-   replaced by the breadcrumb address.
-4. The customer is charged the flat 40 credits once if at least one search
-   answered; if none did, nothing (`ErrNothingDelivered`), and nothing is
-   saved. The browser's idempotency key makes a double click charge once.
+3. The server prices the text itself; if it differs from the credits the
+   screen showed, 409 `price_changed` and nothing is bought.
+4. One spend-guard hold of Copyscape's price, then **1 Copyscape search**
+   (`o=csearch`, spend limit `l` = that price, own site ignored), 60 s
+   timeout, never retried.
+5. Answer: the customer is charged the shown credits and the provider cost is
+   recorded. Error: nothing charged, nothing saved.
 
-**Paid calls per click: 0 (reused) or up to 6 searches. Credits: 0 or 40.**
+**Paid calls per click: 0 (reused) or 1. Credits: 0 or the price shown.**

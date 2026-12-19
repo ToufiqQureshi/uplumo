@@ -1,39 +1,37 @@
 import { useRef } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { Button } from "@/client/components/ui/button";
-import { useBillingUsage } from "@/client/features/billing/usageApi";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import { apiRequest } from "@/client/lib/uplumoApi";
 
+const priceSchema = z.object({
+  minWords: z.number(),
+  maxWords: z.number(),
+  baseWords: z.number(),
+  stepWords: z.number(),
+  credits: z.array(z.number()),
+});
+type Price = z.infer<typeof priceSchema>;
+
 const resultSchema = z.object({
-  checked: z.number(),
-  found: z.number(),
-  original: z.number(),
+  words: z.number(),
+  largest: z.number(),
   sources: z.array(
     z.object({
       url: z.string(),
       domain: z.string(),
       title: z.string(),
-      sentences: z.number(),
+      snippet: z.string(),
+      words: z.number(),
     }),
   ),
   credits: z.number(),
   reused: z.boolean(),
 });
 
-/** Runs one check. Spends the flat price once; the same text is free for a week. */
-function checkPlagiarism(
-  projectId: string,
-  input: { text: string; idempotencyKey: string },
-) {
-  return apiRequest(
-    `/api/v1/projects/${encodeURIComponent(projectId)}/content/plagiarism`,
-    resultSchema,
-    "POST",
-    input,
-  );
-}
+const base = (projectId: string) =>
+  `/api/v1/projects/${encodeURIComponent(projectId)}/content/plagiarism`;
 
 /** The draft's visible text, without markup. */
 export function plainText(html: string) {
@@ -44,10 +42,18 @@ export function plainText(html: string) {
   return (doc.body.textContent ?? "").replace(/\s+/g, " ").trim();
 }
 
+/** Credits for a text of `words` words, from the server's price table. */
+export function creditsFor(price: Price, words: number) {
+  const step = Math.ceil(
+    Math.max(0, words - price.baseWords) / price.stepWords,
+  );
+  return price.credits[step];
+}
+
 /**
- * Checks whether the draft's sentences already appear on other websites.
- * The price comes from the billing catalog and is shown on the button; it
- * runs only on a click, never on load.
+ * Checks whether the draft's text already appears on other websites
+ * (Copyscape). The price grows with the draft and is shown on the button;
+ * the check runs only on a click. Hidden when the check is not offered.
  */
 export function PlagiarismCard({
   projectId,
@@ -56,24 +62,34 @@ export function PlagiarismCard({
   projectId: string;
   content: string;
 }) {
-  const usage = useBillingUsage();
-  const price = usage.data?.costs.find(
-    (c) => c.feature === "ai_writing" && c.action === "plagiarism_check",
-  )?.credits;
+  const priceQuery = useQuery({
+    queryKey: ["plagiarismPrice", projectId],
+    queryFn: () => apiRequest(`${base(projectId)}/price`, priceSchema),
+    staleTime: Infinity,
+    retry: false,
+  });
   const key = useRef<string | null>(null);
   const check = useMutation({
     retry: false,
     meta: { errorToast: false },
-    mutationFn: (text: string) => {
-      key.current = crypto.randomUUID();
-      return checkPlagiarism(projectId, { text, idempotencyKey: key.current });
-    },
+    mutationFn: (input: { text: string; credits: number }) =>
+      apiRequest(base(projectId), resultSchema, "POST", {
+        ...input,
+        idempotencyKey: crypto.randomUUID(),
+      }),
     onSettled: () => {
       key.current = null;
     },
   });
-  const words = plainText(content).split(" ").filter(Boolean).length;
+  const price = priceQuery.data;
+  if (!price) return null;
+  const text = plainText(content);
+  const words = text.split(" ").filter(Boolean).length;
+  const credits = creditsFor(price, words);
+  const tooShort = words < price.minWords;
+  const tooLong = words > price.maxWords;
   const result = check.data;
+  const found = result?.sources.length ?? 0;
   return (
     <section
       aria-label="Plagiarism check"
@@ -82,31 +98,37 @@ export function PlagiarismCard({
       <div>
         <p className="font-medium">Plagiarism check</p>
         <p className="text-xs text-muted-foreground">
-          Searches six sentences of this draft on Google as exact phrases and
-          lists other sites that carry them. Your own website does not count.
+          Searches the web for pages that carry text from this draft. Your own
+          website does not count.
         </p>
       </div>
       <Button
         size="sm"
         variant="outline"
-        disabled={check.isPending || price === undefined || words < 60}
+        disabled={check.isPending || tooShort || tooLong}
         onClick={() => {
           // A double click fires twice before the button disables: the
           // second is dropped here, so one click is one check.
           if (key.current !== null) return;
           key.current = "pending";
-          check.mutate(plainText(content));
+          check.mutate({ text, credits });
         }}
       >
         {check.isPending
           ? "Checking…"
-          : price === undefined
+          : tooShort || tooLong
             ? "Check plagiarism"
-            : `Check plagiarism (${price} credits)`}
+            : `Check plagiarism (${credits} credits)`}
       </Button>
-      {words < 60 ? (
+      {tooShort ? (
         <p className="text-xs text-muted-foreground">
-          Write at least 60 words first.
+          Write at least {price.minWords} words first.
+        </p>
+      ) : null}
+      {tooLong ? (
+        <p className="text-xs text-muted-foreground">
+          Checks take up to {price.maxWords.toLocaleString()} words; this draft
+          has {words.toLocaleString()}.
         </p>
       ) : null}
       {check.isError ? (
@@ -117,39 +139,45 @@ export function PlagiarismCard({
       {result ? (
         <div role="status" className="space-y-2">
           <p>
-            <span className="font-medium">{result.original}% original</span>{" "}
+            <span className="font-medium">
+              {found === 0
+                ? "No copies found on other sites"
+                : `Found on ${found} other site${found === 1 ? "" : "s"}`}
+            </span>{" "}
             <span className="text-muted-foreground">
-              · {result.found} of {result.checked} sentences found elsewhere
+              {found > 0
+                ? `· largest match ${result.largest} of ${result.words} words `
+                : ""}
               {result.reused
-                ? " · saved check, no credits"
-                : ` · ${result.credits} credits`}
+                ? "· saved check, no credits"
+                : `· ${result.credits} credits`}
             </span>
           </p>
-          {result.sources.length > 0 ? (
-            <ul className="space-y-1">
+          {found > 0 ? (
+            <ul className="space-y-2">
               {result.sources.map((s) => (
-                <li key={s.url} className="truncate">
+                <li key={s.url} className="min-w-0">
                   <a
                     href={s.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-primary underline underline-offset-2"
+                    className="block truncate text-primary underline underline-offset-2"
                     title={s.url}
                   >
                     {s.title || s.domain}
-                  </a>{" "}
+                  </a>
                   <span className="text-xs text-muted-foreground">
-                    {s.domain} · {s.sentences} sentence
-                    {s.sentences === 1 ? "" : "s"}
+                    {s.domain} · at least {s.words} words match
                   </span>
+                  {s.snippet ? (
+                    <p className="line-clamp-2 text-xs text-muted-foreground">
+                      {s.snippet}
+                    </p>
+                  ) : null}
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="text-muted-foreground">
-              None of the checked sentences were found on other sites.
-            </p>
-          )}
+          ) : null}
         </div>
       ) : null}
     </section>

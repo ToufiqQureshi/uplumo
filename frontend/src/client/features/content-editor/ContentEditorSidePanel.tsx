@@ -5,6 +5,7 @@ import { checkActionFor } from "./editor-actions";
 import { runCheckAction, scrollToHeading } from "./editor-dom";
 import { DraftsPanel } from "./EditorPanels";
 import { LinkSuggestionsCard, PublishTabPanel } from "./FreeSeoPublishCards";
+import { PlagiarismCard } from "./PlagiarismCard";
 import { ScorePanel } from "./ScorePanel";
 import { PublishToSite } from "@/client/features/site-publishing/PublishToSite";
 import { WriterAssistant } from "./WriterAssistant";
@@ -139,6 +140,9 @@ export function ContentEditorSidePanel({
               onTabChange("ai");
             }}
           />
+        ) : null}
+        {tab === "score" ? (
+          <PlagiarismCard projectId={projectId} content={draft.content} />
         ) : null}
         {tab === "brief" ? (
           <BriefPanel
