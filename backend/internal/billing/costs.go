@@ -49,7 +49,6 @@ var typicalUSD = []struct {
 	{spend.SiteAudit, ActionJavaScriptRender, "JavaScript-rendered page (up to 20 app shells per audit)", dataforseo.OnPageJavaScriptCostUSD(1), dataforseo.OnPageJavaScriptCostUSD(20)},
 	{spend.KeywordResearch, "", "keyword search", 0.047, 0},
 	{spend.KeywordResearch, ActionContentBrief, "search brief", ContentBriefMaxUSD(), ContentBriefMaxUSD()},
-	{spend.AIWriting, ActionPlagiarismCheck, "plagiarism check (six sentences searched on Google)", PlagiarismCheckUSD(), 0},
 	{spend.KeywordResearch, ActionWeeklyOpportunities, "weekly SEO opportunities run for one website (Pro's number of opportunities; the tab shows the exact maximum for your plan)", OpportunityRunMaxUSD(proOpportunities(), true), 0},
 	{spend.DomainResearch, "", "domain report tab", 0.031, 0},
 	// Summary $0.024 + history $0.024 + the first 1,000 table rows $0.06.
@@ -70,7 +69,6 @@ const (
 	ActionBrandLookup      = "brand_lookup"
 	ActionJavaScriptRender = "javascript_render"
 	ActionContentBrief     = "content_brief"
-	ActionPlagiarismCheck  = "plagiarism_check"
 	// ActionWeeklyOpportunities is one weekly SEO opportunities run.
 	ActionWeeklyOpportunities = "weekly_opportunities"
 	// ActionBacklinksOverview is the backlink totals and trend, without rows.

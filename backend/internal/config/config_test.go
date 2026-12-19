@@ -470,3 +470,21 @@ func TestSupportReportTemplateConfiguration(t *testing.T) {
 		t.Fatalf("optional support template = %q, %v", cfg.LoopsSupportReportTemplateID, err)
 	}
 }
+
+func TestPlagiarismIsOffUnlessTurnedOn(t *testing.T) {
+	base := map[string]string{
+		"DATABASE_URL": "postgres://localhost/uplumo", "REDIS_URL": "redis://localhost:6379/0",
+		"BETTER_AUTH_SECRET": secret, "PUBLIC_URL": "https://uplumo.com",
+	}
+	for _, tc := range []struct {
+		value string
+		want  bool
+	}{{"", false}, {"false", false}, {"yes", false}, {"true", true}, {" TRUE ", true}} {
+		env := maps.Clone(base)
+		env["PLAGIARISM_ENABLED"] = tc.value
+		cfg, err := Load(func(k string) string { return env[k] })
+		if err != nil || cfg.PlagiarismEnabled != tc.want {
+			t.Fatalf("PLAGIARISM_ENABLED=%q: enabled %v, %v; want %v", tc.value, cfg.PlagiarismEnabled, err, tc.want)
+		}
+	}
+}
