@@ -9,11 +9,27 @@ Loops outage never loses a report.
 
 | File               | Holds                                                                          |
 | ------------------ | ------------------------------------------------------------------------------ |
-| `handler.go`       | `POST /api/v1/support/reports`, `GET /api/v1/support/reports/{id}/screenshot` |
+| `handler.go`       | `POST /api/v1/support/reports`, `GET /api/v1/support/reports/{id}/screenshot`, `GET /api/v1/support/screenshots/{id}` (signed), `GET /api/v1/staff/support` |
+| `staff.go`         | Staff list of the newest 200 reports; signed screenshot links                  |
 | `support.go`       | Validation, idempotent save (per submission ID), 5 reports per user per hour   |
 | `notifications.go` | Background sender: emails each saved report to `support@uplumo.com` via Loops  |
 
 Table: `go_support_reports` (`notified_at` is set once the email is accepted).
+
+## Staff console
+
+`/staff/support` lists every report, newest first: type, sender, workspace,
+text, screenshot, page, app version, ticket, and whether the email went out.
+The route answers 404 to anyone but verified staff.
+
+## Screenshot links
+
+Email clients load images with no Uplumo session, so the email carries a
+signed link (HMAC-SHA256 with `BETTER_AUTH_SECRET`, report ID and expiry):
+it opens the image inline without a login for 30 days; the staff console's
+links last an hour. A link signed for one report never opens another.
+The Loops template shows the image (`dynamicSrc`) and an "Open screenshot"
+button when `screenshotUrl` is not `none`.
 
 ## Delivery rules
 

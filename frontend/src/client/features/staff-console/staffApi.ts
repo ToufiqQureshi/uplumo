@@ -101,6 +101,30 @@ export const marketingQueryOptions = () =>
   staffQuery("marketing", "/api/v1/staff/marketing", marketingSchema);
 export const financeQueryOptions = () =>
   staffQuery("finance", "/api/v1/staff/finance", financeSchema);
+const supportReportSchema = z.object({
+  id: z.string(),
+  createdAt: z.string(),
+  kind: z.string(),
+  description: z.string(),
+  pagePath: z.string(),
+  appVersion: z.string(),
+  requestId: z.string(),
+  reporterEmail: z.string(),
+  organizationId: z.string(),
+  organizationName: z.string(),
+  screenshotUrl: z.string(),
+  notifiedAt: z.string().nullable(),
+  emailAttempts: z.number(),
+});
+export type SupportReport = z.infer<typeof supportReportSchema>;
+
+export const supportReportsQueryOptions = () =>
+  staffQuery(
+    "support",
+    "/api/v1/staff/support",
+    z.object({ reports: z.array(supportReportSchema) }),
+  );
+
 export const actionsQueryOptions = () =>
   staffQuery(
     "actions",
@@ -160,12 +184,12 @@ export function syncPayments() {
   );
 }
 
-/** Formats subunits (paise or cents) as whole currency, e.g. ₹2,499. */
+/** Formats subunits (paise or cents), keeping cents or paise when there are any: ₹2,499, $39.49. */
 export function formatMoney(amount: number, currency: string) {
   return new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
     style: "currency",
     currency,
-    maximumFractionDigits: 0,
+    minimumFractionDigits: amount % 100 === 0 ? 0 : 2,
   }).format(amount / 100);
 }
 
@@ -177,11 +201,12 @@ export function formatUSD(value: number) {
   }).format(value);
 }
 
-export const dateFormat = new Intl.DateTimeFormat("en-IN", {
+// The viewer's own locale: staff work from anywhere.
+export const dateFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
 });
 
-export const dateTimeFormat = new Intl.DateTimeFormat("en-IN", {
+export const dateTimeFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeStyle: "short",
 });

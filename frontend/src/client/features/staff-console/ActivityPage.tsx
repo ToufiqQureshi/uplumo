@@ -9,7 +9,7 @@ import {
   TableRow,
 } from "@/client/components/ui/table";
 import { QueryView } from "./StaffParts";
-import { actionsQueryOptions } from "./staffApi";
+import { actionsQueryOptions, dateTimeFormat } from "./staffApi";
 
 const labels: Record<string, string> = {
   block: "Blocked",
@@ -17,11 +17,6 @@ const labels: Record<string, string> = {
   delete: "Deleted",
   sync_payments: "Synced payments",
 };
-
-const timeFormat = new Intl.DateTimeFormat("en-IN", {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
 
 export function ActivityPage() {
   const actions = useQuery(actionsQueryOptions());
@@ -50,7 +45,7 @@ export function ActivityPage() {
                 rows.map((a, i) => (
                   <TableRow key={`${a.createdAt}-${i}`}>
                     <TableCell className="whitespace-nowrap">
-                      {timeFormat.format(new Date(a.createdAt))}
+                      {dateTimeFormat.format(new Date(a.createdAt))}
                     </TableCell>
                     <TableCell>{a.actorEmail || "—"}</TableCell>
                     <TableCell>{labels[a.action] ?? a.action}</TableCell>

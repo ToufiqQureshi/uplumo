@@ -42,8 +42,10 @@ func (s *Service) NotifyPending(ctx context.Context) (int, error) {
 			return sent, err
 		}
 		screenshotURL := "none"
-		if hasScreenshot {
-			screenshotURL = strings.TrimRight(s.PublicURL, "/") + "/api/v1/support/reports/" + id + "/screenshot"
+		if hasScreenshot && len(s.Secret) > 0 {
+			// Signed, so the email shows the image and the link opens
+			// without a login.
+			screenshotURL = s.ScreenshotURL(id, time.Now().Add(emailLinkTTL))
 		}
 		vars := map[string]string{"ticketId": id, "kind": kind, "description": description, "pagePath": page, "appVersion": version, "requestId": request, "reporterEmail": reporter, "organizationId": org, "screenshotUrl": screenshotURL}
 		// Loops rejects the whole send when any template variable is empty.
