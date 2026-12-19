@@ -561,7 +561,7 @@ func run(logger *slog.Logger) (err error) {
 			RankChecks:          rankChecks,
 			Projects:            &projects.Service{Store: projects.Repository{DB: db}, Plans: billingRoutes},
 			ContentEditor:       &contenteditor.Repository{DB: db},
-			Plagiarism:          buildPlagiarism(cfg, db, dfClient),
+			Plagiarism:          buildPlagiarism(cfg, db, spendGuard),
 			ContentAuthors:      contentAuthors,
 			LinkSuggest:         linkSuggestSvc,
 			LocalVisibility:     localVisibility,
@@ -1126,12 +1126,16 @@ func growmySiteTools(backlinksSvc *backlinks.Service, local *localvisibility.Ser
 	return tools
 }
 
-// buildPlagiarism wires the content editor's plagiarism check: Google exact
-// phrase searches through DataForSEO, at the catalog's flat price. Off
-// unless PLAGIARISM_ENABLED is set.
-func buildPlagiarism(cfg config.Config, db *pgxpool.Pool, dfClient *dataforseo.Client) *plagiarism.Service {
-	if !cfg.PlagiarismEnabled || dfClient == nil {
+// buildPlagiarism wires the content editor's plagiarism check (Copyscape
+// Premium, priced by length). Off without Copyscape credentials.
+func buildPlagiarism(cfg config.Config, db *pgxpool.Pool, guard spend.Guard) *plagiarism.Service {
+	if cfg.CopyscapeUser == "" || cfg.CopyscapeAPIKey == "" {
 		return nil
 	}
-	return &plagiarism.Service{DB: db, DFS: dfClient, PriceUSD: billing.PlagiarismCheckUSD()}
+	return &plagiarism.Service{
+		DB:        db,
+		Copyscape: &plagiarism.Copyscape{Endpoint: "https://www.copyscape.com/api/", User: cfg.CopyscapeUser, Key: cfg.CopyscapeAPIKey, Client: &http.Client{Timeout: 70 * time.Second}},
+		Guard:     guard,
+		Credits:   billing.CreditsForUSD,
+	}
 }

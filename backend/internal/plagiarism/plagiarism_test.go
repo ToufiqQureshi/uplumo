@@ -3,9 +3,11 @@ package plagiarism
 import (
 	"context"
 	"crypto/rand"
-	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -15,61 +17,75 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/database"
-	"github.com/toufiqqureshi/uplumo/backend/internal/platform/dataforseo"
+	"github.com/toufiqqureshi/uplumo/backend/internal/plans"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/pgdb"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/spend"
 )
 
-// fakeSearch answers exact-phrase searches: a phrase in copied is found on
-// copier.example (and on the website itself, which must not count).
-type fakeSearch struct {
+// fakeGuard records holds and what each was settled at.
+type fakeGuard struct {
 	mu       sync.Mutex
-	searched []string
-	copied   map[string]bool
-	fail     bool
-	charged  []float64
+	holds    []spend.Request
+	customer []float64
+	provider []float64
+	refuse   error
 }
 
-func (f *fakeSearch) DoBudgetedWithDelivery(_ context.Context, _ string, _ spend.Feature, ceilingUSD float64, work func(dataforseo.DoBudgetedRequest) (float64, error)) error {
-	usd, err := work(func(_, _ string, body []byte, _ bool) (json.RawMessage, error) {
-		var task []struct {
-			Keyword string `json:"keyword"`
-		}
-		_ = json.Unmarshal(body, &task)
-		f.mu.Lock()
-		f.searched = append(f.searched, task[0].Keyword)
-		fail := f.fail
-		f.mu.Unlock()
-		if fail {
-			return nil, errors.New("provider down")
-		}
-		phrase := strings.Trim(task[0].Keyword, `"`)
-		// Google answers every quoted phrase with loosely related pages, as
-		// the live API does (shape from a real response, 18 Dec 2026).
-		loose := `{"type":"organic","url":"https://google.com/goto?url=CAES1","domain":"google.com","breadcrumb":"https://www.studocu.com › document","title":"Agencies and rankings notes","description":"On Studocu you find all the lecture notes for agencies tracking rankings.","highlighted":["agencies","rankings"]}`
-		items := `[` + loose + `]`
-		if f.copied[phrase] {
-			snippet, _ := json.Marshal("12 Mar 2026 — ... " + strings.ToLower(phrase[10:]) + " ...")
-			items = `[` + loose + `,
-				{"type":"organic","url":"https://google.com/goto?url=CAES2","domain":"google.com","breadcrumb":"https://copier.example › blog › post","title":"Copied","description":` + string(snippet) + `},
-				{"type":"organic","url":"https://www.acme.test/blog","domain":"www.acme.test","title":"Ours","description":` + string(snippet) + `},
-				{"type":"paid","url":"https://ads.example/","domain":"ads.example","title":"Ad","description":` + string(snippet) + `}]`
-		}
-		return json.RawMessage(`{"tasks":[{"result":[{"items":` + items + `}]}]}`), nil
-	})
-	if errors.Is(err, dataforseo.ErrNothingDelivered) {
-		usd = 0
-	}
-	f.mu.Lock()
-	f.charged = append(f.charged, min(usd, ceilingUSD))
-	f.mu.Unlock()
-	return err
+type fakeHold struct{ g *fakeGuard }
+
+func (h fakeHold) Settle(ctx context.Context, usd float64) error {
+	return h.SettleProviderCost(ctx, usd, usd, "")
 }
+
+func (h fakeHold) SettleProviderCost(_ context.Context, providerUSD, customerUSD float64, _ string) error {
+	h.g.mu.Lock()
+	defer h.g.mu.Unlock()
+	h.g.customer = append(h.g.customer, customerUSD)
+	h.g.provider = append(h.g.provider, providerUSD)
+	return nil
+}
+
+func (g *fakeGuard) Hold(_ context.Context, req spend.Request) (spend.Hold, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.refuse != nil {
+		return nil, g.refuse
+	}
+	g.holds = append(g.holds, req)
+	return fakeHold{g}, nil
+}
+
+// fakeCopyscape answers like the Copyscape Premium API (JSON fields from
+// copyscape.com/api-guide.php).
+type fakeCopyscape struct {
+	mu       sync.Mutex
+	requests []url.Values
+	answer   string
+	status   int
+}
+
+func (f *fakeCopyscape) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	_ = r.ParseForm()
+	f.mu.Lock()
+	f.requests = append(f.requests, r.PostForm)
+	answer, status := f.answer, f.status
+	f.mu.Unlock()
+	if status != 0 {
+		w.WriteHeader(status)
+	}
+	_, _ = w.Write([]byte(answer))
+}
+
+const copiedAnswer = `{"querywords":300,"cost":0.04,"count":3,"result":[
+	{"url":"https://copier.example/post","title":"Copied post","textsnippet":"... agencies track rankings ...","minwordsmatched":40},
+	{"url":"https://www.acme.test/blog","title":"Ours","textsnippet":"...","minwordsmatched":300},
+	{"url":"https://big.example/a","title":"Big copy","textsnippet":"...","minwordsmatched":120}]}`
 
 type env struct {
 	db             *pgxpool.Pool
 	svc            *Service
-	dfs            *fakeSearch
+	guard          *fakeGuard
+	cs             *fakeCopyscape
 	org, project   string
 	other, foreign string
 }
@@ -92,7 +108,7 @@ func newEnv(t *testing.T) *env {
 	if err := database.Migrate(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	e := &env{db: db, dfs: &fakeSearch{copied: map[string]bool{}}, org: "org-" + rand.Text(), other: "org-" + rand.Text(), project: "p-" + rand.Text(), foreign: "p-" + rand.Text()}
+	e := &env{db: db, guard: &fakeGuard{}, cs: &fakeCopyscape{answer: copiedAnswer}, org: "org-" + rand.Text(), other: "org-" + rand.Text(), project: "p-" + rand.Text(), foreign: "p-" + rand.Text()}
 	for _, org := range []string{e.org, e.other} {
 		if _, err := db.Exec(ctx, `INSERT INTO organization (id, name, slug, created_at) VALUES ($1, $1, $1, now())`, org); err != nil {
 			t.Fatal(err)
@@ -105,116 +121,146 @@ func newEnv(t *testing.T) *env {
 		e.project, e.org, e.foreign, e.other); err != nil {
 		t.Fatal(err)
 	}
-	e.svc = &Service{DB: db, DFS: e.dfs, PriceUSD: 40.0 / 1280, Now: func() time.Time { return time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC) }}
+	server := httptest.NewServer(e.cs)
+	t.Cleanup(server.Close)
+	e.svc = &Service{
+		DB:        db,
+		Copyscape: &Copyscape{Endpoint: server.URL, User: "acme", Key: "test-key", Client: server.Client()},
+		Guard:     e.guard,
+		Credits:   testCredits,
+		Now:       func() time.Time { return time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC) },
+	}
 	return e
 }
 
-// article is a text of eight long sentences.
-func article() (string, []string) {
-	var sentences []string
-	for i := range 8 {
-		sentences = append(sentences, fmt.Sprintf("Sentence number %d explains how small agencies track their clients' rankings every single week without spreadsheets", i))
+// testCredits rounds up like billing.CreditsForUSD at 1,280 credits a dollar.
+func testCredits(usd float64) int64 { return int64(usd*1280 + 0.999) }
+
+func words(n int) string {
+	w := make([]string, n)
+	for i := range w {
+		w[i] = fmt.Sprintf("word%d", i)
 	}
-	return strings.Join(sentences, ". ") + ".", sentences
+	return strings.Join(w, " ")
 }
 
-func TestACheckFindsCopiedSentencesAndChargesOnce(t *testing.T) {
+func TestCopyscapePrice(t *testing.T) {
+	cases := map[int]float64{60: 0.03, 200: 0.03, 201: 0.04, 300: 0.04, 301: 0.05, 1000: 0.11, 3000: 0.31}
+	for n, want := range cases {
+		if got := copyscapeUSD(n); got != want {
+			t.Errorf("copyscapeUSD(%d) = %v, want %v", n, got, want)
+		}
+	}
+	p := (&Service{Credits: testCredits}).Price()
+	if p.MaxWords != plans.PlagiarismMaxWords || len(p.Credits) != 29 || p.Credits[0] != 39 || p.Credits[8] != 141 || p.Credits[28] != 397 {
+		t.Fatalf("price = %+v", p)
+	}
+}
+
+func TestACheckListsOtherSitesAndChargesTheShownPrice(t *testing.T) {
 	e := newEnv(t)
-	text, sentences := article()
-	picked := pickSentences(text, maxSentences)
-	e.dfs.copied[picked[0]] = true
-	e.dfs.copied[picked[3]] = true
-	got, err := e.svc.Check(t.Context(), e.org, e.project, Input{Text: text})
+	text := words(300)
+	credits := testCredits(copyscapeUSD(300))
+	got, err := e.svc.Check(t.Context(), e.org, e.project, Input{Text: "  " + text + "\n", Credits: credits})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(e.dfs.searched) != maxSentences || len(sentences) <= maxSentences {
-		t.Fatalf("searched %d sentences", len(e.dfs.searched))
+	if len(e.cs.requests) != 1 {
+		t.Fatalf("copyscape called %d times", len(e.cs.requests))
 	}
-	for _, k := range e.dfs.searched {
-		if !strings.HasPrefix(k, `"`) || !strings.HasSuffix(k, `"`) {
-			t.Fatalf("search %q is not an exact phrase", k)
-		}
-		// Google matches a quoted phrase of about 15 words; longer ones come
-		// back with loose matches only.
-		if words := len(strings.Fields(k)); words > 15 {
-			t.Fatalf("search %q has %d words", k, words)
-		}
+	req := e.cs.requests[0]
+	if req.Get("o") != "csearch" || req.Get("f") != "json" || req.Get("t") != text || req.Get("i") != "acme.test" || req.Get("l") != "0.04" || req.Get("k") != "test-key" {
+		t.Fatalf("copyscape request = %v", req)
 	}
-	if got.Checked != 6 || got.Found != 2 || got.Original != 66 {
-		t.Fatalf("result = checked %d found %d original %d", got.Checked, got.Found, got.Original)
+	if got.Words != 300 || got.Largest != 120 || got.Credits != credits || len(got.Sources) != 2 || got.Sources[0].Domain != "big.example" || got.Sources[1].Domain != "copier.example" {
+		t.Fatalf("result = %+v (own site must not count; biggest first)", got)
 	}
-	if len(got.Sources) != 1 || got.Sources[0].Domain != "copier.example" || got.Sources[0].URL != "https://copier.example" || got.Sources[0].Sentences != 2 {
-		t.Fatalf("sources = %+v (loose matches, the website's own page and ads must not count)", got.Sources)
-	}
-	if len(e.dfs.charged) != 1 || e.dfs.charged[0] != e.svc.PriceUSD {
-		t.Fatalf("charged = %v, want one charge of the flat price", e.dfs.charged)
+	if len(e.guard.holds) != 1 || e.guard.holds[0].EstimateUSD != 0.04 || e.guard.customer[0] != 0.04 || e.guard.provider[0] != 0.04 {
+		t.Fatalf("holds %+v, customer %v, provider %v", e.guard.holds, e.guard.customer, e.guard.provider)
 	}
 	// The same text again is answered from the saved check: free.
-	again, err := e.svc.Check(t.Context(), e.org, e.project, Input{Text: "  " + strings.ToUpper(text) + "\n"})
-	if err != nil || !again.Reused || again.Credits != 0 || again.Found != 2 || len(e.dfs.searched) != maxSentences || len(e.dfs.charged) != 1 {
-		t.Fatalf("again = %+v, %v; searches %d, charges %d", again, err, len(e.dfs.searched), len(e.dfs.charged))
+	again, err := e.svc.Check(t.Context(), e.org, e.project, Input{Text: strings.ToUpper(text), Credits: credits})
+	if err != nil || !again.Reused || again.Credits != 0 || len(again.Sources) != 2 || len(e.cs.requests) != 1 || len(e.guard.holds) != 1 {
+		t.Fatalf("again = %+v, %v; calls %d, holds %d", again, err, len(e.cs.requests), len(e.guard.holds))
 	}
-	// A week later it is checked again.
-	e.svc.Now = func() time.Time { return time.Date(2026, 12, 26, 9, 0, 0, 0, time.UTC) }
-	if _, err := e.svc.Check(t.Context(), e.org, e.project, Input{Text: text}); err != nil || len(e.dfs.charged) != 2 {
-		t.Fatalf("after a week: %v, charges %d", err, len(e.dfs.charged))
+	// A week later it is bought again.
+	e.svc.Now = func() time.Time { return time.Date(2026, 12, 27, 9, 0, 0, 0, time.UTC) }
+	if _, err := e.svc.Check(t.Context(), e.org, e.project, Input{Text: text, Credits: credits}); err != nil || len(e.cs.requests) != 2 {
+		t.Fatalf("after a week: %v, calls %d", err, len(e.cs.requests))
 	}
 }
 
-func TestNothingIsChargedWhenNoSearchAnswers(t *testing.T) {
-	e := newEnv(t)
-	e.dfs.fail = true
-	text, _ := article()
-	if _, err := e.svc.Check(t.Context(), e.org, e.project, Input{Text: text}); !errors.Is(err, dataforseo.ErrNothingDelivered) {
-		t.Fatalf("err = %v", err)
+func TestFailedSearchesChargeNothingAndAreNotSaved(t *testing.T) {
+	cases := []struct{ name, answer string }{
+		{"copyscape error", `{"error":"Insufficient credit"}`},
+		{"not json", `<html>`},
+		{"over the spend limit", `{"error":"Over spend limit","cost":0}`},
 	}
-	if len(e.dfs.charged) != 1 || e.dfs.charged[0] != 0 {
-		t.Fatalf("charged = %v, want 0", e.dfs.charged)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newEnv(t)
+			e.cs.answer = tc.answer
+			_, err := e.svc.Check(t.Context(), e.org, e.project, Input{Text: words(100), Credits: testCredits(0.03)})
+			if !errors.Is(err, ErrCopyscape) {
+				t.Fatalf("err = %v", err)
+			}
+			if len(e.guard.customer) != 1 || e.guard.customer[0] != 0 {
+				t.Fatalf("customer charged %v", e.guard.customer)
+			}
+			var saved int
+			_ = e.db.QueryRow(t.Context(), `SELECT count(*) FROM go_plagiarism_checks WHERE project_id = $1`, e.project).Scan(&saved)
+			if saved != 0 {
+				t.Fatal("a failed check was saved")
+			}
+		})
 	}
-	var saved int
-	_ = e.db.QueryRow(t.Context(), `SELECT count(*) FROM go_plagiarism_checks WHERE project_id = $1`, e.project).Scan(&saved)
-	if saved != 0 {
-		t.Fatal("a failed check was saved and would be reused")
-	}
+	t.Run("server error", func(t *testing.T) {
+		e := newEnv(t)
+		e.cs.answer, e.cs.status = "oops", http.StatusBadGateway
+		if _, err := e.svc.Check(t.Context(), e.org, e.project, Input{Text: words(100), Credits: testCredits(0.03)}); !errors.Is(err, ErrCopyscape) || e.guard.customer[0] != 0 {
+			t.Fatalf("err = %v, charged %v", err, e.guard.customer)
+		}
+	})
 }
 
 func TestChecksThatCannotRunBuyNothing(t *testing.T) {
 	e := newEnv(t)
-	text, _ := article()
+	ok := testCredits(copyscapeUSD(100))
 	cases := []struct {
-		name, org, project, text string
+		name, project, text string
+		credits             int64
+		want                error
 	}{
-		{"too short", e.org, e.project, "A short note about rankings."},
-		{"no sentences", e.org, e.project, strings.Repeat("Short line here. ", 30)},
-		{"too long", e.org, e.project, strings.Repeat("a", maxTextRunes+1) + " " + text},
-		{"another workspace's website", e.org, e.foreign, text},
+		{"too short", e.project, words(59), ok, nil},
+		{"too long", e.project, words(plans.PlagiarismMaxWords + 1), ok, nil},
+		{"another workspace's website", e.foreign, words(100), ok, nil},
+		{"price shown is stale", e.project, words(100), ok + 1, ErrPriceChanged},
+		{"invalid text", e.project, words(100) + " \xff", ok, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := e.svc.Check(t.Context(), tc.org, tc.project, Input{Text: tc.text})
-			if !errors.As(err, new(ValidationError)) {
+			_, err := e.svc.Check(t.Context(), e.org, tc.project, Input{Text: tc.text, Credits: tc.credits})
+			if !errors.As(err, new(ValidationError)) || (tc.want != nil && !errors.Is(err, tc.want)) {
 				t.Fatalf("err = %v", err)
 			}
 		})
 	}
-	if len(e.dfs.searched) != 0 || len(e.dfs.charged) != 0 {
-		t.Fatalf("searched %d, charged %v", len(e.dfs.searched), e.dfs.charged)
+	e.guard.refuse = spend.ErrNoCredits
+	if _, err := e.svc.Check(t.Context(), e.org, e.project, Input{Text: words(100), Credits: ok}); !errors.Is(err, spend.ErrNoCredits) {
+		t.Fatalf("no credits: %v", err)
+	}
+	if len(e.cs.requests) != 0 {
+		t.Fatalf("copyscape called %d times", len(e.cs.requests))
 	}
 }
 
-func TestPickSentences(t *testing.T) {
-	text := "Short one. See https://acme.test/pricing for every plan and price we sell today. " +
-		`He said "this is a quote with many words in it" to us. ` +
-		"यह एक लंबा वाक्य है जो हिंदी में लिखा गया है और इसमें आठ से अधिक शब्द हैं। " +
-		"The same long sentence about rankings and agencies appears here twice in a row. " +
-		"The same long sentence about rankings and agencies appears here twice in a row."
-	got := pickSentences(text, 6)
-	if len(got) != 2 || !strings.HasPrefix(got[0], "यह एक लंबा") || !strings.HasPrefix(got[1], "The same long sentence") {
-		t.Fatalf("picked = %q", got)
+func TestUnicodeTextIsCountedAndSent(t *testing.T) {
+	e := newEnv(t)
+	text := strings.TrimSpace(strings.Repeat("यह हिंदी वाक्य है ", 20))
+	if _, err := e.svc.Check(t.Context(), e.org, e.project, Input{Text: text, Credits: testCredits(0.03)}); err != nil {
+		t.Fatal(err)
 	}
-	long := strings.Repeat("word ", 50) + "end."
-	if words := len(strings.Fields(pickSentences(long, 6)[0])); words != phraseWords {
-		t.Fatalf("a long sentence is searched with %d words, want %d", words, phraseWords)
+	if e.cs.requests[0].Get("t") != text || e.cs.requests[0].Get("e") != "UTF-8" {
+		t.Fatalf("sent %q", e.cs.requests[0].Get("t"))
 	}
 }

@@ -184,10 +184,9 @@ const (
 	// RifzaAddOnCredits are GrowMy's own credits per purchase (owner, 9 Dec
 	// 2026). At most about $11.70 of provider cost against ₹5,499 / $69.
 	RifzaAddOnCredits = 15000
-	// PlagiarismCheckCredits is the flat price of one plagiarism check in the
-	// content editor (owner, 18 Dec 2026): six sentences searched on Google
-	// as exact phrases, about 16 credits of provider cost.
-	PlagiarismCheckCredits = 40
+	// PlagiarismMaxWords is the longest text one plagiarism check takes
+	// (Copyscape, priced by length; at most $0.31 at the provider).
+	PlagiarismMaxWords = 3000
 )
 
 // IsAds reports whether the pack is an Uplumo Ads tier.

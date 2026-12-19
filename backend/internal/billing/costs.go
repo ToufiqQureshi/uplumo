@@ -173,9 +173,3 @@ func featureNames() []string {
 	}
 	return names
 }
-
-// PlagiarismCheckUSD is the flat price of one plagiarism check
-// (plans.PlagiarismCheckCredits) in provider dollars, the unit holds are in.
-func PlagiarismCheckUSD() float64 {
-	return float64(plans.PlagiarismCheckCredits) / CreditsPerProviderUSD
-}
