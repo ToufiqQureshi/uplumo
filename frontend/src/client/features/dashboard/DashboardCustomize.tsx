@@ -67,8 +67,8 @@ export function DashboardCustomize({
         <SheetHeader>
           <SheetTitle>Customize your dashboard</SheetTitle>
           <SheetDescription>
-            Turn cards on or off and move them up or down. Only you see this
-            layout.
+            Turn cards on or off and move them up or down. A card with no data
+            yet stays hidden. Only you see this layout.
           </SheetDescription>
         </SheetHeader>
         <ul className="flex-1 space-y-2 overflow-y-auto px-4">
