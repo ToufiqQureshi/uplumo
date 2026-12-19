@@ -103,6 +103,8 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 
 ## Recent sessions
 
+- 19 Dec 2026 (later): Owner has no money for Copyscape, so the Copyscape check (#483) stays off until COPYSCAPE_USERNAME/COPYSCAPE_API_KEY are set. Shipped a free copied-text check against the search brief's top pages (#484; owner said 5 credits, made free because no new paid call; confirm). Brutal QA fixes: search brief timed out at 60 s (#487, now ~125 s and works), GrowMy chat room (#485, #488), Customize hint (#486).
+
 - 19 Dec 2026: Plagiarism live QA: Google exact-phrase search (DataForSEO, Bing too) missed known copies. Owner said "haa" to hiding it: off behind PLAGIARISM_ENABLED (#481). Open: research a reliable plagiarism source (dedicated API vs DataForSEO content search) with real prices before rebuilding. Dashboard polish shipped (#478).
 
 - 18 Dec 2026: Owner shared a GSC export (3 months: 32.5k impressions, 31 clicks, avg position ~50) and asked "10 blogs likhne for 2027 jisse clicks badhey" + update current blogs; approved the plan ("Haa"). Shipped 10 posts (rank trackers, white-label reporting tools, SEO report template, llms.txt, Ahrefs alternatives, SEO KPIs, keyword cannibalization, AI Overviews, competitor keyword analysis, AI crawlers) with 30 images, refreshed 4 posts (keyword rankings, audit checklist, ChatGPT GA4, white-label report). Told owner: blogs alone will not move position ~50; backlinks needed. Open: backup topic `seo-pricing` (2,400/mo) if he wants an 11th post.
