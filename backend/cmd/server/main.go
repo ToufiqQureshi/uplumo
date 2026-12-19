@@ -569,7 +569,7 @@ func run(logger *slog.Logger) (err error) {
 			SiteFix:             siteFix,
 			IndexNow:            indexNowService,
 			ContentWriter:       buildContentWriter(cfg, logger, spendGuard.AIMeter(spend.AIWriting, "openrouter/"+contenteditor.WriterModel), billingRoutes.Gate(planCatalog.AIWriting), db),
-			ContentBriefs:       buildContentBriefs(db, dfClient),
+			ContentBriefs:       buildContentBriefs(db, rankSerpClient),
 			Opportunities:       opportunitiesSvc,
 			Analyst:             analystSvc,
 			ProjectsRepo:        projects.Repository{DB: db},
@@ -783,6 +783,10 @@ func buildAISentiment(cfg config.Config, logger *slog.Logger, db *pgxpool.Pool, 
 // buildContentBriefs wires search briefs. Without DataForSEO there is no
 // brief service; the route then answers "not available yet". It returns a nil
 // interface, never a typed nil, so that check works.
+// dfClient is the long-timeout client: the brief's SERP resolves Google's
+// redirect links, which can add 40 s, and a call cut off by the default 60 s
+// leaves a paid outcome unknown (live, 19 Dec 2026). The brief request's own
+// deadline still bounds the wait.
 func buildContentBriefs(db *pgxpool.Pool, dfClient *dataforseo.Client) contenteditor.BriefGetter {
 	if dfClient == nil {
 		return nil
