@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { BriefPanel } from "./BriefPanel";
-import { briefForWriter } from "./brief-view";
+import { briefForWriter, briefMatchesTopic } from "./brief-view";
+import { CopiedTextCard } from "./CopiedTextCard";
 import { checkActionFor } from "./editor-actions";
 import { runCheckAction, scrollToHeading } from "./editor-dom";
 import { DraftsPanel } from "./EditorPanels";
@@ -142,7 +143,22 @@ export function ContentEditorSidePanel({
           />
         ) : null}
         {tab === "score" ? (
-          <PlagiarismCard projectId={projectId} content={draft.content} />
+          <>
+            <CopiedTextCard
+              brief={
+                brief &&
+                briefMatchesTopic(
+                  brief,
+                  primaryTargetTopic(draft.targetKeyword),
+                )
+                  ? brief
+                  : null
+              }
+              content={draft.content}
+              onOpenBrief={() => onTabChange("brief")}
+            />
+            <PlagiarismCard projectId={projectId} content={draft.content} />
+          </>
         ) : null}
         {tab === "brief" ? (
           <BriefPanel
