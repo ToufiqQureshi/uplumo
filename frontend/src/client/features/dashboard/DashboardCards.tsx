@@ -263,8 +263,8 @@ export function BacklinkPulseCard({
     return (
       <CardShell title="Backlink pulse">
         <p className="text-sm text-muted-foreground">
-          See how many sites link to your domain. Refresh a snapshot when you
-          need an update.
+          No backlink snapshot yet. Take one to see how many sites link to your
+          domain.
         </p>
         {refresh}
         {error}

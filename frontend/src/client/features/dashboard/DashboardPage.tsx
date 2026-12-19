@@ -164,7 +164,7 @@ export function DashboardPage({ projectId }: { projectId: string }) {
           }
         />
 
-        <DashboardShortcuts projectId={projectId} />
+        <DashboardShortcuts projectId={projectId} gscConnected={gscConnected} />
 
         {activationQuery.isError ? (
           <QueryError
@@ -185,9 +185,9 @@ export function DashboardPage({ projectId }: { projectId: string }) {
         ) : null}
 
         {/* Every card is half width on large screens (only the checklist spans).
-          Cards follow the member's saved order. Cards in a row stretch to the
-          same height. */}
-        <div className="grid gap-5 lg:grid-cols-2">
+          Cards follow the member's saved order. Each card is as tall as its
+          own content, so a short card never shows a block of empty space. */}
+        <div className="grid items-start gap-5 lg:grid-cols-2">
           {cards.map((card) => (
             <div
               key={card.id}
