@@ -103,6 +103,8 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 
 ## Recent sessions
 
+- 19 Dec 2026: Plagiarism live QA: Google exact-phrase search (DataForSEO, Bing too) missed known copies. Owner said "haa" to hiding it: off behind PLAGIARISM_ENABLED (#481). Open: research a reliable plagiarism source (dedicated API vs DataForSEO content search) with real prices before rebuilding. Dashboard polish shipped (#478).
+
 - 18 Dec 2026: Owner shared a GSC export (3 months: 32.5k impressions, 31 clicks, avg position ~50) and asked "10 blogs likhne for 2027 jisse clicks badhey" + update current blogs; approved the plan ("Haa"). Shipped 10 posts (rank trackers, white-label reporting tools, SEO report template, llms.txt, Ahrefs alternatives, SEO KPIs, keyword cannibalization, AI Overviews, competitor keyword analysis, AI crawlers) with 30 images, refreshed 4 posts (keyword rankings, audit checklist, ChatGPT GA4, white-label report). Told owner: blogs alone will not move position ~50; backlinks needed. Open: backup topic `seo-pricing` (2,400/mo) if he wants an 11th post.
 - 18 Dec 2026: GrowMy on Google ADK shipped and live-checked (#456, #459-#473; chats kept, approvals, free site tools). Owner: "haan 40 credits plagiarism bana phele itna kar fir dashbaord me jana". Plagiarism check shipped in the content editor at a flat 40 credits (#474): 6 exact-phrase Google searches, free reuse for a week. Next: dashboard work (owner to give details). Open: plagiarism as a GrowMy tool, AEO tab document title.
 
