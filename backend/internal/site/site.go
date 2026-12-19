@@ -101,6 +101,21 @@ type QA struct {
 	Question, Answer string
 }
 
+// The free audit page's titles. The page switches between the two audits
+// without a reload, so free-audit.js swaps the browser tab title too.
+const (
+	freeSEOAuditTitle = "Free SEO Audit: Check Your Page for Google | Uplumo"
+	freeAEOAuditTitle = "Free AEO Audit: AI Search Readiness for ChatGPT and AI Overviews | Uplumo"
+)
+
+// freeAuditTitle is the page title of the free audit of one kind.
+func freeAuditTitle(kind string) string {
+	if kind == "aeo" {
+		return freeAEOAuditTitle
+	}
+	return freeSEOAuditTitle
+}
+
 // page is the data every template receives.
 type page struct {
 	Path        string
@@ -247,7 +262,7 @@ func build(publicURL *url.URL, blogFiles fs.FS, integrations Integrations, adsOn
 		}
 		return template.HTML(b), nil // #nosec G203 -- our own embedded file
 	}
-	tmpl, err := template.New("").Funcs(template.FuncMap{"asset": asset, "inr": formatINR, "logo": logo}).
+	tmpl, err := template.New("").Funcs(template.FuncMap{"asset": asset, "inr": formatINR, "logo": logo, "freeAuditTitle": freeAuditTitle}).
 		ParseFS(templateFS, "templates/*.html")
 	if err != nil {
 		return nil, fmt.Errorf("parse site templates: %w", err)
@@ -664,10 +679,10 @@ var infoPages = []infoPage{
 		description: "How to cancel a paid Uplumo plan, what happens after you cancel and when we refund a payment."},
 	{path: "/shipping", file: "shipping.html", title: "Shipping and Delivery Policy | Uplumo",
 		description: "Uplumo is online software: nothing is shipped, and access starts as soon as you sign up or pay."},
-	{path: FreeAuditPath, file: "free-audit.html", title: "Free SEO Audit: Check Your Page for Google | Uplumo",
+	{path: FreeAuditPath, file: "free-audit.html", title: freeSEOAuditTitle,
 		description: "Free SEO audit of one page: crawling, indexing, titles, headings, speed and structured data, with a fix for every issue. No sign-up.",
 		product:     true, faq: freeSEOAuditFAQ()},
-	{path: FreeAEOAuditPath, file: "free-audit.html", title: "Free AEO Audit: AI Search Readiness for ChatGPT and AI Overviews | Uplumo",
+	{path: FreeAEOAuditPath, file: "free-audit.html", title: freeAEOAuditTitle,
 		description: "Free AEO audit: see how ready your page is for ChatGPT, Perplexity and Google AI Overviews to read, trust and quote it. No sign-up.",
 		product:     true, faq: freeAEOAuditFAQ()},
 	{path: "/ai-visibility-tracker", file: "ai-visibility.html", title: "AI Visibility Tracker for ChatGPT & AI Search | Uplumo",

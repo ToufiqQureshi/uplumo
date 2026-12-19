@@ -5,7 +5,7 @@
 <div class="wrap hero fa-hero">
 <span class="sticker">Free · no sign-up</span>
 {{$aeo := eq .Path "/free-aeo-audit"}}
-<h1>Free <em id="audit-heading-kind">{{if $aeo}}AEO{{else}}SEO{{end}} audit</em></h1>
+<h1>Free <em id="audit-heading-kind" data-title-seo="{{freeAuditTitle "seo"}}" data-title-aeo="{{freeAuditTitle "aeo"}}">{{if $aeo}}AEO{{else}}SEO{{end}} audit</em></h1>
 <p id="audit-intro-seo" class="lead"{{if $aeo}} hidden{{end}}>See what could stop Google from reading one page, and which fixes to start with.</p>
 <p id="audit-intro-aeo" class="lead"{{if not $aeo}} hidden{{end}}>See what makes one page easier for AI assistants to read and cite. This does not look up your brand in AI answers.</p>
 {{template "audit-form" .}}
