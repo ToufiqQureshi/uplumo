@@ -25,7 +25,6 @@ actions, campaigns, visit sources, visits by source with their leads
 landing and exit pages, and the daily new/returning audience. Lead queries
 run only when the owner has chosen lead actions.
 
-The "All numbers" section (chart, click destinations, countries, devices,
-campaigns) mounts only when opened, so its free `clicks` and `countries`
-requests are not sent for a closed section; it stays open across range
-changes.
+With visits, the page also sends the free `clicks` and `countries`
+requests (Uplumo's own tables, 0 credits) for "Where they went" and "Why
+they came".

@@ -8,8 +8,6 @@ import { CardShell } from "@/client/components/CardShell";
 import { EmptyState } from "@/client/components/EmptyState";
 import {
   ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
   type ChartConfig,
@@ -20,7 +18,6 @@ import { DEVICE_LABELS } from "./presentation";
 
 const trafficChartConfig = {
   visitors: { label: "Visitors", color: "var(--chart-1)" },
-  pageviews: { label: "Pageviews", color: "var(--chart-2)" },
 } satisfies ChartConfig;
 
 function formatDay(date: string): string {
@@ -54,101 +51,16 @@ export function TrafficChartCard({
               />
             }
           />
-          <ChartLegend content={<ChartLegendContent />} />
-          {(["pageviews", "visitors"] as const).map((key) => (
-            <Area
-              key={key}
-              type="monotone"
-              dataKey={key}
-              stroke={`var(--color-${key})`}
-              strokeWidth={2}
-              fill={`var(--color-${key})`}
-              fillOpacity={0.08}
-            />
-          ))}
+          <Area
+            type="monotone"
+            dataKey="visitors"
+            stroke="var(--color-visitors)"
+            strokeWidth={2}
+            fill="var(--color-visitors)"
+            fillOpacity={0.08}
+          />
         </AreaChart>
       </ChartContainer>
-    </CardShell>
-  );
-}
-
-export function CampaignPerformanceCard({
-  campaigns,
-}: Pick<AnalyticsSummary, "campaigns">) {
-  return (
-    <CardShell title="Campaign performance">
-      {campaigns.length === 0 ? (
-        <EmptyState
-          variant="plain"
-          size="sm"
-          title="No tagged campaign sessions"
-          description="Add UTM tags to your links to compare campaign visits."
-        />
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs text-muted-foreground">
-                <th scope="col" className="pb-2 font-medium">
-                  Campaign
-                </th>
-                <th scope="col" className="pb-2 text-right font-medium">
-                  Sessions
-                </th>
-                <th scope="col" className="pb-2 text-right font-medium">
-                  Visitors
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {campaigns.map((row) => {
-                const details = [
-                  row.source && `source=${row.source}`,
-                  row.medium && `medium=${row.medium}`,
-                  row.campaign && `campaign=${row.campaign}`,
-                  row.term && `term=${row.term}`,
-                  row.content && `content=${row.content}`,
-                ].filter(Boolean);
-                return (
-                  <tr
-                    key={[
-                      row.source,
-                      row.medium,
-                      row.campaign,
-                      row.term,
-                      row.content,
-                    ].join("\u0000")}
-                    className="border-t border-border"
-                  >
-                    <td
-                      className="max-w-0 py-2 pr-3"
-                      title={details.join(" · ")}
-                    >
-                      <span className="block truncate">
-                        {row.campaign ||
-                          row.source ||
-                          row.medium ||
-                          "Tagged visit"}
-                      </span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {[row.source, row.medium, row.term, row.content]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
-                    </td>
-                    <td className="py-2 text-right tabular-nums">
-                      {formatCount(row.sessions)}
-                    </td>
-                    <td className="py-2 text-right tabular-nums">
-                      {formatCount(row.visitors)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
     </CardShell>
   );
 }

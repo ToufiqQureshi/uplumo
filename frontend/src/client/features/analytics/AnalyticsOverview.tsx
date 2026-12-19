@@ -1,3 +1,4 @@
+import { sortBy } from "remeda";
 import { Button } from "@/client/components/ui/button";
 import { formatCount } from "@/client/features/search-performance/SearchPerformanceColumns";
 import type { AnalyticsSummary } from "./analyticsApi";
@@ -95,8 +96,9 @@ export function leadInsight(summary: AnalyticsSummary): string | null {
 }
 
 /**
- * The top of Analytics: leads, visitors and the lead rate against the
- * previous period, with one plain sentence on where to act.
+ * The top of Analytics: how many came, how many visits, how many AI sent,
+ * and leads once the owner has said what a lead is. One plain sentence on
+ * where to act, from facts only.
  */
 export function AnalyticsOverview({
   summary,
@@ -109,7 +111,8 @@ export function AnalyticsOverview({
 }) {
   const { leads } = summary;
   const rate = summary.visitors ? leads.visitors / summary.visitors : 0;
-  const insight = leadInsight(summary);
+  const fromAi = summary.aiSources.reduce((sum, row) => sum + row.visitors, 0);
+  const insight = leadInsight(summary) ?? trafficInsight(summary);
   const merged = mergeEvents(summary.events).filter((row) => row.spellings > 1);
 
   return (
@@ -117,41 +120,47 @@ export function AnalyticsOverview({
       aria-label="This period"
       className="space-y-5 rounded-2xl border bg-card p-5 md:p-6"
     >
-      <div className="grid gap-5 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
+        <Figure
+          label="Visitors"
+          value={formatCount(summary.visitors)}
+          change={changeLabel(summary.visitors, summary.previousVisitors)}
+          days={days}
+          hint="People, counted once a day. No cookies."
+        />
+        <Figure
+          label="Visits"
+          value={formatCount(summary.sessions)}
+          hint="A visit ends after 30 minutes without activity."
+        />
+        <Figure
+          label="Sent by AI"
+          value={formatCount(fromAi)}
+          hint={
+            summary.visitors > 0
+              ? `${formatShare(fromAi / summary.visitors)} of visitors came from ChatGPT, Perplexity, Gemini and others.`
+              : "Visitors from ChatGPT, Perplexity, Gemini and others."
+          }
+        />
         {leads.configured ? (
           <Figure
             label="Leads"
             value={formatCount(leads.visitors)}
             change={changeLabel(leads.visitors, leads.previousVisitors)}
             days={days}
-            hint="Visitors who did a lead action, once per day"
+            hint={`${formatShare(rate)} of visitors · ${formatCount(leads.visitors)} of ${formatCount(summary.visitors)} visitors`}
           />
         ) : (
           <div className="space-y-2">
             <p className="label-mono text-muted-foreground">Leads</p>
             <p className="text-sm">
-              Tell us which action is a lead on your site, and this shows how
-              many visitors became one.
+              Pick which action is a lead on your site to count them here.
             </p>
             <Button size="sm" onClick={onPickLeads}>
               Choose lead actions
             </Button>
           </div>
         )}
-        <Figure
-          label="Visitors"
-          value={formatCount(summary.visitors)}
-          change={changeLabel(summary.visitors, summary.previousVisitors)}
-          days={days}
-          hint="Visitor-days: someone who comes on 3 days counts 3 times"
-        />
-        {leads.configured ? (
-          <Figure
-            label="Became leads"
-            value={formatShare(rate)}
-            hint={`${formatCount(leads.visitors)} of ${formatCount(summary.visitors)} visitors`}
-          />
-        ) : null}
       </div>
       {insight ? (
         <p className="border-t pt-4 text-sm md:text-base">{insight}</p>
@@ -164,6 +173,31 @@ export function AnalyticsOverview({
       ) : null}
     </section>
   );
+}
+
+/**
+ * Where most visits came from and the page most of them landed on, when
+ * leads are not chosen yet: facts from this period only.
+ */
+function trafficInsight(summary: AnalyticsSummary): string | null {
+  const total = summary.acquisitionChannels.reduce(
+    (sum, row) => sum + row.sessions,
+    0,
+  );
+  const top = sortBy(summary.acquisitionChannels, [
+    (row) => row.sessions,
+    "desc",
+  ])[0];
+  if (!top || total === 0) return null;
+  const parts = [
+    `Most visits came from ${channelLabel(top.channel).toLowerCase()} (${formatShare(top.sessions / total)}).`,
+  ];
+  const entry = summary.entries[0];
+  if (entry)
+    parts.push(
+      `${displayPath(entry.path)} brought in the most visits (${formatCount(entry.sessions)}).`,
+    );
+  return parts.join(" ");
 }
 
 function Figure({

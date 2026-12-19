@@ -1,8 +1,8 @@
 # Analytics
 
 Uplumo's own privacy-friendly visit tracking. A small script on the
-customer's site sends page views and actions; the Traffic page shows leads,
-visitors, sources, pages and AI-assistant visits.
+customer's site sends page views and actions; the Analytics page answers, on
+one page, how many came, where from, why, what they did and where they went.
 
 ## Code map
 
