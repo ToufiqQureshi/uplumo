@@ -23,7 +23,7 @@
 - Keyword metrics come from the selected market; missing metrics stay unknown, including a distinction between zero volume and missing volume. Research failure does not fabricate estimates.
 - Term coverage rewards presence once, not repeated keyword use. Competitor frequency is descriptive guidance. Subtopic checks require prose below a matching heading, but do not prove semantic completeness. Missing research checks contribute no available points.
 - Competitor depth uses original page word counts, not truncated excerpts. Own-site pages are excluded before deriving terms and headings.
-- SEO and AEO both check overlap against sampled competitor excerpts. This is not an internet-wide plagiarism or AI detector. Future and impossible dates do not satisfy freshness.
+- SEO and AEO both check overlap against sampled competitor excerpts, and the free "Copied text check" card on the Score tab names the top page that carries each copied sentence (8-word runs, `copy-check.ts`). This is not an internet-wide plagiarism or AI detector; the Copyscape card does that once Copyscape keys are set. Future and impossible dates do not satisfy freshness.
 - AI Overview phrases, related searches and the featured answer come from the one SERP the brief already bought; nothing is fetched to show them. Covering the overview's phrases makes a fuller source page; it cannot promise an AI citation. The overview is shown as plain text: link targets are dropped and Markdown is never rendered.
 - Editorial review supplies priorities, supporting passages, suggested edits and uncertainty. It cannot guarantee rankings or AI citations. Publishing still requires human fact checking.
 

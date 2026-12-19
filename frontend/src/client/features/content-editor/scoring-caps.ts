@@ -1,26 +1,11 @@
+import { shingles } from "./copy-check";
 import type { ContentBrief } from "./scoring";
 
 const words = (value: string) =>
   value.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) ?? [];
 const normalize = (value: string) =>
   value.toLocaleLowerCase().normalize("NFKC");
-const STOP_WORDS = new Set(
-  "a an and are as at be by for from in into is it of on or that the this to with your our their you we how what why when where guide best learn use using".split(
-    " ",
-  ),
-);
-
 function overlapsCompetitor(body: string, sources: string[]) {
-  const shingles = (text: string) => {
-    const tokens = words(normalize(text)).filter(
-      (word) => !STOP_WORDS.has(word),
-    );
-    const result = new Set<string>();
-    for (let index = 0; index <= tokens.length - 8; index++) {
-      result.add(tokens.slice(index, index + 8).join(" "));
-    }
-    return result;
-  };
   const draft = shingles(body);
   return sources.some((source) => {
     const sourceShingles = shingles(source);

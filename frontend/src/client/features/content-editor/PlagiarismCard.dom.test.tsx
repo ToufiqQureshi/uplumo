@@ -135,6 +135,6 @@ it("prices by Copyscape's steps", () => {
 
 it("reads the draft's text without markup", () => {
   expect(plainText("<h2>Title</h2><p>One <strong>two</strong></p>")).toBe(
-    "TitleOne two",
+    "Title One two",
   );
 });

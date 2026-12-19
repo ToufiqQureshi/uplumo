@@ -33,11 +33,18 @@ const resultSchema = z.object({
 const base = (projectId: string) =>
   `/api/v1/projects/${encodeURIComponent(projectId)}/content/plagiarism`;
 
-/** The draft's visible text, without markup. */
+/** The draft's visible text, without markup, blocks apart. */
 export function plainText(html: string) {
   const doc = new DOMParser().parseFromString(html, "text/html");
   for (const node of doc.querySelectorAll("script, style, template")) {
     node.remove();
+  }
+  // Blocks end with a space, so "<p>One.</p><p>Two.</p>" reads as two
+  // sentences, not "One.Two.".
+  for (const node of doc.querySelectorAll(
+    "p, h1, h2, h3, h4, h5, h6, li, blockquote, div, td, th, br",
+  )) {
+    node.after(" ");
   }
   return (doc.body.textContent ?? "").replace(/\s+/g, " ").trim();
 }
