@@ -28,7 +28,12 @@ type Config struct {
 	// GoogleAdsEnabled turns Uplumo Ads on (GOOGLE_ADS_ENABLED=true). Google's
 	// access level belongs to the Cloud project of the OAuth client; there is
 	// no developer token any more.
-	GoogleAdsEnabled     bool
+	GoogleAdsEnabled bool
+	// PlagiarismEnabled turns the content editor's plagiarism check on
+	// (PLAGIARISM_ENABLED=true). Off since 19 Dec 2026: Google exact-phrase
+	// search missed known copies live, so it is not sold until a reliable
+	// source replaces it.
+	PlagiarismEnabled    bool
 	GoogleAdsLiveEnabled bool
 	GoogleClientSecret   string
 	// GoogleTokenEncryptionKey is an optional base64 AES-256 key. When empty,
@@ -274,6 +279,7 @@ func Load(getenv func(string) string) (Config, error) {
 		GoogleClientID:               strings.TrimSpace(getenv("GOOGLE_CLIENT_ID")),
 		GoogleAdsEnabled:             strings.EqualFold(strings.TrimSpace(getenv("GOOGLE_ADS_ENABLED")), "true"),
 		GoogleAdsLiveEnabled:         strings.EqualFold(strings.TrimSpace(getenv("GOOGLE_ADS_LIVE_ENABLED")), "true"),
+		PlagiarismEnabled:            strings.EqualFold(strings.TrimSpace(getenv("PLAGIARISM_ENABLED")), "true"),
 		GoogleClientSecret:           strings.TrimSpace(getenv("GOOGLE_CLIENT_SECRET")),
 		GoogleTokenEncryptionKey:     strings.TrimSpace(getenv("GOOGLE_TOKEN_ENCRYPTION_KEY")),
 		StaticDir:                    staticDir,
