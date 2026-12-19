@@ -17,6 +17,7 @@ const tabs = [
   { label: "Marketing", link: linkOptions({ to: "/staff/marketing" }) },
   { label: "Finance", link: linkOptions({ to: "/staff/finance" }) },
   { label: "Support", link: linkOptions({ to: "/staff/support" }) },
+  { label: "Careers", link: linkOptions({ to: "/staff/careers" }) },
   { label: "Activity", link: linkOptions({ to: "/staff/activity" }) },
 ];
 

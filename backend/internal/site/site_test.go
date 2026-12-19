@@ -1070,7 +1070,8 @@ func TestFreeAuditPageCarriesBothTabTitles(t *testing.T) {
 }
 
 // The careers page lists the roles the owner opened (19 Dec 2026), every one
-// remote, with its pay and a way to apply.
+// remote in India, with its pay, a full description and an apply button that
+// opens the page's own form, never an email app.
 func TestCareersListsRemoteRoles(t *testing.T) {
 	s := newSite(t, &url.URL{Scheme: "https", Host: "uplumo.com"})
 	body := get(s.ServeInfo, "/careers", nil).Body.String()
@@ -1082,15 +1083,38 @@ func TestCareersListsRemoteRoles(t *testing.T) {
 		}
 		total += n
 	}
-	if got := strings.Count(body, "· Remote ·"); got != total {
-		t.Errorf("remote roles = %d, want %d", got, total)
+	if got := strings.Count(body, "· Remote, India ·"); got != total {
+		t.Errorf("remote India roles = %d, want %d", got, total)
 	}
-	if got := strings.Count(body, `href="mailto:`+SupportEmail+`?subject=Application`); got != total+1 {
-		t.Errorf("apply links = %d, want one per role plus the open application", got)
+	for _, section := range []string{"What you will do", "Your first 90 days", "What you need"} {
+		if got := strings.Count(body, "<h4>"+section+"</h4>"); got != total {
+			t.Errorf("roles with %q = %d, want %d", section, got, total)
+		}
+	}
+	if strings.Contains(body, "mailto:"+SupportEmail+"?subject=Application") {
+		t.Error("an apply link still opens an email app")
+	}
+	if got := strings.Count(body, `href="#apply" data-apply-role="`); got != total {
+		t.Errorf("apply buttons = %d, want %d", got, total)
+	}
+	// The form names every role, plus the open application, and posts to
+	// the careers API with the CV as a PDF.
+	if got := strings.Count(body, "<option value=\""); got != total+2 {
+		t.Errorf("role options = %d, want every role, the open application and the prompt", got)
+	}
+	for _, part := range []string{
+		`action="/api/v1/careers/applications" method="post" enctype="multipart/form-data"`,
+		`<option value="open">Open application</option>`,
+		`name="cv" type="file" accept="application/pdf,.pdf" required`,
+		`name="website" tabindex="-1"`, "careers.js",
+	} {
+		if !strings.Contains(body, part) {
+			t.Errorf("careers form lacks %s", part)
+		}
 	}
 	// Pay the owner set per team: sales, marketing, engineers, and the
 	// forward deployed engineer, and the intern's stipend.
-	for pay, n := range map[string]int{"₹3–4 lakh a year": 4, "₹2–3 lakh a year": 4, "₹4–7 lakh a year": 10, "₹6–7 lakh a year": 1, "6 months · ₹25,000 a month stipend": 1} {
+	for pay, n := range map[string]int{"Full-time · ₹3–4 lakh a year": 4, "Full-time · ₹2–3 lakh a year": 4, "Full-time · ₹4–7 lakh a year": 10, "Full-time · ₹6–7 lakh a year": 1, "6 months · ₹25,000 a month stipend": 1} {
 		if got := strings.Count(body, pay); got != n {
 			t.Errorf("roles paying %s = %d, want %d", pay, got, n)
 		}

@@ -210,3 +210,54 @@ export const dateTimeFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeStyle: "short",
 });
+
+const jobApplicationSchema = z.object({
+  id: z.string(),
+  createdAt: z.string(),
+  role: z.string(),
+  roleTitle: z.string(),
+  name: z.string(),
+  email: z.string(),
+  phone: z.string(),
+  city: z.string(),
+  experience: z.number(),
+  links: z.string(),
+  note: z.string(),
+  cvBytes: z.number(),
+  status: z.string(),
+  statusChangedAt: z.string().nullable(),
+  statusChangedBy: z.string(),
+});
+export type JobApplication = z.infer<typeof jobApplicationSchema>;
+
+/** Applications sent from the careers page, newest first. */
+export const jobApplicationsQueryOptions = () =>
+  staffQuery(
+    "careers",
+    "/api/v1/staff/careers",
+    z.object({
+      applications: z.array(jobApplicationSchema),
+      statuses: z.array(z.string()),
+    }),
+  );
+
+/** The candidate's PDF CV; the server sends it as a download. */
+export const jobApplicationCVUrl = (id: string) =>
+  `/api/v1/staff/careers/${encodeURIComponent(id)}/cv`;
+
+export function setJobApplicationStatus(id: string, status: string) {
+  return apiRequest(
+    `/api/v1/staff/careers/${encodeURIComponent(id)}/status`,
+    z.unknown(),
+    "POST",
+    { status },
+  );
+}
+
+export function deleteJobApplication(id: string) {
+  return apiRequest(
+    `/api/v1/staff/careers/${encodeURIComponent(id)}`,
+    z.unknown(),
+    "DELETE",
+  );
+}

@@ -30,6 +30,7 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/backlinks"
 	"github.com/toufiqqureshi/uplumo/backend/internal/billing"
 	"github.com/toufiqqureshi/uplumo/backend/internal/branding"
+	"github.com/toufiqqureshi/uplumo/backend/internal/careers"
 	"github.com/toufiqqureshi/uplumo/backend/internal/config"
 	"github.com/toufiqqureshi/uplumo/backend/internal/contentauthors"
 	"github.com/toufiqqureshi/uplumo/backend/internal/contenteditor"
@@ -586,6 +587,8 @@ func run(logger *slog.Logger) (err error) {
 			ReportSchedules:     reportSchedules,
 			Reports:             reportsSvc,
 			Support:             supportSvc,
+			Careers:             &careers.Service{DB: db},
+			CareersLimiter:      emailauth.RedisLimiter{Client: rdb},
 			Customers:           customersSvc,
 			Staff: &staff.Deps{
 				Staff:   customersSvc,

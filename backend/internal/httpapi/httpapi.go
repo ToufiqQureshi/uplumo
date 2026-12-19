@@ -24,6 +24,7 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/backlinks"
 	"github.com/toufiqqureshi/uplumo/backend/internal/billing"
 	"github.com/toufiqqureshi/uplumo/backend/internal/branding"
+	"github.com/toufiqqureshi/uplumo/backend/internal/careers"
 	"github.com/toufiqqureshi/uplumo/backend/internal/contentauthors"
 	"github.com/toufiqqureshi/uplumo/backend/internal/contenteditor"
 	"github.com/toufiqqureshi/uplumo/backend/internal/crawleraccess"
@@ -178,6 +179,10 @@ type Deps struct {
 	Staff *staff.Deps
 	// Support saves customer problem reports; nil answers 503.
 	Support *support.Service
+	// Careers saves job applications from the careers page; nil leaves its
+	// routes unmounted. CareersLimiter caps applications per network.
+	Careers        *careers.Service
+	CareersLimiter careers.Limiter
 	// Onboarding stores account-scoped signup answers and the Search Console nudge.
 	Onboarding    *onboarding.Service
 	Team          *team.Service
@@ -468,6 +473,12 @@ func NewHandler(d Deps) http.Handler {
 		staff.Mount(mux, staffDeps)
 	}
 	support.Mount(mux, support.Deps{Logger: d.Logger, Service: d.Support, WithSession: withSession, IsStaff: isStaff})
+	if d.Careers != nil && d.CareersLimiter != nil {
+		careers.Mount(mux, careers.Deps{
+			Service: d.Careers, Logger: d.Logger, WithSession: withSession, IsStaff: isStaff, Limiter: d.CareersLimiter,
+			ClientIP: func(r *http.Request) string { return httpx.ClientIP(r, d.TrustedProxyCIDRs) },
+		})
+	}
 	onboarding.Mount(mux, onboarding.Deps{Logger: d.Logger, Service: d.Onboarding, WithSession: withSession})
 	audit.Mount(mux, audit.Deps{
 		Logger: d.Logger, Service: d.Audit, WithSession: withSession,
