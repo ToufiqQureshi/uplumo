@@ -77,10 +77,17 @@ func (s Services) Search(ctx context.Context, org, projectID string, brand []str
 	for _, d := range insights.Decaying {
 		decay[d.Page] = d.Clicks
 	}
+	losing := map[string]gsc.PageChange{}
+	for _, c := range insights.LosingPages {
+		losing[c.Page] = c
+	}
 	for _, a := range insights.Actions {
 		action := SearchAction{Kind: a.Kind, Subject: a.Subject, Page: a.Page, Impact: a.Impact}
 		if clicks, ok := decay[a.Page]; ok && a.Kind == gsc.ActionDecayingPage {
 			action.Clicks = clicks[:]
+		}
+		if c, ok := losing[a.Page]; ok && a.Kind == gsc.ActionLosingPage {
+			action.Position, action.PrevPosition = c.Position, c.PrevPosition
 		}
 		out.Actions = append(out.Actions, action)
 	}

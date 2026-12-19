@@ -158,6 +158,7 @@ func TestResponses(t *testing.T) {
 		{"args not an object", openrouter.Result{ToolCalls: []openrouter.ToolCall{{ID: "c", Function: openrouter.FunctionCall{Name: "t", Arguments: "[1]"}}}}, true, ""},
 		{"call without id", openrouter.Result{ToolCalls: []openrouter.ToolCall{{Function: openrouter.FunctionCall{Name: "t"}}}}, true, ""},
 		{"nothing", openrouter.Result{}, true, ""},
+		{"thought until the budget ran out", openrouter.Result{FinishReason: "length"}, true, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -169,6 +170,15 @@ func TestResponses(t *testing.T) {
 				t.Fatalf("finish = %v", got.FinishReason)
 			}
 		})
+	}
+}
+
+func TestOutOfRoomIsItsOwnError(t *testing.T) {
+	if _, err := Response(openrouter.Result{FinishReason: "length"}); !errors.Is(err, ErrOutOfRoom) {
+		t.Fatalf("err = %v, want ErrOutOfRoom", err)
+	}
+	if _, err := Response(openrouter.Result{}); errors.Is(err, ErrOutOfRoom) {
+		t.Fatalf("an empty reply that did not hit the budget is not out of room: %v", err)
 	}
 }
 

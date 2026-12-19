@@ -1,7 +1,8 @@
 # GrowMy, the weekly SEO analyst
 
 GrowMy reads what Uplumo already knows about a website and writes a short
-weekly brief: the numbers, up to three things to do, up to three wins and
+weekly brief: the numbers, up to three things to do (each worth at least
+two clicks a month), up to three wins and
 up to three things to watch. The brief shows on the website's GrowMy screen
 and, when the owner turns it on, is emailed every week.
 

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/auth"
+	"github.com/toufiqqureshi/uplumo/backend/internal/platform/adkmodel"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/adksession"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/openrouter"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/spend"
@@ -331,6 +332,40 @@ func TestTheLastStepMustAnswer(t *testing.T) {
 	}
 	if c.llm.calls() != maxSteps || len(c.llm.reqs[maxSteps-1].Tools) != 0 || len(c.llm.reqs[0].Tools) == 0 {
 		t.Fatalf("steps = %d; the last step must have no tools", c.llm.calls())
+	}
+}
+
+// DeepSeek thinks before it answers. A step that spent its whole budget on
+// thinking fails the answer with words the owner can act on, and a final
+// answer that stopped at the budget says it was cut short.
+func TestAnAnswerOutOfRoomSaysSo(t *testing.T) {
+	c := newChatEnv(t, openrouter.Result{FinishReason: "length", Usage: openrouter.Usage{CostUSD: 0.002}})
+	_, err := c.ask(t, "k1", "Explain everything about my site", false)
+	if !errors.Is(err, adkmodel.ErrOutOfRoom) {
+		t.Fatalf("err = %v, want ErrOutOfRoom", err)
+	}
+	turns, _, err := c.svc.Turns(t.Context(), c.org, c.project, "")
+	if err != nil || len(turns) != 1 || turns[0].Status != "failed" || turns[0].Error != outOfRoomMessage {
+		t.Fatalf("turns = %+v, %v", turns, err)
+	}
+	if c.llm.calls() != 1 {
+		t.Fatalf("model calls = %d, want 1: a paid step is never retried", c.llm.calls())
+	}
+
+	cut := newChatEnv(t, openrouter.Result{Text: "Your clicks rose because", FinishReason: "length", Usage: openrouter.Usage{CostUSD: 0.002}})
+	turn, err := cut.ask(t, "k1", "Why did clicks rise?", false)
+	if err != nil || turn.Status != "done" || !strings.HasPrefix(turn.Answer, "Your clicks rose because") || !strings.HasSuffix(turn.Answer, cutNote) {
+		t.Fatalf("turn = %+v, %v", turn, err)
+	}
+}
+
+func TestEveryStepHasRoomToThinkAndAnswer(t *testing.T) {
+	c := newChatEnv(t, openrouter.Result{Text: "Done.", Usage: openrouter.Usage{CostUSD: 0.001}})
+	if _, err := c.ask(t, "k1", "How is my site?", false); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.llm.reqs[0].MaxTokens; got < 4000 {
+		t.Fatalf("max tokens = %d, want room for thinking and the answer", got)
 	}
 }
 

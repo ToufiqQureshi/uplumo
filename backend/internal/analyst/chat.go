@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/toufiqqureshi/uplumo/backend/internal/platform/adkmodel"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/openrouter"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/spend"
 )
@@ -31,9 +32,12 @@ const (
 	maxHistoryTurns  = 8
 	// maxSteps bounds the model calls in one answer; maxPaidTools bounds the
 	// DataForSEO calls. Together they bound what one question can cost.
-	maxSteps       = 6
-	maxPaidTools   = 3
-	maxStepTokens  = 1500
+	maxSteps     = 6
+	maxPaidTools = 3
+	// maxStepTokens is one model call's output budget. DeepSeek thinks before
+	// it answers and the thinking counts here: at 1,500 it often ran out
+	// before the answer (cut-off answers, empty replies).
+	maxStepTokens  = 4000
 	maxToolResult  = 6000
 	chatTimeout    = 3 * time.Minute
 	chatChargeWait = 15 * time.Second
@@ -50,6 +54,10 @@ const (
 	FundedByRifza     = "rifza"
 	FundedByWorkspace = "workspace"
 )
+
+// outOfRoomMessage tells the owner a question needed more than one answer
+// can hold, and what to ask instead.
+const outOfRoomMessage = "This question needs a longer answer than GrowMy can write in one go. Ask about one page or one search at a time."
 
 // ErrChatUnavailable means the server has no model configured.
 var ErrChatUnavailable = errors.New("rifza chat is not set up on this server")
@@ -234,8 +242,11 @@ func (s *Service) failTurn(ctx context.Context, t Turn, cause error) (Turn, erro
 	save, done := context.WithTimeout(context.WithoutCancel(ctx), chatChargeWait)
 	defer done()
 	message := "GrowMy could not answer. Try again in a minute."
-	if m := spend.Message(cause); m != "" {
+	switch m := spend.Message(cause); {
+	case m != "":
 		message = m
+	case errors.Is(cause, adkmodel.ErrOutOfRoom):
+		message = outOfRoomMessage
 	}
 	if _, err := s.DB.Exec(save, `UPDATE go_rifza_turns SET status = 'failed', error = $2, tools = $3, credits = $4, finished_at = now() WHERE id = $1`,
 		t.ID, message, t.Tools, t.Credits); err != nil {
