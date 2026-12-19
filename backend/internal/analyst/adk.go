@@ -126,6 +126,7 @@ func (s *Service) runAgent(ctx context.Context, org, userID string, p project, s
 	})
 	out := agentResult{}
 	var text string
+	cut := false // the final answer stopped at the output budget
 	for event, err := range r.Run(ctx, p.ID, sessionID, msg, agent.RunConfig{MaxLLMCalls: max(1, maxSteps-stepsUsed)}) {
 		if err != nil {
 			out.Tools, out.Steps = run.usedTools(), run.stepsMade()
@@ -152,6 +153,7 @@ func (s *Service) runAgent(ctx context.Context, org, userID string, p project, s
 				text += part.Text
 			}
 		}
+		cut = event.FinishReason == genai.FinishReasonMaxTokens
 	}
 	out.Tools, out.Steps = run.usedTools(), run.stepsMade()
 	if out.Pending != nil {
@@ -161,8 +163,15 @@ func (s *Service) runAgent(ctx context.Context, org, userID string, p project, s
 	if out.Text == "" || !utf8.ValidString(out.Text) {
 		return out, errors.New("rifza returned an empty answer")
 	}
+	if cut {
+		out.Text += "\n\n" + cutNote
+	}
 	return out, nil
 }
+
+// cutNote ends an answer that stopped at the output budget, so the owner
+// knows it is not complete and how to get the rest.
+const cutNote = "_This answer was cut short. Ask \"continue\" for the rest._"
 
 // sessions is the ADK session store: Postgres in production; otherwise one
 // in-memory store for this service, so an answer that waits for approval

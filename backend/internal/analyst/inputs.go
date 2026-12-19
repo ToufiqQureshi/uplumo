@@ -49,6 +49,9 @@ type SearchAction struct {
 	// Clicks are the page's clicks per window, oldest first, for a decaying
 	// page; empty otherwise.
 	Clicks []float64
+	// Position and PrevPosition are a losing page's average Google position
+	// now and in the window before; 0 when unknown.
+	Position, PrevPosition float64
 }
 
 // QueryGain is a search that brought more clicks than in the window before.

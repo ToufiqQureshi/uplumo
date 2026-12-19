@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Bot, Plus, Send } from "lucide-react";
@@ -48,7 +48,13 @@ const BRIEF_REPLIES: {
   },
 ];
 
-type Local = { question: string; items: BriefItem[]; empty: string };
+/** A free quick reply, shown after the turns that were on screen when asked. */
+type Local = {
+  question: string;
+  items: BriefItem[];
+  empty: string;
+  afterTurns: number;
+};
 
 /** The week's items the quick replies answer from: the report or the brief. */
 export type QuickItems = {
@@ -141,6 +147,13 @@ export function RifzaChat({
       value: c.id,
       label: `${c.title || "Chat"} · ${new Date(c.createdAt).toLocaleDateString("en-US", { day: "numeric", month: "short" })}`,
     }));
+  const currentChat = turns.data?.chatId ?? chatId;
+  // A new chat has no turns yet, so it is not listed: name it, never show
+  // its id.
+  const selectItems =
+    currentChat && !chatItems.some((c) => c.value === currentChat)
+      ? [{ value: currentChat, label: "New chat" }, ...chatItems]
+      : chatItems;
   const question = draft.trim();
   const send = () => {
     if (!question || ask.isPending) return;
@@ -163,6 +176,9 @@ export function RifzaChat({
   }, [prefill, available]);
   // Show the newest message: scroll the chat itself, never the page.
   const shown = list.length + local.length + (ask.isPending ? 1 : 0);
+  // A pending question becoming an answer keeps the count, so the newest
+  // turn's id and status move the scroll too.
+  const lastId = list.at(-1)?.id;
   // Once a chat has messages, the intro and quick replies give the room to
   // the conversation.
   const started = shown > 0;
@@ -170,7 +186,7 @@ export function RifzaChat({
   useEffect(() => {
     const el = scroller.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [shown, lastStatus]);
+  }, [shown, lastId, lastStatus]);
 
   return (
     <section
@@ -202,10 +218,10 @@ export function RifzaChat({
         ) : null}
       </header>
       {/* Shown whenever another chat exists, even in a new empty one. */}
-      {chatItems.some((c) => c.value !== (turns.data?.chatId ?? chatId)) ? (
+      {chatItems.some((c) => c.value !== currentChat) ? (
         <Select
-          items={chatItems}
-          value={turns.data?.chatId ?? chatId}
+          items={selectItems}
+          value={currentChat}
           onValueChange={(value) => {
             if (value !== null) {
               setLocal([]);
@@ -217,7 +233,7 @@ export function RifzaChat({
             <SelectValue placeholder="Earlier chats" />
           </SelectTrigger>
           <SelectContent>
-            {chatItems.map((item) => (
+            {selectItems.map((item) => (
               <SelectItem key={item.value} value={item.value}>
                 {item.label}
               </SelectItem>
@@ -232,27 +248,24 @@ export function RifzaChat({
         className="relative -mx-1 min-h-48 flex-1 overflow-y-auto px-1"
       >
         <ol className="space-y-4" aria-live="polite">
-          {list.map((t) => (
-            <TurnView key={t.id} projectId={projectId} turn={t} />
-          ))}
-          {local.map((l, i) => (
-            <li key={`local-${i}`} className="space-y-2">
-              <Bubble from="you">{l.question}</Bubble>
-              <Bubble from="rifza">
-                {l.items.length === 0 ? (
-                  l.empty
-                ) : (
-                  <ul className="list-disc space-y-1 pl-5">
-                    {l.items.map((item) => (
-                      <li key={item.title}>
-                        <span className="font-medium">{item.title}</span>
-                        {item.detail ? ` — ${item.detail}` : ""}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Bubble>
-            </li>
+          {local
+            .filter((l) => l.afterTurns === 0)
+            .map((l, i) => (
+              <LocalReply key={`local-0-${i}`} reply={l} />
+            ))}
+          {list.map((t, n) => (
+            <Fragment key={t.id}>
+              <TurnView projectId={projectId} turn={t} />
+              {local
+                .filter(
+                  (l) =>
+                    l.afterTurns === n + 1 ||
+                    (n === list.length - 1 && l.afterTurns > list.length),
+                )
+                .map((l, i) => (
+                  <LocalReply key={`local-${n + 1}-${i}`} reply={l} />
+                ))}
+            </Fragment>
           ))}
           {ask.isPending && ask.variables ? (
             <li className="space-y-2">
@@ -284,7 +297,12 @@ export function RifzaChat({
                 onClick={() =>
                   setLocal((prev) => [
                     ...prev,
-                    { question: r.label, items: r.pick(brief), empty: r.empty },
+                    {
+                      question: r.label,
+                      items: r.pick(brief),
+                      empty: r.empty,
+                      afterTurns: list.length,
+                    },
                   ])
                 }
               >
@@ -380,5 +398,28 @@ export function RifzaChat({
         ) : null}
       </div>
     </section>
+  );
+}
+
+/** A quick reply answered from this week's brief, on the screen. */
+function LocalReply({ reply }: { reply: Local }) {
+  return (
+    <li className="space-y-2">
+      <Bubble from="you">{reply.question}</Bubble>
+      <Bubble from="rifza">
+        {reply.items.length === 0 ? (
+          reply.empty
+        ) : (
+          <ul className="list-disc space-y-1 pl-5">
+            {reply.items.map((item) => (
+              <li key={item.title}>
+                <span className="font-medium">{item.title}</span>
+                {item.detail ? ` — ${item.detail}` : ""}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Bubble>
+    </li>
   );
 }

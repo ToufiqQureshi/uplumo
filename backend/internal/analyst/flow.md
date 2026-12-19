@@ -68,7 +68,11 @@ after another in the model's order.
    `RIFZA_MODEL` overrides; providers capped at $1 / $5 per million tokens,
    no data collection). Each step is held at its ceiling (`MaxCostUSD`) and
    settled at the cost OpenRouter reports. The last step has no tools, so
-   it must answer.
+   it must answer. Each step may write up to 4,000 tokens, thinking
+   included (at 1,500 DeepSeek often thought until the budget ran out). A
+   step that runs out before answering fails the question with "ask about
+   one page or one search" (422, never retried); an answer stopped at the
+   budget ends with a "cut short, ask continue" note.
 3. Tools: free reads (Search Console, Analytics, rank checks,
    opportunities, site audit, AI visibility, Local Visibility, the saved
    backlink overview, one page of the website through the content editor's

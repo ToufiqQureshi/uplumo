@@ -34,8 +34,8 @@ const (
 )
 
 // minActionImpact is the fewest clicks a month an action must be worth.
-// Below one click a month it is noise, not work.
-const minActionImpact = 1.0
+// Below two clicks a month it is noise, not a week's work.
+const minActionImpact = 2.0
 
 // Compose writes the brief from its inputs by rules. It reads nothing and
 // calls nothing, so the same inputs always give the same brief.
@@ -74,6 +74,12 @@ func (p paths) page(u string) string {
 
 func (p paths) query(q string) string {
 	return p.filtered(url.Values{"tab": {"queries"}, "queryText": {q}, "queryMatch": {"equals"}})
+}
+
+// queryPages opens the pages Google showed for one search: the pages that
+// compete for it.
+func (p paths) queryPages(q string) string {
+	return p.filtered(url.Values{"tab": {"pages"}, "queryText": {q}, "queryMatch": {"equals"}})
 }
 
 // filtered writes spaces as %20: the screen's router does not read "+" as a
@@ -212,9 +218,12 @@ func searchAction(a SearchAction, p paths) (Item, bool) {
 	monthly := a.Impact
 	switch a.Kind {
 	case "losing_page":
+		detail := fmt.Sprintf("It got %s fewer click%s than in the 28 days before. Check what changed on the page and who now ranks above it.", whole(monthly), plural(int(math.Round(monthly))))
+		if a.PrevPosition > 0 && a.Position-a.PrevPosition >= 1 {
+			detail = fmt.Sprintf("Its average Google position fell from %.1f to %.1f, so it got %s fewer click%s than in the 28 days before. Check who now ranks above it and what changed on the page.", a.PrevPosition, a.Position, whole(monthly), plural(int(math.Round(monthly))))
+		}
 		return Item{Kind: KindLosingPage, key: a.Page, Title: "Win back clicks on " + page,
-			Detail: fmt.Sprintf("It got %s fewer click%s than in the 28 days before. Check what changed on the page and who now ranks above it.", whole(monthly), plural(int(math.Round(monthly)))),
-			Path:   p.page(a.Page), Impact: monthly}, page != ""
+			Detail: detail, Path: p.page(a.Page), Impact: monthly}, page != ""
 	case "decaying_page":
 		detail := "Its clicks fell two periods in a row. Refresh the facts, dates and examples, then check its title still matches what people search."
 		if len(a.Clicks) == 3 {
@@ -228,7 +237,7 @@ func searchAction(a SearchAction, p paths) (Item, bool) {
 	case "cannibalization":
 		return Item{Kind: KindCannibalization, key: a.Subject, Title: fmt.Sprintf("Pick one page for %s", quote(a.Subject)),
 			Detail: "Several of your pages compete for this search, so Google splits its clicks between them. Make one page the answer and link the others to it.",
-			Path:   p.query(a.Subject), Impact: monthly}, a.Subject != ""
+			Path:   p.queryPages(a.Subject), Impact: monthly}, a.Subject != ""
 	}
 	return Item{}, false
 }

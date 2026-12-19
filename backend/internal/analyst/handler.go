@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/auth"
+	"github.com/toufiqqureshi/uplumo/backend/internal/platform/adkmodel"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/httpx"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/spend"
 )
@@ -236,6 +237,8 @@ func writeResult(logger *slog.Logger, w http.ResponseWriter, r *http.Request, re
 		httpx.WriteError(w, http.StatusServiceUnavailable, "analyst_unavailable", "GrowMy's weekly email is not set up on this server yet.")
 	case errors.Is(err, ErrNotFound):
 		httpx.WriteError(w, http.StatusNotFound, "not_found", "Not found.")
+	case errors.Is(err, adkmodel.ErrOutOfRoom):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "answer_too_long", outOfRoomMessage)
 	case errors.Is(err, context.DeadlineExceeded):
 		httpx.WriteError(w, http.StatusGatewayTimeout, "analyst_timeout", "Reading your data took too long. Please try again in a few minutes.")
 	case r.Context().Err() != nil:

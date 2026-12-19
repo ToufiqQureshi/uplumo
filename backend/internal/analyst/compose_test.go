@@ -101,7 +101,7 @@ func TestComposeActionScreens(t *testing.T) {
 	cases := []struct{ kind, want string }{
 		{"losing_page", "/p/p1/search-performance?pageMatch=equals&pageText=https%3A%2F%2Facme.com%2Fpricing&tab=pages"},
 		{"decaying_page", "/p/p1/search-performance?pageMatch=equals&pageText=https%3A%2F%2Facme.com%2Fpricing&tab=pages"},
-		{"cannibalization", "/p/p1/search-performance?queryMatch=equals&queryText=acme%20price&tab=queries"},
+		{"cannibalization", "/p/p1/search-performance?queryMatch=equals&queryText=acme%20price&tab=pages"},
 		{"ctr_gap", "/p/p1/fix-it"},
 	}
 	for _, c := range cases {
@@ -305,5 +305,31 @@ func TestALosingPageCountsClicksInWords(t *testing.T) {
 		if !ok || !strings.HasPrefix(item.Detail, tc.want) {
 			t.Fatalf("impact %v: %q", tc.impact, item.Detail)
 		}
+	}
+}
+
+// A page that lost clicks because its Google position fell says so, with
+// both positions, so the owner knows why before opening it.
+func TestALosingPageSaysItsPositionFell(t *testing.T) {
+	item, ok := searchAction(SearchAction{Kind: "losing_page", Page: "https://acme.com/", Impact: 5, Position: 9.6, PrevPosition: 2}, paths{project: "p1"})
+	if !ok || !strings.HasPrefix(item.Detail, "Its average Google position fell from 2.0 to 9.6, so it got 5 fewer clicks") {
+		t.Fatalf("detail = %q", item.Detail)
+	}
+	// Under one position of change is not a fall: the plain words.
+	item, _ = searchAction(SearchAction{Kind: "losing_page", Page: "https://acme.com/", Impact: 5, Position: 2.5, PrevPosition: 2}, paths{project: "p1"})
+	if !strings.HasPrefix(item.Detail, "It got 5 fewer clicks") {
+		t.Fatalf("detail = %q", item.Detail)
+	}
+}
+
+// An action worth under two clicks a month is noise, not a week's work.
+func TestTinyActionsAreLeftOut(t *testing.T) {
+	in := Inputs{ProjectID: "p1", Search: &SearchData{Actions: []SearchAction{
+		{Kind: "losing_page", Page: "https://acme.com/pricing", Impact: 1},
+		{Kind: "losing_page", Page: "https://acme.com/", Impact: 5},
+	}}}
+	b := Compose(in)
+	if len(b.Actions) != 1 || b.Actions[0].Title != "Win back clicks on your home page" {
+		t.Fatalf("actions = %+v", b.Actions)
 	}
 }

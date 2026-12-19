@@ -328,7 +328,11 @@ it("keeps earlier chats one click away in a new, empty chat", async () => {
     ],
   });
   await show();
-  expect(host.querySelector('[aria-label="Earlier chats"]')).not.toBeNull();
+  const picker = host.querySelector('[aria-label="Earlier chats"]');
+  expect(picker).not.toBeNull();
+  // Seen live 19 Dec 2026: the picker showed "cht_KZTY…", the chat's id.
+  expect(picker?.textContent).toContain("New chat");
+  expect(picker?.textContent).not.toContain("cht_new");
 });
 
 // Owner, 17 Dec 2026: paid lookups only after the owner's yes.

@@ -198,6 +198,10 @@ func convertTools(tools []*genai.Tool) ([]openrouter.Tool, error) {
 	return out, nil
 }
 
+// ErrOutOfRoom means the model spent its whole output budget, usually on
+// thinking, before it wrote an answer or called a tool.
+var ErrOutOfRoom = errors.New("adkmodel: the model used its whole output budget before answering")
+
 // Response converts an OpenRouter result into ADK's reply.
 func Response(r openrouter.Result) (*model.LLMResponse, error) {
 	var parts []*genai.Part
@@ -217,6 +221,9 @@ func Response(r openrouter.Result) (*model.LLMResponse, error) {
 		parts = append(parts, &genai.Part{FunctionCall: &genai.FunctionCall{ID: call.ID, Name: call.Function.Name, Args: args}})
 	}
 	if len(parts) == 0 {
+		if r.FinishReason == "length" {
+			return nil, ErrOutOfRoom
+		}
 		return nil, errors.New("adkmodel: the model returned nothing")
 	}
 	finish := genai.FinishReasonStop
