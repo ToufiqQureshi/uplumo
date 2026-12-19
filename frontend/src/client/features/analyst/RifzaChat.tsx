@@ -163,6 +163,9 @@ export function RifzaChat({
   }, [prefill, available]);
   // Show the newest message: scroll the chat itself, never the page.
   const shown = list.length + local.length + (ask.isPending ? 1 : 0);
+  // Once a chat has messages, the intro and quick replies give the room to
+  // the conversation.
+  const started = shown > 0;
   const lastStatus = list.at(-1)?.status;
   useEffect(() => {
     const el = scroller.current;
@@ -180,10 +183,12 @@ export function RifzaChat({
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="font-semibold">Ask GrowMy</h2>
-          <p className="text-xs text-muted-foreground">
-            Answers from your Search Console, Analytics, rankings, opportunities
-            and site audit, and live data when needed.
-          </p>
+          {started ? null : (
+            <p className="text-xs text-muted-foreground">
+              Answers from your Search Console, Analytics, rankings,
+              opportunities and site audit, and live data when needed.
+            </p>
+          )}
         </div>
         {list.length > 0 || local.length > 0 ? (
           <Button
@@ -264,7 +269,13 @@ export function RifzaChat({
 
       <div className="shrink-0 space-y-3">
         {brief ? (
-          <div className="flex flex-wrap gap-2">
+          <div
+            className={
+              started
+                ? "-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
+                : "flex flex-wrap gap-2"
+            }
+          >
             {BRIEF_REPLIES.map((r) => (
               <Button
                 key={r.label}
@@ -353,8 +364,7 @@ export function RifzaChat({
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">
-                Each answer uses GrowMy credits for what it really costs,
-                usually a few; live data lookups cost more.
+                Answers cost a few GrowMy credits; live data costs more.
                 {brief ? " Quick replies above are free." : ""}
               </p>
               <Button type="submit" disabled={!question || ask.isPending}>

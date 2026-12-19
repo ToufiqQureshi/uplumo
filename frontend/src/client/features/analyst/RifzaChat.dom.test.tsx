@@ -156,6 +156,22 @@ it("shows an answer with the tools it used and what it cost", async () => {
   expect(text).toContain("37 GrowMy credits.");
 });
 
+it("gives the room to the conversation once a chat has messages", async () => {
+  await show();
+  expect(host.textContent).toContain("Answers from your Search Console");
+  vi.mocked(getTurns).mockResolvedValue({
+    turns: [answered],
+    chatId: "cht_1",
+    available: true,
+  });
+  act(() => root.unmount());
+  root = createRoot(host);
+  await show();
+  expect(host.textContent).not.toContain("Answers from your Search Console");
+  // Quick replies stay one click away, in one scrolling row.
+  expect(button("What went well?")).toBeTruthy();
+});
+
 it("asks before using the plan's credits when GrowMy's run out", async () => {
   vi.mocked(askRifza)
     .mockRejectedValueOnce(new ApiError(402, "rifza_credits", "out"))
