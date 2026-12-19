@@ -57,6 +57,8 @@ type Service struct {
 	TemplateID  string
 	Mailer      Mailer
 	PublicURL   string
+	// Secret signs screenshot links (ScreenshotURL); empty turns them off.
+	Secret []byte
 }
 
 func validate(in Input) ([]byte, string, error) {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"image"
 	"image/png"
@@ -12,10 +13,12 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/toufiqqureshi/uplumo/backend/internal/auth"
@@ -210,7 +213,7 @@ func TestNotificationFailureRetainsSavedReportAndRetries(t *testing.T) {
 	db := pool(t)
 	ctx := t.Context()
 	user := seed(t, db)
-	s := Service{DB: db, PublicURL: "https://uplumo.com"}
+	s := Service{DB: db, PublicURL: "https://uplumo.com", Secret: []byte("test-signing-key")}
 	in := input(t)
 	in.Screenshot = screenshot(t)
 	id, err := s.Create(ctx, user, in)
@@ -248,8 +251,8 @@ func TestNotificationFailureRetainsSavedReportAndRetries(t *testing.T) {
 	if n, err := s.NotifyPending(ctx); err != nil || n != 1 {
 		t.Fatalf("retry: %d %v", n, err)
 	}
-	if m.vars["screenshotUrl"] != "https://uplumo.com/api/v1/support/reports/"+id+"/screenshot" {
-		t.Fatal("missing private screenshot link")
+	if !strings.HasPrefix(m.vars["screenshotUrl"], "https://uplumo.com/api/v1/support/screenshots/"+id+"?") {
+		t.Fatalf("screenshot link = %q, want a signed link", m.vars["screenshotUrl"])
 	}
 	if _, err = s.NotifyPending(ctx); err != nil || m.calls != 2 {
 		t.Fatalf("resent completed notification: %d %v", m.calls, err)
@@ -303,4 +306,116 @@ func TestHTTPRequiresSessionAndBoundsJSON(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Owner, 19 Dec 2026: the screenshot did not show in the email. Email
+// clients load images with no Uplumo session, so the email carries a signed
+// link that opens the image without a login, and only that link.
+func TestSignedScreenshotLinkOpensWithoutALogin(t *testing.T) {
+	db := pool(t)
+	ctx := t.Context()
+	user := seed(t, db)
+	s := &Service{DB: db, PublicURL: "https://uplumo.com", Secret: []byte("test-signing-key")}
+	in := input(t)
+	in.Screenshot = screenshot(t)
+	id, err := s.Create(ctx, user, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := s.Create(ctx, user, input(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	Mount(mux, Deps{Service: s, WithSession: func(h http.Handler) http.Handler { return h }})
+	get := func(link string) *httptest.ResponseRecorder {
+		t.Helper()
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequestWithContext(ctx, "GET", strings.TrimPrefix(link, "https://uplumo.com"), nil))
+		return w
+	}
+	link := s.ScreenshotURL(id, time.Now().Add(time.Hour))
+	w := get(link)
+	if w.Code != 200 || w.Header().Get("Content-Type") != "image/png" || !strings.HasPrefix(w.Header().Get("Content-Disposition"), "inline") || w.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("signed link: %d %v", w.Code, w.Header())
+	}
+	if _, err := png.Decode(w.Body); err != nil {
+		t.Fatalf("not the screenshot: %v", err)
+	}
+	other := (&Service{PublicURL: "https://uplumo.com", Secret: []byte("another-key")}).ScreenshotURL(id, time.Now().Add(time.Hour))
+	tampered := strings.Replace(link, "sig=", "sig=0", 1)
+	expired := s.ScreenshotURL(id, time.Now().Add(-time.Minute))
+	swapped := strings.Replace(link, id, plain, 1)
+	for name, bad := range map[string]string{"other key": other, "tampered": tampered, "expired": expired, "another report": swapped, "no signature": "/api/v1/support/screenshots/" + id} {
+		if w := get(bad); w.Code != 404 {
+			t.Errorf("%s: status %d, want 404", name, w.Code)
+		}
+	}
+	// Without a secret there is no signed link at all.
+	if _, _, err := (&Service{DB: db}).SignedScreenshot(ctx, id, "9999999999", "", time.Now()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unsigned service served a screenshot: %v", err)
+	}
+}
+
+// Owner, 19 Dec 2026: support complaints did not show in the staff console.
+func TestStaffSeeEverySupportReport(t *testing.T) {
+	db := pool(t)
+	ctx := t.Context()
+	user := seed(t, db)
+	s := &Service{DB: db, PublicURL: "https://uplumo.com", Secret: []byte("test-signing-key")}
+	in := input(t)
+	in.Screenshot = screenshot(t)
+	id, err := s.Create(ctx, user, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	staff := func(_ context.Context, u auth.User) (bool, error) { return u.ID == "staff", nil }
+	mux := http.NewServeMux()
+	Mount(mux, Deps{Service: s, IsStaff: staff, WithSession: func(h http.Handler) http.Handler { return h }})
+	list := func(u auth.User) *httptest.ResponseRecorder {
+		reqCtx := ctx
+		if u.ID != "" {
+			reqCtx = auth.WithUser(ctx, u)
+		}
+		r := httptest.NewRequestWithContext(reqCtx, "GET", "/api/v1/staff/support", nil)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+	for name, u := range map[string]auth.User{"signed out": {}, "customer": user} {
+		if w := list(u); w.Code != 404 {
+			t.Errorf("%s: status %d, want 404", name, w.Code)
+		}
+	}
+	w := list(auth.User{ID: "staff"})
+	if w.Code != 200 {
+		t.Fatalf("staff: %d %s", w.Code, w.Body.String())
+	}
+	var body struct {
+		Reports []StaffReport `json:"reports"`
+	}
+	if err := json.NewDecoder(w.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	var got *StaffReport
+	for i := range body.Reports {
+		if body.Reports[i].ID == id {
+			got = &body.Reports[i]
+		}
+	}
+	if got == nil || got.Description != in.Description || got.Kind != "bug" || got.ReporterEmail == "" || got.OrganizationID != user.OrganizationID || got.NotifiedAt != nil {
+		t.Fatalf("report = %+v", got)
+	}
+	if _, _, err := s.SignedScreenshot(ctx, id, query(t, got.ScreenshotURL, "exp"), query(t, got.ScreenshotURL, "sig"), time.Now()); err != nil {
+		t.Fatalf("staff screenshot link: %v", err)
+	}
+}
+
+func query(t *testing.T, link, key string) string {
+	t.Helper()
+	u, err := url.Parse(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return u.Query().Get(key)
 }

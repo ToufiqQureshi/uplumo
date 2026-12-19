@@ -21,10 +21,8 @@ import {
   interestsText,
   type Customer,
 } from "./customersApi";
-import type { UserAction } from "./staffApi";
+import { dateFormat, type UserAction } from "./staffApi";
 import { UserActionDialog } from "./UserActionDialog";
-
-const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" });
 
 function matches(customer: Customer, query: string) {
   if (!query) return true;

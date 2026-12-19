@@ -418,7 +418,7 @@ func run(logger *slog.Logger) (err error) {
 	reportsSvc := &reports.Service{Store: reports.Repository{DB: db}}
 	brandingSvc := branding.NewService(db)
 	customersSvc := &customers.Service{DB: db, StaffEmails: cfg.StaffEmails}
-	supportSvc := &support.Service{DB: db, StaffEmails: cfg.StaffEmails, PublicURL: cfg.BetterAuthURL.String()}
+	supportSvc := &support.Service{DB: db, StaffEmails: cfg.StaffEmails, PublicURL: cfg.BetterAuthURL.String(), Secret: []byte(cfg.BetterAuthSecret)}
 	if cfg.LoopsAPIKey != "" && cfg.LoopsSupportReportTemplateID != "" {
 		supportSvc.Mailer = email.LoopsClient{APIKey: cfg.LoopsAPIKey}
 		supportSvc.TemplateID = cfg.LoopsSupportReportTemplateID

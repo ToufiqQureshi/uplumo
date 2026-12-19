@@ -445,12 +445,12 @@ func NewHandler(d Deps) http.Handler {
 	if d.IndexNow != nil {
 		pageSubmitter = d.IndexNow
 	}
-	var siteFixStaff func(context.Context, auth.User) (bool, error)
+	var isStaff func(context.Context, auth.User) (bool, error)
 	if d.Customers != nil {
-		siteFixStaff = d.Customers.IsStaff
+		isStaff = d.Customers.IsStaff
 	}
 	sitefix.Mount(mux, sitefix.Deps{
-		Logger: d.Logger, Service: d.SiteFix, WithSession: withSession, AuthorizeProject: d.Auth.AuthorizeProject, IsStaff: siteFixStaff,
+		Logger: d.Logger, Service: d.SiteFix, WithSession: withSession, AuthorizeProject: d.Auth.AuthorizeProject, IsStaff: isStaff,
 		WithProjectAccess: func(next http.Handler) http.Handler { return requireProjectAccess(d.Logger, d.Auth, next) },
 	})
 	sitepublish.Mount(mux, sitepublish.Deps{
@@ -467,7 +467,7 @@ func NewHandler(d Deps) http.Handler {
 		staffDeps.Logger, staffDeps.WithSession = d.Logger, withSession
 		staff.Mount(mux, staffDeps)
 	}
-	support.Mount(mux, support.Deps{Logger: d.Logger, Service: d.Support, WithSession: withSession})
+	support.Mount(mux, support.Deps{Logger: d.Logger, Service: d.Support, WithSession: withSession, IsStaff: isStaff})
 	onboarding.Mount(mux, onboarding.Deps{Logger: d.Logger, Service: d.Onboarding, WithSession: withSession})
 	audit.Mount(mux, audit.Deps{
 		Logger: d.Logger, Service: d.Audit, WithSession: withSession,

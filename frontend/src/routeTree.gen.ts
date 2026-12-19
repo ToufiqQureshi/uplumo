@@ -35,6 +35,7 @@ import { Route as StaffCustomersRouteImport } from './routes/staff/customers'
 import { Route as StaffFinanceRouteImport } from './routes/staff/finance'
 import { Route as StaffMarketingRouteImport } from './routes/staff/marketing'
 import { Route as StaffSubscriptionsRouteImport } from './routes/staff/subscriptions'
+import { Route as StaffSupportRouteImport } from './routes/staff/support'
 import { Route as AppBillingFixPaymentRouteImport } from './routes/_app/billing_.fix-payment'
 import { Route as AppBillingPlanRouteImport } from './routes/_app/billing_.plan'
 import { Route as AppPProjectIdRouteRouteImport } from './routes/_app/p/$projectId/route'
@@ -214,6 +215,11 @@ const StaffMarketingRoute = StaffMarketingRouteImport.update({
 const StaffSubscriptionsRoute = StaffSubscriptionsRouteImport.update({
   id: '/subscriptions',
   path: '/subscriptions',
+  getParentRoute: () => StaffRouteRoute,
+} as any)
+const StaffSupportRoute = StaffSupportRouteImport.update({
+  id: '/support',
+  path: '/support',
   getParentRoute: () => StaffRouteRoute,
 } as any)
 const AppBillingFixPaymentRoute = AppBillingFixPaymentRouteImport.update({
@@ -531,6 +537,7 @@ export interface FileRoutesByFullPath {
   '/staff/finance': typeof StaffFinanceRoute
   '/staff/marketing': typeof StaffMarketingRoute
   '/staff/subscriptions': typeof StaffSubscriptionsRoute
+  '/staff/support': typeof StaffSupportRoute
   '/staff/': typeof StaffIndexRoute
   '/p/$projectId': typeof AppPProjectIdRouteRouteWithChildren
   '/billing/fix-payment': typeof AppBillingFixPaymentRoute
@@ -606,6 +613,7 @@ export interface FileRoutesByTo {
   '/staff/finance': typeof StaffFinanceRoute
   '/staff/marketing': typeof StaffMarketingRoute
   '/staff/subscriptions': typeof StaffSubscriptionsRoute
+  '/staff/support': typeof StaffSupportRoute
   '/staff': typeof StaffIndexRoute
   '/billing/fix-payment': typeof AppBillingFixPaymentRoute
   '/billing/plan': typeof AppBillingPlanRoute
@@ -682,6 +690,7 @@ export interface FileRoutesById {
   '/staff/finance': typeof StaffFinanceRoute
   '/staff/marketing': typeof StaffMarketingRoute
   '/staff/subscriptions': typeof StaffSubscriptionsRoute
+  '/staff/support': typeof StaffSupportRoute
   '/_app/': typeof AppIndexRoute
   '/staff/': typeof StaffIndexRoute
   '/_app/p/$projectId': typeof AppPProjectIdRouteRouteWithChildren
@@ -762,6 +771,7 @@ export interface FileRouteTypes {
     | '/staff/finance'
     | '/staff/marketing'
     | '/staff/subscriptions'
+    | '/staff/support'
     | '/staff/'
     | '/p/$projectId'
     | '/billing/fix-payment'
@@ -837,6 +847,7 @@ export interface FileRouteTypes {
     | '/staff/finance'
     | '/staff/marketing'
     | '/staff/subscriptions'
+    | '/staff/support'
     | '/staff'
     | '/billing/fix-payment'
     | '/billing/plan'
@@ -912,6 +923,7 @@ export interface FileRouteTypes {
     | '/staff/finance'
     | '/staff/marketing'
     | '/staff/subscriptions'
+    | '/staff/support'
     | '/_app/'
     | '/staff/'
     | '/_app/p/$projectId'
@@ -1164,6 +1176,13 @@ declare module '@tanstack/react-router' {
       path: '/subscriptions'
       fullPath: '/staff/subscriptions'
       preLoaderRoute: typeof StaffSubscriptionsRouteImport
+      parentRoute: typeof StaffRouteRoute
+    }
+    '/staff/support': {
+      id: '/staff/support'
+      path: '/support'
+      fullPath: '/staff/support'
+      preLoaderRoute: typeof StaffSupportRouteImport
       parentRoute: typeof StaffRouteRoute
     }
     '/_app/billing_/fix-payment': {
@@ -1721,6 +1740,7 @@ interface StaffRouteRouteChildren {
   StaffFinanceRoute: typeof StaffFinanceRoute
   StaffMarketingRoute: typeof StaffMarketingRoute
   StaffSubscriptionsRoute: typeof StaffSubscriptionsRoute
+  StaffSupportRoute: typeof StaffSupportRoute
   StaffIndexRoute: typeof StaffIndexRoute
 }
 
@@ -1730,6 +1750,7 @@ const StaffRouteRouteChildren: StaffRouteRouteChildren = {
   StaffFinanceRoute: StaffFinanceRoute,
   StaffMarketingRoute: StaffMarketingRoute,
   StaffSubscriptionsRoute: StaffSubscriptionsRoute,
+  StaffSupportRoute: StaffSupportRoute,
   StaffIndexRoute: StaffIndexRoute,
 }
 

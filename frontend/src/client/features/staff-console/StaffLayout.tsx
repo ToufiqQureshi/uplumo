@@ -16,6 +16,7 @@ const tabs = [
   { label: "Customers", link: linkOptions({ to: "/staff/customers" }) },
   { label: "Marketing", link: linkOptions({ to: "/staff/marketing" }) },
   { label: "Finance", link: linkOptions({ to: "/staff/finance" }) },
+  { label: "Support", link: linkOptions({ to: "/staff/support" }) },
   { label: "Activity", link: linkOptions({ to: "/staff/activity" }) },
 ];
 
@@ -36,7 +37,7 @@ export function StaffLayout({ children }: { children: ReactNode }) {
     return <NotFound />;
   }
   return (
-    <div className="min-h-dvh bg-background">
+    <div className="h-dvh overflow-y-auto bg-background">
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 md:px-6">
           <span className="font-semibold">Uplumo Staff</span>

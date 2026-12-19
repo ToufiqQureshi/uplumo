@@ -1,11 +1,13 @@
 package support
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/auth"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/httpx"
@@ -16,12 +18,62 @@ type Deps struct {
 	Service     *Service
 	Logger      *slog.Logger
 	WithSession func(http.Handler) http.Handler
+	// IsStaff gates the staff list; nil hides it.
+	IsStaff func(context.Context, auth.User) (bool, error)
 }
 
 // Mount registers the report submission and screenshot routes.
 func Mount(mux *http.ServeMux, d Deps) {
 	mux.Handle("POST /api/v1/support/reports", d.WithSession(http.HandlerFunc(d.create)))
 	mux.Handle("GET /api/v1/support/reports/{ticketID}/screenshot", d.WithSession(http.HandlerFunc(d.screenshot)))
+	// A signed link needs no session: email clients load it as an image.
+	mux.HandleFunc("GET /api/v1/support/screenshots/{ticketID}", d.signedScreenshot)
+	mux.Handle("GET /api/v1/staff/support", d.WithSession(http.HandlerFunc(d.staffList)))
+}
+
+// staffList answers 404 to everyone but verified staff, like the rest of the
+// staff console.
+func (d Deps) staffList(w http.ResponseWriter, r *http.Request) {
+	u, ok := auth.UserFromContext(r.Context())
+	if !ok || u.ID == "" || d.IsStaff == nil || d.Service == nil {
+		httpx.WriteError(w, http.StatusNotFound, "not_found", "Not found.")
+		return
+	}
+	staff, err := d.IsStaff(r.Context(), u)
+	if err != nil {
+		d.fail(w, r, err)
+		return
+	}
+	if !staff {
+		httpx.WriteError(w, http.StatusNotFound, "not_found", "Not found.")
+		return
+	}
+	reports, err := d.Service.Recent(r.Context(), time.Now())
+	if err != nil {
+		d.fail(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"reports": reports})
+}
+
+func (d Deps) signedScreenshot(w http.ResponseWriter, r *http.Request) {
+	if d.Service == nil {
+		httpx.WriteError(w, http.StatusNotFound, "not_found", "Screenshot not found.")
+		return
+	}
+	q := r.URL.Query()
+	data, mime, err := d.Service.SignedScreenshot(r.Context(), r.PathValue("ticketID"), q.Get("exp"), q.Get("sig"), time.Now())
+	if err != nil {
+		d.fail(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", mime)
+	w.Header().Set("Content-Disposition", `inline; filename="screenshot"`)
+	w.Header().Set("Cache-Control", "private, max-age=3600")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	_, _ = w.Write(data)
 }
 func (d Deps) user(w http.ResponseWriter, r *http.Request) (auth.User, bool) {
 	u, ok := auth.UserFromContext(r.Context())
