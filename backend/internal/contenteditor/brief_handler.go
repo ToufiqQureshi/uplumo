@@ -17,7 +17,7 @@ import (
 
 // A brief fetch makes one SERP call (up to 40 s more while DataForSEO
 // resolves Google redirect links) and up to sixteen page parses in sequence.
-const briefRequestTimeout = 130 * time.Second
+const briefRequestTimeout = 200 * time.Second
 
 // BriefGetter returns a brief for an organization; BriefService implements it.
 type BriefGetter interface {
