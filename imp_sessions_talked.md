@@ -103,6 +103,8 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 
 ## Recent sessions
 
+- 19 Dec 2026 (careers): Owner: "career page bana… remote jobs only", 10 roles (3 sales, 4 marketing, 1 full-stack, 1 senior engineer, 1 intern). Shipped /careers (#494): apply by email to support, no salary shown, intern picked as SEO and Marketing. Open: salary/pay lines, intern type, a separate careers email. Free plan: suggested free GSC read-only (28 days), GSC-only quick wins and IndexNow (0 paid calls); "baad me dekhte hain".
+
 - 19 Dec 2026 (later): Owner has no money for Copyscape, so the Copyscape check (#483) stays off until COPYSCAPE_USERNAME/COPYSCAPE_API_KEY are set. Shipped a free copied-text check against the search brief's top pages (#484; owner said 5 credits, made free because no new paid call; confirm). Brutal QA fixes: search brief timed out at 60 s (#487, now ~125 s and works), GrowMy chat room (#485, #488), Customize hint (#486).
 
 - 19 Dec 2026: Plagiarism live QA: Google exact-phrase search (DataForSEO, Bing too) missed known copies. Owner said "haa" to hiding it: off behind PLAGIARISM_ENABLED (#481). Open: research a reliable plagiarism source (dedicated API vs DataForSEO content search) with real prices before rebuilding. Dashboard polish shipped (#478).
