@@ -272,7 +272,7 @@ export function RifzaChat({
           <div
             className={
               started
-                ? "-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
+                ? "-mx-1 flex gap-2 overflow-x-auto px-1 [scrollbar-width:none]"
                 : "flex flex-wrap gap-2"
             }
           >
