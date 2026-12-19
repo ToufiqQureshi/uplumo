@@ -9,16 +9,13 @@ import {
   TrackingProblemCard,
 } from "./AnalyticsOverview";
 import { LEAD_ACTIONS_ID, LeadActionsCard } from "./LeadActionsCard";
-import { trackingProblem } from "./visitSummary";
+import { mergeEvents, trackingProblem } from "./visitSummary";
 import { QueryError } from "@/client/components/QueryState";
 import { SegmentedToggle } from "@/client/components/SegmentedToggle";
 import { SkeletonStatGrid } from "@/client/components/SkeletonPresets";
-import { StatTile } from "@/client/components/StatTile";
 import { Button } from "@/client/components/ui/button";
-import { Card, CardContent } from "@/client/components/ui/card";
 import { Skeleton } from "@/client/components/ui/skeleton";
 import { ProjectPageHeader } from "@/client/features/projects/ProjectPageHeader";
-import { formatCount } from "@/client/features/search-performance/SearchPerformanceColumns";
 import {
   analyticsSummaryQueryOptions,
   RANGE_DAYS,
@@ -26,19 +23,11 @@ import {
   type AnalyticsSummary,
   type RangeDays,
 } from "./analyticsApi";
-import {
-  CampaignPerformanceCard,
-  CountListCard,
-  deviceRows,
-  TrafficChartCard,
-} from "./AnalyticsCards";
-import { displayPath, formatDuration, formatShare } from "./presentation";
+import { CountListCard, deviceRows, TrafficChartCard } from "./AnalyticsCards";
+import { actionLabel, displayPath, formatDuration } from "./presentation";
 import { TrackingCodeCard } from "./TrackingCodeCard";
 import { CountriesCard } from "./CountriesCard";
-import {
-  DailyAudienceCard,
-  ClickDestinationsCard,
-} from "./AudienceJourneyCards";
+import { ClickDestinationsCard } from "./AudienceJourneyCards";
 
 const RANGE_ITEMS = RANGE_DAYS.map((days) => ({
   value: `${days}` as const,
@@ -60,9 +49,6 @@ export function AnalyticsPage({
     analyticsSummaryQueryOptions(projectId, rangeForDays(days, new Date())),
   );
   const [showCode, setShowCode] = useState(false);
-  // Kept here so a range change, which shows the skeleton for a moment,
-  // does not close "All numbers".
-  const [numbersOpen, setNumbersOpen] = useState(false);
   const summary = summaryQuery.data;
   const hasVisits = summary !== undefined && summary.pageviews > 0;
 
@@ -98,8 +84,8 @@ export function AnalyticsPage({
           }
         />
         <p className="text-sm text-muted-foreground">
-          Understand where visits come from, what gets read, and which actions
-          get recorded.
+          Who came to your website, where from, what they did and where they
+          went.
         </p>
         {summaryQuery.isPending ? (
           <DashboardSkeleton />
@@ -135,39 +121,7 @@ export function AnalyticsPage({
               <TrackingCodeCard key={projectId} projectId={projectId} />
             ) : null}
             {trackingProblem(summary) ? null : (
-              <>
-                <AnalyticsOverview
-                  summary={summary}
-                  days={days}
-                  onPickLeads={() =>
-                    document
-                      .getElementById(LEAD_ACTIONS_ID)
-                      ?.scrollIntoView({ behavior: "smooth" })
-                  }
-                />
-                <LeadActionsCard
-                  projectId={projectId}
-                  events={summary.events}
-                />
-                <div
-                  className={
-                    summary.aiSources.some((row) => row.visitors > 0)
-                      ? "grid gap-6 lg:grid-cols-2"
-                      : "grid gap-6"
-                  }
-                >
-                  <LeadSourcesCard summary={summary} />
-                  <AiVisitorsCard summary={summary} />
-                </div>
-                <LeadPagesCard summary={summary} />
-                <Dashboard
-                  summary={summary}
-                  projectId={projectId}
-                  range={rangeForDays(days, new Date())}
-                  open={numbersOpen}
-                  onOpenChange={setNumbersOpen}
-                />
-              </>
+              <Report summary={summary} projectId={projectId} days={days} />
             )}
           </>
         )}
@@ -193,18 +147,12 @@ export function SetupState({
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Uplumo recorded no visits in the last {days} days. That does not tell us
-        whether the tracking code is installed or whether people visited. This
-        tracker is separate from Google Analytics.
+        No visits recorded in the last {days} days. Add this code to your
+        website once, then open your site: visits show here within a minute.
+        This is separate from Google Analytics, which has its own tab under
+        Google Search.
       </p>
-      <details className="rounded-lg border p-3">
-        <summary className="cursor-pointer font-medium">
-          Install or check the tracking code
-        </summary>
-        <div className="mt-3">
-          <TrackingCodeCard key={projectId} projectId={projectId} />
-        </div>
-      </details>
+      <TrackingCodeCard key={projectId} projectId={projectId} />
       <Button
         variant="outline"
         onClick={() => {
@@ -229,141 +177,162 @@ export function SetupState({
   );
 }
 
-function Dashboard({
+/**
+ * The report, one page, in the order an owner asks: how many came, where
+ * from, why (the page that brought them in), what they did, where they went.
+ * A list with nothing in it is not shown.
+ */
+function Report({
   summary,
   projectId,
-  range,
-  open,
-  onOpenChange,
+  days,
 }: {
   summary: AnalyticsSummary;
   projectId: string;
-  range: { from: string; to: string };
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  days: RangeDays;
 }) {
-  // The reports inside load their own data (clicks, countries); they mount
-  // only once the section is opened, so a closed section asks for nothing.
+  const range = rangeForDays(days, new Date());
+  const actions = mergeEvents(summary.events);
   return (
-    <details
-      className="rounded-2xl border bg-card p-5"
-      open={open}
-      onToggle={(event) => onOpenChange(event.currentTarget.open)}
-    >
-      <summary className="cursor-pointer font-medium">
-        All numbers: visits, pages, actions, audience and campaigns
-      </summary>
-      {open ? (
-        <div className="mt-5 space-y-6">
-          <Card>
-            <CardContent className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
-              <StatTile
-                label="Visitors"
-                value={formatCount(summary.visitors)}
-                hint="Anonymous visitor-days, not people"
-              />
-              <StatTile
-                label="Sessions"
-                value={formatCount(summary.sessions)}
-                hint="Tab-scoped visits"
-              />
-              <StatTile
-                label="Pageviews"
-                value={formatCount(summary.pageviews)}
-              />
-              <StatTile
-                label="Avg visible time"
-                value={
-                  summary.sessions > 0
-                    ? formatDuration(summary.avgEngagementMs)
-                    : "—"
-                }
-                hint="Visible page time per session"
-              />
-              <StatTile
-                label="Bounce rate"
-                value={
-                  summary.sessions > 0 ? formatShare(summary.bounceRate) : "—"
-                }
-                hint={`${formatCount(summary.engagedSessions)} engaged sessions`}
-              />
-            </CardContent>
-          </Card>
-          <TrafficChartCard series={summary.series} />
+    <>
+      <AnalyticsOverview
+        summary={summary}
+        days={days}
+        onPickLeads={() =>
+          document
+            .getElementById(LEAD_ACTIONS_ID)
+            ?.scrollIntoView({ behavior: "smooth" })
+        }
+      />
+      <TrafficChartCard series={summary.series} />
+
+      <Section title="Where they came from">
+        <LeadSourcesCard summary={summary} />
+        <AiVisitorsCard summary={summary} />
+        {summary.referrers.length > 0 ? (
           <CountListCard
-            title="Top pages"
-            unit="Pageviews"
-            emptyTitle="No pages viewed in this period"
-            rows={summary.topPages.map((row) => ({
-              key: row.path,
-              label: `${displayPath(row.path)} · avg ${formatDuration(row.avgEngagementMs)}`,
-              count: row.pageviews,
+            title="Websites that sent visitors"
+            unit="Visitors"
+            emptyTitle=""
+            rows={summary.referrers.map((row) => ({
+              key: row.host,
+              label: row.host,
+              count: row.visitors,
             }))}
           />
-          <section id="visitor-actions" className="space-y-3 scroll-mt-4">
-            <h2 className="text-lg font-semibold">Actions visitors take</h2>
-            <p className="text-sm text-muted-foreground">
-              Recorded clicks and custom events show activity. They do not
-              confirm an enquiry, booking or sale.
-            </p>
-            <ClickDestinationsCard projectId={projectId} range={range} />
-            <CountListCard
-              title="Custom events"
-              unit="Events"
-              emptyTitle="No custom events recorded. Tag important buttons in Tracking code to start measuring actions."
-              rows={summary.events.map((row) => ({
-                key: row.name,
-                label: `${row.name} · ${row.visitors} visitor-days`,
-                count: row.count,
-              }))}
-            />
-          </section>
-          <div className="space-y-6">
-            <DailyAudienceCard days={summary.audience} />
-            <div className="grid gap-6 lg:grid-cols-2">
-              <CampaignPerformanceCard campaigns={summary.campaigns} />
-              <CountriesCard projectId={projectId} range={range} />
-              <CountListCard
-                title="Landing pages"
-                unit="Sessions"
-                emptyTitle="No session entry pages yet"
-                rows={summary.entries.map((row) => ({
-                  key: row.path,
-                  label: `${displayPath(row.path)} · avg ${formatDuration(row.avgEngagementMs)}`,
-                  count: row.sessions,
-                }))}
-              />
-              <CountListCard
-                title="Exit pages"
-                unit="Sessions"
-                emptyTitle="No session exit pages yet"
-                rows={summary.exits.map((row) => ({
-                  key: row.path,
-                  label: `${displayPath(row.path)} · avg ${formatDuration(row.avgEngagementMs)}`,
-                  count: row.sessions,
-                }))}
-              />
-              <CountListCard
-                title="Referring websites"
-                unit="Visitors"
-                emptyTitle="No visitors came from other websites"
-                rows={summary.referrers.map((row) => ({
-                  key: row.host,
-                  label: row.host,
-                  count: row.visitors,
-                }))}
-              />
-              <CountListCard
-                title="Devices"
-                unit="Visitors"
-                emptyTitle="No device data in this period"
-                rows={deviceRows(summary.devices)}
-              />
-            </div>
-          </div>
-        </div>
-      ) : null}
-    </details>
+        ) : null}
+        {summary.campaigns.length > 0 ? (
+          <CountListCard
+            title="Campaigns (UTM links)"
+            unit="Visits"
+            emptyTitle=""
+            rows={summary.campaigns.map((row) => ({
+              key: [
+                row.source,
+                row.medium,
+                row.campaign,
+                row.term,
+                row.content,
+              ].join("\u0000"),
+              label: [
+                row.campaign || row.source || "Tagged link",
+                row.medium,
+                row.term,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+              count: row.sessions,
+            }))}
+          />
+        ) : null}
+      </Section>
+
+      <Section title="Why they came">
+        {summary.entries.length > 0 ? (
+          <CountListCard
+            title="Pages that brought them in"
+            unit="Visits"
+            emptyTitle=""
+            rows={summary.entries.map((row) => pathRow(row, row.sessions))}
+          />
+        ) : null}
+        <CountriesCard projectId={projectId} range={range} />
+      </Section>
+
+      <Section title="What they did">
+        {summary.topPages.length > 0 ? (
+          <CountListCard
+            title="Pages they read"
+            unit="Views"
+            emptyTitle=""
+            rows={summary.topPages.map((row) => pathRow(row, row.pageviews))}
+          />
+        ) : null}
+        {actions.length > 0 ? (
+          <CountListCard
+            title="Actions they took"
+            unit="Times"
+            emptyTitle=""
+            rows={actions.map((row) => ({
+              key: row.name,
+              label: actionLabel(row.name),
+              count: row.count,
+            }))}
+          />
+        ) : null}
+        <LeadPagesCard summary={summary} />
+      </Section>
+
+      <Section title="Where they went">
+        <ClickDestinationsCard projectId={projectId} range={range} />
+        {summary.exits.length > 0 ? (
+          <CountListCard
+            title="Last page before leaving"
+            unit="Visits"
+            emptyTitle=""
+            rows={summary.exits.map((row) => pathRow(row, row.sessions))}
+          />
+        ) : null}
+        {summary.devices.length > 0 ? (
+          <CountListCard
+            title="Their devices"
+            unit="Visitors"
+            emptyTitle=""
+            rows={deviceRows(summary.devices)}
+          />
+        ) : null}
+      </Section>
+
+      <LeadActionsCard projectId={projectId} events={summary.events} />
+    </>
+  );
+}
+
+/** A page as a list row: its path, average time on it, and a count. */
+function pathRow(
+  row: { path: string; avgEngagementMs: number },
+  count: number,
+) {
+  return {
+    key: row.path,
+    label: `${displayPath(row.path)} · ${formatDuration(row.avgEngagementMs)} avg`,
+    count,
+  };
+}
+
+/** One question's heading and its cards, two to a row on wide screens. */
+function Section({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="space-y-3">
+      <h2 className="font-serif text-2xl">{title}</h2>
+      <div className="grid gap-6 lg:grid-cols-2">{children}</div>
+    </section>
   );
 }
 
