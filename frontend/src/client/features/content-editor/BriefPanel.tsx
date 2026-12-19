@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { toast } from "sonner";
+import { BriefProgress } from "./BriefProgress";
 import { ResearchInsights } from "./ResearchInsights";
 import { SerpInsights } from "./SerpInsights";
 import { SCORING_RULES } from "./scoring-config";
@@ -123,6 +124,7 @@ export function BriefPanel({
           <Search aria-hidden />
           {mutation.isPending ? "Reading the top pages…" : "Get search brief"}
         </Button>
+        {mutation.isPending ? <BriefProgress /> : null}
         {!topic ? (
           <p className="text-xs text-muted-foreground">
             Add a target topic first.
@@ -184,6 +186,7 @@ export function BriefPanel({
           Refresh
         </Button>
       </div>
+      {mutation.isPending ? <BriefProgress /> : null}
       {mutation.isError ? (
         <p role="alert" className="text-sm text-destructive">
           {mutation.error instanceof Error
