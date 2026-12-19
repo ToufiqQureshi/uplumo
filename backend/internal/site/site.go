@@ -671,6 +671,8 @@ var infoPages = []infoPage{
 		description: "See how online stores, service businesses, software teams, publishers and agencies use Uplumo for SEO and AI search visibility."},
 	{path: "/contact", file: "contact.html", title: "Contact Uplumo",
 		description: "Get help with your Uplumo account, billing or data. Write to us and a person replies."},
+	{path: "/careers", file: "careers.html", title: "Careers at Uplumo: remote jobs",
+		description: "Remote jobs at Uplumo in sales, marketing and engineering, plus an internship. Work from anywhere."},
 	{path: "/terms", file: "terms.html", title: "Terms of Service | Uplumo",
 		description: "The rules for using Uplumo: your account, plans and billing, acceptable use and our responsibilities."},
 	{path: "/privacy", file: "privacy.html", title: "Privacy Policy | Uplumo",
