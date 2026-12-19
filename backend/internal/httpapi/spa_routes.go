@@ -73,6 +73,7 @@ var spaRoutes = []string{
 	"/staff/finance",
 	"/staff/marketing",
 	"/staff/subscriptions",
+	"/staff/support",
 	"/subscribe",
 	"/support",
 	"/verify-email",
