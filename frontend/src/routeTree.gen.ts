@@ -31,6 +31,7 @@ import { Route as AcceptInvitationIdRouteImport } from './routes/accept-invitati
 import { Route as AdsProjectIdRouteImport } from './routes/ads.$projectId'
 import { Route as StaffIndexRouteImport } from './routes/staff/index'
 import { Route as StaffActivityRouteImport } from './routes/staff/activity'
+import { Route as StaffCareersRouteImport } from './routes/staff/careers'
 import { Route as StaffCustomersRouteImport } from './routes/staff/customers'
 import { Route as StaffFinanceRouteImport } from './routes/staff/finance'
 import { Route as StaffMarketingRouteImport } from './routes/staff/marketing'
@@ -195,6 +196,11 @@ const StaffIndexRoute = StaffIndexRouteImport.update({
 const StaffActivityRoute = StaffActivityRouteImport.update({
   id: '/activity',
   path: '/activity',
+  getParentRoute: () => StaffRouteRoute,
+} as any)
+const StaffCareersRoute = StaffCareersRouteImport.update({
+  id: '/careers',
+  path: '/careers',
   getParentRoute: () => StaffRouteRoute,
 } as any)
 const StaffCustomersRoute = StaffCustomersRouteImport.update({
@@ -533,6 +539,7 @@ export interface FileRoutesByFullPath {
   '/accept-invitation/$id': typeof AcceptInvitationIdRoute
   '/ads/$projectId': typeof AdsProjectIdRoute
   '/staff/activity': typeof StaffActivityRoute
+  '/staff/careers': typeof StaffCareersRoute
   '/staff/customers': typeof StaffCustomersRoute
   '/staff/finance': typeof StaffFinanceRoute
   '/staff/marketing': typeof StaffMarketingRoute
@@ -609,6 +616,7 @@ export interface FileRoutesByTo {
   '/accept-invitation/$id': typeof AcceptInvitationIdRoute
   '/ads/$projectId': typeof AdsProjectIdRoute
   '/staff/activity': typeof StaffActivityRoute
+  '/staff/careers': typeof StaffCareersRoute
   '/staff/customers': typeof StaffCustomersRoute
   '/staff/finance': typeof StaffFinanceRoute
   '/staff/marketing': typeof StaffMarketingRoute
@@ -686,6 +694,7 @@ export interface FileRoutesById {
   '/accept-invitation/$id': typeof AcceptInvitationIdRoute
   '/ads/$projectId': typeof AdsProjectIdRoute
   '/staff/activity': typeof StaffActivityRoute
+  '/staff/careers': typeof StaffCareersRoute
   '/staff/customers': typeof StaffCustomersRoute
   '/staff/finance': typeof StaffFinanceRoute
   '/staff/marketing': typeof StaffMarketingRoute
@@ -767,6 +776,7 @@ export interface FileRouteTypes {
     | '/accept-invitation/$id'
     | '/ads/$projectId'
     | '/staff/activity'
+    | '/staff/careers'
     | '/staff/customers'
     | '/staff/finance'
     | '/staff/marketing'
@@ -843,6 +853,7 @@ export interface FileRouteTypes {
     | '/accept-invitation/$id'
     | '/ads/$projectId'
     | '/staff/activity'
+    | '/staff/careers'
     | '/staff/customers'
     | '/staff/finance'
     | '/staff/marketing'
@@ -919,6 +930,7 @@ export interface FileRouteTypes {
     | '/accept-invitation/$id'
     | '/ads/$projectId'
     | '/staff/activity'
+    | '/staff/careers'
     | '/staff/customers'
     | '/staff/finance'
     | '/staff/marketing'
@@ -1148,6 +1160,13 @@ declare module '@tanstack/react-router' {
       path: '/activity'
       fullPath: '/staff/activity'
       preLoaderRoute: typeof StaffActivityRouteImport
+      parentRoute: typeof StaffRouteRoute
+    }
+    '/staff/careers': {
+      id: '/staff/careers'
+      path: '/careers'
+      fullPath: '/staff/careers'
+      preLoaderRoute: typeof StaffCareersRouteImport
       parentRoute: typeof StaffRouteRoute
     }
     '/staff/customers': {
@@ -1736,6 +1755,7 @@ const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(
 
 interface StaffRouteRouteChildren {
   StaffActivityRoute: typeof StaffActivityRoute
+  StaffCareersRoute: typeof StaffCareersRoute
   StaffCustomersRoute: typeof StaffCustomersRoute
   StaffFinanceRoute: typeof StaffFinanceRoute
   StaffMarketingRoute: typeof StaffMarketingRoute
@@ -1746,6 +1766,7 @@ interface StaffRouteRouteChildren {
 
 const StaffRouteRouteChildren: StaffRouteRouteChildren = {
   StaffActivityRoute: StaffActivityRoute,
+  StaffCareersRoute: StaffCareersRoute,
   StaffCustomersRoute: StaffCustomersRoute,
   StaffFinanceRoute: StaffFinanceRoute,
   StaffMarketingRoute: StaffMarketingRoute,

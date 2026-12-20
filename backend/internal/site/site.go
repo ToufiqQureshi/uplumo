@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/toufiqqureshi/uplumo/backend/internal/careers"
 	planCatalog "github.com/toufiqqureshi/uplumo/backend/internal/plans"
 )
 
@@ -147,6 +148,10 @@ type page struct {
 	// Integrations are the website platforms fix-it connects to, shown on
 	// the landing page.
 	Integrations Integrations
+	// Roles are the open jobs, by team, shown on the careers page.
+	Roles []careers.TeamRoles
+	// OpenApplication is the role value for a role that is not listed.
+	OpenApplication string
 }
 
 // Integration is a website platform Uplumo connects to. Soon is true while
@@ -332,6 +337,9 @@ func build(publicURL *url.URL, blogFiles fs.FS, integrations Integrations, adsOn
 		data.Description = p.description
 		data.Canonical = origin + p.path
 		data.FAQ = p.faq
+		if p.file == "careers.html" {
+			data.Roles, data.OpenApplication = careers.Roles(), careers.OpenApplication
+		}
 		data.JSONLD = jsonLD(origin, p.description, usdPlans, planCatalog.USD,
 			breadcrumbLD(origin, p), faqLD(origin+p.path, p.faq))
 		if s.info[p.path], err = render(tmpl, p.file, data); err != nil {
@@ -672,7 +680,7 @@ var infoPages = []infoPage{
 	{path: "/contact", file: "contact.html", title: "Contact Uplumo",
 		description: "Get help with your Uplumo account, billing or data. Write to us and a person replies."},
 	{path: "/careers", file: "careers.html", title: "Careers at Uplumo: remote jobs",
-		description: "Remote jobs at Uplumo in sales, marketing and engineering, plus an internship. Work from anywhere."},
+		description: "Remote jobs at Uplumo for people in India: sales, marketing and engineering roles, plus an SEO internship. Pay is shown on every role."},
 	{path: "/terms", file: "terms.html", title: "Terms of Service | Uplumo",
 		description: "The rules for using Uplumo: your account, plans and billing, acceptable use and our responsibilities."},
 	{path: "/privacy", file: "privacy.html", title: "Privacy Policy | Uplumo",

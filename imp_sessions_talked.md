@@ -103,6 +103,8 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 
 ## Recent sessions
 
+- 19 Dec 2026 (careers apply form): Owner: "apply karne se gmail kyu khulta hai… hamare hi page se name cv sab details bhar na chahiye… kon apply kia sab staff console me dikhna chahiye". Hiring stays **India only** for now. Asked for proper JDs (web-researched) and CV in the smallest format: PDF only, 5 MB. Built an on-page apply form, `go_job_applications` (CV in Postgres) and a staff console Careers tab (status, CV download, delete); full JDs for all 20 roles in `backend/internal/careers/roles.go`. No email alert for new applications (staff console only). Open: email alert on a new application, Google JobPosting markup, interview steps to show on the page.
+
 - 19 Dec 2026 (careers): Owner: "career page bana… remote jobs only", 10 roles (3 sales, 4 marketing, 1 full-stack, 1 senior engineer, 1 intern). Shipped /careers (#494): apply by email to support, no salary shown, intern picked as SEO and Marketing. Then (same day): pay in INR a year: sales ₹3–4 lakh, marketing ₹2–3 lakh, engineers ₹4–7 lakh, "FDA" read as Forward Deployed Engineer ₹6–7 lakh; 10 more roles (Go, Rust, data 2 yrs, AI agent 5 yrs, security, FDE, DevOps, frontend, QA, customer success). Open: intern pay, whether "FDA" meant Forward Deployed Engineer, a separate careers email. Free plan: suggested free GSC read-only (28 days), GSC-only quick wins and IndexNow (0 paid calls); "baad me dekhte hain".
 
 - 19 Dec 2026 (later): Owner has no money for Copyscape, so the Copyscape check (#483) stays off until COPYSCAPE_USERNAME/COPYSCAPE_API_KEY are set. Shipped a free copied-text check against the search brief's top pages (#484; owner said 5 credits, made free because no new paid call; confirm). Brutal QA fixes: search brief timed out at 60 s (#487, now ~125 s and works), GrowMy chat room (#485, #488), Customize hint (#486).
@@ -177,15 +179,3 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   rank-tracker and white-label queries. Titles, descriptions, links fixed.
 - Open asks: merge #453? zero the two lapsed workspaces' plan credits?
   Friend's test account: cancel its Razorpay sub, then delete it.
-
-### 13 Dec 2026: site audit fixes, top-5 SEO and AEO blogs
-
-- Owner: site audit "kyu achhe se nai karra", reports to SEO/content/dev
-  incomplete; "hata de?" -> no, fix it; "2 pr me complete work ... bina ruke".
-- Audit PRs: #449 (skip files, follow redirects without using the page
-  limit, external link checks, INP) and #450 (copy issues to content, OG
-  and broken JSON-LD checks, PageSpeed table in the dev report).
-- Blogs: new `/blog/best-seo-tools` (3,600/mo US, KD 40) and refreshed
-  `best-aeo-tools` with a top-5 table; prices checked 13 Dec.
-- Railway: staging, Compare-it, Toonframe deleted; Turnstile keys set
-  (owner rotates the secret, then clicks Deploy); OPENROUTER_MODEL removed.

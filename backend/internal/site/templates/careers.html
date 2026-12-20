@@ -3,270 +3,69 @@
 <main id="main">
 <div class="wrap narrow doc">
 <p class="eyebrow">Careers</p>
-<h1>Work on Uplumo. <em>From anywhere.</em></h1>
-<p class="lead">Uplumo helps websites grow on Google and in AI answers. We are a small team, and every role is fully remote.</p>
+<h1>Work on Uplumo. <em>From anywhere in India.</em></h1>
+<p class="lead">Uplumo helps websites grow on Google and in AI answers. We are a small team, every role is fully remote, and we hire people who live in India.</p>
 <div class="prose">
+<h2>About Uplumo</h2>
+<p>Uplumo is an SEO and AI search platform for website owners and agencies. Customers use it to audit their sites, track rankings and see whether ChatGPT, Gemini, Perplexity and Google AI Overviews mention them. Agencies build white-label reports for their clients, and site owners fix page titles and descriptions straight from Uplumo. Our customers are in many countries; the team works from India.</p>
 <h2>How we work</h2>
 <ul>
-<li><strong>Remote only.</strong> There is no office. Work from any country, with a few hours a day that overlap with the rest of the team.</li>
+<li><strong>Remote, in India.</strong> There is no office. Work from any city in India, in Indian Standard Time.</li>
 <li><strong>Written first.</strong> We decide in writing and keep meetings short.</li>
 <li><strong>Real ownership.</strong> You own a whole area, from the first idea to the result a customer sees.</li>
+<li><strong>Pay you can see.</strong> Every role shows its pay in Indian rupees: a yearly salary, or a monthly stipend for the internship.</li>
 </ul>
 <h2>Open roles</h2>
-<p>Pay is in Indian rupees and shown on each role: a yearly salary, or a monthly stipend for the internship. Click a role to read it. To apply, email us with the role in the subject line. Send a short note on why the role fits you, and a link to work you are proud of: a CV, portfolio, GitHub profile, articles or deals you closed.</p>
+<p>Click a role to read the full description. When one fits, apply with the form at the end of this page.</p>
+{{range .Roles}}
+<h3>{{.Team.Name}}</h3>
+{{range .Roles}}
+<details class="job" data-job="{{.Team.ID}}" id="role-{{.Slug}}">
+<summary class="job-title">{{.Title}}</summary>
+<p class="job-meta">{{.Team.Name}} · Remote, India · {{.Terms}} · {{.Pay}}</p>
+<p>{{.Summary}}</p>
+<h4>What you will do</h4>
+<ul>{{range .Do}}<li>{{.}}</li>{{end}}</ul>
+<h4>Your first 90 days</h4>
+<ul>{{range .First90}}<li>{{.}}</li>{{end}}</ul>
+<h4>What you need</h4>
+<ul>{{range .Must}}<li>{{.}}</li>{{end}}</ul>
+{{if .Nice}}<h4>Nice to have</h4>
+<ul>{{range .Nice}}<li>{{.}}</li>{{end}}</ul>{{end}}
+<p><a class="btn btn-md" href="#apply" data-apply-role="{{.Slug}}">Apply for this role</a></p>
+</details>
+{{end}}
+{{end}}
+<h2>What happens after you apply</h2>
+<ol>
+<li>A person on the team reads every application and CV.</li>
+<li>If your experience fits the role, we email you to arrange a call.</li>
+</ol>
 
-<h3>Sales</h3>
-<details class="job" data-job="sales">
-<summary class="job-title">Account Executive, SEO agencies</summary>
-<p class="job-meta">Sales · Remote · Full-time · ₹3–4 lakh a year</p>
-<p>Win SEO agencies, freelancers and consultants as Uplumo customers, from the first call to a paid plan.</p>
-<ul>
-<li>Run demos built around the prospect's own website and clients.</li>
-<li>Own your pipeline, follow-ups and forecast.</li>
-<li>Bring what customers ask for back to the product team.</li>
-<li>You have sold software or SEO services before and understand how agencies buy.</li>
-</ul>
-<p><a href="mailto:{{.Support}}?subject=Application%3A%20Account%20Executive">Apply for this role</a></p>
-</details>
-<details class="job" data-job="sales">
-<summary class="job-title">Sales Development Representative</summary>
-<p class="job-meta">Sales · Remote · Full-time · ₹3–4 lakh a year</p>
-<p>Start conversations with agencies and website owners who need better search and AI visibility.</p>
-<ul>
-<li>Research prospects and write outreach that is specific to each one.</li>
-<li>Book qualified calls for the Account Executive.</li>
-<li>Test new channels and messages, and keep what works.</li>
-<li>You write clearly, enjoy talking to people and can take a no.</li>
-</ul>
-<p><a href="mailto:{{.Support}}?subject=Application%3A%20Sales%20Development%20Representative">Apply for this role</a></p>
-</details>
-<details class="job" data-job="sales">
-<summary class="job-title">Partnerships Manager, agencies and resellers</summary>
-<p class="job-meta">Sales · Remote · Full-time · ₹3–4 lakh a year</p>
-<p>Build the partnerships that bring Uplumo to many customers at once: agencies, consultants and communities.</p>
-<ul>
-<li>Find, sign and grow partners who serve website owners.</li>
-<li>Set up joint offers, webinars and referral programmes.</li>
-<li>Track what each partner brings in.</li>
-<li>You have built partner or channel programmes for a software product.</li>
-</ul>
-<p><a href="mailto:{{.Support}}?subject=Application%3A%20Partnerships%20Manager">Apply for this role</a></p>
-</details>
-
-<details class="job" data-job="sales">
-<summary class="job-title">Customer Success Manager</summary>
-<p class="job-meta">Sales · Remote · Full-time · ₹3–4 lakh a year</p>
-<p>Help new customers get real results from Uplumo, so they stay and upgrade.</p>
-<ul>
-<li>Onboard new workspaces and set up their first website, reports and tracking.</li>
-<li>Answer customer questions by email and on calls, clearly and quickly.</li>
-<li>Spot accounts that are stuck and help them before they leave.</li>
-<li>You have supported customers of a software product and like solving problems.</li>
-</ul>
-<p><a href="mailto:{{.Support}}?subject=Application%3A%20Customer%20Success%20Manager">Apply for this role</a></p>
-</details>
-
-<h3>Marketing</h3>
-<details class="job" data-job="marketing">
-<summary class="job-title">Content Marketer, SEO and AI search</summary>
-<p class="job-meta">Marketing · Remote · Full-time · ₹2–3 lakh a year</p>
-<p>Write the guides, comparisons and research that teach people how search and AI answers work, and bring them to Uplumo.</p>
-<ul>
-<li>Plan and write articles based on real data and real searches.</li>
-<li>Turn product features into clear, practical tutorials.</li>
-<li>Measure which pieces bring visitors and sign-ups.</li>
-<li>You have published SEO content that ranked, and you can show it.</li>
-</ul>
-<p><a href="mailto:{{.Support}}?subject=Application%3A%20Content%20Marketer">Apply for this role</a></p>
-</details>
-<details class="job" data-job="marketing">
-<summary class="job-title">SEO Specialist</summary>
-<p class="job-meta">Marketing · Remote · Full-time · ₹2–3 lakh a year</p>
-<p>Grow uplumo.com's own traffic from Google and AI assistants, using Uplumo itself.</p>
-<ul>
-<li>Own keyword research, technical SEO and internal linking for our site.</li>
-<li>Work with the content marketer on what to write next.</li>
-<li>Tell the product team what an SEO professional needs from the tool.</li>
-<li>You have grown organic traffic for a website and can explain how.</li>
-</ul>
-<p><a href="mailto:{{.Support}}?subject=Application%3A%20SEO%20Specialist">Apply for this role</a></p>
-</details>
-<details class="job" data-job="marketing">
-<summary class="job-title">Growth Marketer</summary>
-<p class="job-meta">Marketing · Remote · Full-time · ₹2–3 lakh a year</p>
-<p>Find the channels that bring paying customers, and grow them.</p>
-<ul>
-<li>Run paid and organic experiments across search, social and email.</li>
-<li>Improve sign-up and upgrade rates with landing page and email tests.</li>
-<li>Report cost per customer by channel, honestly.</li>
-<li>You have grown a software or online product and know your numbers.</li>
-</ul>
-<p><a href="mailto:{{.Support}}?subject=Application%3A%20Growth%20Marketer">Apply for this role</a></p>
-</details>
-<details class="job" data-job="marketing">
-<summary class="job-title">Social Media and Video Marketer</summary>
-<p class="job-meta">Marketing · Remote · Full-time · ₹2–3 lakh a year</p>
-<p>Show what Uplumo finds on real websites, in short videos and posts people want to share.</p>
-<ul>
-<li>Plan, record and edit short videos and product walkthroughs.</li>
-<li>Run Uplumo's accounts on LinkedIn, YouTube, X and other networks.</li>
-<li>Build a community of SEO professionals and website owners.</li>
-<li>You have grown an audience and can show the work.</li>
-</ul>
-<p><a href="mailto:{{.Support}}?subject=Application%3A%20Social%20Media%20and%20Video%20Marketer">Apply for this role</a></p>
-</details>
-
-<h3>Engineering</h3>
-<details class="job" data-job="engineering">
-<summary class="job-title">Full-Stack Engineer, Go and React</summary>
-<p class="job-meta">Engineering · Remote · Full-time · ₹4–7 lakh a year</p>
-<p>Build features end to end: the Go API, the Postgres tables and the React screens customers use every day.</p>
-<ul>
-<li>Ship complete features, with tests, from the database to the screen.</li>
-<li>Work with search data providers, Google APIs and AI models.</li>
-<li>Keep every paid data lookup counted, cached and tested.</li>
-<li>You have shipped production web apps; Go, TypeScript and React experience helps.</li>
-</ul>
-<p><a href="mailto:{{.Support}}?subject=Application%3A%20Full-Stack%20Engineer">Apply for this role</a></p>
-</details>
-<details class="job" data-job="engineering">
-<summary class="job-title">Senior Software Engineer</summary>
-<p class="job-meta">Engineering · Remote · Full-time · ₹4–7 lakh a year</p>
-<p>Own Uplumo's core systems: data pipelines, billing, crawling and the AI analyst, and the standards the rest of the code follows.</p>
-<ul>
-<li>Design systems that stay correct when money, credits and outside providers are involved.</li>
-<li>Lead on reliability, security and performance.</li>
-<li>Review code and help other engineers grow.</li>
-<li>You have years of experience running production systems, ideally in Go and PostgreSQL.</li>
-</ul>
-<p><a href="mailto:{{.Support}}?subject=Application%3A%20Senior%20Software%20Engineer">Apply for this role</a></p>
-</details>
-
-<details class="job" data-job="engineering">
-<summary class="job-title">Golang Developer</summary>
-<p class="job-meta">Engineering · Remote · Full-time · ₹4–7 lakh a year</p>
-<p>Build Uplumo's backend in Go: APIs, background jobs and the connections to Google and search data providers.</p>
-<ul>
-<li>Write clear, tested Go with the standard library first.</li>
-<li>Work with PostgreSQL and Redis using plain SQL.</li>
-<li>Put a timeout, a limit and a test on every outside call.</li>
-<li>You have built and run production services in Go.</li>
-</ul>
-<p><a href="mailto:{{.Support}}?subject=Application%3A%20Golang%20Developer">Apply for this role</a></p>
-</details>
-<details class="job" data-job="engineering">
-<summary class="job-title">Rust Developer</summary>
-<p class="job-meta">Engineering · Remote · Full-time · ₹4–7 lakh a year</p>
-<p>Build the fast, low-cost parts of Uplumo: crawling, HTML parsing and page analysis at scale.</p>
-<ul>
-<li>Write high-performance Rust services and libraries.</li>
-<li>Make site audits faster and cheaper to run.</li>
-<li>Measure memory and speed, and prove each improvement.</li>
-<li>You have shipped Rust in production.</li>
-</ul>
-<p><a href="mailto:{{.Support}}?subject=Application%3A%20Rust%20Developer">Apply for this role</a></p>
-</details>
-<details class="job" data-job="engineering">
-<summary class="job-title">Data Engineer</summary>
-<p class="job-meta">Engineering · Remote · Full-time · ₹4–7 lakh a year</p>
-<p>Build the pipelines that turn Search Console, analytics and search data into insights customers can trust.</p>
-<ul>
-<li>Design tables, jobs and pipelines in PostgreSQL.</li>
-<li>Keep data correct, deduplicated and cached so nothing is bought twice.</li>
-<li>Build the numbers behind reports and trends.</li>
-<li>At least 2 years of experience as a data engineer.</li>
-</ul>
-<p><a href="mailto:{{.Support}}?subject=Application%3A%20Data%20Engineer">Apply for this role</a></p>
-</details>
-<details class="job" data-job="engineering">
-<summary class="job-title">AI Agent Developer</summary>
-<p class="job-meta">Engineering · Remote · Full-time · ₹4–7 lakh a year</p>
-<p>Build GrowMy, Uplumo's AI SEO analyst: agents that read a site's data, find what to fix and explain why.</p>
-<ul>
-<li>Design agent tools, prompts and evaluations.</li>
-<li>Keep every model call counted, capped and tested.</li>
-<li>Make answers grounded in the customer's own data.</li>
-<li>At least 5 years of software experience, including work with LLMs and agents.</li>
-</ul>
-<p><a href="mailto:{{.Support}}?subject=Application%3A%20AI%20Agent%20Developer">Apply for this role</a></p>
-</details>
-<details class="job" data-job="engineering">
-<summary class="job-title">Forward Deployed Engineer</summary>
-<p class="job-meta">Engineering · Remote · Full-time · ₹6–7 lakh a year</p>
-<p>Work directly with customers and agencies to connect Uplumo to their websites and workflows, and turn what you learn into product.</p>
-<ul>
-<li>Set up integrations with customer sites and platforms such as Webflow, Wix and Shopify.</li>
-<li>Solve customer problems in code, then make the fix work for everyone.</li>
-<li>Bring clear feedback from customers to the engineering team.</li>
-<li>You write production code and enjoy working with customers.</li>
-</ul>
-<p><a href="mailto:{{.Support}}?subject=Application%3A%20Forward%20Deployed%20Engineer">Apply for this role</a></p>
-</details>
-<details class="job" data-job="engineering">
-<summary class="job-title">Security Engineer</summary>
-<p class="job-meta">Engineering · Remote · Full-time · ₹4–7 lakh a year</p>
-<p>Keep customer data, payments and accounts safe.</p>
-<ul>
-<li>Review code, access and infrastructure for security issues.</li>
-<li>Own authentication, secrets handling and data separation between workspaces.</li>
-<li>Run security tests and respond to incidents.</li>
-<li>You have worked in application or cloud security.</li>
-</ul>
-<p><a href="mailto:{{.Support}}?subject=Application%3A%20Security%20Engineer">Apply for this role</a></p>
-</details>
-<details class="job" data-job="engineering">
-<summary class="job-title">DevOps and Site Reliability Engineer</summary>
-<p class="job-meta">Engineering · Remote · Full-time · ₹4–7 lakh a year</p>
-<p>Keep Uplumo fast, online and cheap to run.</p>
-<ul>
-<li>Own deploys, monitoring, alerts and backups.</li>
-<li>Improve CI so every change is checked before it ships.</li>
-<li>Find and fix slow or costly parts of the system.</li>
-<li>You have run production systems in the cloud.</li>
-</ul>
-<p><a href="mailto:{{.Support}}?subject=Application%3A%20DevOps%20and%20Site%20Reliability%20Engineer">Apply for this role</a></p>
-</details>
-<details class="job" data-job="engineering">
-<summary class="job-title">Frontend Engineer, React</summary>
-<p class="job-meta">Engineering · Remote · Full-time · ₹4–7 lakh a year</p>
-<p>Build the screens customers use every day, so every chart and card shows something useful.</p>
-<ul>
-<li>Build with React, TypeScript, TanStack Query and Router.</li>
-<li>Make pages fast, accessible and clear on phones.</li>
-<li>Write tests for every screen you build.</li>
-<li>You have shipped production React apps.</li>
-</ul>
-<p><a href="mailto:{{.Support}}?subject=Application%3A%20Frontend%20Engineer">Apply for this role</a></p>
-</details>
-<details class="job" data-job="engineering">
-<summary class="job-title">QA Automation Engineer</summary>
-<p class="job-meta">Engineering · Remote · Full-time · ₹4–7 lakh a year</p>
-<p>Make sure every release works and never charges a customer wrongly.</p>
-<ul>
-<li>Write automated tests for the API and the browser.</li>
-<li>Test the paths that touch money: credits, billing and paid data.</li>
-<li>Find bugs before customers do, and help fix them.</li>
-<li>You have built automated test suites for web apps.</li>
-</ul>
-<p><a href="mailto:{{.Support}}?subject=Application%3A%20QA%20Automation%20Engineer">Apply for this role</a></p>
-</details>
-
-<h3>Internship</h3>
-<details class="job" data-job="internship">
-<summary class="job-title">SEO and Marketing Intern</summary>
-<p class="job-meta">Internship · Remote · 6 months · ₹25,000 a month stipend</p>
-<p>Learn SEO and AI search by doing it, alongside the marketing team.</p>
-<ul>
-<li>Research keywords and competitors with Uplumo.</li>
-<li>Help write and update articles, and check our pages for issues.</li>
-<li>Help with social posts and outreach.</li>
-<li>No experience needed: curiosity and clear writing matter most.</li>
-</ul>
-<p><a href="mailto:{{.Support}}?subject=Application%3A%20SEO%20and%20Marketing%20Intern">Apply for this role</a></p>
-</details>
-
-<h2>Do not see your role?</h2>
-<p>Email <a href="mailto:{{.Support}}?subject=Application%3A%20Open">{{.Support}}</a> and tell us what you would do at Uplumo.</p>
+<h2 id="apply">Apply</h2>
+<p>Fill in the form and attach your CV as a PDF. Do not see your role? Choose "Open application" and tell us what you would do at Uplumo.</p>
+<form id="apply-form" class="apply-form" action="/api/v1/careers/applications" method="post" enctype="multipart/form-data" novalidate>
+<label>Role
+<select name="role" required>
+<option value="">Choose a role</option>
+{{range .Roles}}<optgroup label="{{.Team.Name}}">{{range .Roles}}<option value="{{.Slug}}">{{.Title}}</option>{{end}}</optgroup>{{end}}
+<option value="{{.OpenApplication}}">Open application</option>
+</select>
+</label>
+<label>Full name<input name="name" autocomplete="name" maxlength="100" required></label>
+<label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+<label>Phone<input name="phone" type="tel" autocomplete="tel" maxlength="30" required></label>
+<label>City<input name="city" autocomplete="address-level2" maxlength="100" required></label>
+<label>Years of experience<input name="experience" type="number" min="0" max="50" step="1" inputmode="numeric" required></label>
+<label class="wide">Links to your work <span>(optional: LinkedIn, GitHub, portfolio, articles; one per line)</span><textarea name="links" rows="3" maxlength="500"></textarea></label>
+<label class="wide">Why does this role fit you?<textarea name="note" rows="6" minlength="20" maxlength="3000" required></textarea></label>
+<label class="wide">CV <span>(PDF, up to 5 MB)</span><input name="cv" type="file" accept="application/pdf,.pdf" required></label>
+<label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+<p class="wide apply-note">We use these details only to consider you for roles at Uplumo. To have your application deleted, email <a href="mailto:{{.Support}}">{{.Support}}</a>.</p>
+<p class="wide apply-status" role="status" aria-live="polite" hidden></p>
+<p class="wide"><button class="btn" type="submit">Send application</button></p>
+</form>
 </div>
 </div>
+<script defer src="{{asset "careers.js"}}"></script>
 {{template "footer" .}}
