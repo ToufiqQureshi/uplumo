@@ -1135,6 +1135,7 @@ func TestTermsStateTheReferralProgramFromTheCatalog(t *testing.T) {
 		"For 6 months from the referred workspace's first payment",
 		"available 7 business days", "within 60 days",
 		"reaches $50 (dollar wallet) or ₹4,000 (rupee wallet)",
+		"We pay by hand within 14 days of the request",
 	} {
 		if !strings.Contains(terms, want) {
 			t.Errorf("terms lack %q", want)

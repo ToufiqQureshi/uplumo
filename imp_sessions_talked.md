@@ -48,7 +48,7 @@ customer data.
   the plan is active (14 Dec).
 - Referral program: 30% Pro/Business, 15% GrowMy, 6 months from the first
   payment, 7 business days hold, withdraw from $50 / ₹4,000, paid by hand
-  (21 Dec). Values in `plans/catalog.go`.
+  payout within 14 days of the request (21 Dec). Values in `plans/catalog.go`.
 
 **Product**
 
@@ -106,7 +106,7 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 
 ## Recent sessions
 
-- 21 Dec 2026 (referral program): Owner: "refferal page bana na dashboard me… plan based monthly earning". Decided: 30% on Pro and Business, 15% on GrowMy only (no other add-ons, nothing on Basic); for 6 months from the referred customer's **first payment**; sign-ups earn nothing ("referal users paid karenge to hi fayeda hai"); customer leaves, earning stops there; commission visible as pending at once ("warna user panic hojayega"), withdrawable after 7 business days; minimum withdrawal $50 and ₹4,000 (own number, not a conversion); payout by hand. Asked for a Google blog and legal pages too. Shipped Refer & earn page, staff Payouts tab, blog `seo-affiliate-program` (140/mo US, KD 22) and a Referral program section in Terms + Privacy (link cookie `uplumo_ref`, 60 days, last click). Open: confirm the Terms wording I added (no brand bidding, no spam, we may cancel fraud), how fast payouts are promised (Terms say "by hand", no deadline), and whether a referrer must accept extra affiliate terms.
+- 21 Dec 2026 (referral program): Owner: "refferal page bana na dashboard me… plan based monthly earning". Decided: 30% on Pro and Business, 15% on GrowMy only (no other add-ons, nothing on Basic); for 6 months from the referred customer's **first payment**; sign-ups earn nothing ("referal users paid karenge to hi fayeda hai"); customer leaves, earning stops there; commission visible as pending at once ("warna user panic hojayega"), withdrawable after 7 business days; minimum withdrawal $50 and ₹4,000 (own number, not a conversion); payout by hand. Asked for a Google blog and legal pages too. Shipped Refer & earn page, staff Payouts tab, blog `seo-affiliate-program` (140/mo US, KD 22) and a Referral program section in Terms + Privacy (link cookie `uplumo_ref`, 60 days, last click). Owner then said "haan terms theek hai, 14 din likh do and also merge it": Terms rules approved, payouts promised within 14 days (`plans.ReferralPayoutDays`), merged (#500).
 
 - 19 Dec 2026 (careers apply form): Owner: "apply karne se gmail kyu khulta hai… hamare hi page se name cv sab details bhar na chahiye… kon apply kia sab staff console me dikhna chahiye". Hiring stays **India only** for now. Asked for proper JDs (web-researched) and CV in the smallest format: PDF only, 5 MB. Built an on-page apply form, `go_job_applications` (CV in Postgres) and a staff console Careers tab (status, CV download, delete); full JDs for all 20 roles in `backend/internal/careers/roles.go`. No email alert for new applications (staff console only). Open: email alert on a new application, Google JobPosting markup, interview steps to show on the page.
 

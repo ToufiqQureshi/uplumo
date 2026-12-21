@@ -9,5 +9,5 @@
 4. Each commission shows as **pending** with its release date, then moves to
    **available** after 7 business days. A refund cancels it.
 5. Once a wallet holds the minimum ($50 or ₹4,000), the owner types where to
-   send the money and clicks **Withdraw**. Uplumo pays by hand and the
+   send the money and clicks **Withdraw**. Uplumo pays by hand within 14 days and the
    withdrawal shows as **Paid**.

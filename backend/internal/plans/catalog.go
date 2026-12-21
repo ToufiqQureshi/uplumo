@@ -353,6 +353,9 @@ const (
 	ReferralHoldBusinessDays = 7
 	// ReferralLinkDays is how long a click on a referral link counts.
 	ReferralLinkDays = 60
+	// ReferralPayoutDays is how soon staff pay a withdrawal after the
+	// request (owner, 21 Dec 2026), as the terms promise.
+	ReferralPayoutDays = 14
 )
 
 // referralRates is each item's share in basis points (3000 = 30%).

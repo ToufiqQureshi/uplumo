@@ -1049,12 +1049,13 @@ func jsonLD(origin, description string, plans []Plan, currency string, extra ...
 // ReferralTerms is the referral program as the terms page states it, read
 // from the plan catalog so the page and the payouts cannot disagree.
 type ReferralTerms struct {
-	Rates    []ReferralRate
-	Months   int
-	HoldDays int
-	LinkDays int
-	MinUSD   string
-	MinINR   string
+	Rates      []ReferralRate
+	Months     int
+	HoldDays   int
+	LinkDays   int
+	PayoutDays int
+	MinUSD     string
+	MinINR     string
 }
 
 // ReferralRate is one item that earns and its share.
@@ -1062,7 +1063,7 @@ type ReferralRate struct{ Name, Percent string }
 
 func referralTerms() ReferralTerms {
 	t := ReferralTerms{
-		Months: planCatalog.ReferralMonths, HoldDays: planCatalog.ReferralHoldBusinessDays, LinkDays: planCatalog.ReferralLinkDays,
+		Months: planCatalog.ReferralMonths, HoldDays: planCatalog.ReferralHoldBusinessDays, LinkDays: planCatalog.ReferralLinkDays, PayoutDays: planCatalog.ReferralPayoutDays,
 		MinUSD: formatMoney(planCatalog.ReferralMinWithdrawal(planCatalog.USD), planCatalog.USD),
 		MinINR: formatMoney(planCatalog.ReferralMinWithdrawal(planCatalog.INR), planCatalog.INR),
 	}

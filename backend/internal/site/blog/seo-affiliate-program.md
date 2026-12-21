@@ -80,7 +80,7 @@ To put numbers on it, open [Uplumo pricing](https://uplumo.com/pricing), take th
 
 Each commission appears in your wallet straight away as **pending**, with the date it will be released. Seven business days (Monday to Friday) after the payment, it moves to **available**. The hold covers refunds: if the customer is refunded in that time, the commission is cancelled. A refund after release takes the commission back from your balance.
 
-When your available balance reaches the minimum withdrawal shown on the wallet, the workspace owner can ask for it. You tell us where to send it (for example a UPI ID or bank account for rupees, or a PayPal or Wise address for dollars), and the Uplumo team pays it by hand and marks it paid. One withdrawal per wallet can be open at a time.
+When your available balance reaches the minimum withdrawal shown on the wallet, the workspace owner can ask for it. You tell us where to send it (for example a UPI ID or bank account for rupees, or a PayPal or Wise address for dollars), and the Uplumo team pays it by hand within 14 days and marks it paid. One withdrawal per wallet can be open at a time.
 
 ## Who the program suits
 
