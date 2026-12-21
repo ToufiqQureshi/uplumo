@@ -162,5 +162,7 @@ Agencies and freelancers win trust when they can answer three questions clearly:
 
 Start with one client's real questions and see whether the workflow makes your next report more useful.
 
+If you recommend Uplumo to clients or peers, the [Uplumo SEO affiliate program](/blog/seo-affiliate-program) pays you a share of what they pay.
+
 [Start free with Uplumo](https://uplumo.com/sign-up) · [Compare current plans](https://uplumo.com/pricing)
 

@@ -1124,3 +1124,24 @@ func TestCareersListsRemoteRoles(t *testing.T) {
 		t.Error("footer does not link the careers page")
 	}
 }
+
+// The terms state the referral program from the plan catalog, so the page
+// cannot promise a rate or a minimum the payouts do not use.
+func TestTermsStateTheReferralProgramFromTheCatalog(t *testing.T) {
+	s := newSite(t, &url.URL{Scheme: "https", Host: "uplumo.com"})
+	terms := get(s.ServeInfo, "/terms", nil).Body.String()
+	for _, want := range []string{
+		"Business plan, 30%; Pro plan, 30%; GrowMy, AI SEO analyst (30 days), 15%;",
+		"For 6 months from the referred workspace's first payment",
+		"available 7 business days", "within 60 days",
+		"reaches $50 (dollar wallet) or ₹4,000 (rupee wallet)",
+		"We pay by hand within 14 days of the request",
+	} {
+		if !strings.Contains(terms, want) {
+			t.Errorf("terms lack %q", want)
+		}
+	}
+	if privacy := get(s.ServeInfo, "/privacy", nil).Body.String(); !strings.Contains(privacy, "<code>uplumo_ref</code> keeps the referrer's code for up to 60 days") {
+		t.Error("privacy policy does not name the referral cookie")
+	}
+}

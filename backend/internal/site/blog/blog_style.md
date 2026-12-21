@@ -20,6 +20,7 @@ Current clusters (keep new posts inside one and link them):
 | Rankings | `how-to-check-google-keyword-rankings` | `best-rank-tracking-tools`, `keyword-cannibalization`, `competitor-keyword-analysis` |
 | Client reporting | `how-to-create-white-label-seo-report` | `white-label-seo-reporting-tools`, `seo-report-template`, `seo-kpis` |
 | Measurement | `how-to-track-competitors-in-ai-search` | `chatgpt-recommends-competitors-not-my-business`, `chatgpt-traffic-google-analytics`, `why-website-not-ranking-google` |
+| Partners | `seo-affiliate-program` | linked from `seo-aeo-tool-for-agencies-freelancers`, `how-to-create-white-label-seo-report` |
 
 ## 2. Front matter
 

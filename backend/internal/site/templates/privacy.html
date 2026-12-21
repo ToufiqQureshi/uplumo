@@ -18,6 +18,7 @@
 <li><strong>Usage.</strong> Which features you use and errors you run into, so we can fix and improve the product. You can opt out of product analytics by writing to us.</li>
 <li><strong>Sign-in records.</strong> Your IP address and browser type for each session, to keep accounts secure.</li>
 <li><strong>Messages.</strong> What you write to us by email.</li>
+<li><strong>Referral program.</strong> If you share a referral link: which workspaces you referred, the commissions their payments earned (we do not show you who they are), and the payout details you give us when you withdraw. If you arrive through someone's link: that your workspace was referred by theirs.</li>
 </ul>
 
 <h2>2. Google account data</h2>
@@ -41,7 +42,7 @@
 <p>The tracker honors Do Not Track and Global Privacy Control and does not send events to advertising platforms. Site owners control installation, visitor disclosures and any required consent. Calling <code>window.uplumoConsent(false)</code> stops future collection and clears Uplumo's browser/session identifiers on that origin; it does not delete earlier stored history. No banner or content is injected into the website.</p>
 
 <h2>4. Cookies</h2>
-<p>We use cookies to keep you signed in and protect sign-in forms. On uplumo.com, Google Analytics 4 may also use first-party analytics cookies to measure visits, traffic sources and named button clicks. Google advertising signals and advertising personalization are disabled in this integration. Uplumo's own tracker uses short tab-scoped sessions rather than cookies. These website trackers do not load when your browser sends Do Not Track or Global Privacy Control, or on authentication-link pages.</p>
+<p>We use cookies to keep you signed in and protect sign-in forms. If you open a referral link, a cookie named <code>uplumo_ref</code> keeps the referrer's code for up to {{.Referral.LinkDays}} days, until your workspace is linked to them; it holds nothing else. On uplumo.com, Google Analytics 4 may also use first-party analytics cookies to measure visits, traffic sources and named button clicks. Google advertising signals and advertising personalization are disabled in this integration. Uplumo's own tracker uses short tab-scoped sessions rather than cookies. These website trackers do not load when your browser sends Do Not Track or Global Privacy Control, or on authentication-link pages.</p>
 
 <h2>5. Why we use your data</h2>
 <ul>

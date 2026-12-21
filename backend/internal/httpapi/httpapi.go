@@ -51,6 +51,7 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/projectcontext"
 	"github.com/toufiqqureshi/uplumo/backend/internal/projects"
 	"github.com/toufiqqureshi/uplumo/backend/internal/ranktracking"
+	"github.com/toufiqqureshi/uplumo/backend/internal/referrals"
 	"github.com/toufiqqureshi/uplumo/backend/internal/reports"
 	"github.com/toufiqqureshi/uplumo/backend/internal/site"
 	"github.com/toufiqqureshi/uplumo/backend/internal/sitefix"
@@ -179,6 +180,8 @@ type Deps struct {
 	Staff *staff.Deps
 	// Support saves customer problem reports; nil answers 503.
 	Support *support.Service
+	// Referrals is the referral program; nil leaves its routes out.
+	Referrals *referrals.Service
 	// Careers saves job applications from the careers page; nil leaves its
 	// routes unmounted. CareersLimiter caps applications per network.
 	Careers        *careers.Service
@@ -473,6 +476,7 @@ func NewHandler(d Deps) http.Handler {
 		staff.Mount(mux, staffDeps)
 	}
 	support.Mount(mux, support.Deps{Logger: d.Logger, Service: d.Support, WithSession: withSession, IsStaff: isStaff})
+	referrals.Mount(mux, referrals.Deps{Logger: d.Logger, Service: d.Referrals, WithSession: withSession, IsStaff: isStaff, Secure: d.PublicURL != nil && d.PublicURL.Scheme == "https"})
 	if d.Careers != nil && d.CareersLimiter != nil {
 		careers.Mount(mux, careers.Deps{
 			Service: d.Careers, Logger: d.Logger, WithSession: withSession, IsStaff: isStaff, Limiter: d.CareersLimiter,
@@ -547,7 +551,7 @@ func NewHandler(d Deps) http.Handler {
 
 	mux.Handle("/", app)
 
-	return httpx.RequestLogging(d.Logger)(httpx.Recover(d.Logger)(ads.DashboardHost(mux, app, d.Ads != nil)))
+	return httpx.RequestLogging(d.Logger)(httpx.Recover(d.Logger)(referrals.Capture(d.PublicURL != nil && d.PublicURL.Scheme == "https", ads.DashboardHost(mux, app, d.Ads != nil))))
 }
 
 // requireSession answers 401 unless the request carries a valid session,

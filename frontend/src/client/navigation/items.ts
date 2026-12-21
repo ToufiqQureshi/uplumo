@@ -9,6 +9,7 @@ import {
   Users,
   ClipboardCheck,
   CreditCard,
+  Gift,
   FileText,
   Globe,
   LayoutDashboard,
@@ -184,6 +185,11 @@ export const accountNavGroup: NavGroup = {
       label: "Billing",
       icon: CreditCard,
       link: linkOptions({ to: "/billing/plan" }),
+    },
+    {
+      label: "Refer & earn",
+      icon: Gift,
+      link: linkOptions({ to: "/referrals" }),
     },
     {
       label: "Bugs & Feedback",

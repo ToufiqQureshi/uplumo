@@ -8,6 +8,7 @@ package site
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
@@ -15,8 +16,10 @@ import (
 	"fmt"
 	"html/template"
 	"io/fs"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -38,7 +41,7 @@ const (
 	SupportEmail = "support@uplumo.com"
 	// policyUpdated is the date shown on the legal pages. Change it whenever
 	// their text changes.
-	policyUpdated = "7 December 2026"
+	policyUpdated = "21 December 2026"
 	// operatorName and operatorAddress are the legal name and postal address
 	// of whoever runs Uplumo, and supportPhone a support number. The legal
 	// and contact pages print each only when it is set. The owner asked for
@@ -138,6 +141,8 @@ type page struct {
 	AdsTiers []AdsTier
 	FAQ      []QA
 	JSONLD   any
+	// Referral is the referral program's rules for the terms page.
+	Referral ReferralTerms
 	// Posts is the blog index; Post is the post on a post page.
 	Posts []Post
 	Post  *Post
@@ -283,6 +288,7 @@ func build(publicURL *url.URL, blogFiles fs.FS, integrations Integrations, adsOn
 		OGImage: origin + ogImage, SignUp: signUpPath, ProductHunt: productHuntURL, Support: SupportEmail, Updated: policyUpdated,
 		Operator: operatorName, Address: operatorAddress, Phone: supportPhone,
 		Currency: planCatalog.INR, Plans: plans, Packs: packOffers(planCatalog.INR), Compare: comparison(planCatalog.INR),
+		Referral: referralTerms(),
 	}
 
 	posts, err := loadPosts(blogFiles)
@@ -469,7 +475,7 @@ var crawlerAgents = []string{
 // show nothing to a crawler but the app shell, so crawl budget goes to the
 // public pages instead. "$" ends a rule at the exact path.
 var privatePaths = []string{
-	"/api/", "/p/", "/projects", "/settings", "/billing", "/ai$", "/support",
+	"/api/", "/p/", "/projects", "/settings", "/billing", "/ai$", "/support", "/referrals",
 	"/onboarding", "/subscribe", "/oauth-consent", "/staff", "/accept-invitation",
 	"/verify-email", "/reset-password", "/forgot-password", "/auth-error",
 }
@@ -1038,4 +1044,33 @@ func jsonLD(origin, description string, plans []Plan, currency string, extra ...
 		}
 	}
 	return map[string]any{"@context": "https://schema.org", "@graph": graph}
+}
+
+// ReferralTerms is the referral program as the terms page states it, read
+// from the plan catalog so the page and the payouts cannot disagree.
+type ReferralTerms struct {
+	Rates      []ReferralRate
+	Months     int
+	HoldDays   int
+	LinkDays   int
+	PayoutDays int
+	MinUSD     string
+	MinINR     string
+}
+
+// ReferralRate is one item that earns and its share.
+type ReferralRate struct{ Name, Percent string }
+
+func referralTerms() ReferralTerms {
+	t := ReferralTerms{
+		Months: planCatalog.ReferralMonths, HoldDays: planCatalog.ReferralHoldBusinessDays, LinkDays: planCatalog.ReferralLinkDays, PayoutDays: planCatalog.ReferralPayoutDays,
+		MinUSD: formatMoney(planCatalog.ReferralMinWithdrawal(planCatalog.USD), planCatalog.USD),
+		MinINR: formatMoney(planCatalog.ReferralMinWithdrawal(planCatalog.INR), planCatalog.INR),
+	}
+	rates := planCatalog.ReferralRates()
+	items := slices.SortedFunc(maps.Keys(rates), func(a, b string) int { return cmp.Or(rates[b]-rates[a], strings.Compare(a, b)) })
+	for _, item := range items {
+		t.Rates = append(t.Rates, ReferralRate{Name: planCatalog.ItemName(item), Percent: strconv.Itoa(rates[item]/100) + "%"})
+	}
+	return t
 }
