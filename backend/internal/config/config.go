@@ -74,6 +74,8 @@ type Config struct {
 	LoopsAPIKey                  string
 	LoopsInvitationTemplateID    string
 	LoopsSupportReportTemplateID string
+	// LoopsSupportReplyTemplateID carries a staff reply to the customer.
+	LoopsSupportReplyTemplateID  string
 	LoopsMonthlyReportTemplateID string
 	// LoopsAnalystTemplateID is GrowMy's weekly brief email; without it GrowMy
 	// still previews briefs on screen but sends nothing.
@@ -293,6 +295,7 @@ func Load(getenv func(string) string) (Config, error) {
 		OpenRouterAPIKey:             openRouterKey,
 		LoopsAPIKey:                  strings.TrimSpace(getenv("LOOPS_API_KEY")),
 		LoopsSupportReportTemplateID: strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_SUPPORT_REPORT_ID")),
+		LoopsSupportReplyTemplateID:  strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_SUPPORT_REPLY_ID")),
 		LoopsMonthlyReportTemplateID: strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_MONTHLY_REPORT_ID")),
 		LoopsAnalystTemplateID:       strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_ANALYST_WEEKLY_ID")),
 		LoopsRifzaRenewTemplateID:    strings.TrimSpace(getenv("LOOPS_TRANSACTIONAL_RIFZA_RENEW_ID")),

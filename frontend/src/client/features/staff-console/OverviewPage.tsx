@@ -26,6 +26,11 @@ function moneyLine(values: Money[]) {
   return shown.map((v) => formatMoney(v.amount, v.currency)).join(" + ");
 }
 
+const dayFormat = new Intl.DateTimeFormat(undefined, {
+  day: "numeric",
+  month: "short",
+});
+
 export function OverviewPage() {
   const overview = useQuery(overviewQueryOptions());
   return (
@@ -100,7 +105,8 @@ export function OverviewPage() {
                   <BarChart
                     data={o.signupsByDay.map((d) => ({
                       ...d,
-                      label: d.day.slice(5),
+                      // "21 Dec", not "12-21".
+                      label: dayFormat.format(new Date(`${d.day}T00:00:00`)),
                     }))}
                     margin={{ top: 8, right: 8, bottom: 4, left: 0 }}
                   >

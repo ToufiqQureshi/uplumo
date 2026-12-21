@@ -57,6 +57,9 @@ type Service struct {
 	TemplateID  string
 	Mailer      Mailer
 	PublicURL   string
+	// ReplyTemplateID is the Loops email that carries a staff reply to the
+	// customer; empty keeps replies saved but unsent.
+	ReplyTemplateID string
 	// Secret signs screenshot links (ScreenshotURL); empty turns them off.
 	Secret []byte
 }

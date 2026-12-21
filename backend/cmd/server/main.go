@@ -423,6 +423,7 @@ func run(logger *slog.Logger) (err error) {
 	if cfg.LoopsAPIKey != "" && cfg.LoopsSupportReportTemplateID != "" {
 		supportSvc.Mailer = email.LoopsClient{APIKey: cfg.LoopsAPIKey}
 		supportSvc.TemplateID = cfg.LoopsSupportReportTemplateID
+		supportSvc.ReplyTemplateID = cfg.LoopsSupportReplyTemplateID
 		go supportSvc.RunNotifications(ctx, logger)
 	} else {
 		logger.Warn("support notifications not configured; reports remain saved pending LOOPS_TRANSACTIONAL_SUPPORT_REPORT_ID and LOOPS_API_KEY")

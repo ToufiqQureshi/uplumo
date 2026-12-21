@@ -47,7 +47,9 @@ export function ActivityPage() {
                     <TableCell className="whitespace-nowrap">
                       {dateTimeFormat.format(new Date(a.createdAt))}
                     </TableCell>
-                    <TableCell>{a.actorEmail || "—"}</TableCell>
+                    <TableCell>
+                      {a.actorEmail || "Deleted staff account"}
+                    </TableCell>
                     <TableCell>{labels[a.action] ?? a.action}</TableCell>
                     <TableCell>
                       {a.targetEmail ||

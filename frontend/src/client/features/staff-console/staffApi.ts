@@ -101,6 +101,16 @@ export const marketingQueryOptions = () =>
   staffQuery("marketing", "/api/v1/staff/marketing", marketingSchema);
 export const financeQueryOptions = () =>
   staffQuery("finance", "/api/v1/staff/finance", financeSchema);
+const supportReplySchema = z.object({
+  id: z.string(),
+  staffName: z.string(),
+  staffEmail: z.string(),
+  body: z.string(),
+  createdAt: z.string(),
+  sentAt: z.string().nullable(),
+  attempts: z.number(),
+});
+
 const supportReportSchema = z.object({
   id: z.string(),
   createdAt: z.string(),
@@ -115,8 +125,34 @@ const supportReportSchema = z.object({
   screenshotUrl: z.string(),
   notifiedAt: z.string().nullable(),
   emailAttempts: z.number(),
+  status: z.enum(["open", "closed"]),
+  closedAt: z.string().nullable(),
+  replies: z.array(supportReplySchema),
 });
 export type SupportReport = z.infer<typeof supportReportSchema>;
+export type SupportReply = z.infer<typeof supportReplySchema>;
+
+/** Saves a staff reply; the server emails it from support@uplumo.com. */
+export function sendSupportReply(
+  ticketId: string,
+  input: { body: string; idempotencyKey: string },
+) {
+  return apiRequest(
+    `/api/v1/staff/support/${encodeURIComponent(ticketId)}/replies`,
+    supportReplySchema,
+    "POST",
+    input,
+  );
+}
+
+export function setSupportStatus(ticketId: string, status: "open" | "closed") {
+  return apiRequest(
+    `/api/v1/staff/support/${encodeURIComponent(ticketId)}/status`,
+    z.object({ status: z.string() }),
+    "POST",
+    { status },
+  );
+}
 
 export const supportReportsQueryOptions = () =>
   staffQuery(

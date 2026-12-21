@@ -268,3 +268,27 @@ func TestOverviewLeavesOutALapsedSubscription(t *testing.T) {
 		}
 	}
 }
+
+// A plan the customer cancelled still pays until the period ends, but it will
+// not renew: it counts as paying and ending soon, never as recurring revenue.
+func TestOverviewLeavesACancelledPlanOutOfMRR(t *testing.T) {
+	db := pool(t)
+	user := seed(t, db)
+	s := Stats{DB: db}
+	before, err := s.Overview(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec(t, db, `INSERT INTO go_billing_subscriptions(organization_id,provider_subscription_id,plan,status,current_period_end,cancel_at_period_end,event_at)
+		VALUES($1,'sub-'||$1,'pro','active',now() + interval '3 days',true,now())`, user.OrganizationID)
+	after, err := s.Overview(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.PayingWorkspaces-before.PayingWorkspaces != 1 || after.EndingNext7-before.EndingNext7 != 1 {
+		t.Fatalf("paying +%d, ending +%d, want +1 each", after.PayingWorkspaces-before.PayingWorkspaces, after.EndingNext7-before.EndingNext7)
+	}
+	if after.MRR[0].Amount != before.MRR[0].Amount {
+		t.Fatalf("MRR %d -> %d, want unchanged", before.MRR[0].Amount, after.MRR[0].Amount)
+	}
+}

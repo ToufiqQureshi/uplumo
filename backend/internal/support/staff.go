@@ -41,6 +41,9 @@ type StaffReport struct {
 	ScreenshotURL    string     `json:"screenshotUrl"`
 	NotifiedAt       *time.Time `json:"notifiedAt"`
 	EmailAttempts    int        `json:"emailAttempts"`
+	Status           string     `json:"status"`
+	ClosedAt         *time.Time `json:"closedAt"`
+	Replies          []Reply    `json:"replies"`
 }
 
 // ScreenshotURL is a link to a report's screenshot that works until expires.
@@ -79,7 +82,7 @@ func (s *Service) SignedScreenshot(ctx context.Context, id, exp, sig string, now
 // whether the team email went out.
 func (s *Service) Recent(ctx context.Context, now time.Time) ([]StaffReport, error) {
 	rows, err := s.DB.Query(ctx, `SELECT r.id,r.created_at,r.kind,r.description,r.page_path,r.app_version,r.request_id,
-		COALESCE(u.email,''),r.organization_id,COALESCE(o.name,''),r.screenshot IS NOT NULL,r.notified_at,r.notification_attempts
+		COALESCE(u.email,''),r.organization_id,COALESCE(o.name,''),r.screenshot IS NOT NULL,r.notified_at,r.notification_attempts,r.status,r.closed_at
 		FROM go_support_reports r
 		LEFT JOIN "user" u ON u.id=r.user_id
 		LEFT JOIN organization o ON o.id=r.organization_id
@@ -93,13 +96,30 @@ func (s *Service) Recent(ctx context.Context, now time.Time) ([]StaffReport, err
 		var r StaffReport
 		var shot bool
 		if err := rows.Scan(&r.ID, &r.CreatedAt, &r.Kind, &r.Description, &r.PagePath, &r.AppVersion, &r.RequestID,
-			&r.ReporterEmail, &r.OrganizationID, &r.OrganizationName, &shot, &r.NotifiedAt, &r.EmailAttempts); err != nil {
+			&r.ReporterEmail, &r.OrganizationID, &r.OrganizationName, &shot, &r.NotifiedAt, &r.EmailAttempts, &r.Status, &r.ClosedAt); err != nil {
 			return nil, fmt.Errorf("read support report: %w", err)
 		}
 		if shot {
 			r.ScreenshotURL = s.ScreenshotURL(r.ID, now.Add(staffLinkTTL))
 		}
+		r.Replies = []Reply{}
 		out = append(out, r)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(out))
+	for i := range out {
+		ids[i] = out[i].ID
+	}
+	replies, err := s.replies(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		if r, ok := replies[out[i].ID]; ok {
+			out[i].Replies = r
+		}
+	}
+	return out, nil
 }
