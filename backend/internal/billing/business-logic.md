@@ -51,4 +51,5 @@ Pro customer saw 16,584 credits after their second payment.
 - Every captured payment that `recordPayment` stores also goes to
   `referrals.RecordCommission`, also on a redelivery, so a commission that
   failed to save is retried by the provider's next delivery and still counts
-  once (keyed by payment id). Rules: `backend/internal/referrals/business-logic.md`.
+  once (keyed by payment id). The Razorpay payment sync calls it for every
+  paid invoice it reads, stored before or not. Rules: `backend/internal/referrals/business-logic.md`.

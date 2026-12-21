@@ -144,9 +144,10 @@ func (s *Service) Claim(ctx context.Context, orgID, userID, rawCode string) (Cla
 	return Ignored, nil
 }
 
-// Execer is a pool or a transaction.
-type Execer interface {
-	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+// Beginner is a pool or a transaction (pgx nests a transaction as a
+// savepoint).
+type Beginner interface {
+	Begin(ctx context.Context) (pgx.Tx, error)
 }
 
 // RecordCommission gives the referrer of the paying workspace its share of a
@@ -155,12 +156,19 @@ type Execer interface {
 // came before the referral or after ReferralMonths from the workspace's first
 // payment, or the customer's plan payments already earned
 // ReferralPlanPayments times. It is safe to call again for the same payment.
-func RecordCommission(ctx context.Context, q Execer, paymentID, item string, paidAt time.Time) error {
+// A per-workspace lock makes concurrent payments of one customer count the
+// plan-payment cap one after another, so the cap cannot be passed.
+func RecordCommission(ctx context.Context, db Beginner, paymentID, item string, paidAt time.Time) error {
 	rate := plans.ReferralRateBPS(item)
 	if rate == 0 || paymentID == "" {
 		return nil
 	}
-	_, err := q.Exec(ctx, `INSERT INTO go_referral_commissions(payment_id, referrer_organization_id, referred_organization_id, rate_bps, available_at)
+	err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('referral-commission:' || organization_id, 0))
+			FROM go_billing_payments WHERE payment_id = $1`, paymentID); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO go_referral_commissions(payment_id, referrer_organization_id, referred_organization_id, rate_bps, available_at)
 		SELECT p.payment_id, r.referrer_organization_id, p.organization_id, $2, $3
 		FROM go_billing_payments p
 		JOIN go_referrals r ON r.referred_organization_id = p.organization_id
@@ -173,7 +181,9 @@ func RecordCommission(ctx context.Context, q Execer, paymentID, item string, pai
 		    JOIN go_billing_payments cp ON cp.payment_id = c.payment_id
 		    WHERE c.referred_organization_id = p.organization_id AND cp.kind = 'subscription') < $5)
 		ON CONFLICT (payment_id) DO NOTHING`,
-		paymentID, rate, AddBusinessDays(paidAt, plans.ReferralHoldBusinessDays), plans.ReferralMonths, plans.ReferralPlanPayments)
+			paymentID, rate, AddBusinessDays(paidAt, plans.ReferralHoldBusinessDays), plans.ReferralMonths, plans.ReferralPlanPayments)
+		return err
+	})
 	if err != nil {
 		return fmt.Errorf("record referral commission for payment %s: %w", paymentID, err)
 	}
