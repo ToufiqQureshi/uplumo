@@ -82,8 +82,9 @@ func (s Stats) Overview(ctx context.Context) (Overview, error) {
 		FROM organization o LEFT JOIN go_billing_subscriptions bs ON bs.organization_id = o.id GROUP BY 1 ORDER BY 2 DESC`); err != nil {
 		return o, err
 	}
-	// MRR is each active subscription at its catalog price in its own currency.
-	rows, err := s.DB.Query(ctx, `SELECT bs.plan, bs.currency, count(*) FROM go_billing_subscriptions bs WHERE bs.status = 'active' AND `+billing.PaidNowSQL("bs")+` GROUP BY 1, 2`)
+	// MRR is each active subscription that will renew, at its catalog price in
+	// its own currency; a plan cancelled at period end does not recur.
+	rows, err := s.DB.Query(ctx, `SELECT bs.plan, bs.currency, count(*) FROM go_billing_subscriptions bs WHERE bs.status = 'active' AND NOT bs.cancel_at_period_end AND `+billing.PaidNowSQL("bs")+` GROUP BY 1, 2`)
 	if err != nil {
 		return o, fmt.Errorf("mrr: %w", err)
 	}

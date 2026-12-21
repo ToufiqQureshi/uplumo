@@ -84,6 +84,9 @@ func (s *Service) RunNotifications(ctx context.Context, logger *slog.Logger) {
 		if _, err := s.NotifyPending(ctx); err != nil && ctx.Err() == nil {
 			logger.ErrorContext(ctx, "support notification failed", "err", err)
 		}
+		if _, err := s.SendPendingReplies(ctx); err != nil && ctx.Err() == nil {
+			logger.ErrorContext(ctx, "support reply failed", "err", err)
+		}
 		select {
 		case <-ctx.Done():
 			return

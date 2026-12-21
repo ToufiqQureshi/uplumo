@@ -4,7 +4,7 @@
 
 - `StaffLayout.tsx`: auth gate, staff check, tab navigation. Routes in `src/routes/staff/`.
 - `OverviewPage.tsx`, `SubscriptionsPage.tsx`, `MarketingPage.tsx`, `FinancePage.tsx`, `ActivityPage.tsx`: read-only views of `backend/internal/staff`.
-- `SupportPage.tsx`: every report sent from `/support`, with its screenshot (`backend/internal/support`).
+- `SupportPage.tsx`: the support desk. Every report sent from `/support` with its screenshot, Open / Closed / All filter, staff replies (emailed from support@uplumo.com, signed with the staff name and Team Uplumo), Close / Reopen (`backend/internal/support`).
 - `CareersPage.tsx`: every job application sent from `/careers`: candidate, role, note, links, CV download, status (new, shortlisted, rejected, hired) and delete (`backend/internal/careers`).
 - `CustomersPage.tsx` + `UserActionDialog.tsx`: user table, CSV export, Block / Unblock / Delete.
 - `staffApi.ts` (console contract, money formatting) and `customersApi.ts` (customer list, staff access).
