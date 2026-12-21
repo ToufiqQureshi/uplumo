@@ -14,9 +14,12 @@ credit use anywhere in the program.
    cookie is cleared on any answer but a server error.
 3. **Payment.** Razorpay `subscription.charged`, a Razorpay pack payment and a
    Paddle `transaction.completed` all end in `billing.recordPayment`, which
-   calls `RecordCommission` in the same transaction or pool. One SQL insert,
+   calls `RecordCommission` in the same transaction or pool. It takes a lock
+   on the referred workspace, then one SQL insert,
    `ON CONFLICT (payment_id) DO NOTHING`, so redeliveries count once and a
-   failed insert is retried by the provider's redelivery.
+   failed insert is retried by the provider's redelivery. The staff Razorpay
+   payment sync (`SyncSubscriptionPayments`) calls it too for every paid
+   invoice, so a charge whose webhook never came still earns, once.
 4. **Refund.** Razorpay and Paddle refunds raise
    `go_billing_payments.amount_refunded`; the commission is recomputed from it
    on every read.

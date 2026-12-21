@@ -11,7 +11,9 @@ Rules that protect money, written from `referrals.go`.
 - **Six months from the first payment.** A payment earns only if it is before
   `min(paid_at) + 6 months` of the referred workspace, and after the
   referral was made. At most `ReferralPlanPayments` (6) plan payments earn,
-  so a renewal charged a little early cannot pay a seventh month. Basic
+  so a renewal charged a little early cannot pay a seventh month. The count
+  and the insert run under a lock per referred workspace, so two charges
+  arriving at once cannot both take the sixth slot. Basic
   starts the clock but earns nothing.
 - **Stops when the customer stops.** No payment, no commission.
 - **One referrer, before paying.** `go_referrals` is keyed by the referred

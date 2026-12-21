@@ -29,10 +29,16 @@ type execer interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
 }
 
+// ledgerWriter is a pool or a transaction.
+type ledgerWriter interface {
+	execer
+	referrals.Beginner
+}
+
 // recordPayment adds one captured payment to the revenue ledger. The payment
 // id is the key, so webhook redeliveries and repeated syncs never count a
 // payment twice. Amounts are in the currency's subunits.
-func (r repository) recordPayment(ctx context.Context, q execer, paymentID, orgID, kind, item string, amount int64, currency string, paidAt time.Time, source string) error {
+func (r repository) recordPayment(ctx context.Context, q ledgerWriter, paymentID, orgID, kind, item string, amount int64, currency string, paidAt time.Time, source string) error {
 	if paymentID == "" || amount <= 0 {
 		return nil
 	}
@@ -154,6 +160,17 @@ func (s *Service) SyncSubscriptionPayments(ctx context.Context) (SyncResult, err
 				return result, fmt.Errorf("record invoice %s: %w", inv.ID, err)
 			}
 			result.Added += int(tag.RowsAffected())
+			// Also for an invoice already stored: a charge whose webhook
+			// never came earns its referral commission here, once, at the
+			// item and time the ledger holds.
+			var item string
+			var paidAt time.Time
+			if err := s.repo.db.QueryRow(ctx, `SELECT item, paid_at FROM go_billing_payments WHERE payment_id=$1`, inv.PaymentID).Scan(&item, &paidAt); err != nil {
+				return result, fmt.Errorf("read invoice %s payment: %w", inv.ID, err)
+			}
+			if err := referrals.RecordCommission(ctx, s.repo.db, inv.PaymentID, item, paidAt); err != nil {
+				return result, err
+			}
 		}
 	}
 	updated, err := s.syncRefunds(ctx)

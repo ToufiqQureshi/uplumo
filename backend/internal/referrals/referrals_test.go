@@ -16,6 +16,7 @@ import (
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/auth"
 	"github.com/toufiqqureshi/uplumo/backend/internal/database"
+	"github.com/toufiqqureshi/uplumo/backend/internal/plans"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/pgdb"
 )
 
@@ -279,6 +280,50 @@ func TestCommissionRatesWindowAndPlanPaymentCap(t *testing.T) {
 	}
 	if n := len(commissions(t, db, org)); n != len(got) {
 		t.Errorf("replay changed the commissions: %d, want %d", n, len(got))
+	}
+}
+
+// A plan payment recorded while another one's commission is not yet
+// committed waits for it, so the two cannot both pass the cap.
+func TestPlanPaymentCapHoldsUnderConcurrency(t *testing.T) {
+	db := pool(t)
+	s := &Service{DB: db}
+	t0 := time.Date(2026, 1, 5, 10, 0, 0, 0, time.UTC)
+	_, customer := referred(t, db, s, t0)
+	org := customer.OrganizationID
+	for i := range plans.ReferralPlanPayments - 1 {
+		pay(t, db, org, "subscription", "pro", 249900, "INR", t0.AddDate(0, 0, i))
+	}
+	ids := make([]string, 2)
+	for i := range ids {
+		ids[i] = "pay_" + rand.Text()
+		exec(t, db, `INSERT INTO go_billing_payments(payment_id,organization_id,kind,item,amount,currency,paid_at,source)
+			VALUES($1,$2,'subscription','pro',249900,'INR',$3,'webhook')`, ids[i], org, t0.AddDate(0, 1, i))
+	}
+	// The first payment's commission sits in an open transaction.
+	first, err := db.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = first.Rollback(context.Background()) }()
+	if err := RecordCommission(t.Context(), first, ids[0], "pro", t0); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- RecordCommission(t.Context(), db, ids[1], "pro", t0) }()
+	select {
+	case err := <-done:
+		t.Fatalf("the second payment did not wait for the first (err %v)", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	if err := first.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if n := len(commissions(t, db, org)); n != plans.ReferralPlanPayments {
+		t.Fatalf("%d commissions, want %d", n, plans.ReferralPlanPayments)
 	}
 }
 
