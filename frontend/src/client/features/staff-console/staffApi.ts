@@ -297,3 +297,44 @@ export function deleteJobApplication(id: string) {
     "DELETE",
   );
 }
+
+const payoutSchema = z.object({
+  id: z.string(),
+  currency: z.enum(["INR", "USD"]),
+  amount: z.number(),
+  status: z.enum(["requested", "paid", "rejected"]),
+  createdAt: z.string(),
+  decidedAt: z.string().optional(),
+  note: z.string().optional(),
+  organizationId: z.string(),
+  workspace: z.string(),
+  ownerEmail: z.string(),
+  payoutDetails: z.string(),
+});
+export type StaffPayout = z.infer<typeof payoutSchema>;
+
+export const payoutsQueryOptions = () =>
+  staffQuery(
+    "referral-payouts",
+    "/api/v1/staff/referrals/withdrawals",
+    z.object({
+      withdrawals: z
+        .array(payoutSchema)
+        .nullable()
+        .transform((v) => v ?? []),
+    }),
+  );
+
+/** Marks a referral withdrawal paid (money sent by hand) or rejected (back to the wallet). */
+export function decidePayout(
+  id: string,
+  status: "paid" | "rejected",
+  note: string,
+) {
+  return apiRequest(
+    `/api/v1/staff/referrals/withdrawals/${encodeURIComponent(id)}`,
+    z.object({ status: z.string() }),
+    "POST",
+    { status, note },
+  );
+}

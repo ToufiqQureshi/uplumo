@@ -21,6 +21,7 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAiRouteImport } from './routes/_app/ai'
 import { Route as AppBillingRouteImport } from './routes/_app/billing'
 import { Route as AppProjectsRouteImport } from './routes/_app/projects'
+import { Route as AppReferralsRouteImport } from './routes/_app/referrals'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppSupportRouteImport } from './routes/_app/support'
 import { Route as AuthSignInRouteImport } from './routes/_auth.sign-in'
@@ -35,6 +36,7 @@ import { Route as StaffCareersRouteImport } from './routes/staff/careers'
 import { Route as StaffCustomersRouteImport } from './routes/staff/customers'
 import { Route as StaffFinanceRouteImport } from './routes/staff/finance'
 import { Route as StaffMarketingRouteImport } from './routes/staff/marketing'
+import { Route as StaffPayoutsRouteImport } from './routes/staff/payouts'
 import { Route as StaffSubscriptionsRouteImport } from './routes/staff/subscriptions'
 import { Route as StaffSupportRouteImport } from './routes/staff/support'
 import { Route as AppBillingFixPaymentRouteImport } from './routes/_app/billing_.fix-payment'
@@ -147,6 +149,11 @@ const AppProjectsRoute = AppProjectsRouteImport.update({
   path: '/projects',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppReferralsRoute = AppReferralsRouteImport.update({
+  id: '/referrals',
+  path: '/referrals',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -216,6 +223,11 @@ const StaffFinanceRoute = StaffFinanceRouteImport.update({
 const StaffMarketingRoute = StaffMarketingRouteImport.update({
   id: '/marketing',
   path: '/marketing',
+  getParentRoute: () => StaffRouteRoute,
+} as any)
+const StaffPayoutsRoute = StaffPayoutsRouteImport.update({
+  id: '/payouts',
+  path: '/payouts',
   getParentRoute: () => StaffRouteRoute,
 } as any)
 const StaffSubscriptionsRoute = StaffSubscriptionsRouteImport.update({
@@ -530,6 +542,7 @@ export interface FileRoutesByFullPath {
   '/ai': typeof AppAiRoute
   '/billing': typeof AppBillingRoute
   '/projects': typeof AppProjectsRoute
+  '/referrals': typeof AppReferralsRoute
   '/settings': typeof AppSettingsRouteWithChildren
   '/support': typeof AppSupportRoute
   '/sign-in': typeof AuthSignInRoute
@@ -543,6 +556,7 @@ export interface FileRoutesByFullPath {
   '/staff/customers': typeof StaffCustomersRoute
   '/staff/finance': typeof StaffFinanceRoute
   '/staff/marketing': typeof StaffMarketingRoute
+  '/staff/payouts': typeof StaffPayoutsRoute
   '/staff/subscriptions': typeof StaffSubscriptionsRoute
   '/staff/support': typeof StaffSupportRoute
   '/staff/': typeof StaffIndexRoute
@@ -608,6 +622,7 @@ export interface FileRoutesByTo {
   '/ai': typeof AppAiRoute
   '/billing': typeof AppBillingRoute
   '/projects': typeof AppProjectsRoute
+  '/referrals': typeof AppReferralsRoute
   '/support': typeof AppSupportRoute
   '/sign-in': typeof AuthSignInRoute
   '/sign-up': typeof AuthSignUpRoute
@@ -620,6 +635,7 @@ export interface FileRoutesByTo {
   '/staff/customers': typeof StaffCustomersRoute
   '/staff/finance': typeof StaffFinanceRoute
   '/staff/marketing': typeof StaffMarketingRoute
+  '/staff/payouts': typeof StaffPayoutsRoute
   '/staff/subscriptions': typeof StaffSubscriptionsRoute
   '/staff/support': typeof StaffSupportRoute
   '/staff': typeof StaffIndexRoute
@@ -685,6 +701,7 @@ export interface FileRoutesById {
   '/_app/ai': typeof AppAiRoute
   '/_app/billing': typeof AppBillingRoute
   '/_app/projects': typeof AppProjectsRoute
+  '/_app/referrals': typeof AppReferralsRoute
   '/_app/settings': typeof AppSettingsRouteWithChildren
   '/_app/support': typeof AppSupportRoute
   '/_auth/sign-in': typeof AuthSignInRoute
@@ -698,6 +715,7 @@ export interface FileRoutesById {
   '/staff/customers': typeof StaffCustomersRoute
   '/staff/finance': typeof StaffFinanceRoute
   '/staff/marketing': typeof StaffMarketingRoute
+  '/staff/payouts': typeof StaffPayoutsRoute
   '/staff/subscriptions': typeof StaffSubscriptionsRoute
   '/staff/support': typeof StaffSupportRoute
   '/_app/': typeof AppIndexRoute
@@ -767,6 +785,7 @@ export interface FileRouteTypes {
     | '/ai'
     | '/billing'
     | '/projects'
+    | '/referrals'
     | '/settings'
     | '/support'
     | '/sign-in'
@@ -780,6 +799,7 @@ export interface FileRouteTypes {
     | '/staff/customers'
     | '/staff/finance'
     | '/staff/marketing'
+    | '/staff/payouts'
     | '/staff/subscriptions'
     | '/staff/support'
     | '/staff/'
@@ -845,6 +865,7 @@ export interface FileRouteTypes {
     | '/ai'
     | '/billing'
     | '/projects'
+    | '/referrals'
     | '/support'
     | '/sign-in'
     | '/sign-up'
@@ -857,6 +878,7 @@ export interface FileRouteTypes {
     | '/staff/customers'
     | '/staff/finance'
     | '/staff/marketing'
+    | '/staff/payouts'
     | '/staff/subscriptions'
     | '/staff/support'
     | '/staff'
@@ -921,6 +943,7 @@ export interface FileRouteTypes {
     | '/_app/ai'
     | '/_app/billing'
     | '/_app/projects'
+    | '/_app/referrals'
     | '/_app/settings'
     | '/_app/support'
     | '/_auth/sign-in'
@@ -934,6 +957,7 @@ export interface FileRouteTypes {
     | '/staff/customers'
     | '/staff/finance'
     | '/staff/marketing'
+    | '/staff/payouts'
     | '/staff/subscriptions'
     | '/staff/support'
     | '/_app/'
@@ -1092,6 +1116,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/referrals': {
+      id: '/_app/referrals'
+      path: '/referrals'
+      fullPath: '/referrals'
+      preLoaderRoute: typeof AppReferralsRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/settings': {
       id: '/_app/settings'
       path: '/settings'
@@ -1188,6 +1219,13 @@ declare module '@tanstack/react-router' {
       path: '/marketing'
       fullPath: '/staff/marketing'
       preLoaderRoute: typeof StaffMarketingRouteImport
+      parentRoute: typeof StaffRouteRoute
+    }
+    '/staff/payouts': {
+      id: '/staff/payouts'
+      path: '/payouts'
+      fullPath: '/staff/payouts'
+      preLoaderRoute: typeof StaffPayoutsRouteImport
       parentRoute: typeof StaffRouteRoute
     }
     '/staff/subscriptions': {
@@ -1727,6 +1765,7 @@ interface AppRouteRouteChildren {
   AppAiRoute: typeof AppAiRoute
   AppBillingRoute: typeof AppBillingRoute
   AppProjectsRoute: typeof AppProjectsRoute
+  AppReferralsRoute: typeof AppReferralsRoute
   AppSettingsRoute: typeof AppSettingsRouteWithChildren
   AppSupportRoute: typeof AppSupportRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -1740,6 +1779,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppAiRoute: AppAiRoute,
   AppBillingRoute: AppBillingRoute,
   AppProjectsRoute: AppProjectsRoute,
+  AppReferralsRoute: AppReferralsRoute,
   AppSettingsRoute: AppSettingsRouteWithChildren,
   AppSupportRoute: AppSupportRoute,
   AppIndexRoute: AppIndexRoute,
@@ -1759,6 +1799,7 @@ interface StaffRouteRouteChildren {
   StaffCustomersRoute: typeof StaffCustomersRoute
   StaffFinanceRoute: typeof StaffFinanceRoute
   StaffMarketingRoute: typeof StaffMarketingRoute
+  StaffPayoutsRoute: typeof StaffPayoutsRoute
   StaffSubscriptionsRoute: typeof StaffSubscriptionsRoute
   StaffSupportRoute: typeof StaffSupportRoute
   StaffIndexRoute: typeof StaffIndexRoute
@@ -1770,6 +1811,7 @@ const StaffRouteRouteChildren: StaffRouteRouteChildren = {
   StaffCustomersRoute: StaffCustomersRoute,
   StaffFinanceRoute: StaffFinanceRoute,
   StaffMarketingRoute: StaffMarketingRoute,
+  StaffPayoutsRoute: StaffPayoutsRoute,
   StaffSubscriptionsRoute: StaffSubscriptionsRoute,
   StaffSupportRoute: StaffSupportRoute,
   StaffIndexRoute: StaffIndexRoute,

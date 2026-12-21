@@ -45,3 +45,10 @@ plan running for free with no end (found 13 Dec 2026 on two workspaces).
 Why: the owner wants a plan to give one month of credits per month (14 Dec
 2026). The earlier rule rolled unused credits over up to two months, so a
 Pro customer saw 16,584 credits after their second payment.
+
+## Referral commissions
+
+- Every captured payment that `recordPayment` stores also goes to
+  `referrals.RecordCommission`, also on a redelivery, so a commission that
+  failed to save is retried by the provider's next delivery and still counts
+  once (keyed by payment id). Rules: `backend/internal/referrals/business-logic.md`.

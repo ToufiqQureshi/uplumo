@@ -1,5 +1,6 @@
 import { Outlet, createFileRoute, useParams } from "@tanstack/react-router";
 import { useHostedAuthRouteGuard } from "@/client/features/auth/useHostedAuthRouteGuard";
+import { useReferralClaim } from "@/client/features/referrals/useReferralClaim";
 import { FreePlanBanner } from "@/client/features/billing/FreePlanBanner";
 import { SkeletonPage } from "@/client/components/SkeletonPresets";
 import { AuthenticatedAppLayout } from "@/client/layout/AppShell";
@@ -19,6 +20,7 @@ function AppRouteLayout() {
   // The shell paints at once, and only the page waits for the session check,
   // so a full load shows the sidebar and a page skeleton instead of a spinner.
   const ready = authGate.canRenderAuthenticatedContent;
+  useReferralClaim(ready);
 
   return (
     <AuthenticatedAppLayout

@@ -5,6 +5,7 @@ package plans
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 )
 
@@ -333,4 +334,65 @@ func Get(id string) (Definition, bool) {
 func (d Definition) clone() Definition {
 	d.features = slices.Clone(d.features)
 	return d
+}
+
+// Referral program (owner, 21 Dec 2026). A workspace that brings a paying
+// customer earns a share of what that customer pays, for ReferralMonths from
+// the customer's first payment. Only Pro, Business and GrowMy earn; Basic and
+// every other pack earn nothing.
+const (
+	// ReferralMonths is how long a referred customer's payments earn, from
+	// their first payment. Payments after it earn nothing.
+	ReferralMonths = 6
+	// ReferralPlanPayments is the most plan payments one referred customer
+	// earns on: one a month for ReferralMonths, so a renewal charged a few
+	// hours early can never pay a seventh month.
+	ReferralPlanPayments = ReferralMonths
+	// ReferralHoldBusinessDays is how long a commission stays pending before
+	// it can be withdrawn, so a refund inside that time cancels it.
+	ReferralHoldBusinessDays = 7
+	// ReferralLinkDays is how long a click on a referral link counts.
+	ReferralLinkDays = 60
+)
+
+// referralRates is each item's share in basis points (3000 = 30%).
+var referralRates = map[string]int{
+	Pro:         3000,
+	Business:    3000,
+	RifzaPackID: 1500,
+}
+
+// ReferralRateBPS is the share of a payment for item (a plan or pack id) that
+// its referrer earns, in basis points; 0 when the item earns nothing.
+func ReferralRateBPS(item string) int { return referralRates[item] }
+
+// ReferralRates lists every item that earns, with its rate in basis points.
+// The caller owns the result.
+func ReferralRates() map[string]int {
+	return maps.Clone(referralRates)
+}
+
+// ReferralMinWithdrawal is the smallest withdrawal in currency's whole units
+// (owner, 21 Dec 2026: $50, and ₹4,000 as its own number, not a conversion);
+// 0 for a currency Uplumo does not pay out in.
+func ReferralMinWithdrawal(currency string) int64 {
+	switch currency {
+	case INR:
+		return 4000
+	case USD:
+		return 50
+	}
+	return 0
+}
+
+// ItemName is what customers call a plan ("Pro plan") or a pack, by id; the
+// id itself when the catalog has no such item.
+func ItemName(id string) string {
+	if plan, ok := Get(id); ok {
+		return plan.Name + " plan"
+	}
+	if pack, ok := GetPack(id); ok {
+		return pack.Name
+	}
+	return id
 }

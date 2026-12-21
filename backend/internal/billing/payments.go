@@ -13,6 +13,7 @@ import (
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/plans"
 	"github.com/toufiqqureshi/uplumo/backend/internal/razorpay"
+	"github.com/toufiqqureshi/uplumo/backend/internal/referrals"
 )
 
 // Payment sources stored in go_billing_payments.source.
@@ -45,7 +46,9 @@ func (r repository) recordPayment(ctx context.Context, q execer, paymentID, orgI
 	if err != nil {
 		return fmt.Errorf("record payment %s: %w", paymentID, err)
 	}
-	return nil
+	// Also on a redelivery: if the commission failed last time, the
+	// provider's retry records it, and the payment id keeps it once.
+	return referrals.RecordCommission(ctx, q, paymentID, item, paidAt)
 }
 
 // recordSubscriptionCharge stores the payment a subscription.charged event carries.

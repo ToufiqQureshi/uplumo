@@ -127,4 +127,6 @@ No. Standard reports can be shared under Uplumo branding; white-label workspace 
 
 Choose one client and one decision. Connect the correct properties, add the work log and share a report that explains both the numbers and the next step.
 
+Agencies that set clients up on Uplumo can also earn from it through the [SEO affiliate program](/blog/seo-affiliate-program).
+
 [Start free with Uplumo](https://uplumo.com/sign-up) · [Compare current plans](https://uplumo.com/pricing)

@@ -70,6 +70,7 @@ import (
 	"github.com/toufiqqureshi/uplumo/backend/internal/projects"
 	"github.com/toufiqqureshi/uplumo/backend/internal/ranktracking"
 	"github.com/toufiqqureshi/uplumo/backend/internal/razorpay"
+	"github.com/toufiqqureshi/uplumo/backend/internal/referrals"
 	"github.com/toufiqqureshi/uplumo/backend/internal/reports"
 	"github.com/toufiqqureshi/uplumo/backend/internal/site"
 	"github.com/toufiqqureshi/uplumo/backend/internal/sitefix"
@@ -588,6 +589,7 @@ func run(logger *slog.Logger) (err error) {
 			ReportSchedules:     reportSchedules,
 			Reports:             reportsSvc,
 			Support:             supportSvc,
+			Referrals:           &referrals.Service{DB: db},
 			Careers:             &careers.Service{DB: db},
 			CareersLimiter:      emailauth.RedisLimiter{Client: rdb},
 			Customers:           customersSvc,
