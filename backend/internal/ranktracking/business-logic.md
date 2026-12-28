@@ -32,8 +32,15 @@
 - **AI Overview sources are bought, and priced.** Owner decision 8 Dec 2026:
   every check sets `load_async_ai_overview` (+$0.002 live, +$0.0006 queued per
   task, refunded by DataForSEO when the overview was not asynchronous). The
-  estimate (`RankSerpCostUSD`) holds that extra, so the credits shown before a
+  estimate (`SerpAIOverviewCostUSD`) holds that extra, so the credits shown before a
   check still cover what it can charge.
+- **No poisoned-result check.** DataForSEO turned `resolve_poisoned_results` on
+  by default on 21 Dec 2026 and bills one more SERP page for it (a top-40 check
+  went from $0.0030 to $0.0036). Every check sends it as false, so the cost is
+  the one shown. Trade-off: DataForSEO says 2-3% of result pages can be
+  poisoned (other sites in the organic results), so a sudden drop can be false.
+- **Never above the estimate.** If DataForSEO bills more than the held
+  estimate, the customer pays the estimate and Uplumo the rest.
 - **Day-1 report: buy once.** Three Labs calls, held at their ceiling (the
   history request is held at 13 rows, not the 1,000-row default) and shown
   before the click. A report is reused for 30 days per config and market; a

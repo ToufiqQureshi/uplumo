@@ -109,13 +109,14 @@ func PromptExplorerCeilingUSD(models int) float64 {
 }
 
 // SerpCostUSD returns the published cost of one Google Organic SERP task at
-// the requested depth, using Live or Standard queue pricing.
+// the requested depth, using Live or Standard queue pricing. Like every task
+// Uplumo sends, it has resolve_poisoned_results off.
 func SerpCostUSD(depth int, queued bool) float64 {
 	path := "/v3/serp/google/organic/live/advanced"
 	if queued {
 		path = "/v3/serp/google/organic/task_post"
 	}
-	return serpCeiling(path, map[string]any{"depth": float64(depth)})
+	return serpCeiling(path, map[string]any{"depth": float64(depth), "resolve_poisoned_results": false})
 }
 
 // SerpAIOverviewCostUSD is SerpCostUSD with load_async_ai_overview, which
@@ -126,7 +127,7 @@ func SerpAIOverviewCostUSD(depth int, queued bool) float64 {
 	if queued {
 		path = "/v3/serp/google/organic/task_post"
 	}
-	return serpCeiling(path, map[string]any{"depth": float64(depth), "load_async_ai_overview": true})
+	return serpCeiling(path, map[string]any{"depth": float64(depth), "load_async_ai_overview": true, "resolve_poisoned_results": false})
 }
 
 // ContentParsingCostUSD returns the published cost of parsing the requested
@@ -237,9 +238,11 @@ func serpCeiling(path string, task map[string]any) float64 {
 		return price
 	}
 	pages := math.Max(1, math.Ceil(number(task, "depth", defaultSerpDepth)/10))
-	// resolve_poisoned_results (Nov 2026) adds one page at the task's mode and
-	// priority, whether or not anything was replaced.
-	if poisoned, _ := task["resolve_poisoned_results"].(bool); poisoned {
+	// resolve_poisoned_results adds one page at the task's mode and priority,
+	// whether or not anything was replaced. Google Organic turns it on unless
+	// the task says false (since 21 Dec 2026).
+	poisoned, set := task["resolve_poisoned_results"].(bool)
+	if poisoned || !set && strings.HasPrefix(path, "/v3/serp/google/organic/") {
 		pages++
 	}
 	price := serpLivePageUSD + (pages-1)*serpLiveExtraUSD

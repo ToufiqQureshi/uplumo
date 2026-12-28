@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/dataforseo"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/spend"
@@ -146,8 +147,13 @@ type DataProvider interface {
 	SerpLive(ctx context.Context, org string, req SerpRequest) ([]SerpItem, error)
 }
 
-// DataForSEOProvider implements DataProvider on the shared client.
-type DataForSEOProvider struct{ Client *dataforseo.Client }
+// SerpTimeout bounds one live SERP call. Resolving Google's redirect links can
+// add 40 s to it, and a paid call must not be cut off before its answer.
+const SerpTimeout = 100 * time.Second
+
+// DataForSEOProvider implements DataProvider on the shared client. Serp is the
+// client for live SERPs, with SerpTimeout.
+type DataForSEOProvider struct{ Client, Serp *dataforseo.Client }
 
 const (
 	labsRelatedPath     = "/v3/dataforseo_labs/google/related_keywords/live"
@@ -300,7 +306,11 @@ func (p DataForSEOProvider) post(ctx context.Context, org, path string, body any
 		return nil, fmt.Errorf("encode %s request: %w", path, err)
 	}
 	// Not retry-safe: a repeated billed call would be charged twice.
-	response, err := p.Client.Do(ctx, org, spend.KeywordResearch, http.MethodPost, path, raw, false)
+	client := p.Client
+	if path == serpLiveAdvanced {
+		client = p.Serp
+	}
+	response, err := client.Do(ctx, org, spend.KeywordResearch, http.MethodPost, path, raw, false)
 	if err != nil {
 		return nil, fmt.Errorf("DataForSEO %s: %w", path, err)
 	}
@@ -502,7 +512,14 @@ func (p DataForSEOProvider) SerpLive(ctx context.Context, org string, req SerpRe
 	if req.Depth < 10 || req.Depth > 100 || req.Depth%10 != 0 {
 		return nil, fmt.Errorf("SERP depth %d is not a provider depth", req.Depth)
 	}
-	body := map[string]any{"keyword": req.Keyword, "language_code": req.LanguageCode, "device": "desktop", "os": "windows", "depth": req.Depth}
+	body := map[string]any{
+		"keyword": dataforseo.EscapeKeyword(req.Keyword), "language_code": req.LanguageCode, "device": "desktop", "os": "windows", "depth": req.Depth,
+		// Live SERPs return google.com/goto links unless asked for the real
+		// page. No extra charge.
+		"resolve_goto_urls": true,
+		// On by default since 21 Dec 2026, and billed as one more SERP page.
+		"resolve_poisoned_results": false,
+	}
 	if req.LocationName != nil && *req.LocationName != "" {
 		body["location_name"] = *req.LocationName
 	} else {

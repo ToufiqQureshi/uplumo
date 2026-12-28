@@ -106,3 +106,10 @@ func classify(status int, message string) error {
 	}
 	return &TaskError{StatusCode: status, Message: message, InvalidField: invalidFieldError.MatchString(message)}
 }
+
+var keywordEscaper = strings.NewReplacer("%", "%25", "+", "%2B")
+
+// EscapeKeyword prepares a search for a SERP or LLM Mentions keyword field.
+// DataForSEO decodes %## there and reads "+" as a space, so an unescaped
+// "c++" would search for "c".
+func EscapeKeyword(keyword string) string { return keywordEscaper.Replace(keyword) }

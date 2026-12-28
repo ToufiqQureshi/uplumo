@@ -62,6 +62,8 @@ DataForSEO task per question per engine:
 
 Example: 20 questions × ChatGPT + Gemini + AI Overview = 60 answers =
 $0.072 per check; weekly ≈ $0.31 a month. The hold settles to the real cost.
+The AI Overview task turns `resolve_poisoned_results` off (one more billed
+page otherwise). A partial result (task code 40106) is read, not dropped.
 A second click while a run is queued or running gets `409`.
 
 When the run ends (or times out), answers the provider accepted but never

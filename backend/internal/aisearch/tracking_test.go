@@ -264,20 +264,24 @@ func TestTrackingDurableCollectionAndTenantIsolation(t *testing.T) {
 		if strings.HasSuffix(r.URL.Path, "/task_post") {
 			posts.Add(1)
 			var tasks []struct {
-				Tag string `json:"tag"`
+				Tag      string `json:"tag"`
+				Poisoned *bool  `json:"resolve_poisoned_results"`
 			}
 			if err := json.NewDecoder(r.Body).Decode(&tasks); err != nil {
 				t.Error(err)
 			}
 			entries := []any{}
 			for _, task := range tasks {
+				if strings.HasPrefix(r.URL.Path, "/v3/serp/google/organic/") && (task.Poisoned == nil || *task.Poisoned) {
+					t.Error("an AI Overview task left resolve_poisoned_results on, which bills one more page")
+				}
 				entries = append(entries, map[string]any{"id": task.Tag, "status_code": 20100, "cost": 0.0012, "path": strings.Split(strings.Trim(r.URL.Path, "/"), "/"), "data": map[string]string{"tag": task.Tag}})
 			}
 			if err := json.NewEncoder(w).Encode(map[string]any{"status_code": 20000, "tasks": entries}); err != nil {
 				t.Error(err)
 			}
 		} else {
-			if _, err := io.WriteString(w, `{"status_code":20000,"tasks":[{"status_code":20000,"result":[{"markdown":"Acme is a service.","sources":[{"url":"https://acme.com/guide"}],"fan_out_queries":["acme guide"],"search_results":[{"url":"https://acme.com/guide","title":"Guide"}]}]}]}`); err != nil {
+			if _, err := io.WriteString(w, `{"status_code":20000,"tasks":[{"status_code":40106,"result":[{"markdown":"Acme is a service.","sources":[{"url":"https://acme.com/guide"}],"fan_out_queries":["acme guide"],"search_results":[{"url":"https://acme.com/guide","title":"Guide"}]}]}]}`); err != nil {
 				t.Error(err)
 			}
 		}
@@ -290,6 +294,7 @@ func TestTrackingDurableCollectionAndTenantIsolation(t *testing.T) {
 	}
 	svc := &Tracking{DB: db, Plans: trackingPaidPlans{}, Search: NewService(client, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))}
 	c := validTracking()
+	c.Engines = append(c.Engines, "google_ai_overview")
 	other := c
 	other.Domain = "caliwmace.pl"
 	if err = svc.Save(ctx, org, project, other); err == nil {
@@ -328,10 +333,10 @@ func TestTrackingDurableCollectionAndTenantIsolation(t *testing.T) {
 	if err = svc.Execute(ctx, jobs.Job{Payload: raw, Attempts: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if posts.Load() != 2 || len(guard.Held()) != 1 || guard.Held()[0].OrganizationID != org {
+	if posts.Load() != 3 || len(guard.Held()) != 1 || guard.Held()[0].OrganizationID != org {
 		t.Fatalf("paid calls=%d holds=%+v", posts.Load(), guard.Held())
 	}
-	if err = svc.Execute(ctx, jobs.Job{Payload: raw, Attempts: 2}); err != nil || posts.Load() != 2 {
+	if err = svc.Execute(ctx, jobs.Job{Payload: raw, Attempts: 2}); err != nil || posts.Load() != 3 {
 		t.Fatal("retry bought duplicate answers", err)
 	}
 	foreign, err := svc.Answers(ctx, "other-org", project, id)
@@ -375,7 +380,7 @@ func TestTrackingDurableCollectionAndTenantIsolation(t *testing.T) {
 	if err = svc.Execute(ctx, jobs.Job{Payload: raw, Attempts: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if posts.Load() != 2 {
+	if posts.Load() != 3 {
 		t.Fatal("provider called after budget refused")
 	}
 	guard.Refuse = nil
@@ -391,7 +396,7 @@ func TestTrackingDurableCollectionAndTenantIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 	state, err = svc.State(ctx, org, project)
-	if err != nil || state.Runs[0].Status != "partial" || state.Runs[0].Completed != 1 || state.Runs[0].Failed != 1 || posts.Load() != 2 {
+	if err != nil || state.Runs[0].Status != "partial" || state.Runs[0].Completed != 1 || state.Runs[0].Failed != 2 || posts.Load() != 3 {
 		t.Fatalf("uncertain POST replayed or accepted task lost: %+v %v", state, err)
 	}
 	id, err = svc.Start(ctx, org, project, "exhausted-check", false, 10)

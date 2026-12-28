@@ -76,7 +76,7 @@ func (p DataForSEOSerp) PostTasks(ctx context.Context, organizationID string, re
 		tag := t.KeywordID + ":" + t.Device
 		byTag[tag] = t
 		body[i] = map[string]any{
-			"keyword":       t.Keyword,
+			"keyword":       dataforseo.EscapeKeyword(t.Keyword),
 			"language_code": req.LanguageCode,
 			"device":        t.Device,
 			"os":            map[string]string{"desktop": "windows", "mobile": "android"}[t.Device],
@@ -88,6 +88,9 @@ func (p DataForSEOSerp) PostTasks(ctx context.Context, organizationID string, re
 			// come back as the real page, so the page that ranks is known,
 			// not only its site from the breadcrumb.
 			"resolve_goto_urls": true,
+			// DataForSEO turns this on by default since 21 Dec 2026 and bills one
+			// more SERP page for it. Off, so the check costs what was shown.
+			"resolve_poisoned_results": false,
 			// Echoed on the response entry: how a task id maps back to a keyword
 			// without relying on order.
 			"tag": tag,

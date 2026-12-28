@@ -26,6 +26,8 @@
   one a restart cut short before it saved any card.
 - **No automatic retry of paid calls.** One overview task, one SERP task per
   keyword, one read per page; a failure loses only itself.
+- **No poisoned-result check.** SERP tasks send `resolve_poisoned_results:
+  false`; left out, DataForSEO adds and bills one more page per search.
 - **Cache before buying.** Same website + search + market within 7 days is
   reused; a cached run buys nothing and charges 0.
 - **Never send what the provider rejects.** A market or language the SERP API

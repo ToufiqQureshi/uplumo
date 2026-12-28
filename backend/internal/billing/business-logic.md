@@ -46,6 +46,16 @@ Why: the owner wants a plan to give one month of credits per month (14 Dec
 2026). The earlier rule rolled unused credits over up to two months, so a
 Pro customer saw 16,584 credits after their second payment.
 
+## A provider call never costs more than the estimate
+
+- `dataforseo.Client.Do` settles the customer at the provider's real cost, at
+  most the estimate held before the call. `DoBudgeted` caps at its ceiling the
+  same way. Anything above is Uplumo's: it is recorded in `go_provider_spend`
+  and logged as "provider billed work that was not charged to the customer".
+
+Why: on 21 Dec 2026 DataForSEO turned on a paid option by default and four rank
+checks charged one workspace 179 credits more than shown (returned 28 Dec).
+
 ## Referral commissions
 
 - Every captured payment that `recordPayment` stores also goes to

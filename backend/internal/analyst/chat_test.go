@@ -95,6 +95,7 @@ type fakeDFS struct {
 	paths  []string
 	bodies []string
 	rifza  []bool
+	answer string // overrides the answer of every lookup
 }
 
 func (d *fakeDFS) Do(ctx context.Context, _ string, _ spend.Feature, _, path string, body []byte, _ bool) (json.RawMessage, error) {
@@ -103,7 +104,10 @@ func (d *fakeDFS) Do(ctx context.Context, _ string, _ spend.Feature, _, path str
 	d.paths = append(d.paths, path)
 	d.bodies = append(d.bodies, string(body))
 	d.rifza = append(d.rifza, spend.RifzaCredits(ctx))
-	return json.RawMessage(`{"tasks":[{"result":[{"items":[{"keyword":"mug","keyword_info":{"search_volume":900},"secret":"dropped"}]}]}]}`), nil
+	if d.answer != "" {
+		return json.RawMessage(d.answer), nil
+	}
+	return json.RawMessage(`{"status_code":20000,"tasks":[{"status_code":20000,"result":[{"items":[{"keyword":"mug","keyword_info":{"search_volume":900},"secret":"dropped"}]}]}]}`), nil
 }
 
 type chatEnv struct {
@@ -234,6 +238,38 @@ func TestAnAnswerBuysAtMostThreeLookupsWithBoundedRequests(t *testing.T) {
 	// A second click finds nothing waiting and buys nothing more.
 	if _, err := c.svc.Approve(t.Context(), c.org, c.project, c.user, waiting.ID, true); !errors.Is(err, ErrTurnNotWaiting) || len(c.dfs.paths) != 3 {
 		t.Fatalf("second approve = %v, lookups %d", err, len(c.dfs.paths))
+	}
+}
+
+// A failed lookup must not read as "there is no data"; an empty SERP must.
+func TestAFailedLookupIsNotReportedAsNoData(t *testing.T) {
+	for _, tc := range []struct{ name, answer, want string }{
+		{"failed task", `{"status_code":20000,"tasks":[{"status_code":50000,"status_message":"Internal Error."}]}`, "This source could not be read right now."},
+		{"no search results", `{"status_code":20000,"tasks":[{"status_code":40102,"status_message":"No Search Results."}]}`, "[]"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := newChatEnv(t,
+				askTools(toolCall("google_results", `{"keyword":"c++ mugs"}`)),
+				openrouter.Result{Text: "Done.", Usage: openrouter.Usage{CostUSD: 0.001}},
+			)
+			c.dfs.answer = tc.answer
+			waiting, err := c.ask(t, "k1", "Who ranks?", false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := c.svc.Approve(t.Context(), c.org, c.project, c.user, waiting.ID, true); err != nil {
+				t.Fatal(err)
+			}
+			messages := c.llm.reqs[len(c.llm.reqs)-1].Messages
+			if got := messages[len(messages)-1]; got.Role != "tool" || !strings.Contains(got.Content, tc.want) {
+				t.Fatalf("the model read %+v, want %q", got, tc.want)
+			}
+			for _, want := range []string{`"keyword":"c%2B%2B mugs"`, `"resolve_goto_urls":true`, `"resolve_poisoned_results":false`} {
+				if !strings.Contains(c.dfs.bodies[0], want) {
+					t.Errorf("request %s lacks %s", c.dfs.bodies[0], want)
+				}
+			}
+		})
 	}
 }
 
@@ -390,6 +426,9 @@ func TestChatRoutes(t *testing.T) {
 	if rec := post("chat/turns", `{}`); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"available":true`) {
 		t.Fatalf("turns = %d %s", rec.Code, rec.Body)
 	}
+	// The chat's title is its first question; the same instant would tie.
+	later := c.clock.Load().Add(time.Minute)
+	c.clock.Store(&later)
 	c.meter.refuse = spend.ErrNoRifzaCredits
 	if rec := post("chat/ask", `{"question":"more","idempotencyKey":"r2"}`); rec.Code != http.StatusPaymentRequired || !strings.Contains(rec.Body.String(), "rifza_credits") {
 		t.Fatalf("out of GrowMy credits = %d %s", rec.Code, rec.Body)

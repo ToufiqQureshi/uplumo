@@ -41,6 +41,9 @@ The same response's `local_pack` items become the Maps pack
 (`go_rank_snapshots.map_pack`): the target's `rank_group` in the pack with its
 rating and reviews, plus the first 5 businesses. Paid calls for this: 0.
 
+The keyword is sent through `dataforseo.EscapeKeyword`: DataForSEO decodes
+`%##` and reads `+` as a space, so a raw "c++" would search for "c".
+
 Google serves many results and AI Overview sources, mostly on mobile, as
 `google.com/goto` redirects. Live and queued checks set `resolve_goto_urls`
 (no extra charge, up to 40 s slower), so DataForSEO returns the real pages;

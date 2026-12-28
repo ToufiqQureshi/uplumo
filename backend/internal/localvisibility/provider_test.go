@@ -21,9 +21,9 @@ func TestPriceListMatchesTheTasksEachActionPosts(t *testing.T) {
 }
 
 func TestTaskBodiesUsePriorityAndTheBusinessCID(t *testing.T) {
-	in := runInput{CID: "123", Term: "dentist", Language: "pl", Latitude: 52.2297, Longitude: 21.0122, Rivals: []rival{{CID: "9"}}}
+	in := runInput{CID: "123", Term: "c++ dentist", Language: "pl", Latitude: 52.2297, Longitude: 21.0122, Rivals: []rival{{CID: "9"}}}
 	maps := firstTasks(KindCheck, in)[0].Body
-	if maps["location_coordinate"] != "52.2297,21.0122,15z" || maps["priority"] != 2 || maps["depth"] != 20 || maps["language_code"] != "pl" {
+	if maps["location_coordinate"] != "52.2297,21.0122,15z" || maps["priority"] != 2 || maps["depth"] != 20 || maps["language_code"] != "pl" || maps["keyword"] != "c%2B%2B dentist" {
 		t.Fatalf("maps task = %v", maps)
 	}
 	profile := profileTasks(in, []Place{{CID: "9"}})

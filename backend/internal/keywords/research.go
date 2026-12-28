@@ -35,7 +35,8 @@ const (
 	SerpDeepDepth           = 100
 	labsRelatedDepth        = 3
 	// flightTimeout bounds shared paid work that no longer follows its first
-	// caller's context. Each provider request also has its own 60s limit.
+	// caller's context. Each provider request also has its own limit
+	// (60s, SerpTimeout for a live SERP).
 	flightTimeout = 3 * time.Minute
 )
 

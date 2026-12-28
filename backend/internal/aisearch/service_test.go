@@ -301,6 +301,7 @@ func TestBrandLookupScopesTheProviderTarget(t *testing.T) {
 		{name: "domain scope excludes subdomains", query: "acme.com", scope: ScopeDomain, wantSubdomains: false},
 		{name: "subfolder is filtered after the call, not scoped by it", query: "acme.com/blog", wantSubdomains: false},
 		{name: "keyword has no subdomain flag", query: "Acme Brand", wantKeyword: "Acme Brand"},
+		{name: "plus and percent are escaped", query: "C++ 100% Tutor", wantKeyword: "C%2B%2B 100%25 Tutor"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
