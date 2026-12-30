@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/keywords"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/market"
@@ -82,48 +83,55 @@ func handleGetSerpResults(ctx context.Context, raw json.RawMessage, env *callEnv
 	}
 
 	results := make([]serpToolQueryResult, len(args.Queries))
-	okCount := 0
+	// Together, so ten slow SERPs fit in one MCP request.
+	var lookups sync.WaitGroup
 	for i, q := range args.Queries {
-		results[i] = serpToolQueryResult{Keyword: q.Keyword}
-		locationCode := 0
-		if q.LocationCode != nil {
-			locationCode = *q.LocationCode
-		}
-		pair, err := keywords.ResolveMarket(locationCode, strings.TrimSpace(q.LanguageCode), market.Pair{
-			LocationCode: access.Project.LocationCode, LanguageCode: access.Project.LanguageCode,
-		})
-		if err != nil {
-			results[i].Error = err.Error()
-			continue
-		}
-		items, err := env.deps.KeywordResearch.SerpResultsLive(ctx, keywords.SerpAnalysisInput{
-			OrganizationID: access.Auth.OrganizationID, ProjectID: access.Project.ID,
-			Keyword: q.Keyword, LocationCode: pair.LocationCode, LanguageCode: pair.LanguageCode,
-			LocationName: q.LocationName, Depth: depth,
-		})
-		if err != nil {
-			results[i].Error = serpToolErrorMessage(err)
-			continue
-		}
-		trimmed := make([]serpToolItem, 0, min(len(items), depth))
-		for _, item := range items[:min(len(items), depth)] {
-			rank := item.RankAbsolute
-			if rank == nil {
-				rank = item.RankGroup
+		lookups.Go(func() {
+			results[i] = serpToolQueryResult{Keyword: q.Keyword}
+			locationCode := 0
+			if q.LocationCode != nil {
+				locationCode = *q.LocationCode
 			}
-			trimmed = append(trimmed, serpToolItem{
-				Type: nonemptyString(item.Type), Rank: rank, Title: nullableText(item.Title),
-				URL: nullableText(item.URL), Domain: nullableText(item.Domain), Description: nullableText(item.Description),
+			pair, err := keywords.ResolveMarket(locationCode, strings.TrimSpace(q.LanguageCode), market.Pair{
+				LocationCode: access.Project.LocationCode, LanguageCode: access.Project.LanguageCode,
 			})
-		}
-		results[i].OK, results[i].Items = true, trimmed
-		okCount++
+			if err != nil {
+				results[i].Error = err.Error()
+				return
+			}
+			items, err := env.deps.KeywordResearch.SerpResultsLive(ctx, keywords.SerpAnalysisInput{
+				OrganizationID: access.Auth.OrganizationID, ProjectID: access.Project.ID,
+				Keyword: q.Keyword, LocationCode: pair.LocationCode, LanguageCode: pair.LanguageCode,
+				LocationName: q.LocationName, Depth: depth,
+			})
+			if err != nil {
+				results[i].Error = serpToolErrorMessage(err)
+				return
+			}
+			trimmed := make([]serpToolItem, 0, min(len(items), depth))
+			for _, item := range items[:min(len(items), depth)] {
+				rank := item.RankAbsolute
+				if rank == nil {
+					rank = item.RankGroup
+				}
+				trimmed = append(trimmed, serpToolItem{
+					Type: nonemptyString(item.Type), Rank: rank, Title: nullableText(item.Title),
+					URL: nullableText(item.URL), Domain: nullableText(item.Domain), Description: nullableText(item.Description),
+				})
+			}
+			results[i].OK, results[i].Items = true, trimmed
+		})
 	}
+	lookups.Wait()
+	okCount := 0
 	sections := make([]string, 0, len(results)+1)
 	for _, result := range results {
 		if !result.OK {
 			sections = append(sections, fmt.Sprintf("%q: FAILED — %s", result.Keyword, result.Error))
-		} else if len(result.Items) == 0 {
+			continue
+		}
+		okCount++
+		if len(result.Items) == 0 {
 			sections = append(sections, fmt.Sprintf("%q (0 results)", result.Keyword))
 		} else {
 			lines := []string{fmt.Sprintf("%q (%d results):", result.Keyword, len(result.Items)), "rank | domain | title | url"}

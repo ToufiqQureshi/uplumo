@@ -293,8 +293,10 @@ func (e *Enricher) postSerps(request dataforseo.DoBudgetedRequest, req EnrichReq
 	tasks := make([]map[string]any, 0, len(req.Keywords))
 	for i, k := range req.Keywords {
 		tasks = append(tasks, map[string]any{
-			"keyword": k, "location_code": req.LocationCode, "language_code": req.LanguageCode,
+			"keyword": dataforseo.EscapeKeyword(k), "location_code": req.LocationCode, "language_code": req.LanguageCode,
 			"device": "desktop", "depth": billing.OpportunitySerpDepth, "tag": strconv.Itoa(i),
+			// On by default since 21 Dec 2026, and billed as one more SERP page.
+			"resolve_poisoned_results": false,
 		})
 	}
 	body, _ := json.Marshal(tasks)

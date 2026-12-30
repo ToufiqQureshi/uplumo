@@ -48,7 +48,7 @@ func buildLLMTarget(target Target, includeSubdomains bool) llmTarget {
 		}
 	}
 	return llmTarget{
-		"keyword":       target.Value,
+		"keyword":       dataforseo.EscapeKeyword(target.Value),
 		"search_filter": "include",
 		"search_scope":  []string{"any", "brand_entities"},
 		"match_type":    "word_match",

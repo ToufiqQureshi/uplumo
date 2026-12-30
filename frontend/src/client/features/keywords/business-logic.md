@@ -12,3 +12,6 @@
 - **No invented thresholds.** Difficulty is shown as the number with
   DataForSEO's meaning, and filters take the customer's own limits, not our
   "easy" bands.
+- **A SERP costs what we quote.** Paid provider options are switched off by
+  name, not left to DataForSEO's defaults. _Why:_ on 21 Dec 2026 a new default
+  added one billed page to every Google search.

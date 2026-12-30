@@ -89,6 +89,9 @@ func TestOneRunBuysExactlyTheCountedCalls(t *testing.T) {
 			if paid != 1+n+3*n || fx.usageRows() != paid {
 				t.Fatalf("billed tasks = %d, usage rows = %d, want %d: 1 overview + %d SERPs + %d reads", paid, fx.usageRows(), 1+n+3*n, n, 3*n)
 			}
+			if fx.dfs.poisonedPages != 0 {
+				t.Fatalf("%d SERP tasks left resolve_poisoned_results on, which bills one more page each", fx.dfs.poisonedPages)
+			}
 			for _, u := range fx.dfs.parsed {
 				if strings.Contains(u, "example.com") {
 					t.Fatalf("the customer's own site was read as a competitor: %s", u)
@@ -620,7 +623,7 @@ func TestDoneAndIgnoredAreNotSuggestedAgainForEightWeeks(t *testing.T) {
 	}
 	// After eight weeks the ignored card may come back; a card put back to
 	// "new" is a normal card again.
-	if _, err := fx.pool.Exec(ctx, `UPDATE go_opportunities SET status_at = now() - interval '9 weeks' WHERE id = $1`, cards[1].ID); err != nil {
+	if _, err := fx.pool.Exec(ctx, `UPDATE go_opportunities SET status_at = $2 WHERE id = $1`, cards[1].ID, fx.now.AddDate(0, 0, -63)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := fx.svc.SetStatus(ctx, fx.org, fx.project, cards[0].ID, StatusNew); err != nil {

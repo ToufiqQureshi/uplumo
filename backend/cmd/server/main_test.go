@@ -3,8 +3,10 @@ package main
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/billing"
+	"github.com/toufiqqureshi/uplumo/backend/internal/keywords"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/dataforseo"
 	"github.com/toufiqqureshi/uplumo/backend/internal/site"
 )
@@ -12,6 +14,10 @@ import (
 func TestWriteTimeoutOutlastsTwoSlowProviderCalls(t *testing.T) {
 	if writeTimeout <= 2*dataforseo.RequestTimeout {
 		t.Fatalf("writeTimeout = %v, want more than two provider calls (%v) so a slow provider is answered, not a closed connection", writeTimeout, 2*dataforseo.RequestTimeout)
+	}
+	// An MCP batch may start its SERPs at the end of its 30 s and waits for them.
+	if longest := 30*time.Second + keywords.SerpTimeout; writeTimeout <= longest {
+		t.Fatalf("writeTimeout = %v, want more than an MCP request plus a live SERP (%v)", writeTimeout, longest)
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/adkmodel"
+	"github.com/toufiqqureshi/uplumo/backend/internal/platform/dataforseo"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/openrouter"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/spend"
 )
@@ -480,7 +481,7 @@ func (s *Service) paidTool(ctx context.Context, org string, p project, site site
 	if err != nil {
 		return nil, err
 	}
-	return summarizeDFS(name, raw), nil
+	return summarizeDFS(name, raw)
 }
 
 // paidRequest is the one bounded DataForSEO request a paid tool sends: the
@@ -517,7 +518,13 @@ func paidRequest(p project, site siteInfo, name string, keywords []string, domai
 			return "", nil, ValidationError("no keyword")
 		}
 		path = "/v3/serp/google/organic/live/advanced"
-		task = map[string]any{"keyword": k, "location_code": site.Location, "language_code": site.Language, "depth": 10}
+		task = map[string]any{
+			"keyword": dataforseo.EscapeKeyword(k), "location_code": site.Location, "language_code": site.Language, "depth": 10,
+			// The real pages instead of google.com/goto links. No extra charge.
+			"resolve_goto_urls": true,
+			// On by default since 21 Dec 2026, and billed as one more SERP page.
+			"resolve_poisoned_results": false,
+		}
 	default:
 		return "", nil, fmt.Errorf("unknown paid tool %q", name)
 	}
@@ -542,20 +549,25 @@ func cleanDomain(raw string) string {
 }
 
 // summarizeDFS keeps the fields the model needs from a DataForSEO answer,
-// so a large result does not fill the model's context.
-func summarizeDFS(name string, raw json.RawMessage) any {
-	var env struct {
-		Tasks []struct {
-			Result []json.RawMessage `json:"result"`
-		} `json:"tasks"`
+// so a large result does not fill the model's context. A failed task is an
+// error: an empty list would tell the model there is no data.
+func summarizeDFS(name string, raw json.RawMessage) (any, error) {
+	results, err := dataforseo.Results(raw)
+	if taskErr, ok := errors.AsType[*dataforseo.TaskError](err); ok && taskErr.StatusCode == 40102 { // No Search Results: really empty
+		return []any{}, nil
 	}
-	if err := json.Unmarshal(raw, &env); err != nil || len(env.Tasks) == 0 || len(env.Tasks[0].Result) == 0 {
-		return []any{}
+	if err != nil {
+		return nil, err
+	}
+	if len(results) == 0 {
+		return []any{}, nil
 	}
 	var result struct {
 		Items []map[string]any `json:"items"`
 	}
-	_ = json.Unmarshal(env.Tasks[0].Result[0], &result)
+	if err := json.Unmarshal(results[0], &result); err != nil {
+		return nil, fmt.Errorf("decode %s answer: %w", name, err)
+	}
 	keep := map[string][]string{
 		"keyword_metrics": {"keyword", "keyword_info", "keyword_properties", "search_intent_info"},
 		"competitors":     {"domain", "avg_position", "intersections", "full_domain_metrics"},
@@ -571,7 +583,7 @@ func summarizeDFS(name string, raw json.RawMessage) any {
 		}
 		out = append(out, row)
 	}
-	return out
+	return out, nil
 }
 
 // clip cuts s to at most limit bytes on a character boundary.

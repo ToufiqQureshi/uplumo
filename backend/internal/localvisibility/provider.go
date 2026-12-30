@@ -100,7 +100,7 @@ func round7(v float64) float64 { return math.Round(v*1e7) / 1e7 }
 
 func mapsTask(key, term, language string, lat, lng float64, zoom int) task {
 	return task{Key: key, Endpoint: endpointMaps, Body: map[string]any{
-		"keyword": term, "location_coordinate": coordinate(lat, lng, zoom), "language_code": language,
+		"keyword": dataforseo.EscapeKeyword(term), "location_coordinate": coordinate(lat, lng, zoom), "language_code": language,
 		"depth": mapsDepth, "priority": priority,
 	}}
 }
@@ -202,7 +202,7 @@ func collect(ctx context.Context, c Client, endpoint, id string) (json.RawMessag
 // business by name, so they can pick it from the list.
 func findBusinesses(ctx context.Context, c Client, org, query string, locationCode int, language string) ([]Place, error) {
 	body, _ := json.Marshal([]map[string]any{{
-		"keyword": query, "location_code": locationCode, "language_code": language, "depth": findDepth,
+		"keyword": dataforseo.EscapeKeyword(query), "location_code": locationCode, "language_code": language, "depth": findDepth,
 	}})
 	raw, err := c.Do(ctx, org, spend.LocalVisibility, http.MethodPost, mapsLivePath, body, false)
 	if err != nil {

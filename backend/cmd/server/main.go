@@ -269,6 +269,8 @@ func run(logger *slog.Logger) (err error) {
 	// Google's redirect links, which can add 40 s to a SERP; they get their own
 	// client with a longer timeout so a paid lookup is not cut off.
 	var rankSerpClient *dataforseo.Client
+	// Live SERPs a person waits for (keyword research, MCP, GrowMy).
+	var liveSerpClient *dataforseo.Client
 	if cfg.DataForSEOAPIKey != "" {
 		client, err := dataforseo.NewClient(dataforseo.Options{APIKey: cfg.DataForSEOAPIKey, Recorder: dataforseo.NewUsageRecorder(db), Guard: spendGuard})
 		if err != nil {
@@ -279,6 +281,10 @@ func run(logger *slog.Logger) (err error) {
 		if err != nil {
 			return fmt.Errorf("create rank tracking DataForSEO client: %w", err)
 		}
+		liveSerpClient, err = dataforseo.NewClient(dataforseo.Options{APIKey: cfg.DataForSEOAPIKey, Recorder: dataforseo.NewUsageRecorder(db), Guard: spendGuard, Timeout: keywords.SerpTimeout})
+		if err != nil {
+			return fmt.Errorf("create live SERP DataForSEO client: %w", err)
+		}
 		aiSearchSvc = aisearch.NewService(client, rdb, logger)
 		aiSearchSvc.DB = db
 		backlinksSvc = backlinks.NewService(client, rdb, logger)
@@ -287,7 +293,7 @@ func run(logger *slog.Logger) (err error) {
 		domainSvc.DB = db // persist the overview so a cache miss does not re-buy
 		locationSvc = keywords.NewLocationService(client, rdb, logger)
 		rankLocationChecker = ranktracking.RegistryChecker{Registry: locationSvc}
-		keywordResearch = keywords.NewResearchService(keywords.DataForSEOProvider{Client: client}, rdb, locationSvc, keywords.SavedRepository{DB: db}, logger)
+		keywordResearch = keywords.NewResearchService(keywords.DataForSEOProvider{Client: client, Serp: liveSerpClient}, rdb, locationSvc, keywords.SavedRepository{DB: db}, logger)
 		keywordResearch.DB = db // persist SERP snapshots so a cache miss does not re-buy
 	} else {
 		logger.Warn("DATAFORSEO_API_KEY not set; AI search, backlinks and domain endpoints answer 503")
@@ -501,8 +507,8 @@ func run(logger *slog.Logger) (err error) {
 		// GrowMy's chat: DeepSeek on OpenRouter plus DataForSEO lookups, held
 		// and charged per step to the GrowMy add-on's credits.
 		analystSvc.Chat = analyst.Chat{LLM: &openrouter.Client{APIKey: cfg.OpenRouterAPIKey}, Meter: spendGuard.AIMeter(spend.AIAssistant, "openrouter/rifza"), Model: cfg.RifzaModel}
-		if dfClient != nil {
-			analystSvc.Chat.DFS = dfClient
+		if liveSerpClient != nil {
+			analystSvc.Chat.DFS = liveSerpClient
 		}
 	}
 	if auditSvc != nil {

@@ -131,6 +131,25 @@ func TestDoRecordsFailedTaskProviderCostAndRefundsCustomer(t *testing.T) {
 	}
 }
 
+// Since 21 Dec 2026 the provider billed a page nobody quoted: the customer pays
+// at most the estimate they saw, Uplumo pays the rest.
+func TestDoNeverChargesMoreThanTheEstimate(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"tasks":[{"path":["v3","serp"],"cost":0.0036,"status_code":20100}]}`)
+	}))
+	defer server.Close()
+	guard := &costAwareGuard{}
+	client := guardedClient(t, server, &testRecorder{}, guard, 0)
+	body := []byte(`[{"keyword":"mugs","depth":40,"load_async_ai_overview":true,"resolve_poisoned_results":false}]`)
+	estimate := EstimateUSD("/v3/serp/google/organic/task_post", body)
+	if _, err := client.Do(context.Background(), "org-a", spend.RankTracking, http.MethodPost, "/v3/serp/google/organic/task_post", body, false); err != nil {
+		t.Fatal(err)
+	}
+	if estimate >= 0.0036 || guard.providerCost != 0.0036 || guard.customerCost != estimate {
+		t.Fatalf("estimate $%v, provider $%v, customer $%v; want the customer charged the estimate", estimate, guard.providerCost, guard.customerCost)
+	}
+}
+
 func TestDoBudgetedSettlesActualEndpoints(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, `{"tasks":[{"path":["v3","serp"],"cost":0.001}]}`)

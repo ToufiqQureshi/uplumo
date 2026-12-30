@@ -126,6 +126,7 @@ type fakeBudgetClient struct {
 	ceiling      float64
 	requestCount int
 	serp         []byte
+	keyword      any               // the SERP task's keyword
 	pages        map[string][]byte // URL -> parsing payload; missing = provider error
 	err          error
 }
@@ -147,6 +148,7 @@ func (c *fakeBudgetClient) DoBudgeted(_ context.Context, organizationID string, 
 				tasks[0]["resolve_goto_urls"] != true || tasks[0]["resolve_poisoned_results"] != false {
 				return nil, fmt.Errorf("unexpected SERP request %s", body)
 			}
+			c.keyword = tasks[0]["keyword"]
 			return c.serp, nil
 		case "/v3/dataforseo_labs/google/keyword_suggestions/live":
 			return []byte(`{"status_code":20000,"tasks":[{"status_code":20000,"result":[{"items":[]}]}]}`), nil
@@ -191,11 +193,11 @@ func TestDataForSEOBriefProviderParsesEachPageSeparatelyAndBuildsTerms(t *testin
 	for i := range briefParses {
 		client.pages[fmt.Sprintf("https://site%d.test/page", i)] = parsedPage("Crawl budget basics", "Technical SEO helps search engines crawl pages. Crawl budget matters for large sites. Use a sitemap.")
 	}
-	brief, err := (DataForSEOBriefProvider{Client: client}).Fetch(context.Background(), "org-9", BriefInput{Keyword: "technical seo", LocationCode: 2840, LanguageCode: "en"})
+	brief, err := (DataForSEOBriefProvider{Client: client}).Fetch(context.Background(), "org-9", BriefInput{Keyword: "c++ 100%", LocationCode: 2840, LanguageCode: "en"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if client.org != "org-9" || client.feature != spend.KeywordResearch || client.ceiling != billing.ContentBriefMaxUSD() || client.requestCount != 2+briefParses {
+	if client.org != "org-9" || client.feature != spend.KeywordResearch || client.ceiling != billing.ContentBriefMaxUSD() || client.requestCount != 2+briefParses || client.keyword != "c%2B%2B 100%25" {
 		t.Fatalf("provider budget = %+v", client)
 	}
 	if len(brief.Competitors) != briefParses || len(brief.Questions) != 1 || brief.Competitors[0].Headings[0] != "Crawl budget basics" {

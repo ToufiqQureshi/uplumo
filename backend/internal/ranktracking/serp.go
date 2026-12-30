@@ -130,7 +130,7 @@ func (p DataForSEOSerp) CheckLive(ctx context.Context, organizationID string, re
 		return CheckResult{}, fmt.Errorf("rank check depth %d is not a provider depth", req.Depth)
 	}
 	task := map[string]any{
-		"keyword":       req.Keyword,
+		"keyword":       dataforseo.EscapeKeyword(req.Keyword),
 		"language_code": req.LanguageCode,
 		"device":        req.Device,
 		"os":            map[string]string{"desktop": "windows", "mobile": "android"}[req.Device],
@@ -142,6 +142,9 @@ func (p DataForSEOSerp) CheckLive(ctx context.Context, organizationID string, re
 		// google.com/goto redirects; resolving them names the real site.
 		// No extra charge; up to 40 s slower.
 		"resolve_goto_urls": true,
+		// DataForSEO turns this on by default since 21 Dec 2026 and bills one
+		// more SERP page for it. Off, so the check costs what was shown.
+		"resolve_poisoned_results": false,
 	}
 	if req.LocationName != nil && *req.LocationName != "" {
 		task["location_name"] = *req.LocationName

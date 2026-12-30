@@ -106,6 +106,8 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 
 ## Recent sessions
 
+- 28 Dec 2026 (DataForSEO audit): Owner: "Uplumo me bugs dundh… data for seo docs… compare kar", then "Solve everything… mere gmail dekh". Found and fixed: `resolve_poisoned_results` on by default since 21 Dec (+1 billed page per Google check), charges could exceed the shown estimate, unresolved google.com/goto links in keyword SERPs and GrowMy, "c++" searched as "c", GrowMy reading a failed lookup as "no data". He approved poisoned check **off** and 179 credits returned to one workspace (done). Open: keep the poisoned check off for rank tracking, or on at a higher shown price (DataForSEO: 2-3% of pages poisoned)? ChatGPT mentions now cover 13 countries, ours buys US only (dearer lookups, needs "haan"). 3 holds of 32 credits from 19 Dec (keyword_research) need DataForSEO's bill before a refund.
+
 - 21 Dec 2026 (referral program): Owner: "refferal page bana na dashboard me… plan based monthly earning". Decided: 30% on Pro and Business, 15% on GrowMy only (no other add-ons, nothing on Basic); for 6 months from the referred customer's **first payment**; sign-ups earn nothing ("referal users paid karenge to hi fayeda hai"); customer leaves, earning stops there; commission visible as pending at once ("warna user panic hojayega"), withdrawable after 7 business days; minimum withdrawal $50 and ₹4,000 (own number, not a conversion); payout by hand. Asked for a Google blog and legal pages too. Shipped Refer & earn page, staff Payouts tab, blog `seo-affiliate-program` (140/mo US, KD 22) and a Referral program section in Terms + Privacy (link cookie `uplumo_ref`, 60 days, last click). Owner then said "haan terms theek hai, 14 din likh do and also merge it": Terms rules approved, payouts promised within 14 days (`plans.ReferralPayoutDays`), merged (#500).
 
 - 19 Dec 2026 (careers apply form): Owner: "apply karne se gmail kyu khulta hai… hamare hi page se name cv sab details bhar na chahiye… kon apply kia sab staff console me dikhna chahiye". Hiring stays **India only** for now. Asked for proper JDs (web-researched) and CV in the smallest format: PDF only, 5 MB. Built an on-page apply form, `go_job_applications` (CV in Postgres) and a staff console Careers tab (status, CV download, delete); full JDs for all 20 roles in `backend/internal/careers/roles.go`. No email alert for new applications (staff console only). Open: email alert on a new application, Google JobPosting markup, interview steps to show on the page.
@@ -133,10 +135,6 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   the model: it would bypass the spend guard).
 - Open: plagiarism / AI-content check needs a provider and a price from
   the owner.
-### 15 Dec 2026: free audit navigation QA
-
-- Owner: "bugs find kar and solve kar achhe se"; use the live browser too.
-- Reproduced a stale report after Back. Review-only fix covers history, stale responses, errors and cache-only tab switches. No merge or deploy.
 ### 14 Dec 2026: honest audit reports and simpler first-use UX
 
 - Owner: "audit me hamesha 90 ya 99 % ... compare kar", then asked to use

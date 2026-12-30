@@ -55,6 +55,7 @@ type fakeDFS struct {
 
 	labs, post, get, parse int // requests per endpoint
 	postTasks              int // tasks inside the task_post requests
+	poisonedPages          int // extra pages billed for resolve_poisoned_results
 	paidTasks              int // tasks the provider billed
 	labsKeywords           [][]string
 	parsed                 []string
@@ -120,6 +121,8 @@ func (f *fakeDFS) serve(w http.ResponseWriter, r *http.Request) {
 			Keyword string `json:"keyword"`
 			Tag     string `json:"tag"`
 			Depth   int    `json:"depth"`
+			// A pointer: left out, DataForSEO turns it on and bills a page more.
+			Poisoned *bool `json:"resolve_poisoned_results"`
 		}
 		_ = json.Unmarshal(body, &in)
 		f.postTasks += len(in)
@@ -128,7 +131,12 @@ func (f *fakeDFS) serve(w http.ResponseWriter, r *http.Request) {
 			f.paidTasks++
 			id := "task-" + rand.Text()
 			f.keywordOf[id] = t.Keyword
-			tasks = append(tasks, map[string]any{"id": id, "status_code": 20100, "cost": 0.0006,
+			cost := 0.0006
+			if t.Poisoned == nil || *t.Poisoned {
+				cost = 0.0012
+				f.poisonedPages++
+			}
+			tasks = append(tasks, map[string]any{"id": id, "status_code": 20100, "cost": cost,
 				"path": []string{"v3", "serp", "google", "organic", "task_post"}, "data": map[string]any{"tag": t.Tag}})
 		}
 		reply(w, tasks...)
