@@ -476,7 +476,11 @@ func (s *ResearchService) SerpResultsLive(ctx context.Context, in SerpAnalysisIn
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	return s.Data.SerpLive(context.WithoutCancel(ctx), in.OrganizationID, SerpRequest{
+	// Bounded and cancelled on return, so the credit hold's heartbeat stops
+	// even when the outcome is unknown.
+	buyCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), flightTimeout)
+	defer cancel()
+	return s.Data.SerpLive(buyCtx, in.OrganizationID, SerpRequest{
 		Keyword: keyword, LocationCode: in.LocationCode, LanguageCode: in.LanguageCode,
 		LocationName: in.LocationName, Depth: in.Depth,
 	})

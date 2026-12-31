@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -295,6 +296,30 @@ func TestSerpResultsLiveFinishesAPurchaseTheCallerGaveUpOn(t *testing.T) {
 	}
 	if _, err := s.SerpResultsLive(ctx, in); err == nil || calls != 1 {
 		t.Fatalf("err = %v, provider calls = %d; a finished request must buy nothing more", err, calls)
+	}
+}
+
+type lostSerp struct {
+	DataProvider
+	ctx context.Context
+}
+
+func (l *lostSerp) SerpLive(ctx context.Context, _ string, _ SerpRequest) ([]SerpItem, error) {
+	l.ctx = ctx
+	return nil, dataforseo.ErrOutcomeUnknown
+}
+
+// The credit hold's heartbeat lives as long as the purchase's context, so a
+// lookup with an unknown outcome must end it, or the hold is never reviewed.
+func TestSerpResultsLiveEndsItsContextWhenTheOutcomeIsUnknown(t *testing.T) {
+	lost := &lostSerp{}
+	s := &ResearchService{Data: lost}
+	in := SerpAnalysisInput{OrganizationID: "org", Keyword: "seo", LocationCode: 2840, LanguageCode: "en", Depth: 10}
+	if _, err := s.SerpResultsLive(t.Context(), in); !errors.Is(err, dataforseo.ErrOutcomeUnknown) {
+		t.Fatalf("err = %v, want ErrOutcomeUnknown", err)
+	}
+	if lost.ctx.Err() == nil {
+		t.Fatal("the purchase's context is still open after the lookup returned")
 	}
 }
 

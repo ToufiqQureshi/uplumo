@@ -40,7 +40,9 @@ func Capture(secure bool, next http.Handler) http.Handler {
 		}
 		query := r.URL.Query()
 		query.Del("ref")
-		target := url.URL{Path: r.URL.Path, RawQuery: query.Encode()}
+		// One leading slash: browsers read "//host" as another site, so a path
+		// that starts with two would send the visitor there.
+		target := url.URL{Path: "/" + strings.TrimLeft(r.URL.Path, "/"), RawQuery: query.Encode()}
 		w.Header().Set("Cache-Control", "no-store")
 		http.Redirect(w, r, target.String(), http.StatusFound)
 	})

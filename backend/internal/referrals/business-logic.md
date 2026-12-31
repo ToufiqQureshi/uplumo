@@ -11,7 +11,9 @@ Rules that protect money, written from `referrals.go`.
 - **Six months from the first payment.** A payment earns only if it is before
   `min(paid_at) + 6 months` of the referred workspace, and after the
   referral was made. At most `ReferralPlanPayments` (6) plan payments earn,
-  so a renewal charged a little early cannot pay a seventh month. Basic
+  so a renewal charged a little early cannot pay a seventh month. The count
+  and the insert run under a lock per referred workspace, so two charges
+  arriving at once cannot both take the sixth slot. Basic
   starts the clock but earns nothing.
 - **Stops when the customer stops.** No payment, no commission.
 - **One referrer, before paying.** `go_referrals` is keyed by the referred
@@ -22,6 +24,13 @@ Rules that protect money, written from `referrals.go`.
   rate / 10000`, read live, so a refund inside the 7-business-day hold
   cancels the commission and a later one lowers the balance (it may go
   negative, and then nothing can be withdrawn).
+- **Chargebacks too.** A Paddle chargeback (or its early warning) counts as a
+  refund of the disputed amount; if Paddle wins the dispute, the reversal puts
+  it back. Razorpay disputes are not read yet: refund the payment by hand.
+- **Refund after a request.** An open withdrawal keeps its amount, so the
+  staff list shows how much the wallet no longer covers (`shortBy`): reject
+  it, and the customer can ask again for what is left. Mark paid still works,
+  because money that was already sent must leave the wallet.
 - **Hold.** `available_at` = payment time + 7 business days (Mon-Fri, UTC,
   no holidays: the program is global).
 - **Withdrawals.** Owner only. The whole available balance of one currency,

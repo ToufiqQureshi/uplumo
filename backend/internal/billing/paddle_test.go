@@ -628,6 +628,35 @@ func TestPaddleRefundIsRecordedOnce(t *testing.T) {
 	}
 }
 
+// A chargeback takes the payment back like a refund; a dispute Paddle wins
+// returns it. Each counts once, and a credit changes nothing.
+func TestPaddleChargebackAndItsReversal(t *testing.T) {
+	f := newFixture(t.Context(), t)
+	f.withPaddle(t, true)
+	txn := "txn_cb_" + f.org
+	f.deliverPaddle(t, f.paddleTransaction(txn, "sub_cb", "pri_pro", "api", 3900, true, t1))
+	for i, step := range []struct {
+		id, action, status string
+		want               WebhookResult
+		refunded           int64
+	}{
+		{"credit", "credit", "approved", WebhookIgnored, 0},
+		{"warn", "chargeback_warning", "approved", WebhookProcessed, 3900},
+		{"warnrev", "chargeback_warning_reverse", "approved", WebhookProcessed, 0},
+		{"cb", "chargeback", "approved", WebhookProcessed, 3900},
+		{"cb", "chargeback", "approved", WebhookDuplicate, 3900},
+		{"cb", "chargeback", "reversed", WebhookIgnored, 3900},
+		{"cbrev", "chargeback_reverse", "approved", WebhookProcessed, 0},
+		{"cbrev", "chargeback_reverse", "approved", WebhookDuplicate, 0},
+	} {
+		got := f.deliverPaddle(t, paddleEvent("adjustment.updated", t2, map[string]any{"id": "adj_" + step.id + "_" + f.org, "action": step.action, "status": step.status,
+			"transaction_id": txn, "totals": map[string]any{"subtotal": "3900", "total": "3900", "currency_code": "USD"}}))
+		if row := f.ledger(t)[txn]; got != step.want || row.Refunded != step.refunded {
+			t.Fatalf("step %d (%s %s) = %s with %d refunded, want %s with %d", i, step.action, step.status, got, row.Refunded, step.want, step.refunded)
+		}
+	}
+}
+
 // Dollar subscriptions keep renewing and earning credits even when dollar
 // sales are off at this start (Paddle was down during the check).
 func TestPaddleRenewalAppliesWhileDollarSalesAreOff(t *testing.T) {
