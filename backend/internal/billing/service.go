@@ -720,6 +720,8 @@ func (s *Service) HandleWebhook(ctx context.Context, body []byte, signature, eve
 		return s.captureTopUpPayment(ctx, body)
 	case "refund.processed":
 		return s.applyRefund(ctx, event)
+	case "payment.dispute.lost":
+		return s.applyLostDispute(ctx, event)
 	}
 	if !slices.Contains(handledEvents, event.Event) {
 		return WebhookIgnored, nil

@@ -157,3 +157,43 @@ func TestSyncCopiesPaidInvoicesOnceAndSkipsUnpaid(t *testing.T) {
 		t.Fatalf("ledger = %+v", got)
 	}
 }
+
+// A lost Razorpay dispute takes its money off the payment once, on top of any
+// refund and never beyond the payment. A won one changes nothing.
+func TestLostRazorpayDisputeComesOffThePayment(t *testing.T) {
+	f := newFixture(t.Context(), t)
+	pay := "pay_disp_" + f.org
+	if _, err := f.pool.Exec(t.Context(), `INSERT INTO go_billing_payments(payment_id,organization_id,kind,item,amount,currency,paid_at,source)
+		VALUES($1,$2,'subscription','pro',249900,'INR',$3,$4)`, pay, f.org, t1, sourceWebhook); err != nil {
+		t.Fatal(err)
+	}
+	event := func(name, dispute, payment string, deducted, refunded int64) []byte {
+		body, err := json.Marshal(map[string]any{"event": name, "created_at": t2.Unix(), "payload": map[string]any{
+			"payment": map[string]any{"entity": map[string]any{"id": payment, "amount": 249900, "amount_refunded": refunded, "currency": "INR"}},
+			"dispute": map[string]any{"entity": map[string]any{"id": dispute + f.org, "payment_id": payment, "amount": 100000, "amount_deducted": deducted}},
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return body
+	}
+	for i, step := range []struct {
+		body []byte
+		want WebhookResult
+		back int64
+	}{
+		{event("payment.dispute.created", "d1", pay, 0, 0), WebhookIgnored, 0},
+		{event("payment.dispute.won", "d0", pay, 0, 0), WebhookIgnored, 0},
+		{event("payment.dispute.lost", "d1", pay, 100000, 0), WebhookProcessed, 100000},
+		{event("payment.dispute.lost", "d1", pay, 100000, 0), WebhookDuplicate, 100000},
+		{event("refund.processed", "", pay, 0, 50000), WebhookProcessed, 150000},
+		{event("refund.processed", "", pay, 0, 50000), WebhookProcessed, 150000},
+		{event("payment.dispute.lost", "d2", pay, 200000, 0), WebhookProcessed, 249900},
+		{event("payment.dispute.lost", "d3", "pay_not_ours_"+f.org, 100, 0), WebhookIgnored, 249900},
+	} {
+		got := f.deliverAs(t.Context(), t, "evt_"+rand.Text(), step.body)
+		if row := f.ledger(t)[pay]; got != step.want || row.Refunded != step.back {
+			t.Fatalf("step %d = %s with %d back, want %s with %d", i, got, row.Refunded, step.want, step.back)
+		}
+	}
+}

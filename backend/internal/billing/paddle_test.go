@@ -648,6 +648,10 @@ func TestPaddleChargebackAndItsReversal(t *testing.T) {
 		{"cb", "chargeback", "reversed", WebhookIgnored, 3900},
 		{"cbrev", "chargeback_reverse", "approved", WebhookProcessed, 0},
 		{"cbrev", "chargeback_reverse", "approved", WebhookDuplicate, 0},
+		// Delivered out of order: the reversal still cancels its chargeback.
+		{"rev2", "chargeback_reverse", "approved", WebhookProcessed, 0},
+		{"cb2", "chargeback", "approved", WebhookProcessed, 0},
+		{"refund", "refund", "approved", WebhookProcessed, 3900},
 	} {
 		got := f.deliverPaddle(t, paddleEvent("adjustment.updated", t2, map[string]any{"id": "adj_" + step.id + "_" + f.org, "action": step.action, "status": step.status,
 			"transaction_id": txn, "totals": map[string]any{"subtotal": "3900", "total": "3900", "currency_code": "USD"}}))

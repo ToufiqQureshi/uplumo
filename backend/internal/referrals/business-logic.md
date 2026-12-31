@@ -26,7 +26,8 @@ Rules that protect money, written from `referrals.go`.
   negative, and then nothing can be withdrawn).
 - **Chargebacks too.** A Paddle chargeback (or its early warning) counts as a
   refund of the disputed amount; if Paddle wins the dispute, the reversal puts
-  it back. Razorpay disputes are not read yet: refund the payment by hand.
+  it back, in whatever order the two arrive. A lost Razorpay dispute
+  (`payment.dispute.lost`) counts by the amount Razorpay deducted.
 - **Refund after a request.** An open withdrawal keeps its amount, so the
   staff list shows how much the wallet no longer covers (`shortBy`): reject
   it, and the customer can ask again for what is left. Mark paid still works,

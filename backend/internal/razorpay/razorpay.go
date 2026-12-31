@@ -207,6 +207,9 @@ type Event struct {
 		Subscription *struct {
 			Entity Subscription `json:"entity"`
 		} `json:"subscription"`
+		Dispute *struct {
+			Entity Dispute `json:"entity"`
+		} `json:"dispute"`
 	} `json:"payload"`
 	// CreatedAt is in Unix seconds.
 	CreatedAt int64 `json:"created_at"`
@@ -221,6 +224,14 @@ type PaymentEntity struct {
 	Currency       string `json:"currency"`
 	Status         string `json:"status"`
 	CreatedAt      int64  `json:"created_at"`
+}
+
+// Dispute is the part of a payment dispute the app records. AmountDeducted is
+// what Razorpay took back, in subunits.
+type Dispute struct {
+	ID             string `json:"id"`
+	PaymentID      string `json:"payment_id"`
+	AmountDeducted int64  `json:"amount_deducted"`
 }
 
 // ValidSignature reports whether signature, the X-Razorpay-Signature header,
