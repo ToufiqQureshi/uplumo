@@ -28,6 +28,7 @@ import { categoryTabs } from "./types";
 
 export function LighthouseIssuesHeader({
   onBack,
+  inline,
   isLoading,
   scannedAt,
   finalUrl,
@@ -38,6 +39,7 @@ export function LighthouseIssuesHeader({
   severityCounts,
 }: {
   onBack: () => void;
+  inline: boolean;
   isLoading: boolean;
   scannedAt?: string;
   finalUrl?: string;
@@ -47,10 +49,13 @@ export function LighthouseIssuesHeader({
   fieldData?: LighthouseFieldDataValue;
   severityCounts: { critical: number; warning: number; info: number };
 }) {
+  const Title = inline ? "h3" : "h1";
   return (
     <>
       <div className="flex items-center justify-between gap-3">
-        <BackButton onClick={onBack}>Site Audit</BackButton>
+        <BackButton onClick={onBack}>
+          {inline ? "Back to speed results" : "Site Audit"}
+        </BackButton>
         <span className="text-xs text-muted-foreground">
           {scannedAt
             ? `Scanned ${new Date(scannedAt).toLocaleString()}`
@@ -63,14 +68,14 @@ export function LighthouseIssuesHeader({
       <Card>
         <CardContent className="space-y-4">
           <div className="space-y-1">
-            <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold">
+            <Title className="flex flex-wrap items-center gap-2 text-2xl font-semibold">
               Page speed report
               {strategy ? (
                 <Badge variant="outline" className="capitalize">
                   {strategy}
                 </Badge>
               ) : null}
-            </h1>
+            </Title>
             <p className="text-sm text-muted-foreground break-all">
               {finalUrl ?? (isLoading ? "Loading URL..." : null)}
             </p>

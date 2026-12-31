@@ -25,13 +25,13 @@ function lossReason(loss: Loss, hasPosition: boolean): string | null {
   if (!hasPosition) return null;
   switch (loss.reason) {
     case "rank_fell":
-      return `its Google position dropped from ${loss.prevPosition.toFixed(1)} to ${loss.position.toFixed(1)}`;
+      return `it appeared lower in Google, from ${loss.prevPosition.toFixed(1)} to ${loss.position.toFixed(1)}`;
     case "fewer_searches":
-      return "fewer people searched for it";
+      return "Google showed it less often";
     case "ctr_fell":
-      return "fewer people clicked your result";
+      return "a smaller share of views led to a click";
     case "mixed":
-      return "its position and searches both changed";
+      return null;
   }
 }
 

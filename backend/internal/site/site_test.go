@@ -361,6 +361,22 @@ func TestInfoPages(t *testing.T) {
 	}
 }
 
+func TestContentSecurityPolicyAllowsGoogleAnalyticsCollection(t *testing.T) {
+	for _, directive := range strings.Split(contentSecurityPolicy, ";") {
+		fields := strings.Fields(directive)
+		if len(fields) == 0 || fields[0] != "connect-src" {
+			continue
+		}
+		for _, source := range fields[1:] {
+			if source == "https://www.google.com/g/collect" {
+				return
+			}
+		}
+		t.Fatalf("CSP connect-src does not allow Google's GA collection endpoint: %q", directive)
+	}
+	t.Fatalf("CSP has no connect-src directive: %q", contentSecurityPolicy)
+}
+
 // Every link a public page carries must lead somewhere: another public page,
 // an app route the SPA owns, an asset, a mail address or a named outside page.
 func TestPagesHaveNoDeadLinks(t *testing.T) {

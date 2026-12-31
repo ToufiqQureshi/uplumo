@@ -67,6 +67,9 @@ func buildRequest(i ReportInput, dates DateRange, d reportDefinition, limit, off
 		}}}
 	} else if i.Channel == "organic_search" {
 		request.DimensionFilter = map[string]any{"filter": map[string]any{"fieldName": "sessionDefaultChannelGroup", "stringFilter": map[string]any{"matchType": "EXACT", "value": "Organic Search"}}}
+		if i.googleOrganicOnly {
+			request.DimensionFilter = googleOrganicFilter(request.DimensionFilter)
+		}
 	}
 	if i.Kind == KeyEvents {
 		request.MetricFilter = map[string]any{"filter": map[string]any{"fieldName": "keyEvents", "numericFilter": map[string]any{"operation": "GREATER_THAN", "value": map[string]any{"doubleValue": 0}}}}

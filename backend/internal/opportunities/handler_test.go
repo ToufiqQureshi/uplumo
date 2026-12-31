@@ -104,6 +104,29 @@ func TestHandlerWithoutAServiceAnswers503(t *testing.T) {
 	}
 }
 
+func TestPreviewReturnsPageEvidenceWithoutBuyingOrSavingARun(t *testing.T) {
+	fx := newFixture(t, fixtureOptions{limit: 2, credits: 50})
+	if code, _ := call(t, testMux(fx, "another-workspace"), fx.project, "preview", `{}`); code != http.StatusNotFound {
+		t.Fatalf("another workspace can read the preview: %d", code)
+	}
+	code, body := call(t, testMux(fx, fx.org), fx.project, "preview", `{"includePages":"example"}`)
+	items, _ := body["items"].([]any)
+	if code != http.StatusOK || len(items) != 2 {
+		t.Fatalf("preview = %d, %v", code, body)
+	}
+	first := items[0].(map[string]any)
+	evidence := first["evidence"].([]any)[0].(map[string]any)
+	if first["page"] != "https://example.com/p0" || evidence["query"] != "kw0" || evidence["clicks"] != float64(10) || first["nextStep"] == "" {
+		t.Fatalf("first item = %v", first)
+	}
+	if labs, post, get, parse, paid := fx.dfs.counts(); labs+post+get+parse+paid != 0 || fx.usageRows() != 0 || fx.balance() != 50 || fx.src.inputsCalls != 1 {
+		t.Fatal("preview made more than one free analysis or used paid work")
+	}
+	if run, err := fx.svc.Store.LatestRun(t.Context(), fx.org, fx.project); err != nil || run != nil {
+		t.Fatalf("preview saved a weekly run: %v, %v", run, err)
+	}
+}
+
 func errorCode(body map[string]any) string {
 	e, _ := body["error"].(map[string]any)
 	code, _ := e["code"].(string)

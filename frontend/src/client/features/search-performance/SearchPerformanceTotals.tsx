@@ -61,7 +61,7 @@ export function SearchPerformanceTotals({
         className={`grid grid-cols-2 gap-3 ${hasPosition ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}
       >
         <TotalCard
-          label="Clicks"
+          label="Clicks from Google"
           value={formatCount(totals.clicks)}
           delta={getDelta(totals.clicks, prevTotals.clicks)}
           deltaTitle={deltaTitle}
@@ -69,7 +69,7 @@ export function SearchPerformanceTotals({
           compare={compare(formatCount(prevTotals.clicks))}
         />
         <TotalCard
-          label="Impressions"
+          label="Times shown on Google"
           value={formatCount(totals.impressions)}
           delta={getDelta(totals.impressions, prevTotals.impressions)}
           deltaTitle={deltaTitle}
@@ -77,7 +77,7 @@ export function SearchPerformanceTotals({
           compare={compare(formatCount(prevTotals.impressions))}
         />
         <TotalCard
-          label="CTR"
+          label="Share of views that got a click"
           value={formatCtr(totals.ctr)}
           delta={getDelta(totals.ctr, prevTotals.ctr)}
           deltaTitle={deltaTitle}
@@ -85,7 +85,7 @@ export function SearchPerformanceTotals({
         />
         {hasPosition ? (
           <TotalCard
-            label="Avg position"
+            label="Average place in results"
             value={formatPosition(totals.position)}
             delta={position}
             deltaTitle={deltaTitle}
@@ -97,8 +97,8 @@ export function SearchPerformanceTotals({
       </div>
       {!range.comparisonAvailable ? (
         <p className="text-xs text-muted-foreground" role="status">
-          Comparison is unavailable beyond Search Console&apos;s 16-month
-          history.
+          Google has no comparison data for those dates. Pick more recent dates
+          to compare.
         </p>
       ) : null}
     </>

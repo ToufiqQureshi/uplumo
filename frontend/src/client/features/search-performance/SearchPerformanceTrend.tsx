@@ -2,7 +2,11 @@ import { useState } from "react";
 import { Eye, MousePointerClick } from "lucide-react";
 import { Line, LineChart } from "recharts";
 import { z } from "zod";
-import { addDays, daysBetween } from "@/client/lib/dateWindows";
+import {
+  addDays,
+  daysBetween,
+  formatDateRange,
+} from "@/client/lib/dateWindows";
 import {
   ChartGrid,
   ChartXAxis,
@@ -27,12 +31,12 @@ import type { Report } from "@/client/features/search-performance/SearchPerforma
 
 const METRICS = [
   { value: "clicks", label: "Clicks", icon: <MousePointerClick /> },
-  { value: "impressions", label: "Impressions", icon: <Eye /> },
+  { value: "impressions", label: "Times shown", icon: <Eye /> },
 ] as const;
 type Metric = (typeof METRICS)[number]["value"];
 const CONFIG = {
   clicks: { label: "Clicks", color: "var(--chart-1)" },
-  impressions: { label: "Impressions", color: "var(--chart-2)" },
+  impressions: { label: "Times shown", color: "var(--chart-2)" },
 } satisfies ChartConfig;
 
 const earlierDay = z.object({ earlierDate: z.string() });
@@ -87,10 +91,9 @@ export function SearchPerformanceTrend({ report }: { report: Report }) {
     <Card className="gap-0">
       <CardHeader className="flex-row items-center justify-between border-b py-3">
         <div>
-          <CardTitle>Search trend</CardTitle>
+          <CardTitle>Google Search by day</CardTitle>
           <p className="mt-1 text-xs text-muted-foreground">
-            Daily {metric} from {report.range.startDate} to{" "}
-            {report.range.endDate}
+            {formatDateRange(report.range)}
           </p>
         </div>
         <CardAction>
@@ -103,10 +106,14 @@ export function SearchPerformanceTrend({ report }: { report: Report }) {
         </CardAction>
       </CardHeader>
       <CardContent className="pt-4">
-        {!report.range.comparisonAvailable ? (
-          <p className="mb-3 text-xs text-muted-foreground" role="status">
-            Comparison is unavailable beyond Search Console&apos;s 16-month
-            history.
+        {compared ? (
+          <p className="mb-3 text-xs text-muted-foreground">
+            Dashed line shows{" "}
+            {formatDateRange({
+              startDate: report.range.prevStartDate,
+              endDate: report.range.prevEndDate,
+            })}
+            .
           </p>
         ) : null}
         {report.daily.length ? (

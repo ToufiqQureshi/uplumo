@@ -155,7 +155,11 @@ const breakdownSchema = z.discriminatedUnion("connected", [
   z.object({
     connected: z.literal(true),
     dimension: z.enum(SEARCH_PERFORMANCE_BREAKDOWNS),
-    range: z.object({ comparisonAvailable: z.boolean() }),
+    range: z.object({
+      comparisonAvailable: z.boolean(),
+      prevStartDate: z.string(),
+      prevEndDate: z.string(),
+    }),
     rows: z.array(
       breakdownMetricsSchema.extend({
         key: z.string(),

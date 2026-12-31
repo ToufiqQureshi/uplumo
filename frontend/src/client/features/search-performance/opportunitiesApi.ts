@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, skipToken } from "@tanstack/react-query";
 import { z } from "zod";
 import { apiRequest } from "@/client/lib/uplumoApi";
 
@@ -83,7 +83,7 @@ const enrichmentSchema = z.object({
 export const opportunitySchema = z.object({
   id: z.string(),
   kind: z.enum(OPPORTUNITY_KINDS),
-  action: z.enum(["edit_page", "new_article", "open_page"]),
+  action: z.enum(["edit_page", "new_article", "open_page", "review_addresses"]),
   query: z.string(),
   page: z.string(),
   impactClicks: z.number(),
@@ -96,6 +96,58 @@ export const opportunitySchema = z.object({
   draftId: z.string().default(""),
 });
 export type Opportunity = z.infer<typeof opportunitySchema>;
+
+const previewSchema = z.object({
+  startDate: z.string(),
+  endDate: z.string(),
+  truncated: z.boolean(),
+  items: z.array(
+    z.object({
+      kind: z.enum(OPPORTUNITY_KINDS),
+      page: z.string(),
+      query: z.string(),
+      evidence: z.array(
+        z.object({
+          query: z.string(),
+          clicks: z.number(),
+          impressions: z.number(),
+          position: z.number(),
+        }),
+      ),
+      pageClicks: z.array(z.number()).optional(),
+      otherPages: z.array(z.string()).optional(),
+      nextStep: z.string(),
+    }),
+  ),
+});
+
+export type OpportunityPreviewItem = z.infer<
+  typeof previewSchema
+>["items"][number];
+export type OpportunityFilters = Partial<
+  Record<
+    "includePages" | "excludePages" | "includeQueries" | "excludeQueries",
+    string
+  >
+>;
+
+export function opportunityPreviewOptions(
+  projectId: string,
+  filters: OpportunityFilters | null,
+) {
+  return queryOptions({
+    queryKey: ["opportunity-preview", projectId, filters],
+    queryFn: filters
+      ? () =>
+          apiRequest(path(projectId, "preview"), previewSchema, "POST", filters)
+      : skipToken,
+    staleTime: 5 * 60_000,
+    retry: false,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
 
 const runSchema = z.object({
   id: z.string(),

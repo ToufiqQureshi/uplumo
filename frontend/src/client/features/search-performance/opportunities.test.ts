@@ -3,6 +3,7 @@ import {
   formatClicks,
   formatRunDate,
   groupByKind,
+  KIND_LABELS,
   lacksCreditsForNextRun,
   nextRunLine,
   runNotice,
@@ -67,6 +68,10 @@ describe("groupByKind", () => {
     expect(groups[0].items.map((i) => i.id)).toEqual(["c", "b"]);
     expect(groupByKind([])).toEqual([]);
   });
+});
+
+it("describes low click-through without claiming the page got no clicks", () => {
+  expect(KIND_LABELS.ctr_gap).toBe("Shown often, few clicks");
 });
 
 describe("schedule text", () => {

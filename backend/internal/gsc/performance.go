@@ -55,6 +55,8 @@ type PerformanceInput struct {
 	// Brand keeps only BRANDED or NON_BRANDED searches, as Google
 	// classifies them. Google refuses it together with a keyword filter.
 	Brand string `json:"brand,omitempty"`
+	// Internal filters for workflows that include and exclude on the same dimension.
+	opportunityFilters []DimensionFilter
 }
 
 // TextFilter restricts query or page dimension rows.
@@ -249,6 +251,7 @@ func BuildSearchAnalyticsRequest(input PerformanceInput, dimensions []string, ro
 	if input.Brand != "" {
 		filters = append(filters, DimensionFilter{Dimension: BrandedClassification, Operator: "equals", Expression: input.Brand})
 	}
+	filters = append(filters, input.opportunityFilters...)
 	if len(filters) > 0 {
 		request.DimensionFilterGroups = []FilterGroup{{GroupType: "and", Filters: filters}}
 	}

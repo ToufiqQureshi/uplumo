@@ -11,7 +11,8 @@ const parseIsoDay = (iso: string) => new Date(`${iso}T00:00:00Z`);
 /** True for a real calendar day such as 2026-02-28, false for 2026-02-30. */
 function isIsoDay(value: string): boolean {
   if (!ISO_DAY.test(value)) return false;
-  return toIsoDay(parseIsoDay(value)) === value;
+  const date = parseIsoDay(value);
+  return Number.isFinite(date.getTime()) && toIsoDay(date) === value;
 }
 
 /** True for two real days in order. */

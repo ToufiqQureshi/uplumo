@@ -111,6 +111,9 @@ type SelectOptions struct {
 	// become normal opportunities; pages on other hosts of the Search Console
 	// property are left out and reported once. Empty means "cannot tell".
 	Domain string
+	// RecentLosses adds a two-period comparison when the caller shows the
+	// latest measured losses alongside the longer-running declines.
+	RecentLosses bool
 }
 
 // OwnHost is the website's host without a scheme, path, port or www.
@@ -314,6 +317,15 @@ func SelectCandidates(in *gsc.OpportunityInputs, opt SelectOptions) []Candidate 
 				continue
 			}
 			add(Candidate{Kind: KindDecay, Query: topQuery[d.Page], Page: d.Page, Impact: impact, Metrics: metrics})
+		}
+	}
+	if opt.RecentLosses {
+		for _, change := range in.LosingPages {
+			if change.Severity == gsc.SeverityMinor || foreign(change.Page, own) {
+				continue
+			}
+			add(Candidate{Kind: KindDecay, Page: change.Page, Query: topQuery[change.Page], Impact: (change.PrevClicks - change.Clicks) / months,
+				Metrics: Metrics{Clicks: change.Clicks, ClicksByWindow: []float64{change.PrevClicks, change.Clicks}, ChangeReason: change.Reason}})
 		}
 	}
 	foreignPages := make([]string, 0)

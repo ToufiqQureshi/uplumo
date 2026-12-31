@@ -32,4 +32,4 @@ it("has no text broken by a wrong-encoding round trip", () => {
     .filter((file) => mojibake.test(readFileSync(file, "utf8")))
     .map((file) => relative(repoRoot, file));
   expect(broken).toEqual([]);
-});
+}, 30_000);

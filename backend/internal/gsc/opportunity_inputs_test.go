@@ -3,9 +3,36 @@ package gsc
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
+
+func TestFilteredOpportunityInputsApplyEveryRegexBeforeReadingCandidates(t *testing.T) {
+	stub := &insightsStub{rows: func(SearchRequest) []SearchRow { return nil }}
+	svc := insightsService(stub)
+	filters := OpportunityFilters{IncludePages: `/guides/`, ExcludePages: `\.pdf$`, IncludeQueries: `(?i)(?:fit|size)`, ExcludeQueries: `^brand`}
+	if _, err := svc.GetFilteredOpportunityInputs(t.Context(), "org", "proj", OpportunityFilters{IncludePages: `(?=abc)`}); !IsValidationError(err) || len(stub.requests) != 0 {
+		t.Fatalf("unsupported regex reached Google: %v, %d reads", err, len(stub.requests))
+	}
+	if _, err := svc.GetFilteredOpportunityInputs(t.Context(), "org", "proj", filters); err != nil {
+		t.Fatal(err)
+	}
+	want := []DimensionFilter{
+		{Dimension: "page", Operator: "includingRegex", Expression: filters.IncludePages},
+		{Dimension: "page", Operator: "excludingRegex", Expression: filters.ExcludePages},
+		{Dimension: "query", Operator: "includingRegex", Expression: filters.IncludeQueries},
+		{Dimension: "query", Operator: "excludingRegex", Expression: filters.ExcludeQueries},
+	}
+	if len(stub.requests) != 6 {
+		t.Fatalf("free reads = %d, want 6", len(stub.requests))
+	}
+	for _, req := range stub.requests {
+		if len(req.DimensionFilterGroups) != 1 || req.DimensionFilterGroups[0].GroupType != "and" || !slices.Equal(req.DimensionFilterGroups[0].Filters, want) {
+			t.Fatalf("unexpected filters: %+v", req.DimensionFilterGroups)
+		}
+	}
+}
 
 func TestGetOpportunityInputsLeavesOutBrandAndBuildsTheSiteCurve(t *testing.T) {
 	stub := &insightsStub{rows: func(r SearchRequest) []SearchRow {

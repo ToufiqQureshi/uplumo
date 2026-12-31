@@ -190,6 +190,10 @@ func (s *fakeSource) GetOpportunityInputs(context.Context, string, string, []str
 	return s.inputs(), nil
 }
 
+func (s *fakeSource) GetFilteredOpportunityInputs(ctx context.Context, org, project string, _ gsc.OpportunityFilters) (*gsc.OpportunityInputs, error) {
+	return s.GetOpportunityInputs(ctx, org, project, nil)
+}
+
 func (s *fakeSource) GetQueryMetrics(_ context.Context, _, _, query, page string) (gsc.PageMetrics, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -9,7 +9,7 @@ const TONE_DOT: Record<Insight["tone"], string> = {
 
 export function InsightsCard({
   insights,
-  title = "What is happening",
+  title = "What changed on your website",
 }: {
   insights: Insight[];
   title?: string;

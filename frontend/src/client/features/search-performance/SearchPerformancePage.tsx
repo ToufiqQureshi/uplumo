@@ -249,11 +249,13 @@ export function SearchPerformancePage({
       <div className="mx-auto max-w-7xl space-y-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold">Google Search</h1>
+            <h1 className="text-2xl font-semibold">
+              {view === "ga4" ? "Website visits" : "Google Search"}
+            </h1>
             <p className="text-sm text-muted-foreground">
               {view === "ga4"
-                ? "Visitors, sources, pages and behaviour from your Google Analytics."
-                : "Clicks, keywords, pages and countries from your Google Search Console."}
+                ? "See how people reached your website and what they did after they arrived."
+                : "See what people searched for and which pages they clicked in Google."}
             </p>
           </div>
           {view === "ga4" || report?.connected ? (
@@ -262,7 +264,7 @@ export function SearchPerformancePage({
               params={{ projectId }}
               className="shrink-0 self-start text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline sm:mt-1"
             >
-              Change property
+              Manage Google connection
             </Link>
           ) : null}
         </div>
@@ -274,8 +276,8 @@ export function SearchPerformancePage({
           }
         >
           <TabsList>
-            <TabsTrigger value="gsc">Search Console</TabsTrigger>
-            <TabsTrigger value="ga4">Analytics (GA4)</TabsTrigger>
+            <TabsTrigger value="gsc">Google Search results</TabsTrigger>
+            <TabsTrigger value="ga4">Website visits</TabsTrigger>
           </TabsList>
         </Tabs>
 
@@ -311,7 +313,7 @@ export function SearchPerformancePage({
                 size="sm"
                 aria-expanded={showFilters}
                 onClick={() => setShowFilters((current) => !current)}
-                title="Filter by page or keyword, including regular expressions"
+                title="Show results for specific searches or pages"
               >
                 <SlidersHorizontal data-icon="inline-start" />
                 Filters
@@ -329,8 +331,8 @@ export function SearchPerformancePage({
               />
             </div>
             <p className="text-xs text-muted-foreground">
-              Search Console data arrives about 2 days late, so this period ends
-              earlier than the Analytics (GA4) tab.
+              Google Search data is usually ready a few days later than website
+              visit data.
             </p>
             {showFilters ? (
               <div className="overflow-hidden rounded-xl border">
@@ -359,8 +361,6 @@ export function SearchPerformancePage({
                   report={report}
                   hasPosition={hasPosition}
                 />
-                <SearchPerformanceTrend report={report} />
-
                 {insights.length > 0 ? (
                   <section className="space-y-2 rounded-xl border bg-card p-4">
                     <SectionHeader title="What changed" />
@@ -384,6 +384,7 @@ export function SearchPerformancePage({
                     </ul>
                   </section>
                 ) : null}
+                <SearchPerformanceTrend report={report} />
 
                 <SearchPerformanceTabs
                   projectId={projectId}

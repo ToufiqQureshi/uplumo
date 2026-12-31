@@ -2,6 +2,7 @@ package ga4
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -102,6 +103,10 @@ func TestSearchPagesJoinsKeywordsPagesAndVisitsInThreeReads(t *testing.T) {
 	report := g.requests[0].Body.(APIRequest)
 	if report.DateRanges[0].StartDate != want.StartDate || report.DateRanges[0].EndDate != want.EndDate || report.DimensionFilter == nil {
 		t.Fatalf("Analytics read %#v", report)
+	}
+	filter, err := json.Marshal(report.DimensionFilter)
+	if err != nil || !strings.Contains(string(filter), `"fieldName":"sessionSource","stringFilter":{"matchType":"EXACT","value":"google"}`) {
+		t.Fatalf("Analytics filter = %s, want Google as the source (%v)", filter, err)
 	}
 	if len(got.Pages) != 3 || got.Matched != 2 {
 		t.Fatalf("pages = %#v, matched %d", got.Pages, got.Matched)

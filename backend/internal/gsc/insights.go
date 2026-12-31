@@ -217,5 +217,6 @@ func (s *Service) GetInsights(ctx context.Context, organizationID, projectID str
 	out.CTRGaps = capList(gaps, rules.ListLimit)
 	out.Cannibalization = capList(cannibal, rules.ListLimit)
 	out.opportunity = buildOpportunityInputs(stats, terms, rules, window, out.Coverage, out.CTRGaps, out.Cannibalization, out.Decaying)
+	out.opportunity.LosingPages = out.LosingPages
 	return out, nil
 }

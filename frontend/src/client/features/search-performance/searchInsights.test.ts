@@ -71,10 +71,9 @@ describe("buildSearchInsights", () => {
   });
 
   it.each([
-    ["rank_fell", "its Google position dropped from 3.0 to 9.5"],
-    ["fewer_searches", "fewer people searched for it"],
-    ["ctr_fell", "fewer people clicked your result"],
-    ["mixed", "its position and searches both changed"],
+    ["rank_fell", "it appeared lower in Google, from 3.0 to 9.5"],
+    ["fewer_searches", "Google showed it less often"],
+    ["ctr_fell", "a smaller share of views led to a click"],
   ] as const)("explains a %s keyword drop in plain words", (reason, why) => {
     report.queryLosses = [
       loss({

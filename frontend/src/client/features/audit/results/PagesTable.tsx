@@ -8,6 +8,7 @@ import { ExternalLink } from "lucide-react";
 import { Badge } from "@/client/components/ui/badge";
 import { DataTable, useDataTable } from "@/client/components/table/DataTable";
 import { SortableHeader } from "@/client/components/table/SortableHeader";
+import { TablePagination } from "@/client/components/table/TablePagination";
 import {
   extractHostname,
   extractPathname,
@@ -273,8 +274,10 @@ export function PagesTable({
     data: filteredPages,
     columns,
     state: { sorting },
+    initialState: { pagination: { pageIndex: 0, pageSize: 25 } },
     onSortingChange: handleSortingChange,
     withSorting: true,
+    withPagination: true,
   });
 
   const resetFilters = () => setFilters(EMPTY_PAGES_FILTERS);
@@ -285,6 +288,16 @@ export function PagesTable({
       empty={{ title: "No pages crawled" }}
       isFiltered={activeFilterCount > 0}
       onClearFilters={resetFilters}
+      footer={
+        filteredPages.length > table.getState().pagination.pageSize ? (
+          <TablePagination
+            page={table.getState().pagination.pageIndex + 1}
+            pageSize={table.getState().pagination.pageSize}
+            totalCount={filteredPages.length}
+            onPageChange={(page) => table.setPageIndex(page - 1)}
+          />
+        ) : null
+      }
       toolbar={
         <>
           {tabs}

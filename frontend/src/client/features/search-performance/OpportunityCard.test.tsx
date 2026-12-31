@@ -103,6 +103,31 @@ it("lists nothing extra for a card about one search", async () => {
   expect(host.textContent).not.toContain("Strongest searches");
 });
 
+it("shows unexpected addresses once and gives a safe next step for saved warnings", async () => {
+  await show(
+    card({
+      kind: "foreign_hosts",
+      action: "open_page",
+      query: "",
+      page: "https://unknown.example.com/",
+      metrics: {
+        ...metrics,
+        hosts: [
+          {
+            host: "unknown.example.com",
+            clicks: 42,
+            page: "https://unknown.example.com/",
+          },
+        ],
+      },
+      steps: ["Open unknown.example.com and remove its DNS record."],
+    }),
+  );
+  expect(host.textContent?.match(/unknown\.example\.com/g)).toHaveLength(1);
+  expect(host.textContent).toContain("Ask whoever manages your website");
+  expect(host.querySelector("article a")).toBeNull();
+});
+
 it("a page that dropped out of Google is checked, not edited", async () => {
   await show(
     card({

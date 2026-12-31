@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { StatsStrip } from "@/client/features/audit/results/StatsStrip";
 import { ShieldAlert } from "lucide-react";
 import {
@@ -24,8 +24,7 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@/client/components/ui/alert";
-import { DataTableTabs } from "@/client/components/table/DataTableToolbar";
-import { TabsTrigger } from "@/client/components/ui/tabs";
+import { Button } from "@/client/components/ui/button";
 
 type ResultsTab = "issues" | "pages" | "performance";
 
@@ -64,9 +63,12 @@ export function ResultsView({
   const crawlStopped = issues.some(
     (issue) => issue.issueType === "crawl-rate-limited",
   );
-  const hasPerformanceTab = lighthouse.length > 0;
-  const activeTab =
-    tab === "performance" && !hasPerformanceTab ? "issues" : tab;
+  const hasPerformance = lighthouse.length > 0;
+  useEffect(() => {
+    if (tab === "pages" || tab === "performance") {
+      document.getElementById(`audit-${tab}`)?.scrollIntoView();
+    }
+  }, [audit.id, tab]);
   const stats = useResultStats(pages, lighthouse);
   const blockedCount = useMemo(
     () => pages.filter((page) => page.fetchClass === "blocked").length,
@@ -82,28 +84,6 @@ export function ResultsView({
   const shopifyLimited =
     audit.config.sitePlatform === "shopify" &&
     (blockedCount > 0 || rateLimitedCount > 0 || crawlStopped);
-
-  const tabs = (
-    <ResultsHeader
-      issueCount={issues.length}
-      pageCount={pages.length}
-      lighthouseCount={lighthouse.length}
-      hasPerformanceTab={hasPerformanceTab}
-      activeTab={activeTab}
-      onTabChange={onTabChange}
-      onExport={(format) => {
-        if (activeTab === "performance") {
-          exportPerformance(lighthouse, pages, format);
-          return;
-        }
-        if (activeTab === "issues") {
-          exportIssues(issues, format);
-          return;
-        }
-        exportPages(pages, format);
-      }}
-    />
-  );
 
   return (
     <>
@@ -165,12 +145,58 @@ export function ResultsView({
             findings here do not mean those checks passed.
           </AlertDescription>
         </Alert>
-      ) : (
-        <AiReadinessCard
-          issueTypes={issues.map((issue) => issue.issueType)}
-          startedAt={audit.startedAt}
+      ) : null}
+
+      <nav aria-label="Audit sections" className="flex flex-wrap gap-2">
+        {(
+          [
+            ["issues", "Problems"],
+            ["pages", "Pages"],
+            ["performance", "Page speed"],
+            [
+              "sources",
+              data.checksNeedRescan ? "Backlinks" : "AI readiness & backlinks",
+            ],
+          ] as const
+        ).map(([section, label]) => (
+          <Button
+            key={section}
+            variant="outline"
+            size="sm"
+            nativeButton={false}
+            render={<a href={`#audit-${section}`} />}
+            onClick={(event) => {
+              if (
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
+              )
+                return;
+              event.preventDefault();
+              const target = document.getElementById(`audit-${section}`);
+              target?.focus({ preventScroll: true });
+              target?.scrollIntoView();
+              if (section !== "sources") onTabChange(section);
+            }}
+          >
+            {label}
+          </Button>
+        ))}
+      </nav>
+
+      <ResultsSection id="audit-issues" title="Problems" count={issues.length}>
+        <IssuesView
+          issues={issues}
+          ignoredIssues={ignoredIssues}
+          pages={pages}
+          tabs={
+            <ResultsExport
+              onExport={(format) => exportIssues(issues, format)}
+            />
+          }
         />
-      )}
+      </ResultsSection>
 
       <StatsStrip
         pagesCrawled={audit.pagesCrawled}
@@ -182,35 +208,61 @@ export function ResultsView({
         lighthouseSummary={stats.lighthouseSummary}
       />
 
-      {activeTab === "issues" && (
-        <OffPageCard projectId={projectId} startUrl={audit.startUrl} />
-      )}
-
-      {activeTab === "issues" && (
-        <IssuesView
-          issues={issues}
-          ignoredIssues={ignoredIssues}
-          pages={pages}
-          tabs={tabs}
-        />
-      )}
-      {activeTab === "pages" && (
+      <ResultsSection
+        id="audit-pages"
+        title="Pages crawled"
+        count={pages.length}
+      >
         <PagesTable
           pages={pages}
           startUrl={audit.startUrl}
           issues={issues}
-          tabs={tabs}
+          tabs={
+            <ResultsExport onExport={(format) => exportPages(pages, format)} />
+          }
         />
-      )}
-      {activeTab === "performance" && (
-        <PerformanceTable
-          auditId={audit.id}
-          projectId={projectId}
-          lighthouse={lighthouse}
-          pages={pages}
-          tabs={tabs}
-        />
-      )}
+      </ResultsSection>
+      <ResultsSection
+        id="audit-performance"
+        title="Page speed"
+        count={lighthouse.length}
+      >
+        <p className="text-sm text-muted-foreground">
+          {hasPerformance
+            ? "Lighthouse tests from Google PageSpeed Insights. Open a result for lab findings and Chrome UX Report data when available."
+            : "No page speed results were saved for this audit."}
+        </p>
+        {hasPerformance && (
+          <PerformanceTable
+            key={audit.id}
+            projectId={projectId}
+            lighthouse={lighthouse}
+            tabs={
+              <ResultsExport
+                onExport={(format) =>
+                  exportPerformance(lighthouse, pages, format)
+                }
+              />
+            }
+          />
+        )}
+      </ResultsSection>
+      <section
+        id="audit-sources"
+        aria-label={
+          data.checksNeedRescan ? "Backlinks" : "AI readiness and backlinks"
+        }
+        tabIndex={-1}
+        className="scroll-mt-4 space-y-4"
+      >
+        {!data.checksNeedRescan && (
+          <AiReadinessCard
+            issueTypes={issues.map((issue) => issue.issueType)}
+            startedAt={audit.startedAt}
+          />
+        )}
+        <OffPageCard projectId={projectId} startUrl={audit.startUrl} />
+      </section>
     </>
   );
 }
@@ -259,52 +311,43 @@ function useResultStats(
   return { averageResponseMs, lighthouseSummary };
 }
 
-function ResultsHeader({
-  issueCount,
-  pageCount,
-  lighthouseCount,
-  hasPerformanceTab,
-  activeTab,
-  onTabChange,
+function ResultsSection({
+  id,
+  title,
+  count,
+  children,
+}: {
+  id: string;
+  title: string;
+  count: number;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      id={id}
+      tabIndex={-1}
+      aria-labelledby={`${id}-title`}
+      className="scroll-mt-4 space-y-2"
+    >
+      <h2 id={`${id}-title`} className="text-lg font-semibold">
+        {title}{" "}
+        <span className="text-sm font-normal tabular-nums text-muted-foreground">
+          ({count})
+        </span>
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function ResultsExport({
   onExport,
 }: {
-  issueCount: number;
-  pageCount: number;
-  lighthouseCount: number;
-  hasPerformanceTab: boolean;
-  activeTab: string;
-  onTabChange: (tab: ResultsTab) => void;
   onExport: (format: "csv" | "json" | "sheets") => void;
 }) {
-  const tabs: Array<{ tab: ResultsTab; label: string }> = [
-    { tab: "issues", label: `Issues (${issueCount})` },
-    { tab: "pages", label: `Pages (${pageCount})` },
-    ...(hasPerformanceTab
-      ? [
-          {
-            tab: "performance" as const,
-            label: `Performance (${lighthouseCount})`,
-          },
-        ]
-      : []),
-  ];
-
   return (
-    <DataTableTabs
-      value={activeTab}
-      onValueChange={(value) => {
-        const next = tabs.find((item) => item.tab === value);
-        if (next) onTabChange(next.tab);
-      }}
-      actions={
-        <ExportMenu actions={["sheets", "csv", "json"]} onExport={onExport} />
-      }
-    >
-      {tabs.map(({ label, tab }) => (
-        <TabsTrigger key={tab} value={tab}>
-          {label}
-        </TabsTrigger>
-      ))}
-    </DataTableTabs>
+    <div className="flex justify-end border-b border-border px-4 py-2">
+      <ExportMenu actions={["sheets", "csv", "json"]} onExport={onExport} />
+    </div>
   );
 }

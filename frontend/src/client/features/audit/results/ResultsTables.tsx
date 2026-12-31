@@ -1,14 +1,15 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   createColumnHelper,
   type ColumnDef,
   type SortingState,
 } from "@tanstack/react-table";
-import { Link } from "@tanstack/react-router";
 import { Badge } from "@/client/components/ui/badge";
 import { Button } from "@/client/components/ui/button";
 import { DataTable, useDataTable } from "@/client/components/table/DataTable";
 import { SortableHeader } from "@/client/components/table/SortableHeader";
+import { LighthouseIssuesContent } from "@/client/features/lighthouse/issues/LighthouseIssuesScreen";
+import type { CategoryTab } from "@/client/features/lighthouse/issues/types";
 import {
   extractPathname,
   LighthouseScoreBadge,
@@ -32,18 +33,22 @@ import {
 const performanceColumnHelper = createColumnHelper<PerformanceRowData>();
 
 export function PerformanceTable({
-  auditId,
   projectId,
   lighthouse,
-  pages,
   tabs,
 }: {
-  auditId: string;
   projectId: string;
   lighthouse: AuditResultsData["lighthouse"];
-  pages: AuditResultsData["pages"];
   tabs: ReactNode;
 }) {
+  const [resultId, setResultId] = useState<string | null>(null);
+  const [category, setCategory] = useState<CategoryTab>("performance");
+  const reportRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (resultId) reportRef.current?.focus();
+  }, [resultId]);
+
   const [filters, setFilters] = useState<PerformanceFilters>(
     EMPTY_PERFORMANCE_FILTERS,
   );
@@ -53,16 +58,12 @@ export function PerformanceTable({
   ]);
   const rows = useMemo(
     () =>
-      lighthouse.map((result) => {
-        const page = pages.find((candidate) => candidate.id === result.pageId);
-        const pageUrl = page?.url ?? null;
-        return {
-          ...result,
-          pageUrl,
-          pagePath: pageUrl ? extractPathname(pageUrl) : null,
-        };
-      }),
-    [lighthouse, pages],
+      lighthouse.map((result) => ({
+        ...result,
+        pageUrl: result.url,
+        pagePath: extractPathname(result.url),
+      })),
+    [lighthouse],
   );
   const filteredRows = useMemo(
     () => filterPerformanceRows(rows, filters),
@@ -73,8 +74,13 @@ export function PerformanceTable({
     EMPTY_PERFORMANCE_FILTERS,
   );
   const columns = useMemo(
-    () => buildPerformanceColumns({ auditId, projectId }),
-    [auditId, projectId],
+    () =>
+      buildPerformanceColumns((id, trigger) => {
+        triggerRef.current = trigger;
+        setResultId(id);
+        setCategory("performance");
+      }),
+    [],
   );
   const table = useDataTable({
     data: filteredRows,
@@ -87,42 +93,61 @@ export function PerformanceTable({
   const resetFilters = () => setFilters(EMPTY_PERFORMANCE_FILTERS);
 
   return (
-    <DataTable
-      table={table}
-      empty={{ title: "No Lighthouse results" }}
-      isFiltered={activeFilterCount > 0}
-      onClearFilters={resetFilters}
-      toolbar={
-        <>
-          {tabs}
-          <ResultsTableToolbar
-            showFilters={showFilters}
-            onToggle={() => setShowFilters((current) => !current)}
-            activeFilterCount={activeFilterCount}
-            resultCount={filteredRows.length}
-            totalCount={rows.length}
-          />
-          {showFilters ? (
-            <PerformanceFilterBar
-              filters={filters}
-              onChange={setFilters}
+    <>
+      <DataTable
+        table={table}
+        empty={{ title: "No Lighthouse results" }}
+        isFiltered={activeFilterCount > 0}
+        onClearFilters={resetFilters}
+        toolbar={
+          <>
+            {tabs}
+            <ResultsTableToolbar
+              showFilters={showFilters}
+              onToggle={() => setShowFilters((current) => !current)}
               activeFilterCount={activeFilterCount}
-              onReset={resetFilters}
+              resultCount={filteredRows.length}
+              totalCount={rows.length}
             />
-          ) : null}
-        </>
-      }
-    />
+            {showFilters ? (
+              <PerformanceFilterBar
+                filters={filters}
+                onChange={setFilters}
+                activeFilterCount={activeFilterCount}
+                onReset={resetFilters}
+              />
+            ) : null}
+          </>
+        }
+      />
+      {resultId && (
+        <div
+          ref={reportRef}
+          tabIndex={-1}
+          role="region"
+          aria-label="Page speed details"
+          className="scroll-mt-4 space-y-4"
+        >
+          <LighthouseIssuesContent
+            projectId={projectId}
+            resultId={resultId}
+            category={category}
+            onCategoryChange={setCategory}
+            onBack={() => {
+              setResultId(null);
+              triggerRef.current?.focus();
+            }}
+            inline
+          />
+        </div>
+      )}
+    </>
   );
 }
 
-function buildPerformanceColumns({
-  auditId,
-  projectId,
-}: {
-  auditId: string;
-  projectId: string;
-}): ColumnDef<PerformanceRowData>[] {
+function buildPerformanceColumns(
+  openReport: (resultId: string, trigger: HTMLButtonElement) => void,
+): ColumnDef<PerformanceRowData>[] {
   return [
     performanceColumnHelper.accessor("pagePath", {
       header: ({ column }) => <SortableHeader column={column} label="URL" />,
@@ -228,16 +253,11 @@ function buildPerformanceColumns({
         row.original.hasPayload && !isLighthouseFailure(row.original) ? (
           <Button
             size="xs"
-            nativeButton={false}
-            render={
-              <Link
-                to="/p/$projectId/audit/issues/$resultId"
-                params={{ projectId, resultId: row.original.id }}
-                search={{ auditId, category: "performance" }}
-              />
+            onClick={(event) =>
+              openReport(row.original.id, event.currentTarget)
             }
           >
-            View issues
+            View details
           </Button>
         ) : (
           <span className="text-xs text-muted-foreground">-</span>

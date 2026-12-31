@@ -198,12 +198,12 @@ func TestSpamSubdomainsGetOneFreeWarningAndNoNormalCards(t *testing.T) {
 	if !slices.Equal(hosts, []string{"geraitogel.theshalimarhotel.com", "togelin.theshalimarhotel.com"}) {
 		t.Fatalf("hosts = %v, want the two the data shows, most clicks first", hosts)
 	}
-	if w.Action() != ActionOpenPage || w.Page != "https://geraitogel.theshalimarhotel.com/" || w.Impact != 0 || !w.Kind.Free() {
-		t.Fatalf("warning = %+v: free, opens the biggest host's page", w)
+	if w.Action() != ActionReviewAddresses || w.Impact != 0 || !w.Kind.Free() {
+		t.Fatalf("warning = %+v: free, asks for address review", w)
 	}
 	steps := BuildSteps(w, nil)
-	if !strings.Contains(steps[0], "subdomains you may not run: geraitogel.theshalimarhotel.com (1849 clicks), togelin.theshalimarhotel.com (200 clicks)") ||
-		!strings.Contains(steps[0], "spam or a hacked DNS record") {
+	if len(steps) != 1 || !strings.Contains(steps[0], "Ask whoever manages your website") ||
+		strings.Contains(steps[0], "geraitogel.theshalimarhotel.com") {
 		t.Errorf("warning text = %q", steps[0])
 	}
 	kinds := map[Kind]int{}

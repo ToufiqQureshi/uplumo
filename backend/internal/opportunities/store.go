@@ -347,7 +347,10 @@ func scanOpportunity(r pgx.Row) (Opportunity, error) {
 			return Opportunity{}, fmt.Errorf("decode opportunity enrichment: %w", err)
 		}
 	}
-	if err := json.Unmarshal(steps, &o.Steps); err != nil {
+	if o.Kind == KindForeignHosts {
+		// Use current guidance for existing reports that stored the old advice.
+		o.Steps = foreignSteps()
+	} else if err := json.Unmarshal(steps, &o.Steps); err != nil {
 		return Opportunity{}, fmt.Errorf("decode opportunity steps: %w", err)
 	}
 	o.Action = Candidate{Kind: o.Kind, Page: o.Page}.Action()

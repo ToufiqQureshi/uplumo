@@ -120,10 +120,10 @@ export function OpportunityCard({
       ),
   });
   const settled = item.status !== "new";
-  const title =
-    item.kind === "foreign_hosts"
-      ? "Google sent traffic to subdomains you may not run"
-      : item.query || pageLabel(item.page);
+  const reviewAddresses = item.kind === "foreign_hosts";
+  const title = reviewAddresses
+    ? "Check these website addresses"
+    : item.query || pageLabel(item.page);
   return (
     <article
       className={
@@ -136,16 +136,22 @@ export function OpportunityCard({
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
           <h3 className="text-base font-semibold break-words">{title}</h3>
-          {item.page && item.kind !== "foreign_hosts" ? (
+          {reviewAddresses ? (
+            <p className="text-sm text-muted-foreground">
+              Google sent clicks to these addresses under your website name.
+            </p>
+          ) : item.page ? (
             <p className="text-xs break-all text-muted-foreground">
               {item.page}
             </p>
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant="secondary" title={KIND_HINTS[item.kind]}>
-            {KIND_LABELS[item.kind]}
-          </Badge>
+          {reviewAddresses ? null : (
+            <Badge variant="secondary" title={KIND_HINTS[item.kind]}>
+              {KIND_LABELS[item.kind]}
+            </Badge>
+          )}
           {settled ? (
             <Badge variant="outline">
               {item.status === "done" ? "Done" : "Ignored"}
@@ -156,14 +162,22 @@ export function OpportunityCard({
 
       <OpportunityFacts item={item} />
 
-      <ol className="list-decimal space-y-1.5 pl-5 text-sm">
-        {item.steps.map((step) => (
-          <li key={step}>{step}</li>
-        ))}
-      </ol>
+      {reviewAddresses ? (
+        <p className="text-sm">
+          {item.action === "review_addresses"
+            ? item.steps[0]
+            : "Ask whoever manages your website to check these addresses."}
+        </p>
+      ) : (
+        <ol className="list-decimal space-y-1.5 pl-5 text-sm">
+          {item.steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      )}
 
       <div className="flex flex-wrap items-start gap-2">
-        {!settled ? (
+        {!settled && !reviewAddresses ? (
           item.action === "open_page" && item.page ? (
             <OpenPageButton url={item.page} />
           ) : item.action === "edit_page" && item.page ? (

@@ -34,6 +34,47 @@ export function LighthouseIssuesScreen({
     from: "/p/$projectId/audit/issues/$resultId",
   });
 
+  return (
+    <div className="overflow-auto px-4 py-4 pb-24 md:px-6 md:py-6 md:pb-8">
+      <div className="mx-auto max-w-7xl space-y-4">
+        <LighthouseIssuesContent
+          projectId={projectId}
+          resultId={resultId}
+          category={category}
+          onCategoryChange={(next) =>
+            void navigate({
+              search: (prev) => ({ ...prev, category: next }),
+              replace: true,
+            })
+          }
+          onBack={() =>
+            void navigate({
+              to: "/p/$projectId/audit",
+              params: { projectId },
+              search: auditId ? { auditId, tab: "performance" } : undefined,
+            })
+          }
+        />
+      </div>
+    </div>
+  );
+}
+
+export function LighthouseIssuesContent({
+  projectId,
+  resultId,
+  category,
+  onCategoryChange,
+  onBack,
+  inline = false,
+}: {
+  projectId: string;
+  resultId: string;
+  category: CategoryTab;
+  onCategoryChange: (category: CategoryTab) => void;
+  onBack: () => void;
+  inline?: boolean;
+}) {
   const issuesQuery = useQuery({
     queryKey: ["auditLighthouseIssues", projectId, resultId],
     queryFn: () =>
@@ -81,72 +122,60 @@ export function LighthouseIssuesScreen({
       : undefined;
 
   return (
-    <div className="px-4 py-4 md:px-6 md:py-6 pb-24 md:pb-8 overflow-auto">
-      <div className="mx-auto max-w-7xl space-y-4">
-        <LighthouseIssuesHeader
-          onBack={() =>
-            void navigate({
-              to: "/p/$projectId/audit",
-              params: { projectId },
-              search: auditId ? { auditId } : undefined,
-            })
-          }
-          isLoading={issuesQuery.isPending}
-          scannedAt={issuesQuery.data?.createdAt}
-          finalUrl={issuesQuery.data?.finalUrl}
-          strategy={issuesQuery.data?.strategy}
-          scores={issuesQuery.data?.scores}
-          metrics={issuesQuery.data?.metrics}
-          fieldData={issuesQuery.data?.fieldData}
-          severityCounts={severityCounts}
+    <>
+      <LighthouseIssuesHeader
+        onBack={onBack}
+        inline={inline}
+        isLoading={issuesQuery.isPending}
+        scannedAt={issuesQuery.data?.createdAt}
+        finalUrl={issuesQuery.data?.finalUrl}
+        strategy={issuesQuery.data?.strategy}
+        scores={issuesQuery.data?.scores}
+        metrics={issuesQuery.data?.metrics}
+        fieldData={issuesQuery.data?.fieldData}
+        severityCounts={severityCounts}
+      />
+
+      <TableCard>
+        {issuesQuery.isError ? (
+          <div className="p-4">
+            <QueryError
+              error={issuesQuery.error}
+              fallback="Failed to load Lighthouse issues."
+              // A missing result stays missing, so retry cannot help.
+              onRetry={
+                getErrorCode(issuesQuery.error) === "NOT_FOUND"
+                  ? undefined
+                  : () => void issuesQuery.refetch()
+              }
+              isRetrying={issuesQuery.isFetching}
+            />
+          </div>
+        ) : null}
+
+        <LighthouseIssuesToolbar
+          category={category}
+          categoryCounts={categoryCounts}
+          selectedCategoryLabel={selectedCategoryLabel}
+          isBusy={exportMutation.isPending}
+          visibleIssues={visibleIssues}
+          allIssues={allIssues}
+          onCategoryChange={onCategoryChange}
+          onCopy={(data, message) => {
+            void runCopy(data, message);
+          }}
+          onExport={(data) => {
+            void runExport(data);
+          }}
+          onExportRows={runExportRows}
         />
-
-        <TableCard>
-          {issuesQuery.isError ? (
-            <div className="p-4">
-              <QueryError
-                error={issuesQuery.error}
-                fallback="Failed to load Lighthouse issues."
-                // A missing result stays missing, so retry cannot help.
-                onRetry={
-                  getErrorCode(issuesQuery.error) === "NOT_FOUND"
-                    ? undefined
-                    : () => void issuesQuery.refetch()
-                }
-                isRetrying={issuesQuery.isFetching}
-              />
-            </div>
-          ) : null}
-
-          <LighthouseIssuesToolbar
-            category={category}
-            categoryCounts={categoryCounts}
-            selectedCategoryLabel={selectedCategoryLabel}
-            isBusy={exportMutation.isPending}
-            visibleIssues={visibleIssues}
-            allIssues={allIssues}
-            onCategoryChange={(next) =>
-              void navigate({
-                search: (prev) => ({ ...prev, category: next }),
-                replace: true,
-              })
-            }
-            onCopy={(data, message) => {
-              void runCopy(data, message);
-            }}
-            onExport={(data) => {
-              void runExport(data);
-            }}
-            onExportRows={runExportRows}
-          />
-          <LighthouseIssueList
-            issues={visibleIssues}
-            isLoading={issuesQuery.isLoading}
-            emptyMessage={emptyMessage}
-          />
-        </TableCard>
-      </div>
-    </div>
+        <LighthouseIssueList
+          issues={visibleIssues}
+          isLoading={issuesQuery.isLoading}
+          emptyMessage={emptyMessage}
+        />
+      </TableCard>
+    </>
   );
 }
 

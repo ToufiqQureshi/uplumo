@@ -22,7 +22,7 @@ export function weekdayLabel(value: number): string {
 
 export const KIND_LABELS: Record<OpportunityKind, string> = {
   striking_distance: "Almost on page one",
-  ctr_gap: "Searched but not clicked",
+  ctr_gap: "Shown often, few clicks",
   cannibalization: "Two pages compete",
   decay: "Losing clicks",
   content_gap: "No page for this yet",

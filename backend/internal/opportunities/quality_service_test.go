@@ -96,8 +96,12 @@ func TestSpamSubdomainsAndADeadPageCostNothing(t *testing.T) {
 	kinds := []Kind{}
 	for _, c := range fx.opportunities() {
 		kinds = append(kinds, c.Kind)
-		if c.Action != ActionOpenPage || c.Enrichment != nil || c.Kind == KindDecay {
-			t.Errorf("card = %+v: a free card only opens the address", c)
+		wantAction := ActionOpenPage
+		if c.Kind == KindForeignHosts {
+			wantAction = ActionReviewAddresses
+		}
+		if c.Action != wantAction || c.Enrichment != nil || c.Kind == KindDecay {
+			t.Errorf("card = %+v: expected free action %s", c, wantAction)
 		}
 	}
 	slices.Sort(kinds)

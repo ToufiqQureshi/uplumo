@@ -14,6 +14,9 @@ import (
 
 const maxBody = 4 << 10
 
+// Four 1 KiB regex patterns can expand in JSON when escaped.
+const previewMaxBody = 32 << 10
+
 // Deps are the route middleware and the service.
 type Deps struct {
 	Logger            *slog.Logger
@@ -31,6 +34,13 @@ func Mount(mux *http.ServeMux, d Deps) {
 	base := "POST /api/v1/projects/{projectId}/opportunities/"
 	mux.Handle(base+"overview", protect(handle(d, func(r request) (any, error) {
 		return r.svc.Overview(r.ctx, r.org, r.project)
+	})))
+	mux.Handle(base+"preview", protect(handle(d, func(r request) (any, error) {
+		var in gsc.OpportunityFilters
+		if err := httpx.DecodeJSONLimit(r.r.Body, previewMaxBody, &in); err != nil {
+			return nil, ValidationError("The opportunity filters are not valid.")
+		}
+		return r.svc.Preview(r.ctx, r.org, r.project, in)
 	})))
 	mux.Handle(base+"schedule", protect(handle(d, func(r request) (any, error) {
 		var in struct {
@@ -117,6 +127,8 @@ func writeResult(logger *slog.Logger, w http.ResponseWriter, r *http.Request, re
 		httpx.WriteJSON(w, http.StatusOK, result)
 	case isInvalid:
 		httpx.WriteError(w, http.StatusBadRequest, "invalid_request", invalid.Error())
+	case gsc.IsValidationError(err):
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_request", err.Error())
 	case errors.Is(err, ErrPlanRequired):
 		httpx.WriteError(w, http.StatusPaymentRequired, "plan_required", "Upgrade to Basic or above to get weekly SEO opportunities.")
 	case errors.Is(err, ErrFreeRunUsed):

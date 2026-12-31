@@ -79,6 +79,20 @@ const search = (value: SearchPerformanceSearch = {}): SearchPerformanceSearch =>
   value;
 
 describe("the comparison in the URL", () => {
+  it("only offers custom comparison dates that Google still has", () => {
+    const fullHistory = valueFromSearch(
+      { range: "last_16_months" },
+      now,
+    ).period;
+    const custom = (period: typeof fullHistory) =>
+      searchCompareOptions(period, now).find((option) => option.custom);
+    expect(custom(fullHistory)?.disabledReason).toContain("more recent");
+    expect(
+      custom({ ...fullHistory, key: "custom", startDate: "2025-08-05" }),
+    ).toMatchObject({
+      dates: { startDate: "2025-08-01", endDate: "2025-08-04" },
+    });
+  });
   it("ignores values it does not know", () => {
     const parsed = searchPerformanceSearchSchema.parse({
       compare: "weekly",
@@ -323,7 +337,7 @@ describe("what Search Console allows", () => {
       { key: "last_16_months", startDate: "2025-08-01", endDate: "2026-11-28" },
       now,
     ).find((option) => option.mode === "previous");
-    expect(previous?.note).toContain("no earlier data");
+    expect(previous?.note).toContain("goes back too far");
     expect(previous?.disabledReason).toBeUndefined();
   });
 });

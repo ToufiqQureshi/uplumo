@@ -1,12 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { useRef } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { getBacklinksOverview } from "@/client/features/backlinks/backlinksApi";
-import {
-  BACKLINKS_QUERY_STALE_TIME_MS,
-  backlinksIntentKey,
-} from "@/client/features/backlinks/useBacklinksPageData";
+import { BACKLINKS_QUERY_STALE_TIME_MS } from "@/client/features/backlinks/useBacklinksPageData";
 import { CreditCostHint } from "@/client/features/billing/credits/CreditCostHint";
-import { allowPurchase, purchaseAllowed } from "@/client/lib/paidIntent";
 import { ApiError } from "@/client/lib/uplumoApi";
 import { defaultScopeForInput } from "@/shared/researchScope";
 import { Button } from "@/client/components/ui/button";
@@ -39,25 +36,29 @@ export function OffPageCard({
 }) {
   const target = extractHostname(startUrl);
   const scope = defaultScopeForInput(target);
-  // Its own key: buying this summary must not let the Backlinks page buy its
-  // tables unasked (they read backlinksIntentKey).
-  const intentKey = `${backlinksIntentKey(projectId, target, scope)}:overview`;
+  const queryClient = useQueryClient();
+  const queryKey = ["backlinksOverview", projectId, scope, target] as const;
+  const nextPurchase = useRef<typeof queryKey | null>(null);
   const query = useQuery({
-    queryKey: ["backlinksOverview", projectId, scope, target],
+    queryKey,
     enabled: target !== "",
     // Paid endpoint: never retried or refetched on its own (CLAUDE.md §3).
     retry: false,
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
     staleTime: BACKLINKS_QUERY_STALE_TIME_MS,
-    // Read at request time, so the click below applies to the refetch it starts.
-    queryFn: () =>
-      getBacklinksOverview({
+    queryFn: ({ queryKey: currentKey }) => {
+      const approved = nextPurchase.current?.every(
+        (part, index) => part === currentKey[index],
+      );
+      nextPurchase.current = null;
+      return getBacklinksOverview({
         projectId,
         target,
         scope,
-        cachedOnly: !purchaseAllowed(intentKey),
-      }),
+        cachedOnly: !approved,
+      });
+    },
   });
 
   const code = query.error instanceof ApiError ? query.error.code : null;
@@ -85,8 +86,7 @@ export function OffPageCard({
           Off-page: links to {target}
         </CardTitle>
         <CardDescription>
-          Other sites linking to you is how search engines judge trust. The
-          crawl cannot see this; it comes from a backlink index.
+          Links to your site from the DataForSEO backlink index.
         </CardDescription>
         {query.data ? (
           <CardAction>
@@ -137,9 +137,10 @@ export function OffPageCard({
               type="button"
               size="sm"
               onClick={() => {
-                // The click is the customer asking to buy this summary.
-                allowPurchase(intentKey);
-                // cancelRefetch: false keeps a double click to one request.
+                // Spend permission belongs to one request for this target.
+                if (queryClient.getQueryState(queryKey)?.fetchStatus !== "idle")
+                  return;
+                nextPurchase.current = queryKey;
                 void query.refetch({ cancelRefetch: false });
               }}
             >

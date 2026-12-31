@@ -4,6 +4,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { apiRequest } from "@/client/lib/uplumoApi";
+import { type } from "@/client/components/domTestKit";
 import { OpportunitiesTab } from "./OpportunitiesTab";
 
 const navigate = vi.hoisted(() => vi.fn());
@@ -113,6 +114,32 @@ beforeEach(async () => {
     if (String(path).endsWith("/overview")) {
       return Promise.resolve(schema.parse(overview));
     }
+    if (String(path).endsWith("/preview")) {
+      return Promise.resolve(
+        schema.parse({
+          startDate: "2026-09-01",
+          endDate: "2026-11-30",
+          truncated: false,
+          items: [
+            {
+              kind: "ctr_gap",
+              page: "https://example.com/rooms/",
+              query: "rooms and suites",
+              evidence: [
+                {
+                  query: "rooms and suites",
+                  clicks: 10,
+                  impressions: 1000,
+                  position: 7,
+                },
+              ],
+              nextStep:
+                "Review the title and description people see on Google.",
+            },
+          ],
+        }),
+      );
+    }
     if (String(path).endsWith("/draft")) {
       return Promise.resolve(schema.parse({ draftId: "draft-1" }));
     }
@@ -167,6 +194,36 @@ it("opening the tab makes one free read and nothing else", async () => {
   await show();
   expect(calls()).toEqual(["/api/v1/projects/p1/opportunities/overview"]);
   expect(host.textContent).toContain("red shoes");
+});
+
+it("turns plain filters into literal regex and only searches after a click", async () => {
+  await show();
+  await vi.waitFor(() =>
+    expect(host.textContent).toContain("Find pages to improve"),
+  );
+  type("Pages to include", "/rooms/, /offers/");
+  type("Searches to exclude", "A+ hotel");
+  expect(calls()).toEqual(["/api/v1/projects/p1/opportunities/overview"]);
+  const button = [...host.querySelectorAll("button")].find((item) =>
+    item.textContent?.startsWith("Find opportunities"),
+  );
+  expect(button).toBeDefined();
+  await act(async () => button?.click());
+  await vi.waitFor(() =>
+    expect(host.textContent).toContain("1,000 times shown"),
+  );
+  expect(calls()).toEqual([
+    "/api/v1/projects/p1/opportunities/overview",
+    "/api/v1/projects/p1/opportunities/preview",
+  ]);
+  expect(vi.mocked(apiRequest).mock.calls[1]?.[3]).toEqual({
+    includePages: "(?i)(?:/rooms/|/offers/)",
+    excludeQueries: "(?i)(?:A\\+ hotel)",
+  });
+  expect(host.textContent).toContain("Review the title and description");
+  expect(host.textContent).toContain(
+    "edit-page https://example.com/rooms/ rooms and suites",
+  );
 });
 
 it("locks the tab on a plan without opportunities", async () => {
@@ -306,12 +363,12 @@ it("says why a run was skipped", async () => {
   expect(host.textContent).toContain("Nothing was charged");
 });
 
-it("puts the free subdomain warning on top and only lets the customer open the address", async () => {
+it("puts the free address warning first and does not link to the address", async () => {
   const warning = {
     ...edit,
     id: "w1",
     kind: "foreign_hosts",
-    action: "open_page",
+    action: "review_addresses",
     query: "",
     page: "https://geraitogel.example.com/",
     impactClicks: 0,
@@ -328,21 +385,18 @@ it("puts the free subdomain warning on top and only lets the customer open the a
         },
       ],
     },
-    steps: ["Google sent traffic to pages on subdomains you may not run."],
+    steps: ["Ask whoever manages your website to check these addresses."],
   };
   overview = { ...base, opportunities: [edit, warning] };
   await show();
   const cards = [...host.querySelectorAll("article")];
-  expect(cards[0]?.textContent).toContain("subdomains you may not run");
+  expect(cards[0]?.textContent).toContain("Check these website addresses");
   expect(cards[0]?.textContent).toContain(
     "geraitogel.example.com (1,849 clicks)",
   );
   expect(cards[0]?.textContent).not.toContain("Extra clicks a month");
   expect(cards[0]?.textContent).not.toContain("edit-page");
-  const open = cards[0]?.querySelector("a");
-  expect(open?.getAttribute("href")).toBe("https://geraitogel.example.com/");
-  expect(open?.getAttribute("target")).toBe("_blank");
-  expect(open?.getAttribute("rel")).toContain("noopener");
+  expect(cards[0]?.querySelector("a")).toBeNull();
   expect(cards[0]?.textContent).toContain("Mark done");
   expect(cards[0]?.textContent).toContain("Ignore");
 });

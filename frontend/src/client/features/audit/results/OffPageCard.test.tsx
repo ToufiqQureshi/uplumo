@@ -50,7 +50,7 @@ let root: Root;
 let host: HTMLDivElement;
 let projectId = "p1";
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.mocked(getBacklinksOverview).mockReset();
   // paidIntent remembers clicks per browser session: a new project per test
   // starts with nothing allowed.
   projectId = `p-${Math.random()}`;
@@ -69,12 +69,12 @@ const settle = () =>
     await new Promise((done) => setTimeout(done, 0));
   });
 
-async function render() {
+async function render(key = "initial") {
   await act(async () =>
     root.render(
       createElement(
         QueryClientProvider,
-        { client: new QueryClient() },
+        { client: new QueryClient(), key },
         createElement(OffPageCard, {
           projectId,
           startUrl: "https://shop.example/rooms",
@@ -137,6 +137,13 @@ it("buys once on a double click, then shows what was bought", async () => {
   expect(
     purchaseAllowed(backlinksIntentKey(projectId, "shop.example", "domain")),
   ).toBe(false);
+
+  vi.mocked(getBacklinksOverview).mockResolvedValueOnce(overview);
+  await render("reopened");
+  expect(getBacklinksOverview).toHaveBeenCalledTimes(3);
+  expect(getBacklinksOverview).toHaveBeenLastCalledWith(
+    expect.objectContaining({ cachedOnly: true }),
+  );
 });
 
 it("says why a paid check failed", async () => {

@@ -228,7 +228,7 @@ export function searchCompareOptions(
       dates: before,
       ...(before.startDate < earliest
         ? {
-            note: `Search Console keeps ${SEARCH_CONSOLE_HISTORY_MONTHS} months, so there is no earlier data to compare with.`,
+            note: `Google only keeps the last ${SEARCH_CONSOLE_HISTORY_MONTHS} months. This full comparison goes back too far.`,
           }
         : {}),
     },
@@ -242,7 +242,21 @@ export function searchCompareOptions(
           }
         : {}),
     },
-    { mode: "custom", label: "Custom", custom: true, dates: before },
+    {
+      mode: "custom",
+      label: "Choose comparison dates",
+      custom: true,
+      dates: {
+        ...before,
+        startDate: before.startDate < earliest ? earliest : before.startDate,
+      },
+      ...(before.endDate < earliest
+        ? {
+            disabledReason:
+              "Choose a more recent report start date to compare with earlier dates.",
+          }
+        : {}),
+    },
   ];
 }
 

@@ -103,6 +103,49 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 
 ## Recent sessions
 
+- 19 Dec 2026: Toufiq asked for a single project-wide bug audit delegated to sub-agents, covering what is broken in the current workspace.
+
+- 17 Dec 2026: Toufiq requested four Free Code planning guides for a multi-user coding agent, including model hosting, subscriptions, sponsor funding and a measurable comparison with Freebuff. Pricing and launch architecture remain proposals.
+
+### 15 Dec 2026: broad Uplumo bug sweep
+
+- Owner wants a lower-cost model to reproduce small cross-product bugs, fix unclear or broken customer flows, and have the main agent review changes.
+- Fixed Google Analytics CSP access, corrected the low-click opportunity label, and kept QA scans clear of nested agent worktrees.
+
+### 15 Dec 2026: filter Google Search opportunities
+
+- Owner wants to choose pages and searches to work on, with Google numbers
+  and a concrete step for each page. Apply regex before ranking and show the
+  free preview on localhost.
+
+### 15 Dec 2026: plain-language Google reports and date picker
+
+- Owner wants customers with no SEO or AEO background to understand what
+  changed and what to do. Fix report bugs in the frontend and backend.
+- Replace the browser calendar in every report that uses it, verify the
+  live comparison error in Chrome, and show changes on localhost first.
+
+### 14 Dec 2026: one-page Site Audit results
+
+- Owner wants simple Website, SEO and Content problems with Lighthouse and
+  other provider results on the same page. Problems come first, followed by
+  crawl data, inline page speed details, AI readiness and backlinks.
+
+### 14 Dec 2026: Site Audit customer walkthrough
+
+- Owner: "chrome se dekh user jaise kaam kar and use kar usmo".
+- Used the completed Shalimar audit in Chrome. Developer filter, Pages error
+  filter and Lighthouse drilldown worked. Broken links were absent from the
+  priority list, only five of seven sources appeared, and the shared report
+  put unmeasured INP under passed checks. No new audit or paid run.
+
+### 14 Dec 2026: first live Chrome QA task
+
+- Owner: "isko ek kaam de de, muje bhi nai samjra kya bugs honge bro".
+- Picked the signed-out homepage-to-pricing flow after the plan card changes.
+  Chrome opened pricing at 1440 px and 375 px with the same four plan names
+  as the homepage and no horizontal overflow. No purchases or paid lookups.
+
 ### 14 Dec 2026: plan credits reset every month
 
 - Owner: a Pro customer's second payment showed 16,584 credits (6,584 left

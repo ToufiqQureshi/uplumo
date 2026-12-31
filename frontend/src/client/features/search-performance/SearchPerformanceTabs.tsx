@@ -36,7 +36,7 @@ const TAB_LABELS: Record<SearchPerformanceTab, string> = {
   countries: "Countries",
   devices: "Devices",
   brand: "Brand",
-  appearance: "Search appearance",
+  appearance: "Result types",
   indexing: "Indexing",
   sitemaps: "Sitemaps",
   indexnow: "IndexNow",

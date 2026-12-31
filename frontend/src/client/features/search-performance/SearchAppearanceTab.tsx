@@ -14,7 +14,7 @@ import {
   formatPosition,
 } from "@/client/features/search-performance/SearchPerformanceColumns";
 import { SearchPerformanceLoadingState } from "@/client/features/search-performance/SearchPerformanceLoadingState";
-import { percentDelta } from "@/client/features/search-performance/SearchPerformanceTotals";
+import { formatDateRange } from "@/client/lib/dateWindows";
 import { humanizeKey } from "@/client/features/search-performance/searchBreakdown";
 import {
   breakdownQueryOptions,
@@ -40,7 +40,7 @@ export function SearchAppearanceTab({
     return (
       <QueryError
         error={query.error}
-        fallback="Failed to load search appearance"
+        fallback="Could not load Google result types"
         onRetry={() => void query.refetch()}
         isRetrying={query.isFetching}
       />
@@ -51,55 +51,72 @@ export function SearchAppearanceTab({
   if (data.rows.length === 0) {
     return (
       <p className="rounded-xl border px-4 py-6 text-sm text-muted-foreground">
-        No rich results or special search features recorded for this period.
+        Google reported no special result types, such as translated results, for
+        these dates.
       </p>
     );
   }
   return (
     <div className="overflow-hidden rounded-xl border">
+      <p className="px-4 py-3 text-sm text-muted-foreground">
+        See which special formats Google used to show your pages, such as
+        translated results. The same result can appear under more than one type.
+        {data.range.comparisonAvailable ? (
+          <span className="mt-1 block">
+            Earlier numbers are from{" "}
+            {formatDateRange({
+              startDate: data.range.prevStartDate,
+              endDate: data.range.prevEndDate,
+            })}
+            .
+          </span>
+        ) : null}
+      </p>
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Appearance</TableHead>
+            <TableHead>Result type</TableHead>
             <TableHead className="text-right">Clicks</TableHead>
-            <TableHead className="text-right">Impressions</TableHead>
-            <TableHead className="text-right">CTR</TableHead>
+            <TableHead className="text-right">Times shown</TableHead>
+            <TableHead className="text-right">Click rate</TableHead>
             {showPosition ? (
-              <TableHead className="text-right">Position</TableHead>
+              <TableHead className="text-right">Average place</TableHead>
             ) : null}
           </TableRow>
         </TableHeader>
         <TableBody>
           {data.rows.map((row) => {
-            const delta =
-              data.range.comparisonAvailable && row.previous
-                ? percentDelta(row.clicks, row.previous.clicks)
-                : null;
+            const before = row.previous;
             return (
               <TableRow key={row.key}>
                 <TableCell className="font-medium" title={row.key}>
                   {humanizeKey(row.key)}
                 </TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {formatCount(row.clicks)}
-                  {delta ? (
-                    <span
-                      className={`ml-2 text-xs ${delta.improved ? "text-success" : "text-destructive"}`}
-                    >
-                      {delta.text}
-                    </span>
-                  ) : null}
-                </TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {formatCount(row.impressions)}
-                </TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {formatCtr(row.ctr)}
-                </TableCell>
+                <AppearanceValue
+                  current={formatCount(row.clicks)}
+                  earlier={before ? formatCount(before.clicks) : undefined}
+                />
+                <AppearanceValue
+                  current={formatCount(row.impressions)}
+                  earlier={before ? formatCount(before.impressions) : undefined}
+                />
+                <AppearanceValue
+                  current={row.impressions ? formatCtr(row.ctr) : "—"}
+                  earlier={
+                    before?.impressions ? formatCtr(before.ctr) : undefined
+                  }
+                />
                 {showPosition ? (
-                  <TableCell className="text-right tabular-nums">
-                    {row.position === null ? "—" : formatPosition(row.position)}
-                  </TableCell>
+                  <AppearanceValue
+                    current={
+                      row.position === null ? "—" : formatPosition(row.position)
+                    }
+                    earlier={
+                      before?.position == null
+                        ? undefined
+                        : formatPosition(before.position)
+                    }
+                  />
                 ) : null}
               </TableRow>
             );
@@ -107,5 +124,24 @@ export function SearchAppearanceTab({
         </TableBody>
       </Table>
     </div>
+  );
+}
+
+function AppearanceValue({
+  current,
+  earlier,
+}: {
+  current: string;
+  earlier?: string;
+}) {
+  return (
+    <TableCell className="text-right tabular-nums">
+      {current}
+      {earlier !== undefined ? (
+        <span className="block text-xs text-muted-foreground">
+          Earlier {earlier}
+        </span>
+      ) : null}
+    </TableCell>
   );
 }

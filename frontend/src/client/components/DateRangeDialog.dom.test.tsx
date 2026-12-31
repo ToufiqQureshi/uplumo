@@ -218,6 +218,41 @@ it("takes typed dates for a custom comparison and keeps them when the period cha
   });
 });
 
+it("shows both date ranges and labels the custom comparison fields", () => {
+  open();
+  click('[role="tab"]', "Compare");
+  click('[role="radio"]', "Custom");
+  expect(document.body.textContent).toContain("Report dates");
+  expect(document.body.textContent).toContain("Compare with");
+  expect(document.body.textContent).toContain(formatDateRange(applied.period));
+  expect(
+    document.body.querySelectorAll('input[placeholder="YYYY-MM-DD"]'),
+  ).toHaveLength(2);
+  expect(document.body.textContent).toContain("Start date");
+  expect(document.body.textContent).toContain("End date");
+});
+
+it("picks a date from the in-app calendar and keeps days after the data limit off", () => {
+  open();
+  click('[role="radio"]', "Custom");
+  click("button", "Pick period end date");
+  const dayButton = (day: string) =>
+    document.body.querySelector<HTMLButtonElement>(
+      `[data-day="${day}"] button`,
+    );
+  expect(dayButton("2026-11-29")?.disabled).toBe(true);
+  const end = dayButton("2026-11-21");
+  expect(end).not.toBeNull();
+  act(() => end?.click());
+  expect(onApply).not.toHaveBeenCalled();
+  click("button", "Apply");
+  expect(onApply).toHaveBeenCalledWith(
+    expect.objectContaining({
+      period: { key: "custom", startDate: "2026-11-01", endDate: "2026-11-21" },
+    }),
+  );
+});
+
 it("drops a custom comparison the new period overlaps", () => {
   open();
   click('[role="tab"]', "Compare");

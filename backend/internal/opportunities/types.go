@@ -34,12 +34,11 @@ func (k Kind) Free() bool { return k == KindDroppedPage || k == KindForeignHosts
 // Action is what the card's main button does.
 type Action string
 
-// The actions: open the live page in the editor, start a new article, or just
-// open the address in a new tab to look at it.
 const (
-	ActionEditPage   Action = "edit_page"
-	ActionNewArticle Action = "new_article"
-	ActionOpenPage   Action = "open_page"
+	ActionEditPage        Action = "edit_page"
+	ActionNewArticle      Action = "new_article"
+	ActionOpenPage        Action = "open_page"
+	ActionReviewAddresses Action = "review_addresses"
 )
 
 // Status of one opportunity.
@@ -99,6 +98,7 @@ type Metrics struct {
 	FallbackCurve bool `json:"fallbackCurve,omitempty"`
 	// ClicksByWindow is a decaying page's clicks, oldest window first.
 	ClicksByWindow []float64 `json:"clicksByWindow,omitempty"`
+	ChangeReason   string    `json:"changeReason,omitempty"`
 	// CompetingPages are the site's other pages for a cannibalized search.
 	CompetingPages []string `json:"competingPages,omitempty"`
 	// QueryCount is how many searches a grouped card adds up; Queries lists the
@@ -145,7 +145,9 @@ type Candidate struct {
 // article when no page of the site ranks for the search.
 func (c Candidate) Action() Action {
 	switch {
-	case c.Kind.Free():
+	case c.Kind == KindForeignHosts:
+		return ActionReviewAddresses
+	case c.Kind == KindDroppedPage:
 		return ActionOpenPage
 	case c.Kind == KindContentGap || c.Page == "":
 		// A content gap is a search no page ranks for. Cards saved before the

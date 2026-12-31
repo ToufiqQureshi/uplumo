@@ -19,7 +19,7 @@ func BuildSteps(c Candidate, e *Enrichment) []string {
 	case KindDroppedPage:
 		return droppedSteps(c)
 	case KindForeignHosts:
-		return foreignSteps(c)
+		return foreignSteps()
 	}
 	steps := []string{leadStep(c)}
 	if e != nil {
@@ -93,14 +93,9 @@ func droppedSteps(c Candidate) []string {
 }
 
 // foreignSteps warns about traffic on hosts the website does not use itself.
-func foreignSteps(c Candidate) []string {
-	hosts := make([]string, len(c.Metrics.Hosts))
-	for i, h := range c.Metrics.Hosts {
-		hosts[i] = fmt.Sprintf("%s (%s clicks)", h.Host, whole(h.Clicks))
-	}
+func foreignSteps() []string {
 	return []string{
-		fmt.Sprintf("Google sent traffic to pages on subdomains you may not run: %s. Check they are yours; unknown subdomains can mean spam or a hacked DNS record.", strings.Join(hosts, ", ")),
-		"Open one of the pages. If it is not yours, remove its DNS record at your domain provider, then ask Google to remove the address in Search Console (Removals).",
+		"Ask whoever manages your website to check whether these addresses belong to you and handle any they don't recognize.",
 	}
 }
 

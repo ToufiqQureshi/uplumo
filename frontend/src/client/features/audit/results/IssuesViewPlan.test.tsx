@@ -113,6 +113,6 @@ it("filters the issues by who fixes them", () => {
       "issue-images-missing-alt",
     ]),
   );
-  act(() => button("Developer")?.click());
+  act(() => button("Website")?.click());
   expect(rowTitles()).toEqual(["issue-host-not-redirected"]);
 });

@@ -231,7 +231,7 @@ function qualityInsight(overview: Ga4Overview): Insight | null {
     return null;
   return {
     tone: "bad",
-    text: `Visits grew ${Math.round(growth)}%, but the average visit fell from ${formatDuration(before)} to ${formatDuration(now)}. Much of the new traffic is likely bots or people who did not find what they wanted, so do not count it as real growth yet.`,
+    text: `Visits grew ${Math.round(growth)}%, but the average visit fell from ${formatDuration(before)} to ${formatDuration(now)}. Check where the extra visits came from and which pages they opened first.`,
   };
 }
 
@@ -255,26 +255,19 @@ export function buildOverviewInsights(overview: Ga4Overview): Insight[] {
   const spike = spikeInsight(overview);
   if (spike) out.push(spike);
 
-  const split = audienceSplit(overview);
-  if (split.total > 0) {
-    out.push({
-      tone: "info",
-      text: `${pct(split.newUsers / split.total)} of visitors were new (${n(split.newUsers)}) and ${pct(split.returning / split.total)} came back (${n(split.returning)}).`,
-    });
-  }
-
   const sessions = totals.sessions ?? 0;
   const channels = overview.channels
     .map((row) => ({
       name: String(row.sessionDefaultChannelGroup ?? ""),
       sessions: num(row, "sessions") ?? 0,
     }))
-    .filter((row) => row.name && row.sessions > 0);
+    .filter((row) => row.name && row.sessions > 0)
+    .sort((a, b) => b.sessions - a.sessions);
   if (sessions > 0 && channels.length) {
     const [top, next] = channels;
     out.push({
       tone: "info",
-      text: `Most visits come from ${top.name} (${pct(top.sessions / sessions)})${next ? `, then ${next.name} (${pct(next.sessions / sessions)})` : ""}.`,
+      text: `The largest source of visits was ${top.name} (${pct(top.sessions / sessions)})${next ? `, then ${next.name} (${pct(next.sessions / sessions)})` : ""}.`,
     });
   }
 
@@ -288,7 +281,7 @@ export function buildOverviewInsights(overview: Ga4Overview): Insight[] {
     const moved = points !== null && Math.abs(points) >= 3;
     out.push({
       tone: moved ? (points > 0 ? "bad" : "good") : "info",
-      text: `${pct(bounce)} of visits left without engaging (bounce rate)${moved ? `, ${points > 0 ? "up" : "down"} ${Math.abs(Math.round(points))} points` : ""}.`,
+      text: `${pct(bounce)} of visits had little activity${moved ? `, ${points > 0 ? "up" : "down"} ${Math.abs(Math.round(points))} points` : ""}.`,
     });
   }
 
@@ -298,20 +291,20 @@ export function buildOverviewInsights(overview: Ga4Overview): Insight[] {
     if (keyChange !== null && Math.abs(keyChange) >= RULES.minChangePercent) {
       out.push({
         tone: keyChange > 0 ? "good" : "bad",
-        text: `Key events ${keyChange > 0 ? "up" : "down"} ${Math.abs(Math.round(keyChange))}%: ${n(prev.keyEvents ?? 0)} → ${n(keyEvents)}.`,
+        text: `Important actions ${keyChange > 0 ? "up" : "down"} ${Math.abs(Math.round(keyChange))}%: ${n(prev.keyEvents ?? 0)} → ${n(keyEvents)}.`,
       });
     }
     const best = bestConvertingPage(overview);
     if (best) {
       out.push({
         tone: "good",
-        text: `${best.page} turns visits into key events best: ${(best.rate * 100).toFixed(1)}% of its visits.`,
+        text: `${best.page} had the highest share of visits with an important action: ${(best.rate * 100).toFixed(1)}% of its visits.`,
       });
     }
-  } else if (sessions >= RULES.minCompareBase) {
+  } else if (totals.keyEvents === 0 && sessions >= RULES.minCompareBase) {
     out.push({
       tone: "bad",
-      text: "No key events were recorded, so Analytics cannot show which visits lead to sign-ups or sales. Mark your important actions as key events in Google Analytics.",
+      text: "Google Analytics recorded no important actions for these dates. If you expect bookings or enquiries here, check how they are tracked in Google Analytics.",
     });
   }
 

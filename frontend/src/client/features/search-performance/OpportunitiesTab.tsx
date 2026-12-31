@@ -11,6 +11,7 @@ import {
 } from "@/client/components/ui/empty";
 import { GoogleConnectionCard } from "@/client/features/integrations/GoogleConnectionCard";
 import { OpportunityCard } from "@/client/features/search-performance/OpportunityCard";
+import { OpportunityPreview } from "@/client/features/search-performance/OpportunityPreview";
 import { OpportunityProof } from "@/client/features/search-performance/OpportunityProof";
 import { OpportunitySchedule } from "@/client/features/search-performance/OpportunitySchedule";
 import { SearchPerformanceLoadingState } from "@/client/features/search-performance/SearchPerformanceLoadingState";
@@ -84,6 +85,7 @@ export function OpportunitiesTab({ projectId }: { projectId: string }) {
       {warning ? (
         <OpportunityCard projectId={projectId} item={warning} />
       ) : null}
+      <OpportunityPreview key={projectId} projectId={projectId} />
       <OpportunitySchedule projectId={projectId} overview={overview} />
       {groups.map((group) => (
         <section key={group.kind} className="space-y-2">

@@ -133,17 +133,14 @@ describe("overview analysis", () => {
       "Visitors up 25%: 800 → 1,000 compared with the previous period.",
     );
     expect(texts).toContain(
-      "70% of visitors were new (700) and 30% came back (300).",
+      "The largest source of visits was Organic Search (64%), then Direct (21%).",
     );
     expect(texts).toContain(
-      "Most visits come from Organic Search (64%), then Direct (21%).",
+      "43% of visits had little activity, down 7 points.",
     );
+    expect(texts).toContain("Important actions down 20%: 50 → 40.");
     expect(texts).toContain(
-      "43% of visits left without engaging (bounce rate), down 7 points.",
-    );
-    expect(texts).toContain("Key events down 20%: 50 → 40.");
-    expect(texts).toContain(
-      "/blog turns visits into key events best: 10.0% of its visits.",
+      "/blog had the highest share of visits with an important action: 10.0% of its visits.",
     );
   });
 
@@ -169,7 +166,7 @@ describe("overview analysis", () => {
     };
     const texts = buildOverviewInsights(overview).map((i) => i.text);
     expect(texts).toContain(
-      "Visits grew 1109%, but the average visit fell from 7m 34s to 53s. Much of the new traffic is likely bots or people who did not find what they wanted, so do not count it as real growth yet.",
+      "Visits grew 1109%, but the average visit fell from 7m 34s to 53s. Check where the extra visits came from and which pages they opened first.",
     );
   });
 
@@ -181,7 +178,7 @@ describe("overview analysis", () => {
   it("asks for key events only when there are none and enough visits", () => {
     overview.totals = { ...overview.totals, keyEvents: 0 };
     const bad = buildOverviewInsights(overview).filter((i) =>
-      i.text.startsWith("No key events"),
+      i.text.startsWith("Google Analytics recorded no important actions"),
     );
     expect(bad).toHaveLength(1);
   });

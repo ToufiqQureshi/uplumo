@@ -43,7 +43,6 @@ const percent = (value: number | null | undefined) =>
 
 export function Totals({ overview }: { overview: Ga4Overview }) {
   const { totals: t, previousTotals: p, range } = overview;
-  const split = audienceSplit(overview);
   const period = formatDateRange(range.current);
   const earlierPeriod = formatDateRange(range.previous);
   /** Each number with the same number in the earlier window. */
@@ -58,10 +57,6 @@ export function Totals({ overview }: { overview: Ga4Overview }) {
       value: count(t.totalUsers),
       delta: tileDelta(t.totalUsers, p.totalUsers, p.totalUsers),
       compare: compared(p.totalUsers == null ? null : count(p.totalUsers)),
-      hint:
-        split.total > 0
-          ? `${count(split.newUsers)} new · ${count(split.returning)} returning`
-          : undefined,
     },
     {
       label: "New visitors",
@@ -77,16 +72,16 @@ export function Totals({ overview }: { overview: Ga4Overview }) {
       hint: `${count(t.screenPageViews)} page views`,
     },
     {
-      label: "Bounce rate",
+      label: "Visits with little activity",
       value: percent(t.bounceRate),
       delta: tileDelta(t.bounceRate, p.bounceRate, p.sessions),
       compare: compared(p.bounceRate == null ? null : percent(p.bounceRate)),
       deltaUnit: "points" as const,
       lowerIsBetter: true,
-      hint: "Visits that left without engaging",
+      hint: "Short visits with little or no interaction",
     },
     {
-      label: "Avg. visit time",
+      label: "Average visit length",
       value:
         t.averageSessionDuration == null
           ? "—"
@@ -103,11 +98,11 @@ export function Totals({ overview }: { overview: Ga4Overview }) {
       ),
     },
     {
-      label: "Key events",
+      label: "Important actions",
       value: count(t.keyEvents),
       delta: tileDelta(t.keyEvents, p.keyEvents, p.keyEvents),
       compare: compared(p.keyEvents == null ? null : count(p.keyEvents)),
-      hint: "Sign-ups, leads or sales you marked in GA4",
+      hint: "Actions you chose to track in Google Analytics",
     },
   ];
   if (t.totalRevenue) {
@@ -242,8 +237,7 @@ export function ChannelsCard({ overview }: { overview: Ga4Overview }) {
                 </span>
                 <span className="shrink-0 text-muted-foreground tabular-nums">
                   {count(Number(row.sessions))} visits ·{" "}
-                  {(share * 100).toFixed(0)}% · bounce{" "}
-                  {percent(num(row, "bounceRate"))}
+                  {(share * 100).toFixed(0)}% of all visits
                 </span>
               </div>
               <ShareBar share={share} />
@@ -264,7 +258,7 @@ export function AudienceCard({ overview }: { overview: Ga4Overview }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>New vs returning visitors</CardTitle>
+        <CardTitle>First-time and returning visitors</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {rows.map((row) => {
@@ -274,15 +268,12 @@ export function AudienceCard({ overview }: { overview: Ga4Overview }) {
             <div key={label} className="space-y-1">
               <div className="flex justify-between gap-2 text-sm">
                 <span>
-                  {label}: <strong>{count(users)}</strong> (
-                  {((users / split.total) * 100).toFixed(0)}%)
+                  {label}: <strong>{count(users)}</strong>
                 </span>
                 <span className="text-muted-foreground tabular-nums">
-                  engaged {percent(num(row, "engagementRate"))} · key events{" "}
-                  {count(num(row, "keyEvents"))}
+                  {percent(num(row, "engagementRate"))} of visits had activity
                 </span>
               </div>
-              <ShareBar share={users / split.total} />
             </div>
           );
         })}

@@ -13,6 +13,16 @@ or new: done makes one free Search Console read (`GetQueryMetrics`). `proof`
 makes up to ten free Search Console reads, only after the customer presses
 "Show results".
 
+## Find pages to improve
+
+**Find pages to improve** is a read-only preview. The button posts the four
+optional page and search patterns to `POST .../opportunities/preview`. The
+server validates RE2, scopes the project and plan, and applies all filters in
+Google before ranking candidates with the existing rules. It reads up to six
+free Search Console reports and uses the page-and-search rows as evidence.
+Opening the tab, editing filters, and focusing the window make zero preview
+reads. One submitted preview costs 0 credits and creates no weekly run.
+
 ## What starts paid work
 
 Only two things, and nothing else:

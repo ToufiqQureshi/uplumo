@@ -78,7 +78,7 @@ func (s *Service) GetSearchPages(ctx context.Context, searchConsole *gsc.Service
 		return SearchPages{}, mapOpportunityGSCErr(err)
 	}
 	limit := searchPagesLandingRows
-	landing, err := s.RunReport(ctx, projectID, ReportInput{Kind: LandingPages, StartDate: dates.StartDate, EndDate: dates.EndDate, Limit: &limit, Channel: "organic_search"})
+	landing, err := s.RunReport(ctx, projectID, ReportInput{Kind: LandingPages, StartDate: dates.StartDate, EndDate: dates.EndDate, Limit: &limit, Channel: "organic_search", googleOrganicOnly: true})
 	if err != nil {
 		return SearchPages{}, err
 	}

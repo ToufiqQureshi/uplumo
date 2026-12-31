@@ -171,13 +171,7 @@ export function IssuesView({
         />
       ) : (
         <div>
-          <ActionPlan
-            issues={issues}
-            pagesCrawled={pages.length}
-            onShowPages={showPages}
-          />
           <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
-            <span className="text-xs text-muted-foreground">Who fixes it</span>
             <ToggleGroup
               value={[owner]}
               onValueChange={(value) => {
@@ -188,11 +182,15 @@ export function IssuesView({
               }}
               variant="outline"
               size="sm"
-              aria-label="Show issues for"
+              aria-label="Filter problems by category"
             >
               {OWNER_FILTERS.map((filter) => (
                 <ToggleGroupItem key={filter} value={filter}>
-                  {filter === "all" ? "All" : AUDIT_OWNER_LABELS[filter]}
+                  {filter === "developer"
+                    ? "Website"
+                    : filter === "all"
+                      ? "All"
+                      : AUDIT_OWNER_LABELS[filter]}
                   <span className="tabular-nums text-muted-foreground">
                     {ownerCount(filter)}
                   </span>
@@ -210,12 +208,29 @@ export function IssuesView({
               openRequest={openRequest}
             />
           ))}
+          {sections.length === 0 && fullyIgnoredGroups.length === 0 && (
+            <EmptyState variant="plain" title="No problems in this category." />
+          )}
           {fullyIgnoredGroups.length > 0 && (
             <IgnoredGroups
               groups={fullyIgnoredGroups}
               pages={pages}
               allIssues={issues}
             />
+          )}
+          {issues.some(
+            (issue) => (AUDIT_ISSUE_OWNERS[issue.issueType]?.length ?? 0) > 0,
+          ) && (
+            <details className="border-t border-border">
+              <summary className="cursor-pointer px-4 py-3 text-sm font-medium">
+                Suggested fix order
+              </summary>
+              <ActionPlan
+                issues={issues}
+                pagesCrawled={pages.length}
+                onShowPages={showPages}
+              />
+            </details>
           )}
         </div>
       )}

@@ -38,7 +38,7 @@ func TestBuildPageChangesExplainsTheBiggestLosses(t *testing.T) {
 	if !slices.Equal(order, []string{"/rank", "/gone", "/searches", "/ctr", "/mixed"}) {
 		t.Fatalf("order = %v", order)
 	}
-	if !slices.Equal(reasons, []string{ReasonRankFell, ReasonRankFell, ReasonFewerSearches, ReasonCTRFell, ReasonMixed}) {
+	if !slices.Equal(reasons, []string{ReasonRankFell, ReasonFewerSearches, ReasonFewerSearches, ReasonCTRFell, ReasonMixed}) {
 		t.Fatalf("reasons = %v", reasons)
 	}
 	if got[1].Clicks != 0 || got[1].PrevClicks != 30 {

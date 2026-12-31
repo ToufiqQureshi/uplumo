@@ -32,7 +32,7 @@ type BreakdownRow struct {
 
 func breakdownMetrics(clicks, impressions, ctr, position float64, searchType string) BreakdownMetrics {
 	metrics := BreakdownMetrics{Clicks: clicks, Impressions: impressions, CTR: ctr}
-	if SearchTypeHasPosition(searchType) {
+	if SearchTypeHasPosition(searchType) && impressions > 0 && position > 0 {
 		metrics.Position = &position
 	}
 	return metrics
@@ -96,8 +96,10 @@ func (s *Service) GetBreakdown(ctx context.Context, organizationID, projectID st
 	}
 	searchType := input.SearchType
 	previousByKey := map[string]DimensionRow{}
+	var earlierRows []DimensionRow
 	if comparisonAvailable {
-		for _, row := range toDimensionRows(answers[1]) {
+		earlierRows = toDimensionRows(answers[1])
+		for _, row := range earlierRows {
 			previousByKey[row.Key] = row
 		}
 	}
@@ -107,8 +109,17 @@ func (s *Service) GetBreakdown(ctx context.Context, organizationID, projectID st
 		if before, ok := previousByKey[row.Key]; ok {
 			metrics := breakdownMetrics(before.Clicks, before.Impressions, before.CTR, before.Position, searchType)
 			item.Previous = &metrics
+			delete(previousByKey, row.Key)
 		}
 		rows = append(rows, item)
+	}
+	if input.Dimension == "searchAppearance" {
+		for _, before := range earlierRows {
+			if _, matched := previousByKey[before.Key]; matched {
+				metrics := breakdownMetrics(before.Clicks, before.Impressions, before.CTR, before.Position, searchType)
+				rows = append(rows, BreakdownRow{Key: before.Key, Previous: &metrics})
+			}
+		}
 	}
 	// Totals are the sum of the rows: exact for the brand split (every click
 	// is branded or not), but a search appearance row can overlap another.

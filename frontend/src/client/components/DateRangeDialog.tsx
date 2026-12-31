@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { CalendarDays } from "lucide-react";
 import { cn } from "cn";
+import { DayPicker, TZDate } from "react-day-picker";
 import { Button } from "@/client/components/ui/button";
 import {
   Dialog,
@@ -15,8 +16,10 @@ import { Input } from "@/client/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/client/components/ui/radio-group";
 import { Tabs, TabsList, TabsTrigger } from "@/client/components/ui/tabs";
 import {
+  addDays,
   formatDateRange,
   isWindow,
+  toIsoDay,
   type DateWindow,
 } from "@/client/lib/dateWindows";
 
@@ -96,6 +99,14 @@ export function DateRangeDialog({
       : "Enter valid start and end dates, in order.");
   const options = isWindow(draft.period) ? compareOptions(draft.period) : [];
   const customOption = options.find((option) => option.custom);
+  const compareLimit = compareBounds ?? periodBounds;
+  const dayBeforeReport = isWindow(draft.period)
+    ? addDays(draft.period.startDate, -1)
+    : undefined;
+  const lastComparisonDay =
+    dayBeforeReport && (!compareLimit.max || dayBeforeReport < compareLimit.max)
+      ? dayBeforeReport
+      : compareLimit.max;
 
   // After the period changes, the comparison follows it: a custom window
   // stays while it still works, anything else moves to the option the new
@@ -197,6 +208,18 @@ export function DateRangeDialog({
         <DialogHeader>
           <DialogTitle>Date range</DialogTitle>
         </DialogHeader>
+        {isWindow(draft.period) && isWindow(draft.compare) ? (
+          <dl className="grid gap-2 rounded-lg bg-muted/50 p-3 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-xs text-muted-foreground">Report dates</dt>
+              <dd>{formatDateRange(draft.period)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Compare with</dt>
+              <dd>{formatDateRange(draft.compare)}</dd>
+            </div>
+          </dl>
+        ) : null}
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="w-full">
             <TabsTrigger value="range">Date range</TabsTrigger>
@@ -254,19 +277,16 @@ export function DateRangeDialog({
                     onPick={chooseCompare}
                     extra={
                       option.custom && draft.compare.mode === option.mode ? (
-                        <div className="flex flex-wrap items-center gap-2">
-                          {periodInputs}
-                          <span className="text-sm text-muted-foreground">
-                            vs.
-                          </span>
-                          <DatePair
-                            label="Comparison"
-                            value={draft.compare}
-                            bounds={compareBounds ?? periodBounds}
-                            invalid={Boolean(errors.compare)}
-                            onChange={editCompare}
-                          />
-                        </div>
+                        <DatePair
+                          label="Comparison"
+                          value={draft.compare}
+                          bounds={{
+                            min: compareLimit.min,
+                            max: lastComparisonDay,
+                          }}
+                          invalid={Boolean(errors.compare)}
+                          onChange={editCompare}
+                        />
                       ) : undefined
                     }
                   />
@@ -356,7 +376,7 @@ function Choice({
   );
 }
 
-/** Start and end day inputs. The browser's own calendar opens from each. */
+/** One calendar for the two fields, with date-only values shared by all reports. */
 function DatePair({
   label,
   value,
@@ -370,31 +390,102 @@ function DatePair({
   invalid: boolean;
   onChange: (dates: Partial<DateWindow>) => void;
 }) {
+  const [field, setField] = useState<keyof DateWindow | null>(null);
+  const calendarTrigger = useRef<HTMLButtonElement>(null);
+  const min = bounds.min ? calendarDay(bounds.min) : undefined;
+  const max = bounds.max ? calendarDay(bounds.max) : undefined;
+  const selected = field ? calendarDay(value[field]) : undefined;
+  const initialMonth =
+    selected && (!min || selected >= min) && (!max || selected <= max)
+      ? selected
+      : (max ?? min);
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Input
-        type="date"
-        aria-label={`${label} start date`}
-        aria-invalid={invalid || undefined}
-        className="h-8 w-auto"
-        min={bounds.min}
-        max={bounds.max}
-        value={value.startDate}
-        onChange={(event) => onChange({ startDate: event.target.value })}
-      />
-      <span aria-hidden className="text-muted-foreground">
-        –
-      </span>
-      <Input
-        type="date"
-        aria-label={`${label} end date`}
-        aria-invalid={invalid || undefined}
-        className="h-8 w-auto"
-        min={bounds.min}
-        max={bounds.max}
-        value={value.endDate}
-        onChange={(event) => onChange({ endDate: event.target.value })}
-      />
+    <div className="space-y-2">
+      <div className="grid gap-2 sm:grid-cols-2">
+        {(["startDate", "endDate"] as const).map((key) => {
+          const name = key === "startDate" ? "Start date" : "End date";
+          return (
+            <div key={key} className="flex items-end gap-1">
+              <label className="grid min-w-0 flex-1 gap-1 text-xs text-muted-foreground">
+                {name}
+                <Input
+                  aria-label={`${label} ${name.toLowerCase()}`}
+                  aria-invalid={invalid || undefined}
+                  placeholder="YYYY-MM-DD"
+                  maxLength={10}
+                  value={value[key]}
+                  onChange={(event) => onChange({ [key]: event.target.value })}
+                />
+              </label>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label={`Pick ${label.toLowerCase()} ${name.toLowerCase()}`}
+                aria-expanded={field === key}
+                onClick={(event) => {
+                  calendarTrigger.current = event.currentTarget;
+                  setField(field === key ? null : key);
+                }}
+              >
+                <CalendarDays aria-hidden />
+              </Button>
+            </div>
+          );
+        })}
+      </div>
+      {field ? (
+        <DayPicker
+          key={field}
+          mode="single"
+          autoFocus
+          required
+          timeZone="UTC"
+          defaultMonth={initialMonth}
+          startMonth={min}
+          endMonth={max}
+          captionLayout="dropdown"
+          navLayout="after"
+          selected={selected}
+          disabled={[
+            ...(min ? [{ before: min }] : []),
+            ...(max ? [{ after: max }] : []),
+          ]}
+          onSelect={(day) => {
+            onChange({ [field]: toIsoDay(day) });
+            setField(null);
+            calendarTrigger.current?.focus();
+          }}
+          classNames={{
+            root: "w-fit max-w-full rounded-lg border bg-card p-2 text-sm",
+            months: "relative",
+            month_caption: "flex min-h-8 items-center pr-16",
+            caption_label: "font-medium",
+            dropdowns: "flex gap-1",
+            dropdown_root:
+              "relative rounded-md px-1 py-1 focus-within:ring-2 focus-within:ring-ring",
+            dropdown: "absolute inset-0 cursor-pointer opacity-0",
+            nav: "absolute right-0 top-0 z-10 flex",
+            button_previous:
+              "grid size-8 place-items-center rounded-md hover:bg-muted disabled:opacity-30",
+            button_next:
+              "grid size-8 place-items-center rounded-md hover:bg-muted disabled:opacity-30",
+            chevron: "size-4 fill-current",
+            month_grid: "border-separate border-spacing-0.5",
+            weekday: "h-7 text-xs font-normal text-muted-foreground",
+            day_button:
+              "grid size-7 place-items-center rounded-md hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring sm:size-8",
+            selected:
+              "[&>button]:bg-primary [&>button]:text-primary-foreground",
+            disabled: "text-muted-foreground opacity-40",
+          }}
+        />
+      ) : null}
     </div>
   );
+}
+
+function calendarDay(value: string): Date | undefined {
+  if (!isWindow({ startDate: value, endDate: value })) return undefined;
+  return new TZDate(`${value}T00:00:00Z`, "UTC");
 }

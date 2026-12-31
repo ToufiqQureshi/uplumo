@@ -18,7 +18,7 @@ const pageRowLimit = 1000
 // Why a page or search lost clicks, from its own Search Console numbers.
 const (
 	ReasonRankFell      = "rank_fell"      // average position worsened by 1 or more
-	ReasonFewerSearches = "fewer_searches" // shown at least 20% less at a similar rank
+	ReasonFewerSearches = "fewer_searches" // at least 20% fewer recorded appearances
 	ReasonCTRFell       = "ctr_fell"       // shown as often, clicked at least 20% less
 	ReasonMixed         = "mixed"          // small changes in several places
 )
@@ -57,11 +57,10 @@ type QueryChange struct {
 	ChangeMetrics
 }
 
-// pageReason explains one page's drop. Rank is checked first: a lower rank
-// also cuts impressions and CTR, so it is the root cause when present.
+// pageReason identifies an observed change accompanying the drop in clicks.
 func pageReason(now, before SearchRow) string {
 	switch {
-	case now.Impressions == 0 || before.Position > 0 && now.Position-before.Position >= 1:
+	case now.Impressions > 0 && now.Position > 0 && before.Position > 0 && now.Position-before.Position >= 1:
 		return ReasonRankFell
 	case before.Impressions > 0 && now.Impressions <= before.Impressions*0.8:
 		return ReasonFewerSearches

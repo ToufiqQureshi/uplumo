@@ -3,6 +3,7 @@ package gsc
 import (
 	"context"
 	"errors"
+	"strings"
 )
 
 // OpportunityPage is one page a search showed on.
@@ -44,6 +45,7 @@ type OpportunityInputs struct {
 	CTRGaps         []CTRGap
 	Cannibalization []Cannibalized
 	Decaying        []Decay
+	LosingPages     []PageChange
 }
 
 // GetOpportunityInputs reads the project's last three months of Search
@@ -51,10 +53,46 @@ type OpportunityInputs struct {
 // findings the opportunities feature ranks. Branded searches, by the owner's
 // brand names, are left out. It makes only free Search Console reads.
 func (s *Service) GetOpportunityInputs(ctx context.Context, organizationID, projectID string, brandTerms []string) (*OpportunityInputs, error) {
-	insights, err := s.GetInsights(ctx, organizationID, projectID, InsightsInput{
+	return s.opportunityInputs(ctx, organizationID, projectID, InsightsInput{
 		PerformanceInput: PerformanceInput{DateRange: last3Months},
 		BrandTerms:       brandTerms,
 	})
+}
+
+// OpportunityFilters are RE2 patterns combined with AND before Google returns rows.
+type OpportunityFilters struct {
+	IncludePages   string `json:"includePages,omitempty"`
+	ExcludePages   string `json:"excludePages,omitempty"`
+	IncludeQueries string `json:"includeQueries,omitempty"`
+	ExcludeQueries string `json:"excludeQueries,omitempty"`
+}
+
+// GetFilteredOpportunityInputs analyzes the pages and searches the customer chose.
+func (s *Service) GetFilteredOpportunityInputs(ctx context.Context, org, project string, filters OpportunityFilters) (*OpportunityInputs, error) {
+	input := InsightsInput{PerformanceInput: PerformanceInput{DateRange: last3Months}}
+	for _, value := range []struct {
+		dimension, operator, expression, label string
+	}{
+		{"page", "includingRegex", filters.IncludePages, "Pages to include"},
+		{"page", "excludingRegex", filters.ExcludePages, "Pages to exclude"},
+		{"query", "includingRegex", filters.IncludeQueries, "Searches to include"},
+		{"query", "excludingRegex", filters.ExcludeQueries, "Searches to exclude"},
+	} {
+		expression := strings.TrimSpace(value.expression)
+		if expression == "" {
+			continue
+		}
+		filter := DimensionFilter{Dimension: value.dimension, Operator: value.operator, Expression: expression}
+		if !validFilter(filter) {
+			return nil, validationError(value.label + ": enter a valid Google RE2 pattern of up to 1,024 bytes.")
+		}
+		input.opportunityFilters = append(input.opportunityFilters, filter)
+	}
+	return s.opportunityInputs(ctx, org, project, input)
+}
+
+func (s *Service) opportunityInputs(ctx context.Context, organizationID, projectID string, input InsightsInput) (*OpportunityInputs, error) {
+	insights, err := s.GetInsights(ctx, organizationID, projectID, input)
 	if err != nil {
 		return nil, err
 	}

@@ -39,6 +39,7 @@ const (
 // GSCSource is the free Search Console side.
 type GSCSource interface {
 	GetOpportunityInputs(ctx context.Context, org, project string, brandTerms []string) (*gsc.OpportunityInputs, error)
+	GetFilteredOpportunityInputs(ctx context.Context, org, project string, filters gsc.OpportunityFilters) (*gsc.OpportunityInputs, error)
 	GetQueryMetrics(ctx context.Context, org, project, query, page string) (gsc.PageMetrics, bool, error)
 }
 

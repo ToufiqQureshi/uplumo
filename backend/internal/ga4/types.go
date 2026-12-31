@@ -35,6 +35,7 @@ type ReportInput struct {
 	EcommerceOnlyWithTransactions bool       `json:"ecommerceOnlyWithTransactions,omitempty"`
 	AudienceBreakdown             string     `json:"audienceBreakdown,omitempty"`
 	ComparePreviousPeriod         bool       `json:"comparePreviousPeriod,omitempty"`
+	googleOrganicOnly             bool
 }
 
 // Connection contains the property and OAuth grant selected for a project.

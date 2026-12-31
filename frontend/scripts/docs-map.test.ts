@@ -7,8 +7,10 @@ import { describe, expect, it } from "vitest";
 // Any other Markdown file is a stray doc.
 const repoRoot = resolve(import.meta.dirname, "../..");
 const skipDirs = new Set(["node_modules", ".git", "dist", "testdata"]);
+const skipSubtrees = new Set([".claude/worktrees"]);
 
 const generalDocs = new Set([
+  "AGENTS.md",
   "CLAUDE.md",
   "imp_sessions_talked.md",
   "docs/DEPLOY.md",
@@ -26,9 +28,11 @@ const featureDoc =
 function markdownFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     if (entry.isDirectory()) {
-      return skipDirs.has(entry.name)
+      const child = join(dir, entry.name);
+      const relativeChild = relative(repoRoot, child).replaceAll("\\", "/");
+      return skipDirs.has(entry.name) || skipSubtrees.has(relativeChild)
         ? []
-        : markdownFiles(join(dir, entry.name));
+        : markdownFiles(child);
     }
     return entry.name.endsWith(".md")
       ? [relative(repoRoot, join(dir, entry.name)).replaceAll("\\", "/")]
