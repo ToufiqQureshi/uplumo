@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/plans"
+	"github.com/toufiqqureshi/uplumo/backend/internal/platform/pgdb"
 	"github.com/toufiqqureshi/uplumo/backend/internal/razorpay"
 	"github.com/toufiqqureshi/uplumo/backend/internal/referrals"
 )
@@ -70,13 +71,66 @@ func (s *Service) recordSubscriptionCharge(ctx context.Context, orgID, plan stri
 	return s.repo.recordPayment(ctx, s.repo.db, p.ID, orgID, "subscription", plan, p.Amount, p.Currency, paidAt, sourceWebhook)
 }
 
-// raiseRefunded sets a ledger payment's refunded amount to refunded (capped
-// at the payment) unless it is already higher. found is false when the
+// adjustPayment adds refund and dispute to what a ledger payment gave back,
+// once per key however often it is delivered. dispute is negative when a won
+// dispute returns the money. The sums are kept apart from the capped total, so
+// a reversal that arrives before its chargeback still cancels it. found is
+// false when the ledger has no such payment.
+func (r repository) adjustPayment(ctx context.Context, key, paymentID string, refund, dispute int64) (found, applied bool, err error) {
+	err = pgdb.InTx(ctx, r.db, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM go_billing_payments WHERE payment_id = $1 FOR UPDATE)`, paymentID).Scan(&found); err != nil || !found {
+			return err
+		}
+		tag, err := tx.Exec(ctx, `INSERT INTO go_billing_webhook_events (event_id) VALUES ($1) ON CONFLICT DO NOTHING`, key)
+		if err != nil || tag.RowsAffected() == 0 {
+			return err
+		}
+		applied = true
+		_, err = tx.Exec(ctx, `UPDATE go_billing_payments SET refunds = refunds + $2, disputes = disputes + $3,
+			amount_refunded = LEAST(amount, GREATEST(0, refunds + $2 + disputes + $3)) WHERE payment_id = $1`, paymentID, refund, dispute)
+		return err
+	})
+	if err != nil {
+		return false, false, fmt.Errorf("adjust payment %s: %w", paymentID, err)
+	}
+	return found, applied, nil
+}
+
+// applyLostDispute takes the money of a lost Razorpay dispute off its payment,
+// which also takes back its referral commission. amount_deducted is apart from
+// the payment's refunded total.
+// https://razorpay.com/docs/webhooks/payloads/disputes
+func (s *Service) applyLostDispute(ctx context.Context, event razorpay.Event) (WebhookResult, error) {
+	if event.Payload.Dispute == nil {
+		return "", fmt.Errorf("%w: %s has no dispute", ErrInvalidEvent, event.Event)
+	}
+	d := event.Payload.Dispute.Entity
+	if d.ID == "" || d.PaymentID == "" || d.AmountDeducted < 0 {
+		return "", fmt.Errorf("%w: dispute %q of payment %q", ErrInvalidEvent, d.ID, d.PaymentID)
+	}
+	if d.AmountDeducted == 0 {
+		return WebhookIgnored, nil
+	}
+	found, applied, err := s.repo.adjustPayment(ctx, "razorpay-dispute:"+d.ID, d.PaymentID, 0, d.AmountDeducted)
+	switch {
+	case err != nil:
+		return "", err
+	case !found:
+		return WebhookIgnored, nil
+	case !applied:
+		return WebhookDuplicate, nil
+	}
+	return WebhookProcessed, nil
+}
+
+// raiseRefunded sets a ledger payment's refunds to refunded (capped
+// at the payment) unless they are already higher. found is false when the
 // ledger has no such payment; raised is true when the amount went up.
 func (r repository) raiseRefunded(ctx context.Context, paymentID string, refunded int64) (found, raised bool, err error) {
 	var before, after int64
 	err = r.db.QueryRow(ctx, `WITH old AS (SELECT amount_refunded FROM go_billing_payments WHERE payment_id=$1 FOR UPDATE)
-		UPDATE go_billing_payments p SET amount_refunded=GREATEST(p.amount_refunded, LEAST($2, p.amount))
+		UPDATE go_billing_payments p SET refunds=GREATEST(p.refunds, LEAST($2, p.amount)),
+			amount_refunded=LEAST(p.amount, GREATEST(0, GREATEST(p.refunds, LEAST($2, p.amount)) + p.disputes))
 		FROM old WHERE p.payment_id=$1 RETURNING old.amount_refunded, p.amount_refunded`, paymentID, refunded).Scan(&before, &after)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, false, nil

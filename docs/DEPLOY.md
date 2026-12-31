@@ -120,7 +120,8 @@ in Live Mode:
 2. Add a webhook to `https://uplumo.com/webhooks/razorpay` with a secret of
    your own; the same value is `RAZORPAY_WEBHOOK_SECRET`. Subscribe it to
    `subscription.activated`, `.charged`, `.cancelled`, `.halted` and
-   `.completed`.
+   `.completed`, and to `payment.dispute.lost`: without it a lost
+   dispute stays counted as revenue and its referral commission is paid.
 3. Generate an API key: `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`.
 4. Set the three credentials and the plan ids together. A test key works
    only with test plans and a test webhook; never mix modes.

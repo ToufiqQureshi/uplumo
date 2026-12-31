@@ -551,7 +551,20 @@ func NewHandler(d Deps) http.Handler {
 
 	mux.Handle("/", app)
 
-	return httpx.RequestLogging(d.Logger)(httpx.Recover(d.Logger)(referrals.Capture(d.PublicURL != nil && d.PublicURL.Scheme == "https", ads.DashboardHost(mux, app, d.Ads != nil))))
+	https := d.PublicURL != nil && d.PublicURL.Scheme == "https"
+	return strictTransport(https, httpx.RequestLogging(d.Logger)(httpx.Recover(d.Logger)(referrals.Capture(https, ads.DashboardHost(mux, app, d.Ads != nil)))))
+}
+
+// strictTransport tells browsers to use HTTPS for this host for a year. Off
+// when the public address is plain HTTP (local development).
+func strictTransport(https bool, next http.Handler) http.Handler {
+	if !https {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Strict-Transport-Security", "max-age=31536000")
+		next.ServeHTTP(w, r)
+	})
 }
 
 // requireSession answers 401 unless the request carries a valid session,
