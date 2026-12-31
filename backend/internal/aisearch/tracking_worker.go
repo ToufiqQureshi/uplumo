@@ -274,10 +274,12 @@ func (s *Tracking) submit(ctx context.Context, org, run string, c TrackingConfig
 			}
 		}
 		for i, a := range group {
-			tasks[i] = map[string]any{"keyword": strings.NewReplacer("%", "%25", "+", "%2B").Replace(a.Prompt), "location_code": c.LocationCode, "language_code": lang, "tag": a.ID}
+			tasks[i] = map[string]any{"keyword": dataforseo.EscapeKeyword(a.Prompt), "location_code": c.LocationCode, "language_code": lang, "tag": a.ID}
 			if engine == "google_ai_overview" {
 				tasks[i]["depth"] = 10
 				tasks[i]["load_async_ai_overview"] = true
+				// On by default since 21 Dec 2026, and billed as one more SERP page.
+				tasks[i]["resolve_poisoned_results"] = false
 			}
 		}
 		body, err := json.Marshal(tasks)
@@ -340,7 +342,7 @@ func (s *Tracking) collect(ctx context.Context, a TrackingAnswer) (bool, tracked
 	if slices.Contains([]int{20100, 40601, 40602}, code) {
 		return false, trackedAnswer{}, nil
 	}
-	if code != 20000 && code != 40102 {
+	if !dataforseo.Delivered(code) && code != 40102 {
 		return false, trackedAnswer{}, s.failAnswer(ctx, a.ID, "provider_failed")
 	}
 	if len(env.Tasks[0].Result) == 0 {

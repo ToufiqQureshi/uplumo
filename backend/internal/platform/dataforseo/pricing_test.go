@@ -15,18 +15,20 @@ func TestEstimateUSDIsTheMostARequestCanCost(t *testing.T) {
 		{"free locations", "/v3/serp/google/locations/us", "", 0},
 		{"free On-Page raw HTML", "/v3/on_page/raw_html", `[{"id":"task","url":"https://example.com"}]`, 0},
 		{"free ai models", "/v3/ai_optimization/chat_gpt/llm_responses/models", "", 0},
-		{"live serp top 10", "/v3/serp/google/organic/live/advanced", `[{"keyword":"shoes","depth":10}]`, 0.002},
-		{"live serp default depth is 10", "/v3/serp/google/organic/live/advanced", `[{"keyword":"shoes"}]`, 0.002},
-		{"live serp with operator", "/v3/serp/google/organic/live/advanced", `[{"keyword":"site:example.com shoes","depth":10}]`, 0.01},
-		{"a colon after a word is not a search operator", "/v3/serp/google/organic/live/advanced", `[{"keyword":"android: tips","depth":10}]`, 0.002},
-		{"operator after a space", "/v3/serp/google/organic/live/advanced", `[{"keyword":"shoes inurl:sale","depth":10}]`, 0.01},
+		{"live serp top 10", "/v3/serp/google/organic/live/advanced", `[{"keyword":"shoes","depth":10,"resolve_poisoned_results":false}]`, 0.002},
+		{"live serp default depth is 10", "/v3/serp/google/organic/live/advanced", `[{"keyword":"shoes","resolve_poisoned_results":false}]`, 0.002},
+		{"live serp with operator", "/v3/serp/google/organic/live/advanced", `[{"keyword":"site:example.com shoes","depth":10,"resolve_poisoned_results":false}]`, 0.01},
+		{"a colon after a word is not a search operator", "/v3/serp/google/organic/live/advanced", `[{"keyword":"android: tips","depth":10,"resolve_poisoned_results":false}]`, 0.002},
+		{"operator after a space", "/v3/serp/google/organic/live/advanced", `[{"keyword":"shoes inurl:sale","depth":10,"resolve_poisoned_results":false}]`, 0.01},
 		{"poisoned-result check adds one page", "/v3/serp/google/organic/live/advanced", `[{"keyword":"shoes","depth":20,"resolve_poisoned_results":true}]`, 0.006},
+		{"poisoned-result check is on unless turned off", "/v3/serp/google/organic/live/advanced", `[{"keyword":"shoes","depth":10}]`, 0.004},
+		{"poisoned-result check turned off", "/v3/serp/google/organic/task_post", `[{"keyword":"shoes","depth":10,"resolve_poisoned_results":false}]`, 0.0006},
 		{"queued poisoned-result check adds one priority page", "/v3/serp/google/organic/task_post", `[{"keyword":"shoes","depth":10,"priority":2,"resolve_poisoned_results":true}]`, 0.0024},
 		{"historical Labs costs ten times", "/v3/dataforseo_labs/google/historical_rank_overview/live", `[{"limit":100}]`, 0.24},
-		{"queued serp per task", "/v3/serp/google/organic/task_post", `[{"keyword":"a","depth":20},{"keyword":"b","depth":20}]`, 2 * (0.0006 + 0.0006)},
-		{"queued serp priority", "/v3/serp/google/organic/task_post", `[{"keyword":"a","depth":10,"priority":2}]`, 0.0012},
-		{"queued Google AI Overview citations", "/v3/serp/google/organic/task_post", `[{"keyword":"a","depth":10,"load_async_ai_overview":true}]`, 0.0012},
-		{"live Google AI Overview citations", "/v3/serp/google/organic/live/advanced", `[{"keyword":"a","depth":10,"load_async_ai_overview":true}]`, 0.004},
+		{"queued serp per task", "/v3/serp/google/organic/task_post", `[{"keyword":"a","depth":20,"resolve_poisoned_results":false},{"keyword":"b","depth":20,"resolve_poisoned_results":false}]`, 2 * (0.0006 + 0.0006)},
+		{"queued serp priority", "/v3/serp/google/organic/task_post", `[{"keyword":"a","depth":10,"priority":2,"resolve_poisoned_results":false}]`, 0.0012},
+		{"queued Google AI Overview citations", "/v3/serp/google/organic/task_post", `[{"keyword":"a","depth":10,"load_async_ai_overview":true,"resolve_poisoned_results":false}]`, 0.0012},
+		{"live Google AI Overview citations", "/v3/serp/google/organic/live/advanced", `[{"keyword":"a","depth":10,"load_async_ai_overview":true,"resolve_poisoned_results":false}]`, 0.004},
 		{"queued Google AI Mode per task", "/v3/serp/google/ai_mode/task_post", `[{"keyword":"a"},{"keyword":"b"}]`, 2 * 0.0012},
 		{"queued Google AI Mode priority", "/v3/serp/google/ai_mode/task_post", `[{"keyword":"a","priority":2}]`, 0.0024},
 		{"live Google AI Mode", "/v3/serp/google/ai_mode/live/advanced", `[{"keyword":"a"}]`, 0.004},
@@ -95,7 +97,7 @@ func TestEstimateUSDForKeywordOverview(t *testing.T) {
 }
 
 func TestEstimateUSDForApprovedBriefCalls(t *testing.T) {
-	serpEstimate := EstimateUSD("/v3/serp/google/organic/live/advanced", []byte(`[{"depth":30}]`))
+	serpEstimate := EstimateUSD("/v3/serp/google/organic/live/advanced", []byte(`[{"depth":30,"resolve_poisoned_results":false}]`))
 	serp := SerpCostUSD(30, false)
 	parsingEstimate := EstimateUSD("/v3/on_page/content_parsing/live", []byte(`[{},{},{},{},{},{},{},{}]`))
 	parsing := ContentParsingCostUSD(8)

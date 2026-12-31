@@ -330,14 +330,30 @@ func (s *Service) applyPaddleTransaction(ctx context.Context, event paddle.Event
 	return WebhookProcessed, nil
 }
 
-// applyPaddleAdjustment records an approved refund against its payment. Each
-// adjustment counts once, however often it is delivered.
+// paddleRefundSign says which adjustments change what a payment kept: a refund,
+// a chargeback or a chargeback warning takes the money back (1), and a dispute
+// Paddle won returns it (-1). Credits (0) leave the payment as it is.
+// https://developer.paddle.com/build/transactions/create-transaction-adjustments
+func paddleRefundSign(action string) int64 {
+	switch action {
+	case "refund", "chargeback", "chargeback_warning":
+		return 1
+	case "chargeback_reverse", "chargeback_warning_reverse":
+		return -1
+	}
+	return 0
+}
+
+// applyPaddleAdjustment records an approved refund or chargeback, or the
+// reversal of a chargeback, against its payment. Each adjustment counts once,
+// however often it is delivered.
 func (s *Service) applyPaddleAdjustment(ctx context.Context, event paddle.Event) (WebhookResult, error) {
 	var adj paddle.Adjustment
 	if err := json.Unmarshal(event.Data, &adj); err != nil {
 		return "", fmt.Errorf("%w: %w", ErrInvalidEvent, err)
 	}
-	if adj.Action != "refund" || adj.Status != "approved" {
+	sign := paddleRefundSign(adj.Action)
+	if sign == 0 || adj.Status != "approved" {
 		return WebhookIgnored, nil
 	}
 	amount, err := paddle.Amount(adj.Totals.Subtotal)
@@ -363,7 +379,7 @@ func (s *Service) applyPaddleAdjustment(ctx context.Context, event paddle.Event)
 			result = WebhookDuplicate
 			return nil
 		}
-		if _, err := tx.Exec(ctx, `UPDATE go_billing_payments SET amount_refunded = LEAST(amount, amount_refunded + $2) WHERE payment_id = $1`, adj.TransactionID, amount); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE go_billing_payments SET amount_refunded = GREATEST(0, LEAST(amount, amount_refunded + $2)) WHERE payment_id = $1`, adj.TransactionID, sign*amount); err != nil {
 			return err
 		}
 		result = WebhookProcessed

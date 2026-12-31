@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/dataforseo"
 	"github.com/toufiqqureshi/uplumo/backend/internal/platform/spend/spendtest"
@@ -71,7 +73,7 @@ func newProviderServer(t *testing.T, reply func(path string) map[string]any) (*p
 	if err != nil {
 		t.Fatal(err)
 	}
-	return ps, DataForSEOProvider{Client: client}
+	return ps, DataForSEOProvider{Client: client, Serp: client}
 }
 
 func okTask(result ...any) map[string]any {
@@ -243,7 +245,7 @@ func TestSerpLive(t *testing.T) {
 	})
 	ctx := context.Background()
 	city := "Pune,Maharashtra,India"
-	items, err := p.SerpLive(ctx, "org", SerpRequest{Keyword: "seo", LocationCode: 2356, LanguageCode: "en", LocationName: &city, Depth: 20})
+	items, err := p.SerpLive(ctx, "org", SerpRequest{Keyword: "c++ 100%", LocationCode: 2356, LanguageCode: "en", LocationName: &city, Depth: 20})
 	if err != nil || len(items) != 2 {
 		t.Fatalf("SerpLive() = %+v, %v", items, err)
 	}
@@ -251,7 +253,8 @@ func TestSerpLive(t *testing.T) {
 	if organic.Type != "organic" || *organic.RankGroup != 1 || organic.Domain != "a.com" || *organic.Etv != 12.5 || *organic.Backlinks != 40 || *organic.ReferringDomains != 10 {
 		t.Errorf("organic item = %+v", organic)
 	}
-	if b := ps.bodies[0]; b["location_name"] != city || b["location_code"] != nil || b["depth"] != float64(20) || b["device"] != "desktop" {
+	if b := ps.bodies[0]; b["location_name"] != city || b["location_code"] != nil || b["depth"] != float64(20) || b["device"] != "desktop" ||
+		b["keyword"] != "c%2B%2B 100%25" || b["resolve_goto_urls"] != true || b["resolve_poisoned_results"] != false {
 		t.Errorf("request = %v", b)
 	}
 	status = 40102
@@ -272,6 +275,51 @@ func TestSerpLive(t *testing.T) {
 	}
 	if len(ps.paths) != before {
 		t.Error("an invalid depth reached the provider, where it would be billed")
+	}
+}
+
+// The MCP request gives up after 30 s; a SERP already bought must still be read,
+// or it is billed with no answer.
+func TestSerpResultsLiveFinishesAPurchaseTheCallerGaveUpOn(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	calls := 0
+	_, p := newProviderServer(t, func(string) map[string]any {
+		calls++
+		cancel()
+		time.Sleep(50 * time.Millisecond)
+		return okTask(map[string]any{"items": []any{map[string]any{"type": "organic", "domain": "a.com"}}})
+	})
+	s := &ResearchService{Data: p}
+	in := SerpAnalysisInput{OrganizationID: "org", Keyword: "seo", LocationCode: 2840, LanguageCode: "en", Depth: 10}
+	if items, err := s.SerpResultsLive(ctx, in); err != nil || len(items) != 1 {
+		t.Fatalf("SerpResultsLive() = %+v, %v; want the paid answer", items, err)
+	}
+	if _, err := s.SerpResultsLive(ctx, in); err == nil || calls != 1 {
+		t.Fatalf("err = %v, provider calls = %d; a finished request must buy nothing more", err, calls)
+	}
+}
+
+type lostSerp struct {
+	DataProvider
+	ctx context.Context
+}
+
+func (l *lostSerp) SerpLive(ctx context.Context, _ string, _ SerpRequest) ([]SerpItem, error) {
+	l.ctx = ctx
+	return nil, dataforseo.ErrOutcomeUnknown
+}
+
+// The credit hold's heartbeat lives as long as the purchase's context, so a
+// lookup with an unknown outcome must end it, or the hold is never reviewed.
+func TestSerpResultsLiveEndsItsContextWhenTheOutcomeIsUnknown(t *testing.T) {
+	lost := &lostSerp{}
+	s := &ResearchService{Data: lost}
+	in := SerpAnalysisInput{OrganizationID: "org", Keyword: "seo", LocationCode: 2840, LanguageCode: "en", Depth: 10}
+	if _, err := s.SerpResultsLive(t.Context(), in); !errors.Is(err, dataforseo.ErrOutcomeUnknown) {
+		t.Fatalf("err = %v, want ErrOutcomeUnknown", err)
+	}
+	if lost.ctx.Err() == nil {
+		t.Fatal("the purchase's context is still open after the lookup returned")
 	}
 }
 

@@ -81,7 +81,10 @@ after another in the model's order.
    answer, each a fixed, bounded request:
    - `keyword_metrics`: Labs keyword overview, ≤ 10 keywords, ≤ $0.0132.
    - `competitors`: Labs competitors, limit 10, ≤ $0.0132.
-   - `google_results`: live SERP depth 10, $0.002.
+   - `google_results`: live SERP depth 10, $0.002, real page links
+     (`resolve_goto_urls`), poisoned-result check off (it would double the price).
+   A lookup DataForSEO failed is told to the model as "could not be read",
+   never as an empty result; it is not charged.
    Each paid tool needs the owner's yes (ADK tool confirmation): the answer
    stops, the turn is `waiting` with `approval` (the lookups, each priced by
    `dataforseo.EstimateUSD` of the exact request, and their total), and

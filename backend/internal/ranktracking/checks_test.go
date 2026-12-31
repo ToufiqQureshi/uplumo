@@ -974,14 +974,14 @@ func TestDataForSEOSerp(t *testing.T) {
 	ctx := context.Background()
 	city := "Mumbai"
 
-	got, err := p.CheckLive(ctx, "org", CheckRequest{Keyword: "seo", Device: "mobile", LocationCode: 2356, LanguageCode: "en", LocationName: &city, TargetDomain: "example.com", Depth: 20})
+	got, err := p.CheckLive(ctx, "org", CheckRequest{Keyword: "c++ 100%", Device: "mobile", LocationCode: 2356, LanguageCode: "en", LocationName: &city, TargetDomain: "example.com", Depth: 20})
 	if err != nil || pos(got.Position) != 2 {
 		t.Fatalf("CheckLive() = %+v, %v", got, err)
 	}
 	task := seen[0]
 	if task["location_name"] != "Mumbai" || task["location_code"] != nil || task["device"] != "mobile" || task["os"] != "android" ||
 		task["depth"] != float64(20) || task["find_targets_in"] != nil || task["stop_crawl_on_match"] != nil ||
-		task["load_async_ai_overview"] != true || task["resolve_goto_urls"] != true {
+		task["load_async_ai_overview"] != true || task["resolve_goto_urls"] != true || task["resolve_poisoned_results"] != false || task["keyword"] != "c%2B%2B 100%25" {
 		t.Errorf("request = %v", task)
 	}
 	if _, err := p.CheckLive(ctx, "org", CheckRequest{Keyword: "seo", Device: "desktop", LocationCode: 2356, LanguageCode: "en", TargetDomain: "example.com", Depth: 10}); err != nil {

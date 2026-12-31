@@ -310,6 +310,8 @@ const payoutSchema = z.object({
   workspace: z.string(),
   ownerEmail: z.string(),
   payoutDetails: z.string(),
+  /** What the wallet no longer covers, after a refund since the request. */
+  shortBy: z.number(),
 });
 export type StaffPayout = z.infer<typeof payoutSchema>;
 

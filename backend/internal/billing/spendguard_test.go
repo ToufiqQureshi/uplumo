@@ -347,7 +347,9 @@ func TestOneRequestCanBuyManyDifferentProviderCalls(t *testing.T) {
 	if got := providerCalls.Load(); got != 11 {
 		t.Fatalf("provider calls = %d, want 11", got)
 	}
-	want := 3000 - 11*CreditsForUSD(0.01)
+	// The fixture bills $0.01 a call. A top-10 SERP was held at $0.004, so the
+	// customer pays that and Uplumo the rest.
+	want := 3000 - 2*CreditsForUSD(0.01) - 9*CreditsForUSD(0.004)
 	if got := balanceOf(t.Context(), t, ledger, org); got != want {
 		t.Fatalf("balance = %d, want %d (every call charged once)", got, want)
 	}

@@ -22,7 +22,7 @@ credit use anywhere in the program.
    invoice, so a charge whose webhook never came still earns, once.
 4. **Refund.** Razorpay and Paddle refunds raise
    `go_billing_payments.amount_refunded`; the commission is recomputed from it
-   on every read.
+   on every read. Paddle chargebacks raise it too, and their reversals lower it.
 5. **Page.** `GET /api/v1/referrals` -> `Service.Overview`: code, counts,
    one wallet per currency, last 50 commissions and withdrawals.
 6. **Withdraw.** `POST /api/v1/referrals/withdrawals` -> advisory lock per

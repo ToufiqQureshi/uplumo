@@ -270,7 +270,7 @@ func (p DataForSEOBriefProvider) Fetch(ctx context.Context, organizationID strin
 	var brief ContentBrief
 	brief.Keyword, brief.LocationCode, brief.LanguageCode = input.Keyword, input.LocationCode, input.LanguageCode
 	err := p.Client.DoBudgeted(ctx, organizationID, spend.KeywordResearch, billing.ContentBriefMaxUSD(), func(request dataforseo.DoBudgetedRequest) error {
-		serpBody, err := json.Marshal([]map[string]any{{"keyword": input.Keyword, "location_code": input.LocationCode, "language_code": input.LanguageCode, "depth": briefDepth,
+		serpBody, err := json.Marshal([]map[string]any{{"keyword": dataforseo.EscapeKeyword(input.Keyword), "location_code": input.LocationCode, "language_code": input.LanguageCode, "depth": briefDepth,
 			// Priced in billing.ContentBriefMaxUSD; refunded when Google shows none.
 			"load_async_ai_overview": true,
 			// Google serves many AI Overview sources as google.com/goto

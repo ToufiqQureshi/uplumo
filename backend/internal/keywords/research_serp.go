@@ -458,7 +458,8 @@ type SavedLister interface {
 
 // SerpResultsLive fetches the complete live SERP result set for an MCP batch.
 // The API's SERP analysis cache intentionally keeps only organic rows, while
-// this tool preserves all result types returned by the provider.
+// this tool preserves all result types returned by the provider. A purchase
+// that started outlives ctx: cut off, it would be billed with no answer.
 func (s *ResearchService) SerpResultsLive(ctx context.Context, in SerpAnalysisInput) ([]SerpItem, error) {
 	keyword := NormalizeKeyword(in.Keyword)
 	if keyword == "" {
@@ -472,7 +473,14 @@ func (s *ResearchService) SerpResultsLive(ctx context.Context, in SerpAnalysisIn
 			return nil, err
 		}
 	}
-	return s.Data.SerpLive(ctx, in.OrganizationID, SerpRequest{
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	// Bounded and cancelled on return, so the credit hold's heartbeat stops
+	// even when the outcome is unknown.
+	buyCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), flightTimeout)
+	defer cancel()
+	return s.Data.SerpLive(buyCtx, in.OrganizationID, SerpRequest{
 		Keyword: keyword, LocationCode: in.LocationCode, LanguageCode: in.LanguageCode,
 		LocationName: in.LocationName, Depth: in.Depth,
 	})

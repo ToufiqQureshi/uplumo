@@ -436,7 +436,7 @@ func TestDataForSEOQueuedTasks(t *testing.T) {
 	city := "Pune"
 
 	posted, err := p.PostTasks(ctx, "org", PostRequest{
-		Tasks:        []TaskInput{{KeywordID: "k1", Keyword: "a", Device: "desktop"}, {KeywordID: "k2", Keyword: "b", Device: "mobile"}, {KeywordID: "k3", Keyword: "c", Device: "mobile"}},
+		Tasks:        []TaskInput{{KeywordID: "k1", Keyword: "a+", Device: "desktop"}, {KeywordID: "k2", Keyword: "b", Device: "mobile"}, {KeywordID: "k3", Keyword: "c", Device: "mobile"}},
 		LocationCode: 2356, LanguageCode: "en", LocationName: &city, Depth: 30, TargetDomain: "example.com",
 	})
 	if err != nil {
@@ -448,7 +448,7 @@ func TestDataForSEOQueuedTasks(t *testing.T) {
 	first := postBody[0]
 	if first["tag"] != "k1:desktop" || first["location_name"] != "Pune" || first["location_code"] != nil || first["os"] != "windows" ||
 		first["depth"] != float64(30) || first["stop_crawl_on_match"] != nil || first["find_targets_in"] != nil || first["load_async_ai_overview"] != true || postBody[1]["os"] != "android" ||
-		first["resolve_goto_urls"] != true {
+		first["resolve_goto_urls"] != true || first["resolve_poisoned_results"] != false || first["keyword"] != "a%2B" {
 		t.Errorf("request = %v", first)
 	}
 	if len(recorder.costs) != 3 {

@@ -191,7 +191,9 @@ func (c *Client) Do(ctx context.Context, organizationID string, feature spend.Fe
 	}
 	customerCost := 0.0
 	if err == nil {
-		customerCost = responseSuccessfulCost(payload)
+		// The customer was shown the estimate, so Uplumo absorbs anything above
+		// it; the guard logs the difference.
+		customerCost = min(responseSuccessfulCost(payload), estimate)
 	}
 	settleCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()

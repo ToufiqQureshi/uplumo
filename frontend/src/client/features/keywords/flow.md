@@ -14,7 +14,11 @@
    an idea swaps it in. Filters, sorting, paging and opening a row use rows
    already bought: 0 paid calls.
 5. **Show top results** posts `keywords/serp` (depth 20) for the open keyword,
-   once per click, `retry: false`; the server caches it 12 h.
+   once per click, `retry: false`; the server caches it 12 h. The SERP call
+   sends the keyword through `dataforseo.EscapeKeyword` ("c++" would otherwise
+   search for "c"), asks for real links instead of google.com/goto
+   (`resolve_goto_urls`, free, up to 40 s slower, so `keywords.SerpTimeout` is
+   100 s) and turns `resolve_poisoned_results` off (one more billed page).
 6. **Save** posts `keywords/saved/save` with the row's metrics (no provider call).
 
 ## Paid calls per click
@@ -25,6 +29,10 @@
 | Search (new keyword/country)  | 2 Labs tasks, 3 when the fallback runs |
 | Search again within 24 h      | 0                                      |
 | Show top results              | 1 SERP task (0 when cached)            |
+
+MCP `get_serp_results` uses the same SERP call: 1 task per keyword (1-10), all
+at once, no cache. A lookup that started is finished even if the MCP request's
+30 s run out, because a cut-off task is billed with no answer.
 
 `tests/keyword-research-spend.spec.ts` checks load, typing, double submit,
 reload, filtering and a double click on top results.

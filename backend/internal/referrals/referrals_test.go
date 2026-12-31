@@ -485,6 +485,50 @@ func TestWalletHoldRefundAndWithdrawal(t *testing.T) {
 	}
 }
 
+// A refund after the request leaves less in the wallet than was asked for:
+// staff see by how much before they send money.
+func TestStaffSeeAWithdrawalARefundLeftShort(t *testing.T) {
+	db := pool(t)
+	t0 := time.Date(2026, 6, 1, 9, 0, 0, 0, time.UTC)
+	s := &Service{DB: db, Now: func() time.Time { return t0.AddDate(0, 3, 0) }}
+	referrer, customer := referred(t, db, s, t0)
+	var last string
+	for month := range 3 {
+		last = pay(t, db, customer.OrganizationID, "subscription", "business", 6900, "USD", t0.AddDate(0, month, 0))
+	}
+	if _, err := s.RequestWithdrawal(t.Context(), referrer.OrganizationID, referrer.ID, "owner", "USD", "paypal: owner@example.test"); err != nil {
+		t.Fatal(err)
+	}
+	row := func() StaffWithdrawal {
+		t.Helper()
+		list, err := s.StaffWithdrawals(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range list {
+			if w.OrganizationID == referrer.OrganizationID {
+				return w
+			}
+		}
+		t.Fatal("no withdrawal listed")
+		return StaffWithdrawal{}
+	}
+	if got := row(); got.ShortBy != 0 {
+		t.Fatalf("short by %d before any refund, want 0", got.ShortBy)
+	}
+	exec(t, db, `UPDATE go_billing_payments SET amount_refunded=amount WHERE payment_id=$1`, last)
+	got := row()
+	if got.ShortBy != 2070 {
+		t.Fatalf("short by %d after a $69 refund, want 2070", got.ShortBy)
+	}
+	if err := s.Decide(t.Context(), referrer.ID, got.ID, "rejected", "refund"); err != nil {
+		t.Fatal(err)
+	}
+	if got := row(); got.ShortBy != 0 {
+		t.Fatalf("a decided withdrawal is short by %d, want 0", got.ShortBy)
+	}
+}
+
 func TestCaptureRemembersTheCodeAndCleansTheAddress(t *testing.T) {
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })
 	h := Capture(true, next)
@@ -494,6 +538,9 @@ func TestCaptureRemembersTheCodeAndCleansTheAddress(t *testing.T) {
 	}{
 		{"GET", "/pricing?ref=abcd2345&utm_source=x", "ABCD2345", "/pricing?utm_source=x", http.StatusFound},
 		{"GET", "/?ref=bad!", "", "/", http.StatusFound},
+		// Never to another site.
+		{"GET", "http://uplumo.test//example.com/x?ref=ABCD2345", "ABCD2345", "/example.com/x", http.StatusFound},
+		{"GET", "http://uplumo.test///example.com?ref=bad", "", "/example.com", http.StatusFound},
 		{"GET", "/blog", "", "", http.StatusTeapot},
 		{"POST", "/?ref=ABCD2345", "", "", http.StatusTeapot},
 		{"GET", "/api/v1/x?ref=ABCD2345", "", "", http.StatusTeapot},

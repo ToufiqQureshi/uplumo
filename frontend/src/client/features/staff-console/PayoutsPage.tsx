@@ -77,6 +77,13 @@ function PayoutCard({ payout }: { payout: StaffPayout }) {
       {payout.note ? (
         <p className="text-muted-foreground">Note: {payout.note}</p>
       ) : null}
+      {payout.shortBy > 0 ? (
+        <p className="text-destructive">
+          Do not pay: a refund since this request left the wallet{" "}
+          {formatAmount(payout.shortBy, payout.currency)} short. Reject it, and
+          the customer can ask again for what is left.
+        </p>
+      ) : null}
       {open ? (
         <div className="flex flex-wrap items-center gap-2">
           <Input

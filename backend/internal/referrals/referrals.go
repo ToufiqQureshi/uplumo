@@ -428,6 +428,9 @@ type StaffWithdrawal struct {
 	Workspace      string `json:"workspace"`
 	OwnerEmail     string `json:"ownerEmail"`
 	PayoutDetails  string `json:"payoutDetails"`
+	// ShortBy is how much of an open request the wallet no longer covers,
+	// because a payment was refunded after it was made; 0 when it covers all.
+	ShortBy int64 `json:"shortBy"`
 }
 
 // StaffWithdrawals lists open requests first, then the most recent decided.
@@ -447,6 +450,21 @@ func (s *Service) StaffWithdrawals(ctx context.Context) ([]StaffWithdrawal, erro
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read withdrawals: %w", err)
+	}
+	for i := range list {
+		w := &list[i]
+		if w.Status != "requested" {
+			continue
+		}
+		wallets, err := s.wallets(ctx, s.DB, w.OrganizationID)
+		if err != nil {
+			return nil, err
+		}
+		for _, wallet := range wallets {
+			if wallet.Currency == w.Currency {
+				w.ShortBy = max(0, -wallet.Available)
+			}
+		}
 	}
 	return list, nil
 }
