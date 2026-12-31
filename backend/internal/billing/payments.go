@@ -116,6 +116,10 @@ func (s *Service) applyLostDispute(ctx context.Context, event razorpay.Event) (W
 	case err != nil:
 		return "", err
 	case !found:
+		// Another business on this Razorpay account, or a charge whose webhook
+		// never came. Failing would make Razorpay disable the webhook, so
+		// say it loudly instead: the second kind needs the sync and a hand fix.
+		slog.ErrorContext(ctx, "lost dispute for a payment not in the ledger", "dispute", d.ID, "payment", d.PaymentID, "deducted", d.AmountDeducted)
 		return WebhookIgnored, nil
 	case !applied:
 		return WebhookDuplicate, nil
