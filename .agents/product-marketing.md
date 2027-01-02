@@ -50,12 +50,12 @@ added on top).
 | Plan     | INR   | USD | Websites | Members | Credits/month | Tracked keywords |
 | -------- | ----- | --- | -------- | ------- | ------------- | ---------------- |
 | Free     | 0     | 0   | 1        | 1       | 0             | 0                |
-| Basic    | 999   | 15  | 1        | 1       | 4,000         | 100              |
-| Pro      | 2,499 | 39  | 3        | 3       | 10,000        | 500              |
-| Business | 4,999 | 69  | 10       | 5       | 15,000        | 1,000            |
+| Basic    | 999   | 15  | 1        | 1       | 4,000         | 50               |
+| Pro      | 2,499 | 39  | 3        | 3       | 10,000        | 200              |
+| Business | 4,999 | 69  | 10       | 5       | 15,000        | 400              |
 
 Add-ons: extra website INR 999 / USD 12 a month; credit packs 5,000 for
-INR 1,499 / USD 19 and 15,000 for INR 3,999 / USD 59 (Pro and Business).
+INR 1,499 / USD 19 and 15,000 for INR 3,999 / USD 49 (Pro and Business).
 GrowMy add-on: INR 5,499 / USD 69 per 30 days, with 15,000 GrowMy credits.
 Paid lookups use credits, and the cost is shown before the click.
 
