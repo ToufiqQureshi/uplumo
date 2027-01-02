@@ -12,6 +12,7 @@ import { BlogThemeCard, ExportCard } from "./ExportCards";
 import { PUBLISH_SECTION_ID } from "./editor-dom";
 import { useFreeSeoEditor } from "./FreeSeoEditorContext";
 import type { ContentDraftInput } from "./scoring";
+import { calendarDay } from "./scoring-signals";
 
 /**
  * PublishTabPanel is the free-pack block for the editor's Publish tab: the
@@ -121,19 +122,15 @@ export function AuthorReviewCard({
           variant="outline"
           size="sm"
           disabled={isBusy}
-          onClick={() => setDraftField("lastReviewedAt", todayISO())}
+          onClick={() =>
+            setDraftField("lastReviewedAt", calendarDay(new Date()))
+          }
         >
           Mark as reviewed today
         </Button>
       </div>
     </section>
   );
-}
-
-// todayISO is the review date the writer means: today, in their calendar.
-function todayISO(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
 const schemaPreviewSchema = z.object({

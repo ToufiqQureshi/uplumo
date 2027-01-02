@@ -29,15 +29,23 @@
 
 ## Scoring rules (all local, all in `scoring-config.ts`)
 
-The SEO and AI-answer scores are editorial heuristics computed in the browser. They are not a ranking or citation prediction. Every threshold and weight lives in `SCORING_RULES` (`scoring-config.ts`) with the reason beside it; phrase lists live in `scoring-phrases.ts`. A check that does not apply carries weight 0 ("not counted") and the score is scaled to the points that do apply. An empty draft scores 0. Under 100 words caps the score at 30; keyword stuffing caps it at 40 and blocks Publish now (`scoring-caps.ts`, mirrored by `backend/internal/sitepublish/stuffing.go`; change both together). Word count is not a target (Google says it is not a ranking factor).
+The SEO and AI-answer scores are editorial heuristics computed in the browser. They are not a ranking or citation prediction. Every threshold and weight lives in `SCORING_RULES` (`scoring-config.ts`) with the reason beside it; phrase lists live in `scoring-phrases.ts`. A check that does not apply carries weight 0 ("not counted") and the score is scaled to the points that do apply. An empty draft scores 0. Under 100 words caps the score at 30; keyword stuffing caps it at 40 and blocks Publish now (`scoring-caps.ts`, mirrored by `backend/internal/sitepublish/stuffing.go`; change both together). Both run the cases in `backend/internal/sitepublish/testdata/stuffing.json`. A score of 100 means every check passed. Word count is not a target (Google says it is not a ranking factor).
 
 Every check's detail says what it saw against what it wants ("Opening answer has 12 words; aim for 15–90 so it can be quoted on its own"), and says what passed when it passes.
+
+### What is read
+
+- Checks read the text a visitor sees, from a real Markdown parser. Code, link addresses, image alt text and raw HTML never count as article text, for the score or for the stuffing block. An opening H1 that repeats the title is left out, as publishing does.
+- Only the first target topic is scored, in the editor and on the server. All topics together hold at most 120 characters (the server's limit); the field refuses more, because a longer list would stop every save.
+- A topic is found in any word order, singular or plural. Stuffing counts only the exact phrase.
+- Links to one page count once, whatever their #section.
 
 ### Language
 
 - English-only checks (readability, filler and AI boilerplate) are "not counted" for other languages, never failed. English means at least 90% Latin letters and at least 5% very common English words (the, and, of, in, for, that, with, are, this, was, from, by). The list leaves out "to", "is" and "me" because they are everyday Hinglish words.
-- Scripts without spaces (Chinese, Japanese, Thai and similar) cannot be measured in words, so the direct answer and question-led checks are "not counted", and title and description limits are halved. Names are found by capital letters, so "Name things clearly" is "not counted" for non-Latin scripts.
+- In scripts without spaces (Chinese, Japanese, Thai and similar) two characters count as one word, for the score, the brief's page lengths and the stuffing block. That is too rough for answer lengths, so the direct answer and question-led checks are "not counted", and title, description and alt text limits are halved. Names are found by capital letters, so "Name things clearly" is "not counted" for non-Latin scripts.
 - Digits use Unicode (`\p{Nd}`), so "२०२६" counts as a number.
+- "Explain the topic simply" knows English, Hindi and Hinglish wording. In other languages a missing definition is "not counted".
 
 ### SEO checks (total 100 when every check applies)
 
@@ -47,21 +55,21 @@ Every check's detail says what it saw against what it wants ("Opening answer has
 | Page title                  |     10 | 20–65 characters and names the topic; one of the two earns half.                                                                      |
 | Search description          |      8 | 70–160 characters and names the topic = full; no topic = 60%; 1–69 or 161–320 characters = 40%; blank = 0.                            |
 | Clear sections              |      8 | At least one H2 per 300 words; no skipped level (H3 before any H2); no second H1 when the title field is set. Each problem costs 25%. |
-| Scannable format            |      5 | A list or a table is present.                                                                                                         |
-| Links to your own pages     |      8 | One per 400 words (at least one). Anchors, mailto and images do not count.                                                            |
-| Links to sources            |      8 | One link to another site per 500 words (at least one). The project's own domain never counts.                                         |
+| Scannable format            |      5 | A table, or a list of at least two items.                                                                                             |
+| Links to your own pages     |      8 | One page per 400 words (at least one). Anchors, mailto and images do not count.                                                       |
+| Links to sources            |      8 | One page on another site per 500 words (at least one). The project's own domain never counts.                                         |
 | Readable paragraphs         |     12 | Average sentence at most 22 words, and no paragraph over 120 words or 5 sentences. Half the credit is each part. English only.        |
 | No filler or AI boilerplate |     10 | Stock phrases per 1000 words: 0 is full, 3 or more is zero. English only.                                                             |
-| Image alt text              |      5 | Only when the draft has images; alt text of 8 or more characters.                                                                     |
+| Image alt text              |      5 | Only when the draft has images; alt text of 8 or more characters that is not a file name.                                             |
 
 With a search brief, the brief checks are added, and every check above except topic placement (already among the brief checks) stays:
 
 | Brief check             | Weight | Rule                                                                                                                          |
 | ----------------------- | -----: | ----------------------------------------------------------------------------------------------------------------------------- |
 | Important term coverage |     15 | The 10 terms most top pages share, weighted by how many pages use them; presence counts once.                                 |
-| Terms within ranges     |      5 | No term used far beyond what top pages do.                                                                                    |
+| Terms within ranges     |      5 | No term used more than on the top pages. An empty draft earns nothing.                                                        |
 | Draft depth             |     10 | At least the 25th-percentile word count of the top pages (200 when unknown).                                                  |
-| Subtopics               |     30 | Each heading subtopic several top pages share has an H2 with at least 15 words below it.                                      |
+| Subtopics               |     30 | Each heading subtopic several top pages share has an H2 or H3 with at least 15 words in its section, sub-sections included.   |
 | Related searches        |     10 | Each of the first 8 related searches has all its meaningful words in the draft. Not counted when Google shows none.           |
 | Answer format           |      5 | When Google's featured answer is a list or a table, the draft has one. Paragraph answers are left to the direct answer check. |
 
@@ -69,21 +77,21 @@ The SERP checks (AI Overview, related searches, answer format) are "not counted"
 
 ### AI-answer checks (total 100 without a brief, 120 with one)
 
-| Check                       | Weight | Rule                                                                                                                                                               |
-| --------------------------- | -----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Direct answer               |     15 | The first prose paragraph has 15–90 words, is a statement and names the topic. Right length but no topic = 50%.                                                    |
-| Question-led sections       |     15 | H2/H3 headings that are questions ("?" in any language, or an English question word first) with a 20–90 word paragraph right under them. Two = full.               |
-| Explain the topic           |     10 | A sentence starting with the topic says what it is.                                                                                                                |
-| Specific facts              |     10 | At least one sentence with a number, date or measurement per 300 words.                                                                                            |
-| Source links                |     12 | One link to another site per 500 words (at least one).                                                                                                             |
-| Name things clearly         |      5 | Two distinct names (a capitalised word mid-sentence, or two or more capitalised words in a row). List markers, table cells and sentence starts do not count.       |
-| Show who wrote it           |     10 | An author is chosen for the byline.                                                                                                                                |
-| Show freshness              |      5 | Reviewed date within 12 months.                                                                                                                                    |
-| FAQ section                 |      3 | A real FAQ, or three answered question headings instead. Google rarely shows FAQ rich results now, so this is small.                                               |
-| Scannable format            |      5 | A list or a table is present.                                                                                                                                      |
-| No filler or AI boilerplate |     10 | As in SEO.                                                                                                                                                         |
-| Questions from the brief    |     20 | Only with a brief: each of the first 10 brief questions (the ones the panel shows) has a matching heading and answer. Adds on top of question-led sections.        |
-| AI Overview coverage        |     15 | Only with a brief that read the SERP and an AI Overview: share of the overview's phrases the draft names (all meaningful words, any order). Not counted otherwise. |
+| Check                       | Weight | Rule                                                                                                                                                                                                                                                            |
+| --------------------------- | -----: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Direct answer               |     15 | The first prose paragraph has 15–90 words, is a statement and names the topic. Right length but no topic = 50%.                                                                                                                                                 |
+| Question-led sections       |     15 | H2/H3 headings that are questions ("?" in any language, or an English question word first) with a 20–90 word paragraph right under them. Two = full.                                                                                                            |
+| Explain the topic           |     10 | A sentence starting with the topic says what it is.                                                                                                                                                                                                             |
+| Specific facts              |     10 | At least one sentence with a number, date or measurement per 300 words.                                                                                                                                                                                         |
+| Source links                |     12 | One page on another site per 500 words (at least one).                                                                                                                                                                                                          |
+| Name things clearly         |      5 | Two distinct names (a capitalised word mid-sentence, or two or more capitalised words in a row). List markers, table cells and sentence starts do not count.                                                                                                    |
+| Show who wrote it           |     10 | An author is chosen for the byline.                                                                                                                                                                                                                             |
+| Show freshness              |      5 | Reviewed within 12 months, in the writer's own calendar day.                                                                                                                                                                                                    |
+| FAQ section                 |      3 | A section titled FAQ (also "FAQs", "Payroll FAQs", "FAQs about payroll") with an answered question, or three answered question headings instead. The server builds FAQ schema from the same titles. Google rarely shows FAQ rich results now, so this is small. |
+| Scannable format            |      5 | A table, or a list of at least two items.                                                                                                                                                                                                                       |
+| No filler or AI boilerplate |     10 | As in SEO.                                                                                                                                                                                                                                                      |
+| Questions from the brief    |     20 | Only with a brief: each of the first 10 brief questions (the ones the panel shows) has a heading that asks the same ("How to…" matches "How do I…") and at least 15 words below it. Adds on top of question-led sections.                                       |
+| AI Overview coverage        |     15 | Only with a brief that read the SERP and an AI Overview: share of the overview's phrases the draft names (all meaningful words, any order). Not counted otherwise.                                                                                              |
 
 ### Why these rules
 

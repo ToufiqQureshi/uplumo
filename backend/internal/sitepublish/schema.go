@@ -3,6 +3,7 @@ package sitepublish
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -185,8 +186,8 @@ func faqSchema(answers []faqAnswer) string {
 	return payload
 }
 
-// extractFAQ finds the FAQ section: an H2 whose text is "FAQ" or
-// "Frequently asked questions" (case-insensitive), followed by H3 questions
+// extractFAQ finds the FAQ section: an H2 titled "FAQ" or
+// "Frequently asked questions" (see faqTitle), followed by H3 questions
 // with plain paragraph answers before the next heading.
 //
 // The question and answer strings come from the same goldmark pass that
@@ -280,10 +281,13 @@ func extractFAQ(content string) ([]faqAnswer, string) {
 	return answers, ""
 }
 
-// isFAQTitle matches the two section titles the FAQ check also accepts.
+// faqTitle matches "FAQ", "FAQs", "Frequently asked questions (FAQ)",
+// "Payroll FAQs" and "FAQs about payroll": the titles the editor's FAQ check
+// accepts (FAQ_TITLE in scoring-signals.ts). Change both together.
+var faqTitle = regexp.MustCompile(`^(?:.*\s)?(?:faqs?|frequently asked questions)(?:\s*\(faqs?\))?(?:\s+(?:about|on|for)\s.*)?\s*:?$`)
+
 func isFAQTitle(text string) bool {
-	normalized := strings.ToLower(strings.TrimSpace(text))
-	return normalized == "faq" || normalized == "frequently asked questions"
+	return faqTitle.MatchString(strings.ToLower(strings.TrimSpace(text)))
 }
 
 // isContentBlock reports whether a node is a block whose text does not turn

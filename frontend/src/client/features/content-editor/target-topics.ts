@@ -1,4 +1,6 @@
 export const MAX_TARGET_TOPICS = 5;
+/** The server's limit for the whole list (MaxKeywordLength). */
+export const MAX_TARGET_TOPICS_CHARACTERS = 120;
 
 export function parseTargetTopics(value: string): string[] {
   const seen = new Set<string>();

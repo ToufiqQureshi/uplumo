@@ -1,86 +1,67 @@
+import type { ArticleDocument } from "./article-document";
 import { shingles } from "./copy-check";
 import type { ContentBrief } from "./scoring";
+import { SCORING_RULES } from "./scoring-config";
+import { countWords, phraseCount } from "./scoring-text";
 
-const words = (value: string) =>
-  value.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) ?? [];
-const normalize = (value: string) =>
-  value.toLocaleLowerCase().normalize("NFKC");
-function overlapsCompetitor(body: string, sources: string[]) {
-  const draft = shingles(body);
-  return sources.some((source) => {
-    const sourceShingles = shingles(source);
-    let matches = 0;
-    for (const phrase of draft) if (sourceShingles.has(phrase)) matches++;
-    return draft.size >= 4 && matches >= 4 && matches / draft.size >= 0.2;
+const RULES = SCORING_RULES.caps;
+
+// The brief's page texts do not change while the writer types.
+const pageShingles = new WeakMap<string[], Set<string>[]>();
+function shinglesOf(pages: string[]) {
+  const known = pageShingles.get(pages) ?? pages.map(shingles);
+  pageShingles.set(pages, known);
+  return known;
+}
+
+function overlapsCompetitor(text: string, pages: string[]) {
+  const draft = [...shingles(text)];
+  return shinglesOf(pages).some((page) => {
+    const matches = draft.filter((run) => page.has(run)).length;
+    return (
+      matches >= RULES.copiedRuns && matches / draft.length >= RULES.copiedShare
+    );
   });
 }
 
-export function seoScoreCap(
-  body: string,
+/** Whether the topic is repeated so often that it reads as stuffing. */
+function stuffed(uses: number, words: number) {
+  const natural = Math.ceil(words * RULES.naturalShare);
+  return (
+    uses >= RULES.stuffingUses &&
+    uses > natural * 2 &&
+    uses > RULES.stuffingShare * words
+  );
+}
+
+/** Problems that limit the score whatever the checks earn. */
+export function scoreCap(
+  document: ArticleDocument,
   topic: string,
   brief?: ContentBrief,
-  checkCopyOverlap = true,
 ): { cap?: number; reason?: string; blocksPublish: boolean } {
-  const topicPattern = topic
-    ? new RegExp(
-        "(^|[^\\p{L}\\p{N}])" +
-          words(normalize(topic))
-            .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-            .join("[\\s\\p{P}]+") +
-          "(?=$|[^\\p{L}\\p{N}])",
-        "giu",
-      )
-    : undefined;
-  const uses = topicPattern
-    ? [...normalize(body).matchAll(topicPattern)].length
-    : 0;
-  const wordCount = words(body).length;
-  const term = brief?.terms.find(
-    (item) => normalize(item.term) === normalize(topic),
-  );
-  const normalMaximum = Math.max(term?.max ?? 0, Math.ceil(wordCount * 0.02));
-  // The server refuses "Publish now" with the no-brief form of this rule
-  // (backend/internal/sitepublish/stuffing.go). Change both together.
-  const stuffing = Boolean(
-    topic &&
-    uses >= 8 &&
-    uses > normalMaximum * 2 &&
-    uses / Math.max(1, wordCount) > 0.04,
-  );
-  const caps: Array<{ cap: number; reason: string; blocksPublish: boolean }> =
-    [];
-  if (stuffing) {
+  const wordCount = countWords(document.text.value);
+  const blocksPublish = stuffed(phraseCount(document.text, topic), wordCount);
+  const caps: Array<{ cap: number; reason: string }> = [];
+  if (blocksPublish)
     caps.push({
-      cap: 40,
+      cap: RULES.stuffing,
       reason: "Repeated target topic use may read as keyword stuffing.",
-      blocksPublish: true,
     });
-  }
-  if (
-    checkCopyOverlap &&
-    brief &&
-    overlapsCompetitor(body, brief.competitorTexts)
-  ) {
+  if (brief && overlapsCompetitor(document.text.value, brief.competitorTexts))
     caps.push({
-      cap: 30,
+      cap: RULES.copied,
       reason: "Substantial phrase overlap with a competitor was found.",
-      blocksPublish: false,
     });
-  }
-  if (wordCount < 100) {
+  if (wordCount < RULES.minWords)
     caps.push({
-      cap: 30,
-      reason: "Score is capped for drafts under 100 words.",
-      blocksPublish: false,
+      cap: RULES.shortDraft,
+      reason: `Score is capped for drafts under ${RULES.minWords} words.`,
     });
-  }
+  if (!caps.length) return { blocksPublish };
   return {
-    ...(caps.length
-      ? {
-          cap: Math.min(...caps.map((item) => item.cap)),
-          reason: caps.map((item) => item.reason).join(" "),
-        }
-      : {}),
-    blocksPublish: caps.some((item) => item.blocksPublish),
+    cap: Math.min(...caps.map((item) => item.cap)),
+    reason: caps.map((item) => item.reason).join(" "),
+    blocksPublish,
   };
 }

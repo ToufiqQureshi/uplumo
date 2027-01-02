@@ -1,13 +1,24 @@
 import { SCORING_RULES } from "./scoring-config";
 import { ENGLISH_FUNCTION_WORDS } from "./scoring-phrases";
-import { parseBlocks, type Block } from "./scoring-blocks";
-import { countWords, linkTargets, normalizeText, words } from "./scoring-text";
+import {
+  blockText,
+  parseArticle,
+  sentences,
+  type ArticleDocument,
+  type Block,
+} from "./article-document";
+import {
+  countWords,
+  indexText,
+  normalizeText,
+  UNSPACED_CHARACTER,
+  words,
+  type TextIndex,
+} from "./scoring-text";
 import type { ContentDraftInput } from "./scoring";
 import { primaryTargetTopic } from "./target-topics";
 
 const FUNCTION_WORDS = new Set<string>(ENGLISH_FUNCTION_WORDS);
-const UNSPACED =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/gu;
 
 export type Language = {
   /** Latin script and enough English function words. */
@@ -24,7 +35,7 @@ export function detectLanguage(text: string): Language {
   if (!letters) return { english: false, latin: false, spaced: true };
   const rules = SCORING_RULES.language;
   const latinShare = (text.match(/\p{Script=Latin}/gu)?.length ?? 0) / letters;
-  const unspacedShare = (text.match(UNSPACED)?.length ?? 0) / letters;
+  const unspacedShare = (text.match(UNSPACED_CHARACTER)?.length ?? 0) / letters;
   const tokens = words(normalizeText(text));
   const functionShare =
     tokens.filter((token) => FUNCTION_WORDS.has(token)).length /
@@ -46,6 +57,11 @@ export function lengthRange(text: string, min: number, max: number) {
 }
 
 export const charCount = (text: string) => Array.from(text.trim()).length;
+
+/** Alt text that describes the image: long enough, and not its file name. */
+export const describesImage = (alt: string) =>
+  charCount(alt) >= lengthRange(alt, SCORING_RULES.altText.minChars, 0).min &&
+  !/^\S+\.(?:avif|gif|jpe?g|png|svg|webp)$/iu.test(alt.trim());
 
 const bareHost = (value: string) =>
   value.toLocaleLowerCase().replace(/^www\./u, "");
@@ -76,48 +92,84 @@ function classifyLink(url: string, siteDomain?: string): LinkKind {
   }
 }
 
+/** The address without its #section: two links to one page are one source. */
+const pageOf = (url: string) => url.trim().replace(/#.*$/u, "");
+
 export type TextContext = {
   topic: string;
-  title: string;
   blocks: Block[];
   /** Paragraphs and list items, as plain text. */
   prose: string[];
-  /** Words in headings, paragraphs and list items. */
+  /** The sentences of the prose. */
+  sentences: string[];
+  /** All text a reader sees, tables included. */
+  text: TextIndex;
+  /** Words in that text. */
   wordCount: number;
   hasText: boolean;
   language: Language;
+  /** Distinct pages linked to. */
   ownLinks: number;
   externalLinks: number;
+  imageAlts: string[];
 };
+
+const comparable = (value: string) =>
+  value.trim().replace(/\s+/gu, " ").toLowerCase();
+
+/**
+ * The article without an opening H1 that repeats the title: the title field
+ * is the page's H1, so the preview and the published page leave it out
+ * (withoutDuplicateTitleHeading in ArticlePreview.tsx).
+ */
+export function articleOf(
+  d: Pick<ContentDraftInput, "title" | "content">,
+): ArticleDocument {
+  const document = parseArticle(d.content);
+  const at = document.blocks.findIndex((block) => block.kind !== "other");
+  const first = document.blocks[at];
+  if (
+    first?.kind !== "heading" ||
+    first.level !== 1 ||
+    comparable(first.text) !== comparable(d.title)
+  )
+    return document;
+  const blocks = document.blocks.filter((_, index) => index !== at);
+  return {
+    ...document,
+    blocks,
+    text: indexText(blocks.map(blockText).filter(Boolean).join("\n")),
+  };
+}
 
 export function buildContext(
   d: ContentDraftInput,
-  body: string,
   siteDomain?: string,
 ): TextContext {
-  const blocks = parseBlocks(body);
-  const prose = blocks.flatMap((block) =>
+  const document = articleOf(d);
+  const prose = document.blocks.flatMap((block) =>
     block.kind === "paragraph"
       ? [block.text]
       : block.kind === "list"
         ? block.items
         : [],
   );
-  const headingText = blocks.flatMap((block) =>
-    block.kind === "heading" ? [block.text] : [],
+  const wordCount = countWords(document.text.value);
+  const kinds = [...new Set(document.links.map(pageOf))].map((url) =>
+    classifyLink(url, siteDomain),
   );
-  const wordCount = countWords([...headingText, ...prose].join("\n"));
-  const kinds = linkTargets(body).map((url) => classifyLink(url, siteDomain));
   return {
     // Several topics may be listed ("a, b"); checks score the first one.
     topic: primaryTargetTopic(d.targetKeyword),
-    title: d.title.trim(),
-    blocks,
+    blocks: document.blocks,
     prose,
+    sentences: prose.flatMap(sentences),
+    text: document.text,
     wordCount,
     hasText: wordCount > 0,
     language: detectLanguage(prose.join("\n")),
     ownLinks: kinds.filter((kind) => kind === "own").length,
     externalLinks: kinds.filter((kind) => kind === "external").length,
+    imageAlts: document.imageAlts,
   };
 }

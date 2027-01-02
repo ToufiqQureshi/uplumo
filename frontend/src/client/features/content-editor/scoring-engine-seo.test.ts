@@ -255,11 +255,10 @@ describe("sources and own-page links", () => {
     expect(item.detail).toContain("2 links to your own pages");
   });
   it("wants one own-page link per 400 words", () => {
-    const own = `[a](/a)`;
     const content = (words: number, links: number) =>
       Array.from({ length: words / 10 }, () => sentence(10)).join(" ") +
       "\n\n" +
-      Array.from({ length: links }, () => own).join(" ");
+      Array.from({ length: links }, (_, i) => `[a](/page-${i})`).join(" ");
     expect(earnedShare(find("seo", "links-own", content(800, 1)))).toBe(0.5);
     expect(earnedShare(find("seo", "links-own", content(800, 2)))).toBe(1);
     expect(earnedShare(find("seo", "links-own", content(390, 0)))).toBe(0);

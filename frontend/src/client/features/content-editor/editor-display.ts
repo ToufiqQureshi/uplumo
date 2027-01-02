@@ -1,4 +1,6 @@
 import type { ContentDraftInput } from "./scoring";
+import { articleOf } from "./scoring-context";
+import { countWords } from "./scoring-text";
 
 export const titleForDraft = (draft: ContentDraftInput) =>
   draft.title.trim() ||
@@ -13,8 +15,7 @@ export const searchPreviewUrl = (domain: string, slug: string) =>
     ? `https://${domain}/${slug || "your-page"}`
     : "Connect a website to preview its URL";
 
-export const articleWordCount = (content: string) =>
-  content
-    .replace(/!\[[^\]]*\]\([^)]+\)/gu, " ")
-    .replace(/\[([^\]]+)\]\([^)]+\)/gu, "$1")
-    .match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
+/** The same count the score shows. */
+export const articleWordCount = (
+  draft: Pick<ContentDraftInput, "title" | "content">,
+) => countWords(articleOf(draft).text.value);

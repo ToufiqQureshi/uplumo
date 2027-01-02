@@ -1,7 +1,7 @@
 import { sortBy } from "remeda";
 import { SCORING_RULES as RULES } from "./scoring-config";
 import { AI_BOILERPLATE_PHRASES, FILLER_PHRASES } from "./scoring-phrases";
-import { sentences, type Block } from "./scoring-blocks";
+import { sentences, type Block } from "./article-document";
 import { languageGate, plural, round1 } from "./scoring-check-helpers";
 import { charCount, lengthRange, type TextContext } from "./scoring-context";
 import {
@@ -104,12 +104,14 @@ export function headingsCheck(
   );
 }
 
+export const isList = (
+  block: Block,
+): block is Extract<Block, { kind: "list" }> =>
+  block.kind === "list" && block.items.length >= RULES.listTable.minItems;
+
 export function listTableCheck(ctx: TextContext, hint: string): ScoreCheck {
-  const lists = ctx.blocks.filter((block) => block.kind === "list");
-  const items = lists.reduce(
-    (total, block) => total + (block.kind === "list" ? block.items.length : 0),
-    0,
-  );
+  const lists = ctx.blocks.filter(isList);
+  const items = lists.reduce((total, list) => total + list.items.length, 0);
   const tables = ctx.blocks.filter((block) => block.kind === "table").length;
   const found: string[] = [];
   if (lists.length)
@@ -174,7 +176,7 @@ export function readabilityCheck(ctx: TextContext): ScoreCheck {
   const paragraphs = ctx.blocks.flatMap((block) =>
     block.kind === "paragraph" ? [block.text] : [],
   );
-  const all = ctx.prose.flatMap(sentences);
+  const all = ctx.sentences;
   if (!all.length)
     return check(
       "readability",

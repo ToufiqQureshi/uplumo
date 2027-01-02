@@ -206,7 +206,7 @@ func (s *Service) Publish(ctx context.Context, projectID, draftID, status string
 		return Publication{}, PublicationSchema{}, &ValidationError{Message: "Add a title and some content before publishing."}
 	}
 	// A WordPress draft is private, so only going live is refused.
-	if status == StatusPublish && keywordStuffed(draft.TargetKeyword, draft.Content) {
+	if status == StatusPublish && keywordStuffed(primaryTopic(draft.TargetKeyword), draft.Content) {
 		return Publication{}, PublicationSchema{}, ErrKeywordStuffing
 	}
 	password, err := s.Cipher.Decrypt(connection.SecretCiphertext)

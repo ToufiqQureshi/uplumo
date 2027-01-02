@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Button } from "@/client/components/ui/button";
 import { copiedFrom } from "./copy-check";
-import { plainText } from "./PlagiarismCard";
+import { parseArticle } from "./article-document";
 import type { SearchBrief } from "./contentEditorApi";
 
 /**
@@ -18,10 +18,12 @@ export function CopiedTextCard({
   content: string;
   onOpenBrief: () => void;
 }) {
-  const text = useMemo(() => plainText(content), [content]);
   const result = useMemo(
-    () => (brief ? copiedFrom(text, brief.competitors) : null),
-    [brief, text],
+    () =>
+      brief
+        ? copiedFrom(parseArticle(content).text.value, brief.competitors)
+        : null,
+    [brief, content],
   );
   return (
     <section

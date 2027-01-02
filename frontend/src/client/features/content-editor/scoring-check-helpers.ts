@@ -3,6 +3,11 @@ import { makeScoreCheck as check, type ScoreCheck } from "./scoring-utils";
 
 export const plural = (n: number, one: string, many = `${one}s`) =>
   `${n} ${n === 1 ? one : many}`;
+/** The first few items, then how many more there are. */
+export const listed = (items: string[]) =>
+  items.length > 4
+    ? `${items.slice(0, 4).join(", ")} and ${items.length - 4} more`
+    : items.join(", ");
 export const round1 = (n: number) => Math.round(n * 10) / 10;
 
 // Checks that read English wording step aside for other languages instead of

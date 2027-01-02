@@ -139,26 +139,30 @@ export function ContentEditorPage({
     setInitialized(true);
   }, [draftsQuery.data, draftsQuery.isPending, initialized]);
 
-  const restoreDraft = useCallback(
-    (saved?: ContentDraft, sent?: ContentDraftInput, keyword?: string) => {
-      const snapshot = saved ? asInput(saved) : blankDraft;
-      const shown = withLinkKeyword(snapshot, keyword);
-      if (!sent) setEditorSession((session) => session + 1);
-      setDraftId(saved?.id);
-      setSavedSnapshot(snapshot);
-      setDraft((now) => (!sent || sameDraft(now, sent) ? shown : now));
-      setSlugEdited(snapshot.slug !== slugFromTitle(snapshot.title));
-    },
-    [],
-  );
+  const restoreDraft = useCallback((saved?: ContentDraft, keyword?: string) => {
+    const snapshot = saved ? asInput(saved) : blankDraft;
+    setEditorSession((session) => session + 1);
+    setDraftId(saved?.id);
+    setSavedSnapshot(snapshot);
+    setDraft(withLinkKeyword(snapshot, keyword));
+    setSlugEdited(snapshot.slug !== slugFromTitle(snapshot.title));
+  }, []);
 
   const saveMutation = useMutation({
     mutationFn: (sent: ContentDraftInput) =>
       saveContentDraft({
         data: { ...sent, projectId, ...(draftId ? { id: draftId } : {}) },
       }),
-    onSuccess: async (saved, sent) => {
-      restoreDraft(saved, sent);
+    onMutate: () => ({ session: editorSession }),
+    onSuccess: async (saved, sent, { session }) => {
+      // The reply belongs to the draft that was sent. If another one was
+      // opened meanwhile, only the lists below change. The text on screen is
+      // never replaced: the writer may be mid-word, and the server trims.
+      const stillOpen = session === editorSession;
+      if (stillOpen) {
+        setDraftId(saved.id);
+        setSavedSnapshot(sent);
+      }
       await queryClient.cancelQueries({
         queryKey: contentEditorQueryKeys.drafts(projectId),
         exact: true,
@@ -192,7 +196,7 @@ export function ContentEditorPage({
           exact: true,
         });
       }
-      onDraftIdChange(saved.id);
+      if (stillOpen) onDraftIdChange(saved.id);
     },
     onError: (error) =>
       toast.error(

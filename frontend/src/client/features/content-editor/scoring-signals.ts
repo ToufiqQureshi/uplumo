@@ -1,15 +1,17 @@
 import { makeScoreCheck as check, type ScoreCheck } from "./scoring-utils";
 import {
-  containsPhrase as has,
   countWords as count,
+  indexText,
   mentionsTopic,
-  normalizeText as norm,
+  normalizeText,
+  phraseCount,
   topicWords,
-  words,
 } from "./scoring-text";
+import { sectionText, type Block } from "./article-document";
+import { isQuestionHeading } from "./scoring-answer-checks";
 import type { ContentDraftInput } from "./scoring";
 import { SCORING_RULES as RULES } from "./scoring-config";
-import { charCount, lengthRange } from "./scoring-context";
+import { charCount, lengthRange, type TextContext } from "./scoring-context";
 
 // Signals from helpful-content guidance: freshness, a written search
 // description, a plain definition and a real FAQ.
@@ -35,7 +37,9 @@ export function freshnessCheck(
     return {
       passed: false,
       message:
-        "The last review is more than 12 months old; mark it reviewed after checking the facts.",
+        d.lastReviewedAt > calendarDay(now)
+          ? "The review date is in the future; mark it reviewed on the day you check the facts."
+          : "The last review is more than 12 months old; mark it reviewed after checking the facts.",
       weight,
     };
   }
@@ -46,27 +50,29 @@ export function freshnessCheck(
   };
 }
 
-// freshWithinTwelveMonths compares calendar months: the review stays fresh
-// through the same day of the twelfth month, and a day after expires.
+/** A date as YYYY-MM-DD in the writer's own calendar, not UTC: just after
+ *  midnight in Mumbai, UTC still says yesterday. */
+export const calendarDay = (date: Date) =>
+  [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join("-");
+
+// A review stays fresh through the same day of the next year. Impossible
+// dates (30 February) and future dates are never fresh.
 export function freshWithinTwelveMonths(reviewed: string, now: Date): boolean {
   const parsed = new Date(`${reviewed}T00:00:00Z`);
   if (
     Number.isNaN(parsed.getTime()) ||
-    parsed.toISOString().slice(0, 10) !== reviewed ||
-    parsed.getTime() > now.getTime()
+    parsed.toISOString().slice(0, 10) !== reviewed
   )
     return false;
-  const ageMonths =
-    (now.getUTCFullYear() - parsed.getUTCFullYear()) * 12 +
-    (now.getUTCMonth() - parsed.getUTCMonth());
-  if (ageMonths < 12) return true;
-  if (ageMonths > 12) return false;
-  // Exactly 12 months: fresh until the same calendar day passes.
-  return parsed.getUTCDate() >= now.getUTCDate();
+  const today = calendarDay(now);
+  const lastFreshDay = `${Number(reviewed.slice(0, 4)) + 1}${reviewed.slice(4)}`;
+  return reviewed <= today && today <= lastFreshDay;
 }
 export function searchDescriptionCheck(
   d: ContentDraftInput,
-  topic = d.targetKeyword.trim(),
+  topic: string,
 ): ScoreCheck {
   const rule = RULES.searchDescription;
   const text = d.metaDescription.trim();
@@ -115,60 +121,88 @@ export function searchDescriptionCheck(
 // or a Hindi/Hinglish equivalent, near the start of the sentence.
 const DEFINES =
   /\b(?:is|are|means|refers to|stands for)\b|\b(?:hota hai|hoti hai|hote hain|matlab|yaani)\b|(?:होता है|होती है|मतलब)/iu;
-export function definesTopic(body: string, topic: string) {
-  const wanted = topicWords(topic);
+function definesTopic(ctx: TextContext) {
+  const wanted = topicWords(ctx.topic);
   if (!wanted.length) return false;
-  return (
-    body
-      .split(/(?<=[.!?।])\s+|\n+/u)
-      // A heading or a question ("What is teal?") asks; it does not define.
-      .filter(
-        (sentence) => !/^\s*#/u.test(sentence) && !/[?？]\s*$/u.test(sentence),
-      )
-      .some((sentence) => {
-        // The sentence must start with the topic: "Teal is…", not
-        // "Crawlability and indexing are … technical SEO tasks".
-        const opening = words(norm(sentence)).slice(0, wanted.length + 1);
-        return (
-          (has(opening.join(" "), topic) ||
-            wanted.some((word) => opening.slice(0, 2).includes(word))) &&
-          DEFINES.test(sentence)
-        );
-      })
-  );
-}
-
-// The template text the FAQ block inserts; it must not earn FAQ points.
-const FAQ_TEMPLATE = /^question people ask\??$/iu;
-function realFaq(body: string) {
-  const normalizedHeadings = body.replace(
-    /^(#{2,6}\s+)(.+)$/gmu,
-    (_line, prefix: string, heading: string) =>
-      prefix + heading.replace(/(?:\*\*|__|~~|`)/gu, ""),
-  );
-  const start = normalizedHeadings.search(
-    /^#{2,3}\s+(?:faq|frequently asked questions)\b/imu,
-  );
-  if (start < 0) return false;
-  const sections = normalizedHeadings
-    .slice(start)
-    .split(/\n(?=#{2,4}\s)/u)
-    .slice(1);
-  return sections.some((section) => {
-    const [heading = "", ...rest] = section.split("\n");
-    const question = heading.replace(/^#+\s*/u, "").trim();
+  return ctx.sentences.some((sentence) => {
+    // A question ("What is teal?") asks; it does not define.
+    if (/[?？؟]\s*$/u.test(sentence) || !DEFINES.test(sentence)) return false;
+    // The sentence must start with the topic: "Teal is…", not
+    // "Crawlability and indexing are … technical SEO tasks".
+    const opening = indexText(sentence).tokens.slice(0, wanted.length + 1);
     return (
-      /[?？]$/u.test(question) &&
-      !FAQ_TEMPLATE.test(question) &&
-      count(rest.join(" ")) >= 8
+      phraseCount(opening.join(" "), ctx.topic) > 0 ||
+      wanted.some((word) => opening.slice(0, 2).includes(word))
     );
   });
 }
 
+export function definitionCheck(ctx: TextContext): ScoreCheck {
+  const id = "definition",
+    label = "Explain the topic simply",
+    weight = RULES.definition.weight;
+  if (definesTopic(ctx))
+    return check(
+      id,
+      label,
+      "A sentence plainly says what the topic is.",
+      weight,
+      weight,
+    );
+  // Definitions are found by English, Hindi and Hinglish wording.
+  if (ctx.hasText && !ctx.language.english)
+    return check(
+      id,
+      label,
+      "Not counted for this language: a definition is only recognised in English and Hindi wording.",
+      0,
+      0,
+    );
+  return check(
+    id,
+    label,
+    ctx.topic
+      ? `Say plainly what the topic is, in a sentence that starts “${ctx.topic} is…”.`
+      : "Add a target topic, then say plainly what it is.",
+    weight,
+    0,
+  );
+}
+
+// "FAQ", "FAQs", "Frequently asked questions (FAQ)", "Payroll FAQs" and "FAQs
+// about payroll". The server builds the FAQ structured data from the same
+// titles (isFAQTitle in backend/internal/sitepublish/schema.go).
+const FAQ_TITLE =
+  /^(?:.*\s)?(?:faqs?|frequently asked questions)(?:\s*\(faqs?\))?(?:\s+(?:about|on|for)\s.*)?\s*:?$/u;
+// The template text the FAQ block inserts; it must not earn FAQ points.
+const FAQ_TEMPLATE = /^question people ask\??$/u;
+function realFaq(blocks: Block[]) {
+  const start = blocks.findIndex(
+    (block) =>
+      block.kind === "heading" &&
+      (block.level === 2 || block.level === 3) &&
+      FAQ_TITLE.test(normalizeText(block.text)),
+  );
+  if (start < 0) return false;
+  return blocks.some(
+    (block, index) =>
+      index > start &&
+      block.kind === "heading" &&
+      block.level >= 2 &&
+      block.level <= 4 &&
+      isQuestionHeading(block.text) &&
+      !FAQ_TEMPLATE.test(normalizeText(block.text)) &&
+      count(sectionText(blocks, index)) >= RULES.faq.minAnswerWords,
+  );
+}
+
 /** FAQ check: a real FAQ block, or enough answered question headings instead. */
-export function faqCheck(body: string, answeredSections: number): ScoreCheck {
+export function faqCheck(
+  blocks: Block[],
+  answeredSections: number,
+): ScoreCheck {
   const rule = RULES.faq;
-  const faq = realFaq(body);
+  const faq = realFaq(blocks);
   const instead = answeredSections >= rule.answeredSectionsInstead;
   return check(
     "faq",

@@ -1,6 +1,8 @@
-import { seoScoreCap } from "./scoring-caps";
+import { parseArticle } from "./article-document";
+import { scoreCap } from "./scoring-caps";
+import { buildContext } from "./scoring-context";
 import { aeo, briefSeo, staticSeo } from "./scoring-rules";
-import { sumEarnedPoints as sum, type ScoreCheck } from "./scoring-utils";
+import { scoreOf, type ScoreCheck } from "./scoring-utils";
 export type { ScoreCheck } from "./scoring-utils";
 
 export type EditorMode = "seo" | "aeo";
@@ -45,50 +47,35 @@ export function scoreContent(
   brief?: ContentBrief,
   siteDomain?: string,
 ): ContentScore {
-  const body = draft.content.slice(0, 150000);
-  let checks =
-    mode === "seo"
-      ? brief
-        ? [
-            ...briefSeo(draft, body, brief),
-            // Topic placement is already in the brief checks.
-            ...staticSeo(draft, body, brief.siteDomain).filter(
-              (c) => c.id !== "topic-placement",
-            ),
-          ]
-        : staticSeo(draft, body, siteDomain)
-      : aeo(draft, body, brief, siteDomain);
-  // Checks that do not apply yet (no images, no brief questions) carry no
-  // weight, and the score is scaled to the points that do apply.
-  let score = Math.round(
-      (sum(checks) * 100) /
-        Math.max(
-          1,
-          checks.reduce((total, item) => total + item.weight, 0),
-        ),
-    ),
-    scoreCap: ReturnType<typeof seoScoreCap>;
-  if (
-    !draft.title.trim() &&
-    !draft.targetKeyword.trim() &&
-    !draft.slug.trim() &&
-    !draft.metaDescription.trim() &&
-    !body.trim()
-  ) {
-    checks = checks.map((c) => ({ ...c, earned: 0, passed: false }));
-    return { score: 0, checks, blocksPublish: false, hasBrief: !!brief };
-  }
-  scoreCap = seoScoreCap(body, draft.targetKeyword.trim(), brief, true);
-  if (scoreCap.cap !== undefined) {
-    score = Math.min(score, scoreCap.cap);
-  }
+  const ctx = buildContext(draft, brief?.siteDomain ?? siteDomain);
+  const checks =
+    mode === "aeo"
+      ? aeo(draft, ctx, brief)
+      : [...(brief ? briefSeo(ctx, brief) : []), ...staticSeo(draft, ctx)];
+  const empty = [
+    draft.title,
+    draft.targetKeyword,
+    draft.slug,
+    draft.metaDescription,
+    draft.content,
+  ].every((value) => !value.trim());
+  if (empty)
+    return {
+      score: 0,
+      checks: checks.map((check) => ({ ...check, earned: 0, passed: false })),
+      blocksPublish: false,
+      hasBrief: !!brief,
+    };
+  const { cap, reason, blocksPublish } = scoreCap(
+    parseArticle(draft.content),
+    ctx.topic,
+    brief,
+  );
   return {
-    score,
+    score: Math.min(scoreOf(checks), cap ?? 100),
     checks,
-    ...(scoreCap.cap !== undefined
-      ? { cappedAt: scoreCap.cap, capReason: scoreCap.reason }
-      : {}),
-    blocksPublish: scoreCap.blocksPublish,
+    ...(cap === undefined ? {} : { cappedAt: cap, capReason: reason }),
+    blocksPublish,
     hasBrief: !!brief,
   };
 }

@@ -473,7 +473,7 @@ func parseCompetitorPage(payload []byte, link string) (BriefCompetitor, bool) {
 			}
 		}
 	}
-	competitor.WordCount = len(briefWords(text.String()))
+	competitor.WordCount = CountWords(text.String())
 	competitor.Text = truncateRunes(text.String(), briefMaxTextRunes)
 	return competitor, competitor.WordCount > 0
 }
