@@ -42,10 +42,11 @@ export const SCORING_RULES = {
   },
   altText: {
     weight: 5,
-    minChars: 8, // Shorter alt text cannot describe an image.
+    minChars: 8, // Shorter alt text cannot describe an image; half for unspaced scripts.
   },
   listTable: {
     weight: 5, // A list or table helps readers and answer engines scan.
+    minItems: 2, // One bullet point is a sentence, not a list.
   },
   ownLinks: {
     weight: 8,
@@ -96,13 +97,30 @@ export const SCORING_RULES = {
   freshness: { weight: 5 },
   faq: {
     weight: 3, // Google rarely shows FAQ rich results now, so a small check.
+    minAnswerWords: 8, // Shorter text under a question does not answer it.
     answeredSectionsInstead: 3, // Three answered question sections replace it.
   },
   briefQuestions: {
     weight: 20,
+    minAnswerWords: 15, // Less than a sentence or two is not an answer.
     // The brief panel lists this many; the score never asks for questions the
     // writer cannot see.
     maxQuestions: 10,
+  },
+  caps: {
+    minWords: 100, // Too little text to judge, whatever the checks say.
+    shortDraft: 30,
+    stuffing: 40,
+    copied: 30,
+    // Eight uses, over 4% of all words and over twice a natural 2%. The
+    // server refuses "Publish now" with the same numbers
+    // (backend/internal/sitepublish/stuffing.go). Change both together.
+    stuffingUses: 8,
+    stuffingShare: 0.04,
+    naturalShare: 0.02,
+    // Copied: a fifth of the draft's 8-word runs, and at least four of them.
+    copiedRuns: 4,
+    copiedShare: 0.2,
   },
   // Search brief checks: each compares the draft with what Google shows for
   // the topic. Applies only while a brief for the same topic is loaded.

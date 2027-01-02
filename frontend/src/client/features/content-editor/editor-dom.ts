@@ -1,5 +1,5 @@
 import type { CheckActionKind } from "./editor-actions";
-import { SCORING_RULES } from "./scoring-config";
+import { describesImage } from "./scoring-context";
 
 // Small DOM handles for jumping around the editor page. The editor, the
 // search-description field and the publish card are separate components, so
@@ -59,14 +59,12 @@ function focusTitle() {
   field.focus({ preventScroll: true });
 }
 
-/** Scrolls to the first article image whose alt text is too short. */
+/** Scrolls to the first article image whose alt text the score rejects. */
 function scrollToWeakImage() {
   const images = [
     ...document.querySelectorAll<HTMLImageElement>(".ProseMirror img"),
   ];
-  const weak = images.find(
-    (img) => img.alt.trim().length < SCORING_RULES.altText.minChars,
-  );
+  const weak = images.find((img) => !describesImage(img.alt));
   const target = weak ?? images[0];
   if (target) center(target);
 }

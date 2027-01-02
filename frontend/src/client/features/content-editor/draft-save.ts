@@ -1,11 +1,9 @@
 import type { ContentDraftInput } from "./scoring";
 
 /**
- * True when two drafts are identical. The editor compares the draft it sent
- * in an autosave with the one on screen when the reply arrives: if they
- * differ, the writer kept typing and the reply must not overwrite it.
+ * True when two drafts are identical. Saving never locks the editor's fields,
+ * so the page compares what it last sent with what is on screen to know
+ * whether anything is unsaved.
  */
-// Saving never locks the editor's fields (autosave once dropped typed keys),
-// so the page compares drafts instead.
 export const sameDraft = (a: ContentDraftInput, b: ContentDraftInput) =>
   JSON.stringify(a) === JSON.stringify(b);

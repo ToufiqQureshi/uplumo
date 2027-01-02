@@ -17,7 +17,7 @@ function render(brief: SearchBrief | null, onOpenBrief = vi.fn()) {
     root.render(
       <CopiedTextCard
         brief={brief}
-        content={`<p>${copied}</p><p>Our own words about a Pune bakery and forty landing pages tested last monsoon.</p>`}
+        content={`## Tracking\n\n${copied}\n\nOur own words about a Pune bakery and forty landing pages tested last monsoon.`}
         onOpenBrief={onOpenBrief}
       />,
     ),

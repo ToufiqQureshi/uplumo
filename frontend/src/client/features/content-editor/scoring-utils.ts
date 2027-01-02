@@ -22,5 +22,13 @@ export const makeScoreCheck = (
   passed: earned >= weight,
 });
 
-export const sumEarnedPoints = (checks: ScoreCheck[]) =>
-  Math.round(checks.reduce((sum, check) => sum + check.earned, 0));
+/**
+ * Earned points out of the points that apply, as 0-100. Only a draft that
+ * passes every check shows 100: 99.6 is not a perfect score.
+ */
+export function scoreOf(checks: ScoreCheck[]) {
+  const weight = checks.reduce((sum, check) => sum + check.weight, 0);
+  const earned = checks.reduce((sum, check) => sum + check.earned, 0);
+  const score = Math.round((earned * 100) / Math.max(1, weight));
+  return checks.every((check) => check.passed) ? score : Math.min(score, 99);
+}

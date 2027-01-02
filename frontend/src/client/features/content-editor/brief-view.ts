@@ -1,5 +1,6 @@
 import type { SearchBrief } from "./contentEditorApi";
 import type { ContentBrief } from "./scoring";
+import { parseArticle } from "./article-document";
 import { phraseCount } from "./scoring-text";
 
 const normalizeTopic = (value: string) =>
@@ -46,8 +47,9 @@ type TermUsage = {
 
 /** How often the draft uses each brief term, against the term's range. */
 export function termUsage(brief: SearchBrief, content: string): TermUsage[] {
+  const { text } = parseArticle(content);
   return brief.terms.map((term) => {
-    const used = phraseCount(content, term.term);
+    const used = phraseCount(text, term.term);
     const status =
       used < term.min ? "under" : used > term.max ? "over" : "in-range";
     return { term: term.term, used, min: term.min, max: term.max, status };

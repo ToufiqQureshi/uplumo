@@ -14,7 +14,8 @@ const (
 	briefMaxSubtopics = 8
 )
 
-var briefWordPattern = regexp.MustCompile(`[\p{L}\p{N}]+(?:['’][\p{L}]+)?`)
+// Marks (\p{M}) keep Devanagari and other vowel signs inside their word.
+var briefWordPattern = regexp.MustCompile(`[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}]+)?`)
 
 // briefStopWords are left out of terms and subtopics: they appear on every
 // page and say nothing about the topic. Common Hinglish fillers are included

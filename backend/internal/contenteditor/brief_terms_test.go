@@ -59,3 +59,27 @@ func TestBriefTermsAreEmptyForNoPages(t *testing.T) {
 		t.Fatalf("terms = %v", got)
 	}
 }
+
+// Without its vowel signs "होटल बुकिंग" was cut into "ह", "टल", "ब", "क", "ग",
+// so a paid brief for a Hindi topic had no usable terms.
+func TestBriefTermsKeepHindiWordsWhole(t *testing.T) {
+	page := BriefCompetitor{Text: "सस्ती होटल बुकिंग के लिए सही समय चुनें। होटल बुकिंग जल्दी करें।"}
+	terms := briefTerms([]BriefCompetitor{page, page})
+	if !slices.ContainsFunc(terms, func(term BriefTerm) bool { return term.Term == "होटल बुकिंग" }) {
+		t.Fatalf("terms = %+v, want होटल बुकिंग", terms)
+	}
+}
+
+func TestCountWords(t *testing.T) {
+	for text, want := range map[string]int{
+		"":                             0,
+		"Don't stop, state-of-the-art": 3,
+		"तकनीकी एसईओ क्या है?": 4,
+		"検索エンジン":  3,
+		"技術的なSEO": 3,
+	} {
+		if got := CountWords(text); got != want {
+			t.Errorf("CountWords(%q) = %d, want %d", text, got, want)
+		}
+	}
+}

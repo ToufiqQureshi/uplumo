@@ -1,8 +1,8 @@
+import { normalizeText, words } from "./scoring-text";
+
 // Copied-text detection against the search brief's top pages: runs of 8
 // meaningful words (stop words left out) that the draft shares with a page.
 
-const words = (value: string) =>
-  value.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) ?? [];
 const STOP_WORDS = new Set(
   "a an and are as at be by for from in into is it of on or that the this to with your our their you we how what why when where guide best learn use using".split(
     " ",
@@ -12,7 +12,7 @@ const RUN = 8;
 
 /** Every run of 8 meaningful words in text, lowercased. */
 export function shingles(text: string) {
-  const tokens = words(text.toLocaleLowerCase().normalize("NFKC")).filter(
+  const tokens = words(normalizeText(text)).filter(
     (word) => !STOP_WORDS.has(word),
   );
   const result = new Set<string>();

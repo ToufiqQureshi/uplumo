@@ -1,16 +1,13 @@
 import type { ContentBrief } from "./scoring";
 import { SCORING_RULES as RULES } from "./scoring-config";
 import type { TextContext } from "./scoring-context";
+import { isList } from "./scoring-checks";
+import { listed } from "./scoring-check-helpers";
 import { mentionsTopic } from "./scoring-text";
 import { makeScoreCheck as check, type ScoreCheck } from "./scoring-utils";
 
 const notCounted = (id: string, label: string, detail: string) =>
   check(id, label, detail, 0, 0);
-
-const listed = (items: string[]) =>
-  items.length > 4
-    ? `${items.slice(0, 4).join(", ")} and ${items.length - 4} more`
-    : items.join(", ");
 
 /** Why a SERP check cannot score yet, or undefined when it can. */
 function serpUnavailable(brief: ContentBrief | undefined) {
@@ -25,7 +22,7 @@ function serpUnavailable(brief: ContentBrief | undefined) {
  * the page a fuller source for an AI answer; it cannot promise a citation.
  */
 export function aiOverviewCheck(
-  body: string,
+  ctx: TextContext,
   brief: ContentBrief | undefined,
 ): ScoreCheck {
   const id = "ai-overview",
@@ -45,7 +42,7 @@ export function aiOverviewCheck(
       label,
       "Not counted: the AI Overview uses no phrases beyond your topic.",
     );
-  const missing = terms.filter((term) => !mentionsTopic(body, term));
+  const missing = terms.filter((term) => !mentionsTopic(ctx.text, term));
   const covered = terms.length - missing.length;
   return check(
     id,
@@ -61,7 +58,7 @@ export function aiOverviewCheck(
 
 /** Related searches the draft answers: every meaningful word present. */
 export function relatedSearchesCheck(
-  body: string,
+  ctx: TextContext,
   brief: ContentBrief,
 ): ScoreCheck {
   const id = "related-searches",
@@ -78,7 +75,7 @@ export function relatedSearchesCheck(
       label,
       "Not counted: Google showed no related searches for this topic.",
     );
-  const missing = searches.filter((search) => !mentionsTopic(body, search));
+  const missing = searches.filter((search) => !mentionsTopic(ctx.text, search));
   const covered = searches.length - missing.length;
   return check(
     id,
@@ -111,8 +108,10 @@ export function answerFormatCheck(
         ? "Not counted: Google's featured answer is a paragraph, which the opening answer check covers."
         : "Not counted: Google showed no featured snippet for this search.",
     );
-  const kind = format === "list" ? "list" : "table";
-  const found = ctx.blocks.some((block) => block.kind === kind);
+  const kind = format;
+  const found = ctx.blocks.some((block) =>
+    kind === "list" ? isList(block) : block.kind === kind,
+  );
   return check(
     id,
     label,

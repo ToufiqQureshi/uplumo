@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import type { SearchBrief } from "./contentEditorApi";
+import { parseArticle } from "./article-document";
 import { mentionsTopic } from "./scoring-text";
 
 // Result types worth naming to a writer. AI Overview, featured snippet and
@@ -44,6 +45,7 @@ export function SerpInsights({
       </p>
     );
   }
+  const { text } = parseArticle(content);
   const overview = brief.aiOverview;
   const snippet = brief.featuredSnippet;
   const features = [
@@ -79,7 +81,7 @@ export function SerpInsights({
                     key={term}
                     className={cn(
                       "rounded-full border px-2.5 py-1 text-xs",
-                      chipTone(mentionsTopic(content, term)),
+                      chipTone(mentionsTopic(text, term)),
                     )}
                   >
                     {term}
@@ -174,7 +176,7 @@ export function SerpInsights({
                 key={search}
                 className={cn(
                   "rounded-full border px-2.5 py-1 text-xs",
-                  chipTone(mentionsTopic(content, search)),
+                  chipTone(mentionsTopic(text, search)),
                 )}
               >
                 {search}

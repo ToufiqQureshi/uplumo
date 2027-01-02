@@ -13,7 +13,8 @@ import { formatCredits } from "@/client/features/billing/credits/format";
 import { useBillingUsage } from "@/client/features/billing/usageApi";
 import { briefMatchesTopic, termUsage } from "./brief-view";
 import { fetchSearchBrief, type SearchBrief } from "./contentEditorApi";
-import { headings, normalizeText } from "./scoring-text";
+import { parseArticle } from "./article-document";
+import { asksQuestion } from "./scoring-text";
 import { useEditorSession } from "./editor-session";
 
 const BRIEF_COST_ACTION = "content_brief";
@@ -88,7 +89,14 @@ export function BriefPanel({
   };
   const current = brief && briefMatchesTopic(brief, topic) ? brief : null;
   const usage = current ? termUsage(current, content) : [];
-  const articleHeadings = new Set(headings(content).map(normalizeText));
+  // The same match the score uses, so "Heading present" and the score agree.
+  const hasHeadingFor = (question: string) =>
+    parseArticle(content).blocks.some(
+      (block) =>
+        block.kind === "heading" &&
+        block.level > 1 &&
+        asksQuestion(block.text, question),
+    );
 
   if (!current) {
     return (
@@ -279,9 +287,7 @@ export function BriefPanel({
                   <Button
                     variant="ghost"
                     size="sm"
-                    disabled={
-                      !editor || articleHeadings.has(normalizeText(question))
-                    }
+                    disabled={!editor || hasHeadingFor(question)}
                     onClick={() =>
                       editor
                         ?.chain()
@@ -292,7 +298,7 @@ export function BriefPanel({
                         .run()
                     }
                   >
-                    {articleHeadings.has(normalizeText(question))
+                    {hasHeadingFor(question)
                       ? "Heading present"
                       : "Add as heading"}
                   </Button>

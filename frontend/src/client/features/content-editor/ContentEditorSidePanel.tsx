@@ -11,6 +11,7 @@ import { ScorePanel } from "./ScorePanel";
 import { PublishToSite } from "@/client/features/site-publishing/PublishToSite";
 import { WriterAssistant } from "./WriterAssistant";
 import { outlineOf } from "./outline";
+import { useDebounce } from "@/client/hooks/useDebounce";
 import { primaryTargetTopic } from "./target-topics";
 import type { ContentDraftSummary, SearchBrief } from "./contentEditorApi";
 import type { ContentDraftInput, EditorMode, ScoreCheck } from "./scoring";
@@ -86,7 +87,10 @@ export function ContentEditorSidePanel({
           (check) => check.id === writingTask.id && !check.passed,
         )
       : undefined;
-  const outline = outlineOf(draft.content);
+  // Reading the whole article on every key press would slow typing in a long
+  // one, so the cards below follow shortly after, like the score.
+  const content = useDebounce(draft.content, 300);
+  const outline = tab === "outline" ? outlineOf(content) : [];
   const tabs: Array<{ id: EditorTab; label: string }> = [
     { id: "score", label: "Score" },
     { id: "brief", label: "Brief" },
@@ -154,7 +158,7 @@ export function ContentEditorSidePanel({
                   ? brief
                   : null
               }
-              content={draft.content}
+              content={content}
               onOpenBrief={() => onTabChange("brief")}
             />
             <PlagiarismCard projectId={projectId} content={draft.content} />
@@ -164,7 +168,7 @@ export function ContentEditorSidePanel({
           <BriefPanel
             projectId={projectId}
             keyword={primaryTargetTopic(draft.targetKeyword)}
-            content={draft.content}
+            content={content}
             targetTopics={draft.targetKeyword}
             brief={brief}
             onBrief={onBrief}
@@ -186,7 +190,7 @@ export function ContentEditorSidePanel({
                           : "font-medium"
                       }`}
                     >
-                      {item.text}
+                      {item.text || "Empty heading"}
                     </button>
                   </li>
                 ))}

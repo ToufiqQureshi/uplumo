@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { freshWithinTwelveMonths, freshnessCheck } from "./scoring-rules";
+import { freshWithinTwelveMonths, freshnessCheck } from "./scoring-signals";
 import { applySuggestion } from "./linkSuggestions";
 import { validateAuthorInput } from "./authorsApi";
 

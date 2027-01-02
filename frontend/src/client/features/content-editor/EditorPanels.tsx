@@ -2,6 +2,7 @@ import { QueryError } from "@/client/components/QueryState";
 import { Monitor, Plus, Save, Send, Trash2, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/client/components/ui/button";
+import { useDebounce } from "@/client/hooks/useDebounce";
 import type { ContentDraftSummary } from "./contentEditorApi";
 import type { ContentDraftInput } from "./scoring";
 import {
@@ -209,7 +210,7 @@ export function DraftToolbar({
   onSave: () => void;
   onPublish: () => void;
 }) {
-  const words = articleWordCount(draft.content);
+  const words = articleWordCount(useDebounce(draft, 300));
   const readMinutes = Math.ceil(words / 200);
   const ref = useRef<HTMLDivElement>(null);
   // The formatting toolbar sticks just below this bar, whose height changes

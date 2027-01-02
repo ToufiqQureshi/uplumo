@@ -1,6 +1,6 @@
 import { SCORING_RULES as RULES } from "./scoring-config";
 import { ENTITY_STOP_WORDS, QUESTION_WORDS } from "./scoring-phrases";
-import { sentences, type Block } from "./scoring-blocks";
+import { sentences, type Block } from "./article-document";
 import { languageGate, plural } from "./scoring-check-helpers";
 import type { TextContext } from "./scoring-context";
 import {
@@ -12,9 +12,12 @@ import {
 import { makeScoreCheck as check, type ScoreCheck } from "./scoring-utils";
 
 const QUESTION_START = new Set<string>(QUESTION_WORDS);
-function isQuestionHeading(text: string) {
-  if (/[?？]\s*$/u.test(text.trim())) return true;
-  const first = words(normalizeText(text))[0];
+// Latin, Chinese/Japanese and Arabic question marks.
+const endsAsQuestion = (text: string) => /[?？؟]\s*$/u.test(text);
+export function isQuestionHeading(text: string) {
+  if (endsAsQuestion(text)) return true;
+  // "1. What is…": a number in front does not change the question.
+  const first = words(normalizeText(text)).find((w) => !/^\p{Nd}+$/u.test(w));
   return Boolean(first && QUESTION_START.has(first));
 }
 
@@ -34,7 +37,7 @@ export function directAnswerCheck(ctx: TextContext): ScoreCheck {
     );
   const length = count(first.text);
   const lengthOk = length >= rule.minWords && length <= rule.maxWords;
-  const question = /[?？]\s*$/u.test(first.text);
+  const question = endsAsQuestion(first.text);
   const naming = !ctx.topic || mentionsTopic(first.text, ctx.topic);
   const notes = [
     lengthOk
@@ -127,9 +130,7 @@ export function factsCheck(ctx: TextContext): ScoreCheck {
   const label = "Specific facts";
   if (!ctx.hasText)
     return check("facts", label, "No article text yet.", rule.weight, 0);
-  const facts = ctx.prose
-    .flatMap(sentences)
-    .filter((s) => /\p{Nd}/u.test(s)).length;
+  const facts = ctx.sentences.filter((s) => /\p{Nd}/u.test(s)).length;
   const needed = Math.max(
     1,
     Math.floor(ctx.wordCount / rule.wordsPerBlock) * rule.perBlock,
