@@ -44,8 +44,13 @@ const marketingSchema = z.object({
   foundVia: z.array(count),
   interests: z.array(count),
   workFor: z.array(count),
-  funnel: z.array(count),
+  // Counts of people who reached each step, in three groups.
+  funnel: z.array(
+    count.extend({ last30Days: z.number(), agencies: z.number() }),
+  ),
 });
+
+export type FunnelStep = z.infer<typeof marketingSchema>["funnel"][number];
 
 const financeSchema = z.object({
   revenue: z.array(

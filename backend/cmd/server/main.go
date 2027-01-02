@@ -601,7 +601,7 @@ func run(logger *slog.Logger) (err error) {
 			Customers:           customersSvc,
 			Staff: &staff.Deps{
 				Staff:   customersSvc,
-				Stats:   staff.Stats{DB: db},
+				Stats:   staff.Stats{DB: db, StaffEmails: cfg.StaffEmails},
 				Actions: staff.Actions{DB: db, StaffEmails: cfg.StaffEmails},
 				Billing: billingSvc,
 			},

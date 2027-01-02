@@ -292,3 +292,81 @@ func TestOverviewLeavesACancelledPlanOutOfMRR(t *testing.T) {
 		t.Fatalf("MRR %d -> %d, want unchanged", before.MRR[0].Amount, after.MRR[0].Amount)
 	}
 }
+
+// funnel reads the marketing funnel as step label -> counts.
+func funnel(t *testing.T, s Stats) map[string]FunnelStep {
+	t.Helper()
+	m, err := s.Marketing(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps := map[string]FunnelStep{}
+	for _, step := range m.Funnel {
+		steps[step.Label] = step
+	}
+	return steps
+}
+
+func TestFunnelCountsEachPersonsFurthestSteps(t *testing.T) {
+	db := pool(t)
+	subscribe := func(u auth.User, status string) {
+		exec(t, db, `INSERT INTO go_billing_subscriptions(organization_id,provider_subscription_id,plan,status,event_at) VALUES($1,'sub-'||$1,'pro',$2,now())`, u.OrganizationID, status)
+	}
+	pay := func(u auth.User, n string, refunded int) {
+		exec(t, db, `INSERT INTO go_billing_payments(payment_id,organization_id,kind,item,amount,amount_refunded,currency,paid_at,source) VALUES('pay-'||$1||$2,$1,'subscription','pro',249900,$3,'INR',now(),'webhook')`, u.OrganizationID, n, refunded)
+	}
+	s := Stats{DB: db}
+	before := funnel(t, s)
+
+	// An agency that did everything and renewed.
+	agency := seed(t, db)
+	exec(t, db, `INSERT INTO user_onboarding_answers(user_id,organization_id,work_for,completed_at) VALUES($1,$2,'My clients','2027-01-01')`, agency.ID, agency.OrganizationID)
+	exec(t, db, `INSERT INTO projects(id,organization_id,name,domain) VALUES('site-'||$1,$1,'Shop','shop.example')`, agency.OrganizationID)
+	exec(t, db, `INSERT INTO gsc_connections(id,project_id,organization_id,site_url,connected_by_user_id) VALUES('gsc-'||$1,'site-'||$1,$1,'sc-domain:shop.example',$2)`, agency.OrganizationID, agency.ID)
+	exec(t, db, `INSERT INTO go_audits(id,project_id,started_by_user_id,start_url,status) VALUES('audit-'||$1,'site-'||$1,$2,'https://shop.example','completed')`, agency.OrganizationID, agency.ID)
+	subscribe(agency, "active")
+	pay(agency, "1", 0)
+	pay(agency, "2", 49900)
+
+	// Signed up long ago, opened the checkout and never paid.
+	old := seed(t, db)
+	exec(t, db, `UPDATE "user" SET created_at = now() - interval '90 days' WHERE id=$1`, old.ID)
+	subscribe(old, "created")
+
+	// Paid once, not renewed yet.
+	once := seed(t, db)
+	subscribe(once, "active")
+	pay(once, "1", 0)
+
+	// Paid and got everything back.
+	refunded := seed(t, db)
+	subscribe(refunded, "cancelled")
+	pay(refunded, "1", 249900)
+
+	// Not customers to win: Uplumo's staff, and a teammate who only joined the agency.
+	staff, teammate := seed(t, db), seed(t, db)
+	s.StaffEmails = []string{staff.Email}
+	exec(t, db, `UPDATE member SET organization_id=$1, role='member' WHERE user_id=$2`, agency.OrganizationID, teammate.ID)
+
+	after := funnel(t, s)
+	for label, want := range map[string]FunnelStep{
+		"Signed up":             {Count: 4, Last30Days: 3, Agencies: 1},
+		"Verified email":        {Count: 4, Last30Days: 3, Agencies: 1},
+		"Finished onboarding":   {Count: 1, Last30Days: 1, Agencies: 1},
+		"Added a website":       {Count: 1, Last30Days: 1, Agencies: 1},
+		"Connected Google":      {Count: 1, Last30Days: 1, Agencies: 1},
+		"Finished a site audit": {Count: 1, Last30Days: 1, Agencies: 1},
+		"Opened checkout":       {Count: 4, Last30Days: 3, Agencies: 1},
+		"Paid":                  {Count: 2, Last30Days: 2, Agencies: 1},
+		"Paid a second month":   {Count: 1, Last30Days: 1, Agencies: 1},
+	} {
+		got := FunnelStep{
+			Count:      after[label].Count - before[label].Count,
+			Last30Days: after[label].Last30Days - before[label].Last30Days,
+			Agencies:   after[label].Agencies - before[label].Agencies,
+		}
+		if got != want {
+			t.Errorf("%s: +%+v, want +%+v", label, got, want)
+		}
+	}
+}
