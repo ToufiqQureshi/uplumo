@@ -57,7 +57,12 @@ type Overview struct {
 }
 
 // Stats is reads the console numbers from Postgres.
-type Stats struct{ DB *pgxpool.Pool }
+type Stats struct {
+	DB *pgxpool.Pool
+	// StaffEmails (lower case, as config.Load returns them) are left out of
+	// the signup funnel.
+	StaffEmails []string
+}
 
 // Overview counts users, paying workspaces, MRR and collected payments.
 func (s Stats) Overview(ctx context.Context) (Overview, error) {
@@ -188,10 +193,20 @@ func (s Stats) Subscriptions(ctx context.Context) ([]Subscription, error) {
 
 // Marketing is onboarding answers and the signup funnel.
 type Marketing struct {
-	FoundVia  []Count `json:"foundVia"`
-	Interests []Count `json:"interests"`
-	WorkFor   []Count `json:"workFor"`
-	Funnel    []Count `json:"funnel"`
+	FoundVia  []Count      `json:"foundVia"`
+	Interests []Count      `json:"interests"`
+	WorkFor   []Count      `json:"workFor"`
+	Funnel    []FunnelStep `json:"funnel"`
+}
+
+// FunnelStep is how many people reached a step on the way to paying: of
+// everyone, of those who signed up in the last 30 days, and of those who do
+// SEO for clients.
+type FunnelStep struct {
+	Label      string `json:"label"`
+	Count      int    `json:"count"`
+	Last30Days int    `json:"last30Days"`
+	Agencies   int    `json:"agencies"`
 }
 
 // Marketing tallies onboarding answers and the signup-to-paying funnel.
@@ -210,21 +225,61 @@ func (s Stats) Marketing(ctx context.Context) (Marketing, error) {
 		GROUP BY 1 ORDER BY 2 DESC`); err != nil {
 		return m, err
 	}
-	var signed, verified, onboarded, withSite, withGoogle, paid int
-	err = s.DB.QueryRow(ctx, `SELECT
-		(SELECT count(*) FROM "user"),
-		(SELECT count(*) FROM "user" WHERE email_verified),
-		(SELECT count(*) FROM user_onboarding_answers WHERE coalesce(completed_at, '') <> ''),
-		(SELECT count(DISTINCT m.user_id) FROM member m JOIN projects p ON p.organization_id = m.organization_id AND p.archived_at IS NULL AND p.domain IS NOT NULL),
-		(SELECT count(DISTINCT m.user_id) FROM member m WHERE EXISTS (SELECT 1 FROM gsc_connections g WHERE g.organization_id = m.organization_id) OR EXISTS (SELECT 1 FROM ga4_connections g WHERE g.organization_id = m.organization_id)),
-		(SELECT count(DISTINCT m.user_id) FROM member m JOIN go_billing_subscriptions bs ON bs.organization_id = m.organization_id AND `+billing.PaidNowSQL("bs")+`)`,
-	).Scan(&signed, &verified, &onboarded, &withSite, &withGoogle, &paid)
+	m.Funnel, err = pgxCollect(ctx, s.DB, funnelSQL, func(r pgx.CollectableRow) (FunnelStep, error) {
+		var v FunnelStep
+		return v, r.Scan(&v.Label, &v.Count, &v.Last30Days, &v.Agencies)
+	}, s.StaffEmails, workForClients)
 	if err != nil {
 		return m, fmt.Errorf("funnel: %w", err)
 	}
-	m.Funnel = []Count{{"Signed up", signed}, {"Verified email", verified}, {"Finished onboarding", onboarded}, {"Added a website", withSite}, {"Connected Google", withGoogle}, {"Paying", paid}}
 	return m, nil
 }
+
+// workForClients is the onboarding answer of someone who does SEO for clients
+// (CLIENT_WORK_FOR in frontend/src/client/features/onboarding).
+const workForClients = "My clients"
+
+// funnelSQL has one row per person who signed up for themselves, with the
+// steps their own workspace ever reached. Staff ($1) and people who only
+// joined someone else's workspace are left out: neither is a customer to win.
+// A subscription row is stored when a checkout opens, paid or not. A payment
+// refunded in full is not a payment.
+const funnelSQL = `WITH paid AS (
+		SELECT organization_id, count(*) AS months FROM go_billing_payments
+		WHERE kind = 'subscription' AND amount_refunded < amount GROUP BY 1
+	), people AS (
+		SELECT u.created_at >= now() - interval '30 days' AS recent,
+			coalesce(a.work_for = $2, false) AS agency,
+			u.email_verified AS verified,
+			coalesce(a.completed_at, '') <> '' AS onboarded,
+			EXISTS (SELECT 1 FROM member m JOIN projects p ON p.organization_id = m.organization_id WHERE m.user_id = u.id AND m.role = 'owner' AND p.domain IS NOT NULL) AS site,
+			EXISTS (SELECT 1 FROM member m JOIN projects p ON p.organization_id = m.organization_id JOIN go_audits ga ON ga.project_id = p.id WHERE m.user_id = u.id AND m.role = 'owner' AND ga.status = 'completed') AS audited,
+			EXISTS (SELECT 1 FROM member m WHERE m.user_id = u.id AND m.role = 'owner' AND (
+				EXISTS (SELECT 1 FROM gsc_connections g WHERE g.organization_id = m.organization_id)
+				OR EXISTS (SELECT 1 FROM ga4_connections g WHERE g.organization_id = m.organization_id))) AS google,
+			EXISTS (SELECT 1 FROM member m JOIN go_billing_subscriptions bs ON bs.organization_id = m.organization_id WHERE m.user_id = u.id AND m.role = 'owner') AS checkout,
+			coalesce((SELECT max(paid.months) FROM member m JOIN paid ON paid.organization_id = m.organization_id WHERE m.user_id = u.id AND m.role = 'owner'), 0) AS months
+		FROM "user" u LEFT JOIN user_onboarding_answers a ON a.user_id = u.id
+		WHERE lower(u.email) <> ALL (coalesce($1::text[], '{}'))
+			AND (NOT EXISTS (SELECT 1 FROM member m WHERE m.user_id = u.id)
+				OR EXISTS (SELECT 1 FROM member m WHERE m.user_id = u.id AND m.role = 'owner'))
+	)
+	SELECT step.label,
+		count(*) FILTER (WHERE step.done),
+		count(*) FILTER (WHERE step.done AND recent),
+		count(*) FILTER (WHERE step.done AND agency)
+	FROM people CROSS JOIN LATERAL (VALUES
+		(1, 'Signed up', true),
+		(2, 'Verified email', verified),
+		(3, 'Finished onboarding', onboarded),
+		(4, 'Added a website', site),
+		(5, 'Connected Google', google),
+		(6, 'Finished a site audit', audited),
+		(7, 'Opened checkout', checkout OR months > 0),
+		(8, 'Paid', months > 0),
+		(9, 'Paid a second month', months > 1)
+	) AS step(n, label, done)
+	GROUP BY step.n, step.label ORDER BY step.n`
 
 // MonthMoney is one month of payments in one currency.
 type MonthMoney struct {

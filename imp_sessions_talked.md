@@ -46,6 +46,9 @@ customer data.
 - Staff workspaces chat with GrowMy free (10 Dec, #414).
 - Plan credits reset every paid month, no rollover; bought packs stay while
   the plan is active (14 Dec).
+- Uplumo Ads is an add-on on paid plans, never credits: Starter ₹1,499 / $29,
+  Growth ₹4,999 / $99, Scale ₹14,999 / $299 (limits in `plans/catalog.go`);
+  Meta next, after its app review; promise nothing unbuilt (14 Dec).
 - Referral program: 30% Pro/Business, 15% GrowMy, 6 months from the first
   payment, 7 business days hold, withdraw from $50 / ₹4,000, paid by hand
   payout within 14 days of the request (21 Dec). Values in `plans/catalog.go`.
@@ -106,6 +109,8 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
 
 ## Recent sessions
 
+- 2 Jan 2027 (growth): Owner: "real owner hota to kaise aagey badhata", then "haan, agencies first, pricing fix aur funnel tracking shuru kar". Decided: agencies first; USD 15,000-credit pack $59 to $49 (it cost more than three $19 packs). The signup funnel in the staff console (Marketing tab) now counts each person once, without staff and invited teammates, and adds audit, checkout, paid and second-month steps plus last-30-days and agency columns. Then: "seo aeo scoring engine strong kar… kahi saare bugs ha hata de… industry ready", because he expects large enterprise clients. Open: change the Paddle price of the 15,000 pack to $49 right before merging the pricing PR (a mismatch turns all USD billing off); `POSTHOG_PUBLIC_KEY` and `POSTHOG_HOST` look empty in production, so browser events go nowhere (set them or remove the events).
+
 - 31 Dec 2026 (PR review): Owner: "kitne pr open ha… review it", then "haan, charon bugs fix karke merge aur deploy kar do". Added to #501: referral links no longer redirect to another site (`//host?ref=`), Paddle chargebacks take commission back, staff see a payout a refund left short, an MCP lookup with an unknown outcome ends its hold heartbeat. Then "fix it all the things": Razorpay lost disputes and out-of-order Paddle reversals now come off the payment, HSTS on, Railway source reconnected to GitHub `main` (it was empty), uncommitted local work saved on branch `backup/local-work-2026-12-31` (sort it, never merge it whole). Open for the owner: Razorpay webhook event `payment.dispute.lost`; Cloudflare blocks GPTBot and ClaudeBot (403); Supabase is on the Free plan, so no database backups; 3 holds of 32 credits from 19 Dec.
 
 - 28 Dec 2026 (DataForSEO audit): Owner: "Uplumo me bugs dundh… data for seo docs… compare kar", then "Solve everything… mere gmail dekh". Found and fixed: `resolve_poisoned_results` on by default since 21 Dec (+1 billed page per Google check), charges could exceed the shown estimate, unresolved google.com/goto links in keyword SERPs and GrowMy, "c++" searched as "c", GrowMy reading a failed lookup as "no data". He approved poisoned check **off** and 179 credits returned to one workspace (done). Open: keep the poisoned check off for rank tracking, or on at a higher shown price (DataForSEO: 2-3% of pages poisoned)? ChatGPT mentions now cover 13 countries, ours buys US only (dearer lookups, needs "haan"). 3 holds of 32 credits from 19 Dec (keyword_research) need DataForSEO's bill before a refund.
@@ -158,16 +163,3 @@ guard, 28 Oct); Google Indexing API (jobs/livestream only); Cite Fix and SAM
   (ledger `expire`, 14 Dec): balance 10,000. No other workspace had rollover.
 - Open: a cancelled Basic (ended 7 Dec) still holds 4,000 plan credits
   until 8 Jan; owner to say whether credits end with the plan.
-
-### 14 Dec 2026: Uplumo Ads approval
-
-- Owner approved ("haa") the end-to-end Google Search feature with a dedicated ads.uplumo.com dashboard and ROI from matched closed sales.
-- Implementation is on feat/google-ads-dashboard. Railway custom-domain entry exists. Google Ads API is enabled at Test access. Explorer access, the OAuth callback, Cloudflare DNS and the live pilot remain rollout work. Tested budget changes, duplicate submission, project archival, and matched-sale loss with local Postgres and a fake Google Ads server.
-- Ads tiers approved (14 Dec, "haan, prices theek hai"): Starter ₹1,499 / $29
-  (₹25,000 / $500 ad budget per 30 days, 1 ad account), Growth ₹4,999 / $99
-  (₹1,00,000 / $2,000, 3), Scale ₹14,999 / $299 (₹5,00,000 / $10,000, 10).
-  Ads is an add-on on paid plans, never credits; the customer's own Google
-  accounts through OAuth; Google 300 operations per workspace per day
-  (2,700 total). Goal is many ad platforms: Meta comes next, after Meta app
-  review; nothing for it is built or promised. Addendum: keyword and landing
-  checks, demographics and leads read the project's own data only.
