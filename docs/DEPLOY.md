@@ -139,12 +139,18 @@ record. Paddle needs the Razorpay setup above: it sells the same plans.
 2. In **Catalog > Products**, create one price per plan and pack, in USD, at
    the catalog's `PriceUSD`, with tax mode **exclusive** (tax added on top):
    monthly plans Basic $15, Pro $39, Business $69; one-time packs 5,000
-   credits $19, 15,000 credits $59, 1 more website $12. Their ids (`pri_...`)
+   credits $19, 15,000 credits $49, 1 more website $12. Their ids (`pri_...`)
    are `PADDLE_PRICE_ID_BASIC`, `_PRO`, `_BUSINESS`, `_CREDITS_5000`,
    `_CREDITS_15000` and `_SITES_1` (`PADDLE_PRICE_ID_` + the plan or pack id
    in capitals). The server checks every price at startup and logs "Paddle
    dollar billing on" or, on any mismatch or missing price, keeps everyone
    on rupees.
+
+   To change a dollar price, edit the amount on the existing Paddle price
+   (the id stays), then merge the matching `catalog.go` change right away.
+   In between, that item cannot be bought in dollars. Merging first is
+   worse: the new server finds the mismatch at startup and turns off all
+   dollar billing until the next restart with matching prices.
 3. In **Developer tools > Authentication**, create an API key with write on
    Customers, Products, Prices, Transactions, Subscriptions and Adjustments,
    write on Customer portal sessions and read on Notifications:

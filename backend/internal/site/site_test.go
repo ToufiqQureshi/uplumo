@@ -695,7 +695,7 @@ func TestPricesFollowTheVisitorsCountry(t *testing.T) {
 	usd := []string{
 		"<th scope=\"row\">Monthly price</th><td>Free</td><td>$15</td><td>$39</td><td>$69</td>",
 		"<th scope=\"row\">5,000 credits</th><td>$19 &#43; tax</td>",
-		"<th scope=\"row\">15,000 credits</th><td>$59 &#43; tax</td>",
+		"<th scope=\"row\">15,000 credits</th><td>$49 &#43; tax</td>",
 		"<th scope=\"row\">1 more website</th><td>$12 &#43; tax</td>",
 		"Add more websites for $12 a month each",
 		"Add GrowMy, your AI SEO analyst, for $69 &#43; tax per 30 days",

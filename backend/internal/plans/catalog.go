@@ -221,7 +221,7 @@ const (
 
 var packs = []Pack{
 	{ID: "credits_5000", Name: "5,000 credits", PriceINR: 1499, PriceUSD: 19, Credits: 5000, Feature: CreditPacks},
-	{ID: "credits_15000", Name: "15,000 credits", PriceINR: 3999, PriceUSD: 59, Credits: 15000, Feature: CreditPacks},
+	{ID: "credits_15000", Name: "15,000 credits", PriceINR: 3999, PriceUSD: 49, Credits: 15000, Feature: CreditPacks},
 	{ID: SiteAddOnPackID, Name: "1 more website", PriceINR: 999, PriceUSD: 12, Sites: 1, Feature: SiteAddOn},
 	{ID: RifzaPackID, Name: "GrowMy, AI SEO analyst (30 days)", PriceINR: 5499, PriceUSD: 69, RifzaDays: RifzaAddOnDays, RifzaCredits: RifzaAddOnCredits, Feature: RifzaAddOn},
 	{ID: AdsStarterPackID, Name: "Uplumo Ads Starter (30 days)", PriceINR: 1499, PriceUSD: 29, AdsDays: AdsAddOnDays, AdSpendINR: 25000, AdSpendUSD: 500, AdAccounts: 1, Feature: AdsAddOn},

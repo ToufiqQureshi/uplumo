@@ -1,6 +1,7 @@
 package plans
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -146,10 +147,33 @@ func TestWeeklyRankTrackingFitsInTheMonthlyCredits(t *testing.T) {
 	}
 }
 
+// A bigger credit pack must cost less per credit than a smaller one, in every
+// currency: at $59 the 15,000 pack cost more than three 5,000 packs ($57).
+func TestABiggerCreditPackCostsLessPerCredit(t *testing.T) {
+	var credits []Pack
+	for _, p := range Packs() {
+		if p.Credits > 0 {
+			credits = append(credits, p)
+		}
+	}
+	if len(credits) < 2 {
+		t.Fatalf("found %d credit packs, want at least 2 to compare", len(credits))
+	}
+	slices.SortFunc(credits, func(a, b Pack) int { return cmp.Compare(a.Credits, b.Credits) })
+	for _, currency := range []string{INR, USD} {
+		for i, big := range credits[1:] {
+			small := credits[i]
+			if big.Price(currency)*small.Credits >= small.Price(currency)*big.Credits {
+				t.Errorf("%s: %s at %d is not cheaper per credit than %s at %d", currency, big.ID, big.Price(currency), small.ID, small.Price(currency))
+			}
+		}
+	}
+}
+
 func TestPacksMatchTheOwnersPrices(t *testing.T) {
 	want := []Pack{
-		{ID: "credits_5000", PriceINR: 1499, Credits: 5000, Feature: CreditPacks},
-		{ID: "credits_15000", PriceINR: 3999, Credits: 15000, Feature: CreditPacks},
+		{ID: "credits_5000", PriceINR: 1499, PriceUSD: 19, Credits: 5000, Feature: CreditPacks},
+		{ID: "credits_15000", PriceINR: 3999, PriceUSD: 49, Credits: 15000, Feature: CreditPacks},
 		{ID: "sites_1", PriceINR: 999, PriceUSD: 12, Sites: 1, Feature: SiteAddOn},
 		// GrowMy (owner, 9 Dec 2026): ₹5,499 / $69 for 30 days and 15,000 of
 		// its own credits, never workspace credits.
